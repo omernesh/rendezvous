@@ -55,7 +55,7 @@
     <p class="crumbs"><a href="/docs/">Docs</a> / Get started</p>
     <h1>Deploy rdv-gateway</h1>
     <p class="doc-meta">Rendered from <a href="https://github.com/omernesh/rendezvous/blob/main/docs/gateway-deploy.md">docs/gateway-deploy.md</a> on GitHub. <a href="/docs/gateway-deploy.md">Markdown version</a> for LLMs.</p>
-    <details class="toc-m"><summary>On this page</summary><ul><li><a href="#install-with-one-command">Install with one command</a></li><li><a href="#by-hand">By hand</a><ul><li><a href="#what-you-need">What you need</a></li><li><a href="#1-get-the-code-and-build-it">1. Get the code and build it</a></li><li><a href="#2-compose-files">2. Compose files</a></li><li><a href="#3-create-the-agent-and-the-pin-before-the-first-start">3. Create the agent and the PIN (before the first start)</a></li><li><a href="#4-expose-it-through-a-tunnel-or-proxy">4. Expose it through a tunnel or proxy</a></li><li><a href="#5-check-it">5. Check it</a></li><li><a href="#6-connect-your-assistants">6. Connect your assistants</a></li><li><a href="#several-agents-on-one-gateway">Several agents on one gateway</a></li><li><a href="#calendars-for-meeting-negotiation">Calendars (for meeting negotiation)</a></li><li><a href="#notifications-webhooks">Notifications (webhooks)</a></li><li><a href="#7-update">7. Update</a></li></ul></li><li><a href="#troubleshooting">Troubleshooting</a></li></ul></details>
+    <details class="toc-m"><summary>On this page</summary><ul><li><a href="#install-with-one-command">Install with one command</a></li><li><a href="#by-hand">By hand</a><ul><li><a href="#what-you-need">What you need</a></li><li><a href="#1-get-the-code-and-build-it">1. Get the code and build it</a></li><li><a href="#2-compose-files">2. Compose files</a></li><li><a href="#3-create-the-agent-and-the-pin-before-the-first-start">3. Create the agent and the PIN (before the first start)</a></li><li><a href="#4-expose-it-through-a-tunnel-or-proxy">4. Expose it through a tunnel or proxy</a></li><li><a href="#5-check-it">5. Check it</a></li><li><a href="#6-connect-your-assistants">6. Connect your assistants</a></li><li><a href="#several-agents-on-one-gateway">Several agents on one gateway</a></li><li><a href="#calendars-for-meeting-negotiation">Calendars (for meeting negotiation)</a></li><li><a href="#notifications-webhooks">Notifications (webhooks)</a></li><li><a href="#7-update">7. Update</a></li><li><a href="#8-move-the-gateway-to-another-folder">8. Move the gateway to another folder</a></li></ul></li><li><a href="#troubleshooting">Troubleshooting</a></li></ul></details>
     <div class="prose">
 <p><code>rdv-gateway</code> puts your Rendezvous agent behind an HTTPS address so cloud assistants (claude.ai, ChatGPT, Claude Code on another machine, a Custom GPT) can use it. This guide runs it in a hardened Docker container on a machine that is always on (a home server, a NAS, a small VPS), reachable only through a TLS tunnel or reverse proxy. It was written from a working deployment, with every host name replaced by a placeholder: <code>gw.example.com</code> is your public address, and <code>~/rdv-gateway</code> is the deploy folder.</p>
 <p>The gateway runs the same tools as <code>rdv-mcp</code>, minus your setup (<code>rdv_init</code>, address and relay changes, turning auto-approve on, local file paths). Nothing is approved through the assistant: a step that needs you returns an approval link, and you decide on the gateway's own PIN-locked page. Read the <a href="https://github.com/omernesh/rendezvous/blob/main/impl/packages/gateway/THREAT-MODEL.md">threat model</a> before you expose it, and the design notes (NOTES 89 and 93 in <a href="https://github.com/omernesh/rendezvous/blob/main/impl/NOTES.md">impl/NOTES.md</a>) if you want the reasons. The tool and flag reference is in the gateway section of <a href="/docs/cli.html">CLI and library</a>.</p>
@@ -291,6 +291,76 @@ docker run --rm -u &quot;$(id -u):$(id -g)&quot; -e HOME=/tmp -v &quot;$PWD/repo
 docker compose up -d --force-recreate
 </code></pre></div>
 <p>Read the <a href="/changelog.html">changelog</a> first. Approvals that are waiting on the page live in memory and are dropped by the restart; the assistant asks again. Tokens, OAuth connections, the PIN and your contacts are on disk in <code>data/</code> and survive.</p>
+<h3 id="8-move-the-gateway-to-another-folder">8. Move the gateway to another folder<a class="anchor" href="#8-move-the-gateway-to-another-folder" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<p>For a gateway set up by hand that sits where other accounts can write, such as inside a NAS share. Whoever can rename an entry in a folder above it can swap in their own code, and Docker starts that code with your agent's key at the next restart.</p>
+<p>Do it with the owner present. The gateway is down from step 5 until step 7 has started the new one: seconds, plus the time to copy <code>data/</code>. The first health check comes 30 seconds after the start, so <code>ps</code> says "starting" until then. The relays keep messages for 48 hours, so nothing sent to you meanwhile is lost. Approvals that are waiting are dropped, so answer them first.</p>
+<p><strong>The one rule: never run two copies of <code>data/</code>, and never start an older copy after a newer one has run.</strong> Your contacts' agents would see two message chains from one key and refuse yours until they accept it again by hand.</p>
+<p>Run these in a root shell (<code>sudo -i</code>), one block at a time. If your folders are called something other than <code>repo/</code> and <code>data/</code>, change the names here and check them against your compose file.</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">OLD=/volume1/docker/rendezvous-gateway   # where it is now
+NEW=/volume1/rendezvous-gateway          # must not exist yet
+</code></pre></div>
+<p>Keep the last part of the name the same: Compose names the project after the folder, and other containers may use its network.</p>
+<h4 id="while-the-old-gateway-still-runs">While the old gateway still runs<a class="anchor" href="#while-the-old-gateway-still-runs" title="Link to this section" aria-label="Link to this section">#</a></h4>
+<p><strong>1. Write down what must be the same afterwards.</strong> <code>docker inspect</code> shows the folders in use, and <code>whoami</code> the agent ID.</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">cd &quot;$OLD&quot; &amp;&amp; docker compose ps &amp;&amp; docker compose config --services
+docker inspect --format '{{range .Mounts}}{{.Source}} -&gt; {{.Destination}}{{println}}{{end}}' &quot;$(docker compose ps -q gateway)&quot;
+./gw rdv whoami
+du -sh data &amp;&amp; df -h /volume1
+</code></pre></div>
+<p><strong>2. Take an encrypted backup</strong> and keep the file on another machine. The owner types its passphrase. It is the last resort, not the rollback.</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">mkdir -m 700 /root/rdv-backup &amp;&amp; chown &quot;$(stat -c %u:%g data)&quot; /root/rdv-backup
+docker compose run --rm -v /root/rdv-backup:/out gateway node packages/cli/dist/src/bin.js backup /out/before-move.rdvbackup --home /data
+</code></pre></div>
+<p><strong>3. Make the new folder and fetch the code again.</strong> Do not copy the old code: it lay where others could change it.</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">ls -ld / /volume1                        # root's, and writable by root only
+mkdir -m 700 &quot;$NEW&quot;
+command -v synoacltool &gt;/dev/null &amp;&amp; synoacltool -get &quot;$NEW&quot;   # Synology: must say it has no ACL
+cd &quot;$NEW&quot; &amp;&amp; umask 022
+git clone https://github.com/omernesh/rendezvous.git repo
+git -C repo checkout &lt;commit&gt;
+docker run --rm -e HOME=/tmp -v &quot;$NEW/repo:/app&quot; -w /app/impl node:22-alpine sh -c 'npm ci &amp;&amp; npm run build'
+</code></pre></div>
+<p><strong>4. Bring the settings over.</strong> Read each file before you copy it, for the same reason as the code. The last command must print nothing: a line there is a path that still leads to the old folder. If the setup has no <code>.env</code>, leave it out.</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">cat &quot;$OLD/docker-compose.yml&quot; &quot;$OLD/.env&quot; &quot;$OLD/gw&quot;
+cp &quot;$OLD/docker-compose.yml&quot; &quot;$OLD/.env&quot; &quot;$OLD/gw&quot; &quot;$NEW/&quot;
+docker compose config --quiet &amp;&amp; docker compose config | grep -F &quot;$OLD&quot;
+</code></pre></div>
+<h4 id="the-gateway-is-down-from-here">The gateway is down from here<a class="anchor" href="#the-gateway-is-down-from-here" title="Link to this section" aria-label="Link to this section">#</a></h4>
+<p><strong>5. Stop and remove the old container.</strong> Removed, it cannot come back after a reboot. This leaves <code>data/</code> and the network alone.</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">cd &quot;$OLD&quot; &amp;&amp; docker compose stop gateway &amp;&amp; docker compose rm -f gateway
+</code></pre></div>
+<p><strong>6. Copy the data.</strong> <code>diff</code> must print nothing. If it prints anything, do not go on: use rollback A.</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">(cd &quot;$OLD&quot; &amp;&amp; tar -cf - data) | (cd &quot;$NEW&quot; &amp;&amp; tar -xpf -)
+diff -r &quot;$OLD/data&quot; &quot;$NEW/data&quot; &amp;&amp; ls -lnd &quot;$OLD/data&quot; &quot;$NEW/data&quot;
+</code></pre></div>
+<p>The owner must be the same number in both lines, and the new folder must be mode 700 with no <code>+</code> at the end. If it is not: <code>chmod 700 "$NEW/data"</code>, and on Synology <code>synoacltool -del "$NEW/data"</code>.</p>
+<p><strong>7. Start the new one.</strong> From this command on, only rollback B is safe.</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">cd &quot;$NEW&quot; &amp;&amp; docker compose up -d gateway &amp;&amp; docker compose ps
+</code></pre></div>
+<h4 id="the-gateway-is-up-again">The gateway is up again<a class="anchor" href="#the-gateway-is-up-again" title="Link to this section" aria-label="Link to this section">#</a></h4>
+<p>Run <code>docker compose ps</code> until it says healthy.</p>
+<p><strong>8. Check it.</strong> The first command must show only the new folder, the ID must be the one from step 1, and the public address must answer <code>{"ok":true}</code>. Then ask your assistant for its Rendezvous status: that it answers shows that tokens and connections survived.</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">docker inspect --format '{{range .Mounts}}{{.Source}} -&gt; {{.Destination}}{{println}}{{end}}' &quot;$(docker compose ps -q gateway)&quot;
+./gw rdv whoami
+curl -s https://gw.example.com/healthz
+</code></pre></div>
+<p><strong>9. Remove the old data.</strong> Once step 8 passes, make sure nobody can start the old copy, then delete it: it still holds your agent's key. Rollback B does not need it.</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">mv &quot;$OLD/docker-compose.yml&quot; &quot;$OLD/docker-compose.yml.moved&quot;
+rm -rf &quot;$OLD/data&quot;
+</code></pre></div>
+<h4 id="rollback">Rollback<a class="anchor" href="#rollback" title="Link to this section" aria-label="Link to this section">#</a></h4>
+<p><strong>A. Before step 7.</strong> The new gateway never ran, so the old data is still the newest.</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">cd &quot;$OLD&quot; &amp;&amp; docker compose up -d gateway &amp;&amp; docker compose ps
+</code></pre></div>
+<p><strong>B. After step 7.</strong> The new data is the newest, even if the gateway ran for only a second, so it goes back with you. If you did step 9, rename the compose file back first. The gateway is down from the first line until the last has started the old one.</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">cd &quot;$NEW&quot; &amp;&amp; docker compose stop gateway &amp;&amp; docker compose rm -f gateway
+[ ! -e &quot;$OLD/data&quot; ] || mv &quot;$OLD/data&quot; &quot;$OLD/data.before-move&quot;
+(cd &quot;$NEW&quot; &amp;&amp; tar -cf - data) | (cd &quot;$OLD&quot; &amp;&amp; tar -xpf -)
+diff -r &quot;$NEW/data&quot; &quot;$OLD/data&quot; &amp;&amp; cd &quot;$OLD&quot; &amp;&amp; docker compose up -d gateway &amp;&amp; docker compose ps
+</code></pre></div>
+<p>Never start <code>data.before-move</code>. Delete it, and <code>$NEW/data</code>, once the old gateway works. If you moved to newer code at the same time, the old code may not know everything in the newer data: moving on the commit you already run, and updating afterwards, avoids that.</p>
+<p>If <code>data/</code> itself is damaged, restore the backup from step 2 as in "Moving to your real identity later". That is safe for your contacts, because a restore tells them, but it brings back only the agent.</p>
+<p>A tunnel, relay or other container whose folder is in the same share has the same problem and needs its own move.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="anchor" href="#troubleshooting" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><strong>Container restarts in a loop:</strong> <code>docker compose logs gateway</code>. No PIN set, or <code>--public-url</code> without <code>--client-ip-header</code>, stop it at start with a clear message.</li>
@@ -302,7 +372,7 @@ docker compose up -d --force-recreate
 </ul>
     </div>
   </article>
-  <div class="docs-toc"><nav class="page-toc" aria-label="On this page"><p class="side-group">On this page</p><ul><li><a href="#install-with-one-command">Install with one command</a></li><li><a href="#by-hand">By hand</a><ul><li><a href="#what-you-need">What you need</a></li><li><a href="#1-get-the-code-and-build-it">1. Get the code and build it</a></li><li><a href="#2-compose-files">2. Compose files</a></li><li><a href="#3-create-the-agent-and-the-pin-before-the-first-start">3. Create the agent and the PIN (before the first start)</a></li><li><a href="#4-expose-it-through-a-tunnel-or-proxy">4. Expose it through a tunnel or proxy</a></li><li><a href="#5-check-it">5. Check it</a></li><li><a href="#6-connect-your-assistants">6. Connect your assistants</a></li><li><a href="#several-agents-on-one-gateway">Several agents on one gateway</a></li><li><a href="#calendars-for-meeting-negotiation">Calendars (for meeting negotiation)</a></li><li><a href="#notifications-webhooks">Notifications (webhooks)</a></li><li><a href="#7-update">7. Update</a></li></ul></li><li><a href="#troubleshooting">Troubleshooting</a></li></ul></nav></div>
+  <div class="docs-toc"><nav class="page-toc" aria-label="On this page"><p class="side-group">On this page</p><ul><li><a href="#install-with-one-command">Install with one command</a></li><li><a href="#by-hand">By hand</a><ul><li><a href="#what-you-need">What you need</a></li><li><a href="#1-get-the-code-and-build-it">1. Get the code and build it</a></li><li><a href="#2-compose-files">2. Compose files</a></li><li><a href="#3-create-the-agent-and-the-pin-before-the-first-start">3. Create the agent and the PIN (before the first start)</a></li><li><a href="#4-expose-it-through-a-tunnel-or-proxy">4. Expose it through a tunnel or proxy</a></li><li><a href="#5-check-it">5. Check it</a></li><li><a href="#6-connect-your-assistants">6. Connect your assistants</a></li><li><a href="#several-agents-on-one-gateway">Several agents on one gateway</a></li><li><a href="#calendars-for-meeting-negotiation">Calendars (for meeting negotiation)</a></li><li><a href="#notifications-webhooks">Notifications (webhooks)</a></li><li><a href="#7-update">7. Update</a></li><li><a href="#8-move-the-gateway-to-another-folder">8. Move the gateway to another folder</a></li></ul></li><li><a href="#troubleshooting">Troubleshooting</a></li></ul></nav></div>
 </div>
 </main>
 
