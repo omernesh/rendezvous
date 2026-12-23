@@ -121,19 +121,20 @@ setup questions (emails, phones, relays, pointer) into one message. Without
 that skill, follow the steps below the same way: one question, act, verify,
 then the next.
 
-1. **Installed?** Run `rdv --help`. If it fails, explain that the installer
-   (Node.js 20+, git and npm needed; no administrator rights) clones the
-   project into `~/.rendezvous/src`, builds it and puts `rdv` and `rdv-mcp` on
-   PATH. The user installs it themselves, in their own terminal: the one-line
-   command for macOS / Linux and for Windows (PowerShell) is in the Install
-   section of https://rendezvous.nesher.co. Never download or run the
-   installer yourself. Wait until they say it is done; if it warned that the
-   bin folder is not on PATH, they apply the fix it printed.
+1. **Installed?** In Claude Code the server comes with the plugin and needs
+   only Node.js 20 or newer (`node --version`; from https://nodejs.org). In
+   another client, or for the `rdv` command and the background listener, the
+   user runs the installer (Node.js 20+, git and npm; no administrator
+   rights) in their own terminal: the one-line command for macOS / Linux and
+   for Windows (PowerShell) is in the Install section of
+   https://rendezvous.nesher.co. Never download or run the installer yourself.
+   If it warned that the bin folder is not on PATH, they apply the fix it
+   printed.
 2. **Tools loaded?** If `rdv_status` is not available, tell the user exactly
    what to do: in Claude Code, run `/reload-plugins` (or restart Claude Code);
    in another client, reconnect the `rendezvous` MCP server
-   ([references/clients.md](references/clients.md)). Until then use the CLI
-   ([references/cli.md](references/cli.md)).
+   ([references/clients.md](references/clients.md)). Where `rdv` is installed,
+   use the CLI until then ([references/cli.md](references/cli.md)).
 3. **Identity.** Call `rdv_status`. If `initialized` is false, ask, one
    question per turn: their email, then "Add another email?" until no; then
    optionally phone numbers (E.164, `+…`) the same way; then the relays
