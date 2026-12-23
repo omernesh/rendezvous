@@ -12,6 +12,7 @@ markdown sources, or the DOCS table below, then run this and commit the result;
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 import posixpath
@@ -557,6 +558,24 @@ def llms_full(docs: list[Doc], mds: dict[str, str]) -> str:
     return "".join(parts)
 
 
+ASSET_RE = re.compile(r'(\b(?:src|href|poster)=")(/[A-Za-z0-9._/-]+\.(?:js|css|mp4|webm|jpg|png|svg))(?:\?v=[0-9a-f]*)?(")')
+
+
+def stamp_assets(text: str) -> str:
+    """Put a hash of each local asset in its URL: a new page then never runs with an old script, whatever a CDN or browser kept."""
+
+    def one(m: re.Match[str]) -> str:
+        f = SITE / m[2].lstrip("/")
+        if not f.is_file():
+            return m[0]
+        data = f.read_bytes()
+        if f.suffix in (".js", ".css", ".svg"):
+            data = data.replace(b"\r\n", b"\n")  # the same on a Windows checkout
+        return f"{m[1]}{m[2]}?v={hashlib.sha256(data).hexdigest()[:10]}{m[3]}"
+
+    return ASSET_RE.sub(one, text)
+
+
 def build() -> dict[Path, str]:
     docs = active_docs()
     missing_roadmap = not any(d.slug == "roadmap" for d in docs)
@@ -574,7 +593,11 @@ def build() -> dict[Path, str]:
     # What a running rdv-mcp or rdv-gateway asks for to know a newer release is out (NOTES 121): the version, nothing else.
     plugin = json.loads((ROOT / "plugins" / "rendezvous" / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
     out[SITE / "version.json"] = json.dumps({"version": plugin["version"]}) + "\n"
-    return out
+    # The hand-written pages are edited in place: only the asset versions in them are ours.
+    for f in SITE.glob("*.html"):
+        if f not in out:
+            out[f] = f.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    return {f: stamp_assets(t) if f.suffix == ".html" else t for f, t in out.items()}
 
 
 def main() -> int:
