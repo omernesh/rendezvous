@@ -1121,24 +1121,72 @@ describe('installing the background listener is the human’s (issue #102)', () 
   });
 });
 
-describe('a pseudo-terminal, however the command in it is built (issue #51)', () => {
-  it('is refused from Perl, Ruby and Go, and through ssh when rdv is named', () => {
+describe('a pseudo-terminal from another interpreter or ssh (issue #51)', () => {
+  it('is refused from Perl and Ruby, and through ssh when rdv is what runs', () => {
     for (const c of [
       `perl -MIO::Pty -e '$p=IO::Pty->new; exec("rdv","contact","gr"."ant","x")'`,
       `perl -e 'use IO::Tty; exec("rdv","contact","gr"."ant","x")'`,
       `perl -MExpect -e 'Expect->spawn("rdv","contact","gr"."ant","x")'`,
-      `perl -e 'use Expect; $e->spawn("rdv","contact","gr"."ant","x")'`,
+      `perl -M'Expect' -e 'spawn Expect("rdv","contact","gr"."ant","x")'`,
+      `perl -we 'use Expect; $e->spawn("rdv","contact","gr"."ant","x")'`,
+      `timeout 9 /usr/bin/perl -e 'use Expect; $e->spawn("r"."dv")'`,
+      `perl <<'E'\nuse Expect;\n$e->spawn("r"."dv");\nE`,
+      `echo 'use Expect; $e->spawn("r"."dv")' | perl`,
       `ruby -rpty -e 'PTY.getpty("rdv","contact","gr"+"ant","x")'`,
+      `ruby -r pty -e 'PTY::spawn("r"+"dv")'`,
+      `ruby -e 'require "pty"; PTY::getpty("r"+"dv")'`,
+      `ruby -rpty -e 'PTY.send(:spawn, "r"+"dv")'`,
       `ssh -tt localhost 'rdv contact gr""ant x'`,
+      `ssh -tt localhost 'r""dv contact gr""ant x'`,
+      `ssh -tt localhost "r''dv contact list"`,
       `ssh -t localhost "rdv $(echo contact) list"`,
+      `ssh -t localhost "bash -lc 'rdv whoami'"`,
+      'ssh -t localhost "npx rdv whoami"',
+      'ssh -t localhost /usr/local/bin/rdv whoami',
+      'ssh localhost -t rdv whoami',
+      'ssh -t localhost "sudo -u me rdv whoami"',
+      'ssh -t localhost "docker exec -it box rdv whoami"',
+      'ssh -t localhost "tmux new \'rdv whoami\'"',
       'ssh -qt me@host rdv whoami',
       'ssh -o RequestTTY=force localhost "rdv whoami"',
+      'ssh -o REQUESTTTY=force localhost "rdv whoami"',
+      'ssh -o RequestTTY=true localhost "rdv whoami"',
+      'ssh -oRequestTTY=yes -p 22 localhost "cd /tmp && rdv whoami"',
       'timeout 9 ssh -tt localhost "rdv whoami"',
+      'echo "rdv whoami" | ssh -tt localhost',
+      `ssh -tt localhost <<'E'\nrdv whoami\nE`,
+      `ssh -tt localhost bash -s <<'E'\nrdv whoami\nE`,
     ])
       expect(checkCommand(c), c).toBeTruthy();
   });
-  it('ssh without a terminal, or without rdv, and plain Perl stay open', () => {
-    for (const c of ['ssh -t me@host htop', 'ssh me@host "rdv whoami"', 'ssh -T me@host "rdv whoami"', 'ssh -i ~/.ssh/test me@host uptime', `perl -e 'print 1'`, 'grep -rn "Expected" src']) expect(checkCommand(c), c).toBeUndefined();
+  it('normal work stays open: the words in text, a search or another program, and ssh that runs something else', () => {
+    for (const c of [
+      'git commit -m "Use expect instead of assert"',
+      'git commit -m "perl: use Expect; ruby: PTY.getpty"',
+      'gh pr create --title "Tests" --body "We use Expect here. Expect->spawn is gone, creack/pty too."',
+      'npx vitest -t "use expect"',
+      'grep -rn "IO::Pty" src',
+      'grep -rn "PTY.open" src && perl -e \'print 1\'',
+      'grep -rn "Expected" src',
+      'go get github.com/creack/pty',
+      `perl -e 'print 1'`,
+      `perl -pe 's/foo/We Expect bar/' a.txt`,
+      `perl build.pl "we use Expect"`,
+      'ssh -t host "cd ~/projects/rdv && htop"',
+      'ssh host ls -t ~/projects/rdv',
+      'ssh host ls -t ~/projects/rdv/rdv',
+      'ssh -t me@host htop',
+      'ssh -t me@host tmux attach',
+      'ssh -t me@host "docker compose logs -f rdv"',
+      'ssh -t me@host "sudo journalctl -u rdv"',
+      'ssh -t me@host "less ~/projects/rdv/README.md"',
+      'cd ~/projects/rdv && ssh -t me@host',
+      'ssh me@host "rdv whoami"',
+      'ssh -T me@host "rdv whoami"',
+      'ssh -i ~/.ssh/test me@host uptime',
+      'ssh -l t me@host rdv whoami',
+    ])
+      expect(checkCommand(c), c).toBeUndefined();
   });
 });
 
