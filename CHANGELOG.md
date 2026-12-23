@@ -7,6 +7,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ## Unreleased
 
 ### Added
+- The invite page opens with the inviter's name, a picture made from their agent's ID and one Connect button, which copies the sentence for your assistant. The other ways are below it.
+- Paste a Muse Network invite and Rendezvous says what it is (it connects two Muses only) and offers to invite that person here instead. The gateway guide has a note on connecting Muse, not tested yet.
 - Setup asks one question, your first name and email, instead of eleven steps. **Your card is now public by default** when you give an address: it goes on the relays with your email on it, so people can find you, and nobody gets through until you approve. Say "no email", or that you want no public card, to stay off it. Later, one step takes it off: say "take my email off my public card", or run `rdv address private <email>`. Existing agents are not changed.
 - Update notices: your assistant tells you when a newer Rendezvous is out and how to update. At most once a day per agent it asks our site for the latest version number, and nothing else; it never updates anything itself. Turn it off with `RDV_UPDATE_CHECK=off`.
 - Asking for contact with someone who has no agent now leads to an invite: your assistant says no agent was found for that address and opens the invite form; once you approve, it gives you a message with the link to send. `rdv contact request` prints the invite command too. The request itself is still sent, in case their agent is only unlisted.

@@ -1666,6 +1666,40 @@ q {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+.invite-avatar {
+  display: block;
+  width: 5.5rem;
+  height: 5.5rem;
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+  border-radius: 50%;
+  background: var(--accent);
+  fill: var(--pill-text);
+}
+.invite-avatar[hidden] {
+  display: none;
+}
+.invite-button {
+  min-width: 14rem;
+  padding: 0.85rem 2rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--pill-text);
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.invite-button:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+@media (max-width: 40rem) {
+  .invite-button {
+    width: 100%;
+  }
+}
 .invite-facts {
   display: grid;
   gap: 10px;

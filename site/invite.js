@@ -135,20 +135,55 @@
     var fp = 'rdv1:' + inv.agent.slice(5, 9) + '…' + inv.agent.slice(-4);
 
     if (inv.name) {
-      byId('invite-title').textContent = inv.name + ' invites you to connect your AI agent';
-      document.title = inv.name + ' invites you | Rendezvous';
+      byId('invite-title').textContent = inv.name + ' wants to connect';
+      document.title = inv.name + ' wants to connect | Rendezvous';
     }
+    drawAvatar(inv.agent);
     byId('invite-fp').textContent = fp;
     byId('invite-name').textContent = inv.name || '(none)';
     byId('invite-expires').textContent = inv.expires.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
     byId('invite-facts').hidden = false;
-    if (inv.expires.getTime() <= Date.now()) byId('invite-expired').hidden = false;
+    var expired = inv.expires.getTime() <= Date.now();
+    if (expired) byId('invite-expired').hidden = false;
 
     var sentence = 'Accept my Rendezvous invite ' + link;
     byId('invite-sentence').textContent = sentence;
     byId('invite-claude-line').textContent =
       'claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "' + sentence + '"';
     byId('invite-terminal-line').textContent = 'rdv init --profile yourname --invite "' + link + '"';
+    if (!expired) connectButton();
+  }
+
+  // The agent's picture: a mirrored 5x5 pattern from its ID, drawn here. It tells agents apart; it proves nothing.
+  function drawAvatar(agent) {
+    var svg = byId('invite-avatar');
+    var id = agent.slice(5);
+    for (var x = 0; x < 3; x++) {
+      for (var y = 0; y < 5; y++) {
+        if (id.charCodeAt(x * 5 + y) % 2) continue;
+        [x, 4 - x].forEach(function (col, i) {
+          if (i && col === x) return;
+          var r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          r.setAttribute('x', col);
+          r.setAttribute('y', y);
+          r.setAttribute('width', 1);
+          r.setAttribute('height', 1);
+          svg.appendChild(r);
+        });
+      }
+    }
+    svg.removeAttribute('hidden');
+  }
+
+  // One button for the whole page: the sentence's own Copy button (app.js) does the copying, with its fallback.
+  function connectButton() {
+    byId('invite-connect').hidden = false;
+    byId('invite-button').addEventListener('click', function () {
+      var copy = document.querySelector('.invite-sentence .copy');
+      if (copy) copy.click();
+      byId('invite-hint').textContent = 'Now paste it to your AI assistant. New to Rendezvous? Use the one line for Claude Code below.';
+      byId('say').scrollIntoView({ block: 'start' });
+    });
   }
 
   var hash = window.location.hash.replace(/^#/, '');

@@ -112,12 +112,24 @@ export function inviteListView(v: InviteView) {
   };
 }
 
+/** A Muse Network invite (Meta): it connects two Muses only, so no other agent can accept one (NOTES 123). */
+const MUSE_INVITE = /\bhttps?:\/\/(?:www\.)?muse\.ai\/peer\//i;
+const OWN_INVITE = /\/i#/;
+
 /** A link our human was given, read and checked (expiry, not our own): CliError with the reason otherwise. */
 export function readInvite(text: string, agent?: Agent, opts: { unsafeAllowRelays?: readonly string[] } = {}): Invite {
   let inv: Invite;
   try {
     inv = parseInvite(text, { unsafeAllowRelays: unsafeInviteRelays(opts.unsafeAllowRelays) });
   } catch (err) {
+    // The link itself is never repeated: whoever holds it may be able to use it.
+    if (MUSE_INVITE.test(text) && !OWN_INVITE.test(text)) {
+      throw new CliError(
+        'that is a Muse Network invite, not a Rendezvous one. It connects two Muses only, so accept it in your own Muse app if you have one. ' +
+          'To connect with that person here, send them a Rendezvous invite (in chat: "invite <their name>"; in a terminal: rdv invite create)',
+        2,
+      );
+    }
     throw new CliError((err as Error).message, 2);
   }
   if (inviteExpired(inv)) throw new CliError(`that invite expired on ${inv.expires}: ask ${inv.name ? `${clean(inv.name)} (as the link calls them)` : 'the person who sent it'} for a new one`);
