@@ -42,7 +42,7 @@ describe('rdv-gateway owner commands need an interactive terminal (issue #126)',
   beforeAll(async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-gw-tty-'));
     home = join(root, 'gw');
-    await initHome(new Home(home), { profile: 'omer', relays: ['wss://relay.example.com'], emails: ['omer@example.com'] });
+    await initHome(new Home(home), { profile: 'alex', relays: ['wss://relay.example.com'], emails: ['alex@example.com'] });
     secretFile = join(root, 'hook.secret');
     writeFileSync(secretFile, 'a'.repeat(64));
   });
@@ -60,9 +60,9 @@ describe('rdv-gateway owner commands need an interactive terminal (issue #126)',
       ['agent', 'add', 'kids', 'new', '--email', 'kids@example.com', ...h],
       ['agent', 'remove', 'kids', ...h],
       ['agent', 'migrate', '--name', 'main', ...h],
-      ['notify', 'set', 'omer', '--url', 'https://hooks.example.com/rdv', '--secret-file', secretFile, ...h],
-      ['notify', 'clear', 'omer', ...h],
-      ['notify', 'dead-letter', 'omer', '--retry', ...h],
+      ['notify', 'set', 'alex', '--url', 'https://hooks.example.com/rdv', '--secret-file', secretFile, ...h],
+      ['notify', 'clear', 'alex', ...h],
+      ['notify', 'dead-letter', 'alex', '--retry', ...h],
     ];
     for (const args of owner) expect(gatewayHumanOnlyArgv(args), args.join(' ')).toBe(true);
     const before = snapshot(root);

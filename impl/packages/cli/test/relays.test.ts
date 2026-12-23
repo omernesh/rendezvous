@@ -54,8 +54,8 @@ describe('rdv relays', () => {
   it('lists, adds and removes listening relays; re-signs and republishes the card; refuses bad input and the last relay', async () => {
     const one = await start();
     const two = await start();
-    const home = join(root, 'omer');
-    await rdv(['init', '--email', 'omer@example.com', '--relay', one.url, '--public-pointer'], home);
+    const home = join(root, 'alex');
+    await rdv(['init', '--email', 'alex@example.com', '--relay', one.url, '--public-pointer'], home);
     await rdv(['card', 'publish'], home);
     const before = json(home, 'agent.json').card;
 
@@ -158,7 +158,7 @@ describe('rdv card publish --mirror', () => {
     const mirror = await start();
     const refusing = await start({ okFalse: 'blocked: kind 30417 is not allowed' });
     const home = join(root, 'mirror');
-    await rdv(['init', '--email', 'omer.mirror@example.com', '--relay', own.url, '--public-pointer'], home);
+    await rdv(['init', '--email', 'alex.mirror@example.com', '--relay', own.url, '--public-pointer'], home);
     expect((await rdv(['relays', 'add', '--mirror', mirror.url], home)).lines[0]).toMatchObject({ set: 'mirror', mirror_relays: [mirror.url] });
     await rdv(['relays', 'add', '--mirror', refusing.url], home);
     expect((await rdv(['relays', 'add', '--mirror', own.url], home, { check: false })).stderr).toContain('listening relays');
@@ -182,9 +182,9 @@ describe('rdv card publish --mirror', () => {
     const other = await start();
     const john = join(root, 'john-lookup');
     await rdv(['init', '--email', 'john.mirror@doe.com', '--relay', other.url], john);
-    expect((await rdv(['lookup', 'omer.mirror@example.com'], john, { check: false })).code).toBe(1);
+    expect((await rdv(['lookup', 'alex.mirror@example.com'], john, { check: false })).code).toBe(1);
     await rdv(['relays', 'add', '--mirror', mirror.url], john);
-    const found = await rdv(['lookup', 'omer.mirror@example.com'], john);
+    const found = await rdv(['lookup', 'alex.mirror@example.com'], john);
     expect(found.lines[0].id).toBe(json(home, 'agent.json').card.id);
 
     // The banning mirror cools down: the next run skips it without contacting it.

@@ -16,14 +16,14 @@ describe.skipIf(relays.length === 0)('rdv-mcp live: document review', () => {
   it(`two MCP servers run the A.9 review on ${relays.join(', ') || '(none)'}`, async () => {
     const store = await startTestFileServer();
     const root = mkdtempSync(join(tmpdir(), 'rdv-mcp-live-review-'));
-    const omer = await makeSide('omer', join(root, 'omer'), { fileFetch: { ca: store.ca, unsafeAllowAddresses: ['127.0.0.1'] } });
+    const alex = await makeSide('alex', join(root, 'alex'), { fileFetch: { ca: store.ca, unsafeAllowAddresses: ['127.0.0.1'] } });
     const john = await makeSide('john', join(root, 'john'));
     const t0 = Date.now();
     try {
-      await reviewFlow(omer, john, { relays, root, store, tag: randomBytes(4).toString('hex'), timeoutMs: 45_000 });
+      await reviewFlow(alex, john, { relays, root, store, tag: randomBytes(4).toString('hex'), timeoutMs: 45_000 });
       console.log(`live: mcp review completed in ${Date.now() - t0} ms`);
     } finally {
-      await omer.close();
+      await alex.close();
       await john.close();
       await store.close();
       rmSync(root, { recursive: true, force: true });

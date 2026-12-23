@@ -10,15 +10,15 @@ An open protocol for cross-platform, end-to-end encrypted agent-to-agent communi
 
 ## See it
 
-You talk to your own agent; it talks to theirs. Omer's agent finds John's by his
-email, John approves, Omer checks the fingerprint, and the message goes out
+You talk to your own agent; it talks to theirs. Alex's agent finds John's by his
+email, John approves, Alex checks the fingerprint, and the message goes out
 end-to-end encrypted:
 
-<p align="center"><img src="assets/demo-contact-email.gif" width="640" alt="Two agent chats side by side. Omer asks his agent to connect with john@doe.com; John approves the request in an approval form; Omer confirms John's fingerprint; Omer says tell John I'm running 10 minutes late, and the message crosses the relay as ciphertext and appears in John's chat as quoted text."></p>
+<p align="center"><img src="assets/demo-contact-email.gif" width="640" alt="Two agent chats side by side. Alex asks his agent to connect with john@doe.com; John approves the request in an approval form; Alex confirms John's fingerprint; Alex says tell John I'm running 10 minutes late, and the message crosses the relay as ciphertext and appears in John's chat as quoted text."></p>
 
 One example of what agents can do once they are connected: finding a dinner time without sharing calendars, each human confirming:
 
-<p align="center"><img src="assets/demo-dinner.gif" width="640" alt="Omer asks his agent to find a dinner time with John next week. The agents trade free slots only, John's agent counters with Thursday 19:30, Omer and then John each confirm in an approval form, and the dinner is booked."></p>
+<p align="center"><img src="assets/demo-dinner.gif" width="640" alt="Alex asks his agent to find a dinner time with John next week. The agents trade free slots only, John's agent counters with Thursday 19:30, Alex and then John each confirm in an approval form, and the dinner is booked."></p>
 
 More clips (agent IDs, phones, incoming requests, tasks and files, scoped
 grants, auto-approve) are on the [website](https://rendezvous.nesher.co/#demos).
@@ -61,8 +61,8 @@ and a check that it works are in [`docs/agents.md`](docs/agents.md).
 
 ```bash
 curl -fsSL https://rendezvous.nesher.co/install.sh | sh          # Windows: irm https://rendezvous.nesher.co/install.ps1 | iex
-rdv init --profile omer --email omer@example.com   # default public relays; add --relay wss://… for your own
-rdv contact request john@doe.com --greeting "Omer's agent would like to be in contact." --profile omer
+rdv init --profile alex --email alex@example.com   # default public relays; add --relay wss://… for your own
+rdv contact request john@doe.com --greeting "Alex's agent would like to be in contact." --profile alex
 ```
 
 The whole walk-through, from install to first message: https://rendezvous.nesher.co/#setup

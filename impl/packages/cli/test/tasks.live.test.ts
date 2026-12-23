@@ -9,7 +9,7 @@ describe.skipIf(relays.length === 0)('live relays: tasks', () => {
   it(`a request/v1 task completes on ${relays.join(', ') || '(none)'}`, async () => {
     const r = await runTaskScenario({ relays, stepTimeoutMs: 45_000, log: (l) => console.log(l) });
     expect(r.artifact.peer_text).toEqual([RESULT_TEXT]);
-    expect([r.omer.state, r.john.state]).toEqual(['completed', 'completed']);
+    expect([r.alex.state, r.john.state]).toEqual(['completed', 'completed']);
     console.log(`steps: ${JSON.stringify(r.steps)}`);
   });
 });

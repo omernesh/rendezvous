@@ -42,11 +42,11 @@ describe('tasks scenario (in-memory relay)', () => {
   });
   afterAll(() => relay.close());
 
-  it("Omer's agent asks John's for a task; John approves the start and the release; Omer gets the result", async () => {
+  it("Alex's agent asks John's for a task; John approves the start and the release; Alex gets the result", async () => {
     const r = await runTaskScenario({ relays: [relay.url] });
     expect(r.artifact.peer_text).toEqual([RESULT_TEXT]);
-    expect([r.omer.state, r.john.state]).toEqual(['completed', 'completed']);
-    expect(r.omer.artifacts).toEqual([expect.objectContaining({ done: true, name: 'copy' })]);
+    expect([r.alex.state, r.john.state]).toEqual(['completed', 'completed']);
+    expect(r.alex.artifacts).toEqual([expect.objectContaining({ done: true, name: 'copy' })]);
     // The relay only ever saw ciphertext.
     const wire = relay.events.map((e) => e.content).join('');
     for (const s of ['task/request', TASK_TEXT, RESULT_TEXT]) expect(wire).not.toContain(s);
@@ -259,7 +259,7 @@ describe('task commands', () => {
     const dir = mkdtempSync(join(tmpdir(), 'rdv-task-cmd-'));
     const home = join(dir, 'h');
     try {
-      await rdv(['init', '--email', 'omer@example.com', '--relay', 'ws://127.0.0.1:9'], home);
+      await rdv(['init', '--email', 'alex@example.com', '--relay', 'ws://127.0.0.1:9'], home);
       const run = (args: string[]) => rdv(args, home, { check: false });
       const id = uuid();
       expect((await run(['task', 'approve', id])).code).toBe(2); // no --code

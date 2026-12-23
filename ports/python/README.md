@@ -32,8 +32,8 @@ python -m pytest
 ```python
 from rendezvous_core import AgentKey, open_envelope, seal_envelope
 
-omer, john = AgentKey.generate(), AgentKey.generate()
-envelope = seal_envelope(omer, john.id, {"type": "note", "text": "Thursday 20:00?"}, seq=1, prev=None)
+alex, john = AgentKey.generate(), AgentKey.generate()
+envelope = seal_envelope(alex, john.id, {"type": "note", "text": "Thursday 20:00?"}, seq=1, prev=None)
 print(open_envelope(john, envelope))
 ```
 

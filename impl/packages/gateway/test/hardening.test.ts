@@ -34,7 +34,7 @@ afterEach(async () => {
 let n = 0;
 async function gateway(opts: Parameters<typeof startGateway>[1] = {}): Promise<TestGateway> {
   root = mkdtempSync(join(tmpdir(), 'rdv-gw-h-'));
-  const g = await startGateway(join(root, 'omer'), { relays: [relay.url], email: `omer.h${process.pid}.${++n}@example.com`, ...opts });
+  const g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: `alex.h${process.pid}.${++n}@example.com`, ...opts });
   gws.push(g);
   return g;
 }
@@ -240,8 +240,8 @@ describe('sessions, limits, paths', () => {
     const homeOther = g.home.dir.replace(/\\/g, '/').toUpperCase();
     expect(redact({ a: `see ${g.home.dir}/x.json`, b: `in ${homeOther}/tasks.json` })).toEqual({ a: 'see <rendezvous home>/x.json', b: 'in <rendezvous home>/tasks.json' });
     // To the end of the field, quote or line: a path may hold spaces.
-    expect(redact('read from C:\\Users\\omer\\Documents\\x.pdf')).toBe('read from <local path>');
-    expect(redact({ a: 'D:\\My Documents\\Taxes\\2026.pdf', b: '/home/omer/My Files/x.pdf', c: 'see ~/secret/notes.txt', d: 'file "\\\\nas\\share\\a b.txt" (2 KB)' })).toEqual({
+    expect(redact('read from C:\\Users\\alex\\Documents\\x.pdf')).toBe('read from <local path>');
+    expect(redact({ a: 'D:\\My Documents\\Taxes\\2026.pdf', b: '/home/alex/My Files/x.pdf', c: 'see ~/secret/notes.txt', d: 'file "\\\\nas\\share\\a b.txt" (2 KB)' })).toEqual({
       a: '<local path>',
       b: '<local path>',
       c: 'see <local path>',

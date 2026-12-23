@@ -21,7 +21,7 @@
 // Wire format (v1), one event per request:
 //   POST <url>   Content-Type: application/json
 //   X-Rdv-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, t + "." + raw body)>[,v1=<previous secret's>]
-//   {"v":1,"id":"evt_…","event":"invite_redeemed","agent":"rdv1:…","agent_name":"omer","at":"<ISO>","data":{…}}
+//   {"v":1,"id":"evt_…","event":"invite_redeemed","agent":"rdv1:…","agent_name":"alex","at":"<ISO>","data":{…}}
 // Never an invite link or secret, a key, or message text. A string a peer
 // wrote appears only as {"untrusted_peer_text": "…"}.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';

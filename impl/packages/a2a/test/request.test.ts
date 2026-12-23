@@ -22,16 +22,16 @@ import {
   TaskError,
 } from '../src/index.js';
 
-const OMER = 'rdv1:omer';
+const ALEX = 'rdv1:alex';
 const JOHN = 'rdv1:john';
 const NOW = new Date('2026-10-25T10:00:00Z');
 const registry = new CapabilityRegistry([REQUEST_CAPABILITY]);
 const ctx = { now: NOW, registry, invoke: { [REQUEST_URI]: {} } };
 
-/** A request John received from Omer, started by John's human. */
+/** A request John received from Alex, started by John's human. */
 function started(opts: Parameters<typeof requestTask>[4] = { text: ['x'] }) {
   const req = requestTask(emptyTaskState(), JOHN, REQUEST_URI, ctx, opts);
-  const got = receiveTask(emptyTaskState(), OMER, req.outgoing[0].payload, ctx);
+  const got = receiveTask(emptyTaskState(), ALEX, req.outgoing[0].payload, ctx);
   return { req, got, s: startTask(got.state, req.taskId, ctx), id: req.taskId };
 }
 
@@ -41,7 +41,7 @@ describe('request/v1', () => {
     expect(needsStartGate(REQUEST_CAPABILITY.approval) && needsReleaseGate(REQUEST_CAPABILITY.approval)).toBe(true);
     expect(registry.uris()).toEqual([REQUEST_URI]);
     const req = requestTask(emptyTaskState(), JOHN, REQUEST_URI, ctx, { text: ['Draft the copy'], peerCapabilities: [TASKS_URI, REQUEST_URI] });
-    const got = receiveTask(emptyTaskState(), OMER, req.outgoing[0].payload, ctx);
+    const got = receiveTask(emptyTaskState(), ALEX, req.outgoing[0].payload, ctx);
     expect(got.effects).toEqual([expect.objectContaining({ kind: 'start-gate', approval: 'free-form' })]);
     expect(got.state.tasks[req.taskId]).toMatchObject({ state: 'submitted', text: ['Draft the copy'] });
   });
@@ -79,7 +79,7 @@ describe('request/v1', () => {
     const raw = requestTask(emptyTaskState(), JOHN, REQUEST_URI, ctx, { text: ['x'] }).outgoing[0].payload as { message: { parts: Array<{ kind: string; data?: Record<string, unknown> }> } };
     const hostile = structuredClone(raw);
     hostile.message.parts.find((p) => p.kind === 'data')!.data!.input = { data: { a: { b: { c: { d: { e: 'deep' } } } } } };
-    const r = receiveTask(emptyTaskState(), OMER, hostile, ctx);
+    const r = receiveTask(emptyTaskState(), ALEX, hostile, ctx);
     expect(r.effects.some((e) => e.kind === 'start-gate')).toBe(false);
   });
 
@@ -102,10 +102,10 @@ describe('request/v1', () => {
     const q = askInput(s.state, id, ctx, { text: 'Which sections?', data: { rdv: REQUEST_DATA_SHAPE, data: { options: ['a', 'b'] } } });
     expect(q.effects.map((e) => e.kind)).toEqual(['release-gate']);
     const asked = askInput(s.state, id, ctx, { text: 'Which sections?' }, { released: true, ownerData: true });
-    // Omer's side: the requester's copy of the task, moved to input-required by John's status.
-    const omer = requestTask(emptyTaskState(), JOHN, REQUEST_URI, ctx, { text: ['x'] });
+    // Alex's side: the requester's copy of the task, moved to input-required by John's status.
+    const alex = requestTask(emptyTaskState(), JOHN, REQUEST_URI, ctx, { text: ['x'] });
     expect(asked.outgoing).toHaveLength(1);
-    expect(() => inputTask(omer.state, omer.taskId, ctx, { input: { data: { pick: 'a' } } })).toThrow(TaskError); // not input-required yet
+    expect(() => inputTask(alex.state, alex.taskId, ctx, { input: { data: { pick: 'a' } } })).toThrow(TaskError); // not input-required yet
     expect(checkInput(REQUEST_CAPABILITY, { data: { pick: 'a' } }, true)).toEqual({ data: { pick: 'a' } });
     expect(() => checkInput(REQUEST_CAPABILITY, { pick: 'a' }, true)).toThrow(SchemaError);
   });

@@ -25,8 +25,8 @@ describe('receipts opt-out (config.json)', () => {
   });
 
   it('"receipts": false drops the capability from the card; absent puts it back', async () => {
-    const home = new Home(join(root, 'omer'));
-    await initHome(home, { profile: 'omer', relays: [relay.url], emails: ['omer@example.com'] });
+    const home = new Home(join(root, 'alex'));
+    await initHome(home, { profile: 'alex', relays: [relay.url], emails: ['alex@example.com'] });
     expect(home.readAgentState().card.capabilities).toContain(RECEIPTS_EXTENSION);
     const key = keyFromSecret(b64decode(home.readAgentState().secretKey));
     const t = new NostrTransport({ key, relays: [relay.url] });

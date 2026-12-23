@@ -161,7 +161,7 @@ two lines, for the user to run in their own terminal on that machine (never
 run them yourself; the consent guard refuses it): the first downloads the
 installer, `curl -fsSLo install-gateway.sh https://rendezvous.nesher.co/install-gateway.sh`,
 and the second runs it with the answers, for example
-`sh install-gateway.sh --dir ~/rendezvous-gateway --runtime docker --tunnel cloudflare-token --public-url https://gw.example.com --agent new --email omer@example.com`.
+`sh install-gateway.sh --dir ~/rendezvous-gateway --runtime docker --tunnel cloudflare-token --public-url https://gw.example.com --agent new --email alex@example.com`.
 
 For another machine, they run them inside `ssh -t user@host`. Not with Claude Code's `!`
 prefix: it gives the installer no terminal to ask the PIN in. Say what it

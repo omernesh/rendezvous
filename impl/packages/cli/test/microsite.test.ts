@@ -1,4 +1,4 @@
-// Design B.5 (issue #79, closes #31): Omer, John and Dana build a microsite,
+// Design B.5 (issue #79, closes #31): Alex, John and Dana build a microsite,
 // three real `rdv` processes on the in-memory relay.
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -16,7 +16,7 @@ it('the microsite scenario passes on the in-memory relay', async () => {
   expect(r.copy.john.peer_text).toEqual([COPY_TEXT]);
   expect(r.review.dana.peer_text).toEqual([REVIEW_TEXT]);
   // Both boards agree on the two tasks' outcome.
-  for (const b of [r.boards.omer, r.boards.dana]) {
+  for (const b of [r.boards.alex, r.boards.dana]) {
     const byId = Object.fromEntries((b.tasks as Array<{ task: string; state: string }>).map((t) => [t.task, t.state]));
     expect(byId[r.copyTask]).toBe('completed');
     expect(byId[r.reviewTask]).toBe('completed');

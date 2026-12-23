@@ -14,8 +14,8 @@ from rendezvous_core import (
 
 VECTORS = json.loads((Path(__file__).parents[3] / "impl/packages/core/vectors/v1.json").read_text(encoding="utf-8"))
 NOW = datetime(2026, 10, 24, tzinfo=timezone.utc)
-OMER, JOHN = (AgentKey(bytes([b]) * 32) for b in (0x11, 0x22))
-KEYS = {k.id: k for k in (OMER, JOHN)}
+ALEX, JOHN = (AgentKey(bytes([b]) * 32) for b in (0x11, 0x22))
+KEYS = {k.id: k for k in (ALEX, JOHN)}
 SIGNED = [name for name, v in VECTORS.items() if "canonical" in v and "doc" in v]
 GROUP_MSGS = ["group_msg_omer", "group_msg_john"]
 ENVELOPES = {"envelope": {"type": "a2a/message", "text": "Thursday 20:00?"}, "ack_envelope": {"type": "rdv/ack", "v": 1, "seq": 1}}
@@ -86,25 +86,25 @@ def test_opens_the_sample_envelopes(name):
 
 def test_seals_an_envelope_it_can_open():
     payload = {"type": "note", "text": "שלום 🎉"}
-    env = seal_envelope(OMER, JOHN.id, payload, seq=2, prev="ab" * 32, now=NOW)
+    env = seal_envelope(ALEX, JOHN.id, payload, seq=2, prev="ab" * 32, now=NOW)
     assert open_envelope(JOHN, env, now=NOW) == payload
     assert env["created"] == "2026-10-24T00:00:00.000Z"
     with pytest.raises(ValueError):
-        seal_envelope(OMER, JOHN.id, payload, seq=1, prev=None, ttl="8d")
+        seal_envelope(ALEX, JOHN.id, payload, seq=1, prev=None, ttl="8d")
     with pytest.raises(ValueError):
-        seal_envelope(OMER, JOHN.id, {"type": "note", "text": "x" * 32768}, seq=1, prev=None)
+        seal_envelope(ALEX, JOHN.id, {"type": "note", "text": "x" * 32768}, seq=1, prev=None)
 
 
 def resign(changes):
     doc = {k: v for k, v in VECTORS["envelope"]["doc"].items() if k != "sig"}
-    return sign_doc({**doc, **changes}, OMER)
+    return sign_doc({**doc, **changes}, ALEX)
 
 
 @pytest.mark.parametrize("env, reason", [
     (None, "malformed"),
     ({**VECTORS["envelope"]["doc"], "seq": True}, "malformed"),
     ({**VECTORS["envelope"]["doc"], "seq": 0, "prev": "ab"}, "malformed"),
-    ({**VECTORS["envelope"]["doc"], "to": OMER.id}, "not addressed to us"),
+    ({**VECTORS["envelope"]["doc"], "to": ALEX.id}, "not addressed to us"),
     ({**VECTORS["envelope"]["doc"], "content": {"alg": "none"}}, "unsupported alg"),
     ({**VECTORS["envelope"]["doc"], "content": {**VECTORS["envelope"]["doc"]["content"], "ciphertext": "A" * 50000}}, "too large"),
     ({**VECTORS["envelope"]["doc"], "seq": 2}, "bad signature"),
@@ -115,8 +115,8 @@ def resign(changes):
     # Re-signed by its sender, but the header is bound to the ciphertext as associated data.
     (resign({"seq": 2}), "decryption failed"),
     # Only a receipt may use seq 0.
-    (seal_envelope(OMER, JOHN.id, {"type": "note"}, seq=0, prev=None, now=NOW), "malformed"),
-    (seal_envelope(OMER, JOHN.id, {"text": "x"}, seq=1, prev=None, now=NOW), "payload without type"),
+    (seal_envelope(ALEX, JOHN.id, {"type": "note"}, seq=0, prev=None, now=NOW), "malformed"),
+    (seal_envelope(ALEX, JOHN.id, {"text": "x"}, seq=1, prev=None, now=NOW), "payload without type"),
 ])
 def test_refuses_an_envelope(env, reason):
     with pytest.raises(EnvelopeError) as err:
@@ -138,8 +138,8 @@ def test_canonical_json():
 
 
 def test_agent_ids_and_encodings_are_strict():
-    assert is_agent_id(OMER.id)
-    for bad in (None, "", "rdv1:", OMER.id[:-1], OMER.id + "a", OMER.id[:-1] + "r", "rdv1:" + "7" * 51 + "q"):
+    assert is_agent_id(ALEX.id)
+    for bad in (None, "", "rdv1:", ALEX.id[:-1], ALEX.id + "a", ALEX.id[:-1] + "r", "rdv1:" + "7" * 51 + "q"):
         assert not is_agent_id(bad), bad
     for decode, bad in ((b32decode, "ab"), (b32decode, "a!"), (b64decode, "QR=="), (b64decode, "QQ")):
         with pytest.raises(ValueError):

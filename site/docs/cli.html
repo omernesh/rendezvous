@@ -220,7 +220,7 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 </thead>
 <tbody>
 <tr>
-<td><code>rdv init --profile omer --email omer@example.com [--email …] [--relay wss://… [--relay …]] [--phone +…] [--phone …] [--public-pointer] [--agent-name Sammie] [--force]</code></td>
+<td><code>rdv init --profile alex --email alex@example.com [--email …] [--relay wss://… [--relay …]] [--phone +…] [--phone …] [--public-pointer] [--agent-name Sammie] [--force]</code></td>
 <td>Generate key and card, write state. Repeat <code>--email</code> / <code>--phone</code> for more addresses (canonicalized, repeats dropped, at most 8). Without <code>--relay</code>: <code>DEFAULT_RELAYS</code> (below). An agent keeps the relays it was created with</td>
 </tr>
 <tr>
@@ -343,7 +343,7 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 <td>Long-running: print events; auto-grant is for demos only and stops at <code>stranger</code> unless <code>--auto-grant-any-tier</code>; <code>--exec</code> gets each event as a JSON line on stdin (<code>RDV_EVENT</code>, <code>RDV_HOME</code> set); <code>--service &lt;name&gt;</code> is what the background listener from <code>rdv service install</code> runs with (never together with <code>--auto-grant</code>, <code>--exec</code> or <code>--negotiate</code>)</td>
 </tr>
 <tr>
-<td><code>rdv invite create [--tier friend] [--expires 7d] [--name Omer] [--label Dana] [--no-meetings] [--invoke &lt;uri&gt;]...</code></td>
+<td><code>rdv invite create [--tier friend] [--expires 7d] [--name Alex] [--label Dana] [--no-meetings] [--invoke &lt;uri&gt;]...</code></td>
 <td>Make a one-time invite link (<code>https://rendezvous.nesher.co/i#…</code>, the payload in the fragment, about 106 characters; <code>--name</code> adds your name, unverified, and makes it longer) and a message ready to send by WhatsApp, SMS or email: whoever opens it first becomes your contact on these terms (tier <code>friend</code> or below, 1 to 30 days, default 7), without asking you again. Only a hash of its secret is kept, so the link is shown only now; send it whole (a shortened link does not work). Yours to run (an assistant uses <code>rdv_invite</code>, which asks you in a form). NOTES 101, 105</td>
 </tr>
 <tr>
@@ -549,7 +549,7 @@ an attached server should get answers to its dinner proposals.</p>
 <h2 id="examples">Examples<a class="anchor" href="#examples" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <h3 id="example-contact-and-a-first-message-plan-45">Example: contact and a first message (PLAN §4.5)<a class="anchor" href="#example-contact-and-a-first-message-plan-45" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <p><code>packages/cli/scenarios/contact.ts</code> drives real <code>rdv</code> processes with separate
-homes: John listens, Omer requests by email, John grants, Omer sends, John's
+homes: John listens, Alex requests by email, John grants, Alex sends, John's
 inbox shows it, each step asserted with a timeout. It runs:</p>
 <ul>
 <li>against the in-memory relay as part of <code>npm test</code>;</li>
@@ -561,8 +561,8 @@ inbox shows it, each step asserted with a timeout. It runs:</p>
 so a crash after a send never reuses a <code>seq</code> (issue #4).</p>
 <h3 id="example-tasks-and-files">Example: tasks and files<a class="anchor" href="#example-tasks-and-files" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <p>(User guide: <a href="/docs/tasks.html"><code>docs/tasks.md</code></a>.)</p>
-<p>Omer asks John's agent for a document review; John's side runs <code>rdv listen</code>.</p>
-<div class="codeblock"><pre tabindex="0"><code class="language-bash"># Omer: ask (John's grant to Omer must allow request/v1)
+<p>Alex asks John's agent for a document review; John's side runs <code>rdv listen</code>.</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-bash"># Alex: ask (John's grant to Alex must allow request/v1)
 rdv task request rdv1:… --text &quot;Please review the attached Q4 plan&quot;
 
 # John, in his own terminal: see what waits, with the codes
@@ -575,7 +575,7 @@ rdv task submit &lt;task-id&gt; --text &quot;Notes attached&quot; --file &lt;sha
 rdv task list                                     # shows the draft and the file in full
 rdv task release &lt;task-id&gt; --code &lt;code&gt;          # release gate: only now does it leave
 
-# Omer: fetch it (only for a task he requested, or one he started)
+# Alex: fetch it (only for a task he requested, or one he started)
 rdv file fetch &lt;task-id&gt; --file 1
 
 # Later: what passed without asking, and a trusted contact on auto-approve
@@ -585,18 +585,18 @@ rdv contact auto-approve john@doe.com all --until 7d
 rdv contact auto-approve john@doe.com off
 </code></pre></div>
 <h3 id="example-a-group-design-b5-issue-79">Example: a group (design B.5, issue #79)<a class="anchor" href="#example-a-group-design-b5-issue-79" title="Link to this section" aria-label="Link to this section">#</a></h3>
-<p><code>packages/cli/scenarios/microsite.ts</code>: Omer, John and Dana, three <code>rdv</code>
-processes. Omer is John's and Dana's contact; John and Dana never meet. Omer
+<p><code>packages/cli/scenarios/microsite.ts</code>: Alex, John and Dana, three <code>rdv</code>
+processes. Alex is John's and Dana's contact; John and Dana never meet. Alex
 creates a group, John joins (members may ask him for <code>request/v1</code>; newcomers
-<code>trust-admin</code>), Dana joins (<code>ask</code>) and approves John. Omer puts an open task
-on the board; Dana claims it and Omer assigns it to her (John's attempt to
+<code>trust-admin</code>), Dana joins (<code>ask</code>) and approves John. Alex puts an open task
+on the board; Dana claims it and Alex assigns it to her (John's attempt to
 assign it is refused by his own board); Dana's human approves the start and
-releases the copy, which the release gate shows going to Omer and John.
-Omer then asks John for a review referring to the copy: John's start gate
+releases the copy, which the release gate shows going to Alex and John.
+Alex then asks John for a review referring to the copy: John's start gate
 shows that the input is Dana's result ("not your contact, named by the admin
 as Dana"). John leaves: his assigned proofread reopens and his open request
-is canceled on the others' boards; Dana drops her channel with him, Omer
-keeps his. Omer hands the admin role to Dana and leaves. It runs in <code>npm
+is canceled on the others' boards; Dana drops her channel with him, Alex
+keeps his. Alex hands the admin role to Dana and leaves. It runs in <code>npm
 test</code> on the in-memory relay; by hand:
 <code>node packages/cli/dist/scenarios/microsite.js --relay wss://… [--timeout ms] [--keep]</code>.</p>
 <h3 id="example-negotiating-a-meeting-plan-53">Example: negotiating a meeting (PLAN §5.3)<a class="anchor" href="#example-negotiating-a-meeting-plan-53" title="Link to this section" aria-label="Link to this section">#</a></h3>
@@ -636,16 +636,16 @@ test</code> on the in-memory relay; by hand:
 completed, meeting-canceled, released, rejected, canceled, expired, status,
 duplicate, ignored, invalid). In text mode the
 peer's text parts and decline reasons are shown as untrusted and cleaned.</p>
-<p><code>packages/cli/scenarios/dinner.ts</code>: Omer and John each run
-<code>rdv listen --negotiate</code> with their own JSON calendar; Omer runs
-<code>rdv dinner propose</code>. Variants: <code>overlap</code> (John, then Omer, confirms with
+<p><code>packages/cli/scenarios/dinner.ts</code>: Alex and John each run
+<code>rdv listen --negotiate</code> with their own JSON calendar; Alex runs
+<code>rdv dinner propose</code>. Variants: <code>overlap</code> (John, then Alex, confirms with
 <code>rdv dinner confirm</code>; both <code>completed</code> on the same slot, one hold each),
-<code>no-overlap</code> (<code>rejected</code> after 3 rounds), <code>cancel</code> (John offline while Omer
-proposes and cancels; both <code>canceled</code>), <code>cancel-hold</code> (Omer cancels while
+<code>no-overlap</code> (<code>rejected</code> after 3 rounds), <code>cancel</code> (John offline while Alex
+proposes and cancels; both <code>canceled</code>), <code>cancel-hold</code> (Alex cancels while
 John's agent holds a slot for John; the hold is released), <code>duplicate</code>
 (<code>--auto-confirm</code> bots, then every envelope replayed and a message re-sent;
 nothing changes), <code>reverse</code> (John, who granted the contact, proposes: refused
-until Omer runs <code>rdv contact grant &lt;john-id&gt;</code>, which sends John a reverse
+until Alex runs <code>rdv contact grant &lt;john-id&gt;</code>, which sends John a reverse
 grant; then both confirm and complete), <code>cancel-agreed</code> (<code>--auto-confirm</code>
 bots agree, then John runs <code>rdv dinner cancel</code>; both calendars free the
 evening and both end <code>canceled</code>). All seven run in <code>npm test</code>; <code>overlap</code> runs in
@@ -758,8 +758,8 @@ john.on('message', (from, payload) =&gt; console.log(from, payload));
 john.start();
 
 // On another machine:
-await omer.requestContact('john@doe.com', &quot;Omer's agent would like to be in contact.&quot;);
-omer.once('contact', () =&gt; omer.send(john.id, { type: 'note', text: 'Hi John, Omer here.' }));
+await alex.requestContact('john@doe.com', &quot;Alex's agent would like to be in contact.&quot;);
+alex.once('contact', () =&gt; alex.send(john.id, { type: 'note', text: 'Hi John, Alex here.' }));
 </code></pre></div>
 <p><strong>Relays.</strong> <code>DEFAULT_RELAYS</code> is the public set <code>rdv init</code> uses when no relay
 is given: <code>wss://nos.lol</code>, <code>wss://relay.primal.net</code>, <code>wss://relay.nostr.net</code>,
@@ -898,7 +898,7 @@ through is removed.</p>
 confirm phrase shown only in their terminal. Peer text comes back only as
 <code>untrusted_peer_text</code>. Details, consent threat model and client config:
 <a href="/docs/mcp.html">packages/mcp/README.md</a>, <a href="https://github.com/omernesh/rendezvous/blob/main/impl/demo/SCRIPT.md">demo/SCRIPT.md</a>.</p>
-<div class="codeblock"><pre tabindex="0"><code class="language-bash">node packages/mcp/dist/src/bin.js --home ~/.rendezvous/omer --calendar cal.json --tz +02:00
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">node packages/mcp/dist/src/bin.js --home ~/.rendezvous/alex --calendar cal.json --tz +02:00
 </code></pre></div>
 <h2 id="rdv-gateway-cloud-assistants-issue-12">rdv-gateway (cloud assistants, issue #12)<a class="anchor" href="#rdv-gateway-cloud-assistants-issue-12" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <p>The same tools as <code>rdv-mcp</code>, minus the owner's setup (<code>rdv_init</code>, address and
@@ -919,8 +919,8 @@ refuse before reading or writing anything (issue #126). Over ssh use <code>ssh -
 in a container, <code>docker compose run</code> or <code>exec</code> without <code>-T</code>, or <code>docker exec -it</code>. The
 read-only ones (<code>serve</code>, <code>token list</code>, <code>oauth list</code>, <code>agent list</code>,
 <code>notify show</code>) run anywhere.</p>
-<div class="codeblock"><pre tabindex="0"><code class="language-bash">node packages/gateway/dist/src/bin.js pin set --home ~/.rendezvous/omer
-node packages/gateway/dist/src/bin.js serve --home ~/.rendezvous/omer --public-url https://rdv.example.com --client-ip-header cf-connecting-ip
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">node packages/gateway/dist/src/bin.js pin set --home ~/.rendezvous/alex
+node packages/gateway/dist/src/bin.js serve --home ~/.rendezvous/alex --public-url https://rdv.example.com --client-ip-header cf-connecting-ip
 # MCP: https://rdv.example.com/mcp (legacy SSE: /sse)   REST: /api/v1/tools/&lt;tool&gt;   OpenAPI: /openapi.json   approvals: /approve
 </code></pre></div>
 <p><strong>Connecting ChatGPT or claude.ai (OAuth 2.1).</strong> The gateway is its own
@@ -941,8 +941,8 @@ untick scopes, then approve. Nothing is ever approved automatically, even for an
 app you connected before. No scope can approve anything: approvals still happen
 only on the page. Access tokens last an hour and refresh tokens rotate, so a
 refresh token that is reused ends that connection. To see or end connections:</p>
-<div class="codeblock"><pre tabindex="0"><code class="language-bash">node packages/gateway/dist/src/bin.js oauth list --home ~/.rendezvous/omer
-node packages/gateway/dist/src/bin.js oauth revoke &lt;cli_…|grt_…&gt; --home ~/.rendezvous/omer   # a whole app, or one grant
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">node packages/gateway/dist/src/bin.js oauth list --home ~/.rendezvous/alex
+node packages/gateway/dist/src/bin.js oauth revoke &lt;cli_…|grt_…&gt; --home ~/.rendezvous/alex   # a whole app, or one grant
 </code></pre></div>
 <p><strong>The settings page</strong> (<code>/approve/admin</code>, NOTES 110). After the first <code>pin set</code>,
 routine administration is on the gateway's own PIN-locked page: per agent, list,
@@ -953,9 +953,9 @@ header, and writes through the same stores and locks as the commands below,
 which stay as the fallback. Setting a webhook, <code>pin unlock</code> and <code>agent
 add|remove|migrate</code> are terminal only.</p>
 <p><strong>Static tokens</strong>, for assistants without OAuth (Muse, scripts):</p>
-<div class="codeblock"><pre tabindex="0"><code class="language-bash">node packages/gateway/dist/src/bin.js token create --name muse --scope read,send,contact:request --home ~/.rendezvous/omer
-node packages/gateway/dist/src/bin.js token list --home ~/.rendezvous/omer
-node packages/gateway/dist/src/bin.js token revoke &lt;id&gt; --home ~/.rendezvous/omer
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">node packages/gateway/dist/src/bin.js token create --name muse --scope read,send,contact:request --home ~/.rendezvous/alex
+node packages/gateway/dist/src/bin.js token list --home ~/.rendezvous/alex
+node packages/gateway/dist/src/bin.js token revoke &lt;id&gt; --home ~/.rendezvous/alex
 </code></pre></div>
 <p><strong>Several agents on one gateway</strong> (NOTES 104). <code>--home</code> is the gateway's root:
 its PIN, tokens and OAuth state, and the agents it serves (the root itself if
@@ -965,7 +965,7 @@ one agent. Restart the gateway after adding or removing one.</p>
 node packages/gateway/dist/src/bin.js agent list --home /data
 node packages/gateway/dist/src/bin.js token create --agent kids --name kids-claude --scope read,send --home /data
 node packages/gateway/dist/src/bin.js agent remove kids [--force] --home /data   # moved to agents/.removed/, key kept
-node packages/gateway/dist/src/bin.js agent migrate [--name omer] --home /data   # the root's own agent into agents/&lt;name&gt;/ (gateway stopped)
+node packages/gateway/dist/src/bin.js agent migrate [--name alex] --home /data   # the root's own agent into agents/&lt;name&gt;/ (gateway stopped)
 # MCP: /a/kids/mcp, REST /a/kids/api/v1/tools/&lt;tool&gt;, OpenAPI /a/kids/openapi.json; /mcp serves each token's own agent
 </code></pre></div>
 <h2 id="develop">Develop<a class="anchor" href="#develop" title="Link to this section" aria-label="Link to this section">#</a></h2>

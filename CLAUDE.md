@@ -21,8 +21,8 @@ npm test                                # core: unit, integration, vectors; a2a:
 npm test -w @rendezvous/core            # one package
 cd packages/core && npx vitest run test/unit.test.ts -t envelope   # one file / test by name
 npm run build                           # tsc -b -> packages/*/dist
-npm run rdv -- whoami --home ./tmp/omer # run the built CLI
-npm run rdv-mcp -- --home ./tmp/omer     # run the built MCP server on stdio
+npm run rdv -- whoami --home ./tmp/alex # run the built CLI
+npm run rdv-mcp -- --home ./tmp/alex     # run the built MCP server on stdio
 ```
 
 Run `npm run typecheck` and `npm test` before every commit. **There is no CI** (no GitHub Actions minutes). Local tests are the gate, so don't add workflows. `.githooks/pre-push` enforces them once enabled with `git config core.hooksPath .githooks`.
@@ -66,5 +66,5 @@ When implementing turns up a gap, ambiguity or unsafe spot in the spec, record i
 ## Conventions
 
 - The owner writes Python day to day and works on Windows (PowerShell). Keep command examples cross-platform.
-- Example personas are anonymized: **Omer** (`omer@example.com`) and **John** (`john@doe.com`, `doe.com`). Don't put real people or addresses into the spec, tests or deck.
+- Example personas are anonymized: **Alex** (`alex@example.com`) and **John** (`john@doe.com`, `doe.com`). Don't put real people or addresses into the spec, tests or deck.
 - Every user-visible PR adds one plain line to `CHANGELOG.md` under Unreleased (or the new plugin version), marks security fixes, and runs `python site/build_docs.py` to regenerate `site/changelog.html`.

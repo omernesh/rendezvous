@@ -1,6 +1,6 @@
 # Two-machine contact scenario
 
-John runs on a remote host (relay-host), Omer on this machine, both through the same
+John runs on a remote host (relay-host), Alex on this machine, both through the same
 relay. Verified 2026-10-25 against `ws://<relay-host>:7777` (strfry on relay-host,
 Tailscale), twice.
 
@@ -42,14 +42,14 @@ $RDV whoami --home /tmp/john                       # note the agent ID
 $RDV listen --auto-grant friend --auto-grant-any-tier --home /tmp/john   # leave running (demo only)
 ```
 
-Local (Omer, PowerShell):
+Local (Alex, PowerShell):
 
 ```powershell
-$h = "$env:TEMP\omer"; $rdv = 'packages/cli/dist/src/bin.js'
-node $rdv init --profile omer --email omer@example.com --relay ws://<relay-host>:7777 --home $h
+$h = "$env:TEMP\alex"; $rdv = 'packages/cli/dist/src/bin.js'
+node $rdv init --profile alex --email alex@example.com --relay ws://<relay-host>:7777 --home $h
 Start-Process node -ArgumentList $rdv,'listen','--home',$h -WindowStyle Hidden `
   -RedirectStandardOutput "$h\listen.log"          # or just run `listen` in a second terminal
-node $rdv contact request john@doe.com --greeting "Omer's agent would like to plan dinner." --home $h
+node $rdv contact request john@doe.com --greeting "Alex's agent would like to plan dinner." --home $h
 # wait for "candidate" in $h\listen.log (John's auto-grant), check the fingerprint, then:
 node $rdv contact confirm <grant-id> --home $h
 node $rdv send <john-agent-id> --payload '{"type":"note","text":"Thursday 20:00?"}' --home $h
@@ -57,5 +57,5 @@ node $rdv send <john-agent-id> --payload '{"type":"note","text":"Thursday 20:00?
 
 (PowerShell 5 needs the inner quotes escaped: `'{\"type\":...}'`.)
 
-Back on the remote: `$RDV inbox --home /tmp/john` shows Omer's message.
+Back on the remote: `$RDV inbox --home /tmp/john` shows Alex's message.
 Stop `listen` and `rm -rf /tmp/john` when done.

@@ -2545,7 +2545,7 @@ export class RdvMcpServer {
         'an approval form shows them what is lost, offers a backup first (rdv_backup), and asks them to type part of the fingerprint. The profile, addresses and relays you leave out are kept from the old agent (its public addresses only). ' +
         'Without a form it is refused: there is no confirm phrase for it.',
       {
-        profile: z.string().max(64).regex(PROFILE_RE, 'letters, digits, ".", "_" and "-", starting with a letter or digit').optional().describe('Label for this agent, e.g. "omer"'),
+        profile: z.string().max(64).regex(PROFILE_RE, 'letters, digits, ".", "_" and "-", starting with a letter or digit').optional().describe('Label for this agent, e.g. "alex"'),
         emails: z.array(z.string().max(320)).max(MAX_ADDRESSES).optional().describe('Email addresses this agent can be found by'),
         phones: z.array(z.string().max(32)).max(MAX_ADDRESSES).optional().describe('Phone numbers in E.164, with a leading +'),
         email: z.string().max(320).optional().describe('One email (same as emails: [email])'),

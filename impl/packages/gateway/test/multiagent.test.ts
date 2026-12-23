@@ -70,21 +70,21 @@ async function events(base: string, token: string): Promise<any[]> { // eslint-d
 
 describe('one gateway, two agents: isolation', () => {
   it('a token of one agent never reaches the other: tools, inbox, approvals, the held invite link; REST and MCP', { timeout: 90_000 }, async () => {
-    const { gw, base, ids } = await multi(['kids', 'omer']);
-    expect(gw.agents.map((a) => a.name)).toEqual(['kids', 'omer']);
-    const a = await tok(gw, 'omer', ['read', 'send', 'contact:request'], 'sammie');
+    const { gw, base, ids } = await multi(['kids', 'alex']);
+    expect(gw.agents.map((a) => a.name)).toEqual(['alex', 'kids']);
+    const a = await tok(gw, 'alex', ['read', 'send', 'contact:request'], 'sammie');
     const b = await tok(gw, 'kids', ['read', 'send', 'contact:request'], 'kids-claude');
 
     // Unprefixed routes serve the caller's own agent.
-    expect((await api(base, a, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
+    expect((await api(base, a, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
     expect((await api(base, b, 'rdv_status')).body.result.agent_id).toBe(ids.kids);
     // /a/<name>/ only to that agent's own principals; an unknown agent is not found.
-    expect((await api(`${base}/a/omer`, a, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
-    const cross = await api(`${base}/a/omer`, b, 'rdv_status');
+    expect((await api(`${base}/a/alex`, a, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
+    const cross = await api(`${base}/a/alex`, b, 'rdv_status');
     expect(cross.status).toBe(403);
     expect(cross.body.code).toBe('wrong_agent');
-    expect(cross.text).not.toContain(ids.omer);
-    expect((await api(`${base}/a/omer`, b, 'rdv_inbox', { since: 0 })).status).toBe(403);
+    expect(cross.text).not.toContain(ids.alex);
+    expect((await api(`${base}/a/alex`, b, 'rdv_inbox', { since: 0 })).status).toBe(403);
     expect((await api(`${base}/a/nobody`, a, 'rdv_status')).status).toBe(404);
     expect((await fetch(`${base}/a/kids/api/v1/tools`, { headers: { authorization: `Bearer ${a}` } })).status).toBe(403);
     expect((await fetch(`${base}/a/kids/approve`)).status).toBe(404);
@@ -93,7 +93,7 @@ describe('one gateway, two agents: isolation', () => {
     const mb = await mcpClient(`${base}/a/kids`, b);
     expect((await callJson(mb, 'rdv_status')).json.agent_id).toBe(ids.kids);
     const ma = await mcpClient(base, a);
-    expect((await callJson(ma, 'rdv_status')).json.agent_id).toBe(ids.omer);
+    expect((await callJson(ma, 'rdv_status')).json.agent_id).toBe(ids.alex);
     await expect(mcpClient(`${base}/a/kids`, a)).rejects.toThrow();
     // A session opened by one token is no session for another.
     const init = await fetch(`${base}/a/kids/mcp`, {
@@ -112,63 +112,64 @@ describe('one gateway, two agents: isolation', () => {
     await ma.close();
     await mb.close();
 
-    // An approval asked through omer's token is omer's: its own list, its page names omer and its fingerprint.
+    // An approval asked through alex's token is alex's: its own list, its page names alex and its fingerprint.
     const asked = await api(base, a, 'rdv_invite', { action: 'create' });
     expect(asked.body.result.status).toBe('awaiting_human');
     const url = asked.body.result.approve_url as string;
-    expect(gw.agent('omer')!.approvals.list()).toHaveLength(1);
+    expect(gw.agent('alex')!.approvals.list()).toHaveLength(1);
     expect(gw.agent('kids')!.approvals.list()).toHaveLength(0);
     const br = new Browser(base);
     const path = new URL(url).pathname;
     await br.unlock('/approve');
     const list = await br.get('/approve');
-    const fpOmer = gw.agent('omer')!.fingerprint!;
+    const fpAlex = gw.agent('alex')!.fingerprint!;
     const fpKids = gw.agent('kids')!.fingerprint!;
     expect(list.text).toContain('This gateway serves 2 agents');
-    expect(list.text).toContain(fpOmer);
+    expect(list.text).toContain(fpAlex);
     expect(list.text).toContain(fpKids);
-    // Listed under omer's section, not kids'.
-    const kidsSection = list.text.slice(list.text.indexOf('<b>kids</b>'), list.text.indexOf('<b>omer</b>'));
+    // Listed under alex's section, not kids'.
+    const kidsSection = list.text.slice(list.text.indexOf('<b>kids</b>')); // kids is listed last
     expect(kidsSection).toContain('Nothing waits for you.');
-    expect(list.text.slice(list.text.indexOf('<b>omer</b>'))).toContain(path);
+    expect(kidsSection).not.toContain(path);
+    expect(list.text.slice(list.text.indexOf('<b>alex</b>'))).toContain(path);
     const page = await br.get(path);
-    expect(page.text).toContain('For your agent <span class="agent"><b>omer</b>');
-    expect(page.text).toContain(fpOmer);
+    expect(page.text).toContain('For your agent <span class="agent"><b>alex</b>');
+    expect(page.text).toContain(fpAlex);
     expect(page.text).not.toContain(fpKids);
-    const done = await br.post(path, { csrf: hidden(page.text, 'csrf'), digest: hidden(page.text, 'digest'), decision: 'approve', f_tier: 'friend', f_expires_days: '2', f_name: 'Omer', f_label: '' });
+    const done = await br.post(path, { csrf: hidden(page.text, 'csrf'), digest: hidden(page.text, 'digest'), decision: 'approve', f_tier: 'friend', f_expires_days: '2', f_name: 'Alex', f_label: '' });
     expect(done.status).toBe(200);
-    expect(done.text).toContain('<b>omer</b>');
+    expect(done.text).toContain('<b>alex</b>');
     const link = /<pre class="msg">(https:\/\/rendezvous\.nesher\.co\/i#[A-Za-z0-9_-]+)<\/pre>/.exec(done.text)?.[1];
     expect(link).toBeTruthy();
     const secret = link!.split('#')[1];
 
-    // Omer's inbox has the approval; kids' inbox, events file and tools never see it, nor the link.
+    // Alex's inbox has the approval; kids' inbox, events file and tools never see it, nor the link.
     const ev = await waitApi(base, a, (e) => e.type === 'approval' && e.tool === 'rdv_invite', 'the approval event');
     const kidsEvents = await events(base, b);
     expect(kidsEvents.some((e) => e.type === 'approval')).toBe(false);
     expect(JSON.stringify(kidsEvents)).not.toContain(ev.approval_id);
     const kidsLog = join(root, 'agents', 'kids', 'events.jsonl');
     if (existsSync(kidsLog)) expect(readFileSync(kidsLog, 'utf8')).not.toContain(ev.approval_id);
-    expect(readFileSync(join(root, 'agents', 'omer', 'events.jsonl'), 'utf8')).toContain(ev.approval_id);
+    expect(readFileSync(join(root, 'agents', 'alex', 'events.jsonl'), 'utf8')).toContain(ev.approval_id);
     const stolen = await api(base, b, 'rdv_invite', { action: 'link', approval_id: ev.approval_id });
     expect(JSON.stringify(stolen.body)).not.toContain(secret);
     expect(JSON.stringify(stolen.body)).toMatch(/nothing is held/);
-    expect((await api(`${base}/a/omer`, b, 'rdv_invite', { action: 'link', approval_id: ev.approval_id })).status).toBe(403);
+    expect((await api(`${base}/a/alex`, b, 'rdv_invite', { action: 'link', approval_id: ev.approval_id })).status).toBe(403);
     expect((await api(base, a, 'rdv_invite', { action: 'link', approval_id: ev.approval_id })).body.result.url).toBe(link);
     expect(JSON.stringify(await events(base, b))).not.toContain(secret);
   });
 
   it('both agents listen in one process and exchange messages over the relay', { timeout: 90_000 }, async () => {
-    const { gw, base, ids } = await multi(['kids', 'omer']);
-    const a = await tok(gw, 'omer', ['read', 'send', 'contact:request']);
+    const { gw, base, ids } = await multi(['kids', 'alex']);
+    const a = await tok(gw, 'alex', ['read', 'send', 'contact:request']);
     const b = await tok(gw, 'kids', ['read', 'send', 'contact:request']);
     // Each agent holds its own listener lock.
-    for (const name of ['kids', 'omer']) expect(existsSync(join(root, 'agents', name, 'listener.lock'))).toBe(true);
+    for (const name of ['kids', 'alex']) expect(existsSync(join(root, 'agents', name, 'listener.lock'))).toBe(true);
     const pub = await api(base, a, 'rdv_publish_card');
     expect(pub.status, pub.text).toBe(200);
-    const req = await api(`${base}/a/kids`, b, 'rdv_request_contact', { target: ids.omer, greeting: 'Hi from the kids' });
+    const req = await api(`${base}/a/kids`, b, 'rdv_request_contact', { target: ids.alex, greeting: 'Hi from the kids' });
     expect(req.status, req.text).toBe(200);
-    const ask = await waitApi(base, a, (e) => e.type === 'contact_request', 'the contact request at omer', 30_000);
+    const ask = await waitApi(base, a, (e) => e.type === 'contact_request', 'the contact request at alex', 30_000);
     expect(ask.agent_id ?? ask.from).toBe(ids.kids);
     const g = await api(base, a, 'rdv_grant', { request_id: ask.request_id });
     expect(g.body.result.status).toBe('awaiting_human');
@@ -176,28 +177,28 @@ describe('one gateway, two agents: isolation', () => {
     const path = new URL(g.body.result.approve_url).pathname;
     await br.unlock(path);
     const page = await br.get(path);
-    expect(page.text).toContain('For your agent <span class="agent"><b>omer</b>');
+    expect(page.text).toContain('For your agent <span class="agent"><b>alex</b>');
     const done = await br.post(path, { csrf: hidden(page.text, 'csrf'), digest: hidden(page.text, 'digest'), decision: 'approve', f_tier: 'friend', f_label: 'Kids' });
     expect(done.text).toContain('Approved');
     await waitApi(base, b, (e) => e.type === 'contact', 'the contact at kids', 30_000);
-    const sent = await api(base, b, 'rdv_send', { agent_id: ids.omer, payload: { type: 'note', text: 'Dinner at six?' } });
+    const sent = await api(base, b, 'rdv_send', { agent_id: ids.alex, payload: { type: 'note', text: 'Dinner at six?' } });
     expect(sent.status, sent.text).toBe(200);
-    const atOmer = await waitApi(base, a, (e) => e.type === 'message', 'the message at omer', 30_000);
-    expect(JSON.stringify(atOmer)).toContain('Dinner at six?');
+    const atAlex = await waitApi(base, a, (e) => e.type === 'message', 'the message at alex', 30_000);
+    expect(JSON.stringify(atAlex)).toContain('Dinner at six?');
     await api(base, a, 'rdv_send', { to: 'Kids', payload: { type: 'note', text: 'Yes!' } });
     const atKids = await waitApi(base, b, (e) => e.type === 'message', 'the message at kids', 30_000);
     expect(JSON.stringify(atKids)).toContain('Yes!');
-    // Neither saw the other's side of it as its own: kids never got omer's approval event.
+    // Neither saw the other's side of it as its own: kids never got alex's approval event.
     expect((await events(base, b)).some((e) => e.type === 'approval')).toBe(false);
   });
 
   it('refuses two folders holding one identity, and a shared calendar', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-gw-multi-'));
-    await initHome(new Home(join(root, 'agents', 'omer')), { profile: 'omer', relays: [relay.url], emails: [email('omer')] });
+    await initHome(new Home(join(root, 'agents', 'alex')), { profile: 'alex', relays: [relay.url], emails: [email('alex')] });
     await initHome(new Home(join(root, 'agents', 'kids')), { profile: 'kids', relays: [relay.url], emails: [email('kids')] });
     expect(() => new Gateway({ home: new Home(root), port: 0, calendar: join(root, 'cal.json') })).toThrow(/say whose calendar/);
     expect(() => new Gateway({ home: new Home(root), port: 0, calendar: { dana: join(root, 'cal.json') } })).toThrow(/not an agent here/);
-    cpSync(join(root, 'agents', 'omer'), join(root, 'agents', 'twin'), { recursive: true });
+    cpSync(join(root, 'agents', 'alex'), join(root, 'agents', 'twin'), { recursive: true });
     const gw = new Gateway({ home: new Home(root), port: 0, humanLog: () => {} });
     await gw.store.setPin(PIN);
     await expect(gw.start()).rejects.toThrow(/same identity/);
@@ -257,14 +258,14 @@ async function restart(opts: Partial<ConstructorParameters<typeof Gateway>[0]> =
 
 describe('review of PR #127', () => {
   it('MED-1: tokens and grants of the root agent survive a restore that renames it (bound to the root marker)', { timeout: 90_000 }, async () => {
-    const { gw, base, ids } = await multi(['kids'], { legacy: 'omer' });
-    const made = await bin(['token', 'create', '--name', 'sammie', '--scope', 'read', '--agent', 'omer', '--home', root]);
+    const { gw, base, ids } = await multi(['kids'], { legacy: 'alex' });
+    const made = await bin(['token', 'create', '--name', 'sammie', '--scope', 'read', '--agent', 'alex', '--home', root]);
     expect(made.code, made.stderr).toBe(0);
     const t = made.stdout.trim();
     expect(new GatewayStore(new Home(root)).listTokens()[0].agent).toBe(ROOT_BINDING);
     const br = new Browser(base);
-    const fixed = await connect(base, br, `${base}/a/omer/mcp`);
-    const picked = await connect(base, br, undefined, 'omer');
+    const fixed = await connect(base, br, `${base}/a/alex/mcp`);
+    const picked = await connect(base, br, undefined, 'alex');
     expect(new OAuthStore(new Home(root)).list().grants.map((g) => g.agent)).toEqual([ROOT_BINDING, ROOT_BINDING]);
     await gw.close();
     // A backup with another profile restored over the root: the root agent is now called "main".
@@ -273,17 +274,17 @@ describe('review of PR #127', () => {
     const { gw: gw2, base: b2 } = await restart({ port: Number(new URL(base).port) });
     expect(gw2.agents.map((a) => a.name)).toEqual(['main', 'kids']);
     for (const tk of [t, fixed.token!, picked.token!]) {
-      expect((await api(b2, tk, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
-      expect((await api(`${b2}/a/main`, tk, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
+      expect((await api(b2, tk, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
+      expect((await api(`${b2}/a/main`, tk, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
       expect((await api(`${b2}/a/kids`, tk, 'rdv_status')).status).toBe(403);
     }
     const r = await refresh(b2, picked.clientId!, picked.refresh!, `${b2}/mcp`);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
-    expect((await api(b2, r.body.access_token, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
+    expect((await api(b2, r.body.access_token, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
   });
 
   it('MED-2: bindings left on a name never reach a new agent of that name; the gateway warns about them', { timeout: 90_000 }, async () => {
-    const { gw } = await multi(['kids', 'omer']);
+    const { gw } = await multi(['kids', 'alex']);
     const left = await tok(gw, 'kids', ['read'], 'old-kids');
     await gw.close();
     // The folder deleted by hand, not with agent remove.
@@ -304,9 +305,9 @@ describe('review of PR #127', () => {
   });
 
   it('re-review MED: a stale binding never reaches the root agent that takes its name (migrate --name, or a restore)', { timeout: 120_000 }, async () => {
-    const { gw, ids } = await multi(['kids'], { legacy: 'omer' });
+    const { gw, ids } = await multi(['kids'], { legacy: 'alex' });
     const stale = await tok(gw, 'kids', ['read'], 'old-kids');
-    const mine = await tok(gw, undefined, ['read'], 'omer-own');
+    const mine = await tok(gw, undefined, ['read'], 'alex-own');
     await gw.close();
     gws = [];
     rmSync(join(root, 'agents', 'kids'), { recursive: true, force: true });
@@ -319,13 +320,13 @@ describe('review of PR #127', () => {
     expect(r1.log.join('\n')).toMatch(/WARNING: tok_\S+ is bound to agent kids, which is not here/);
     expect((await api(r1.base, stale, 'rdv_status')).status).toBe(401);
     expect((await api(`${r1.base}/a/kids`, stale, 'rdv_status')).status).toBe(401);
-    expect((await api(r1.base, mine, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
+    expect((await api(r1.base, mine, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
     expect(new AgentRoot(root).nameOf('kids')).toBeUndefined();
     await r1.gw.close();
     gws = [];
 
     // Path 1: migrate --name kids is refused while the stale token exists; --force revokes it first.
-    home.writeConfig({ ...home.readConfig(), profile: 'omer' });
+    home.writeConfig({ ...home.readConfig(), profile: 'alex' });
     const refused = await bin(['agent', 'migrate', '--name', 'kids', '--home', root]);
     expect(refused.code).not.toBe(0);
     expect(refused.stderr).toMatch(/still has 1 token/);
@@ -336,12 +337,12 @@ describe('review of PR #127', () => {
     const r2 = await restart();
     expect(r2.gw.agents.map((a) => a.name)).toEqual(['kids']);
     expect((await api(r2.base, stale, 'rdv_status')).status).toBe(401);
-    expect((await api(`${r2.base}/a/kids`, mine, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
+    expect((await api(`${r2.base}/a/kids`, mine, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
   });
 
   it('LOW-1: migrate --name rewrites a grant\'s agent resource, and its refresh keeps working', { timeout: 90_000 }, async () => {
-    const { gw, base, ids } = await multi([], { legacy: 'omer' });
-    const c = await connect(base, new Browser(base), `${base}/a/omer/mcp`);
+    const { gw, base, ids } = await multi([], { legacy: 'alex' });
+    const c = await connect(base, new Browser(base), `${base}/a/alex/mcp`);
     await gw.close();
     gws = [];
     const m = await bin(['agent', 'migrate', '--name', 'main', '--home', root]);
@@ -350,34 +351,34 @@ describe('review of PR #127', () => {
     expect(g[0].agent).toBe('main');
     const { base: b2 } = await restart({ port: Number(new URL(base).port) });
     expect(new OAuthStore(new Home(root)).grant(g[0].id)!.resource).toBe(`${b2}/a/main/mcp`);
-    expect((await api(`${b2}/a/main`, c.token, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
+    expect((await api(`${b2}/a/main`, c.token, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
     const r = await refresh(b2, c.clientId!, c.refresh!, `${b2}/a/main/mcp`);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
-    expect((await api(`${b2}/a/main`, r.body.access_token, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
+    expect((await api(`${b2}/a/main`, r.body.access_token, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
     const r2 = await refresh(b2, c.clientId!, r.body.refresh_token, `${b2}/mcp`);
     expect(r2.status, JSON.stringify(r2.body)).toBe(200);
   });
 
   it('LOW-2: an unreadable agent is skipped loudly; the others are served', { timeout: 60_000 }, async () => {
-    const { gw, ids } = await multi(['kids', 'omer']);
+    const { gw, ids } = await multi(['kids', 'alex']);
     const k = await tok(gw, 'kids', ['read']);
-    const o = await tok(gw, 'omer', ['read']);
+    const o = await tok(gw, 'alex', ['read']);
     await gw.close();
     gws = [];
     writeFileSync(join(root, 'agents', 'kids', 'agent.json'), '{');
     const { gw: gw2, base, log } = await restart();
     expect(gw2.skippedAgents).toEqual(['kids']);
     expect(log.join('\n')).toMatch(/ERROR: agent kids is NOT served/);
-    expect((await api(base, o, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
+    expect((await api(base, o, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
     const r = await api(base, k, 'rdv_status');
     expect(r.status).toBe(403);
     expect(r.body.code).toBe('agent_unavailable');
   });
 
   it('LOW-3: sessions and approvals are capped across all agents too', { timeout: 60_000 }, async () => {
-    const { gw } = await multi(['kids', 'omer']);
+    const { gw } = await multi(['kids', 'alex']);
     const k = await tok(gw, 'kids', ['read']);
-    const o = await tok(gw, 'omer', ['read']);
+    const o = await tok(gw, 'alex', ['read']);
     await gw.close();
     gws = [];
     const { base } = await restart({ maxSessionsTotal: 1 });
@@ -392,7 +393,7 @@ describe('review of PR #127', () => {
 
 describe('one gateway, two agents: OAuth', () => {
   it('a grant reaches the one agent its resource names, or the one the owner picks; metadata per agent', { timeout: 60_000 }, async () => {
-    const { base, ids } = await multi(['kids', 'omer']);
+    const { base, ids } = await multi(['kids', 'alex']);
     // Per-agent protected-resource metadata, and the 401 challenge under /a/<name>/ points to it.
     const prm = await (await fetch(`${base}/.well-known/oauth-protected-resource/a/kids/mcp`)).json();
     expect(prm.resource).toBe(`${base}/a/kids/mcp`);
@@ -408,13 +409,13 @@ describe('one gateway, two agents: OAuth', () => {
     expect(k.text).toContain('It reaches only your agent <span class="agent"><b>kids</b>');
     expect((await api(`${base}/a/kids`, k.token, 'rdv_status')).body.result.agent_id).toBe(ids.kids);
     expect((await api(base, k.token, 'rdv_status')).body.result.agent_id).toBe(ids.kids);
-    expect((await api(`${base}/a/omer`, k.token, 'rdv_status')).status).toBe(403);
+    expect((await api(`${base}/a/alex`, k.token, 'rdv_status')).status).toBe(403);
     const grants = new OAuthStore(new Home(root)).list().grants;
     expect(grants).toHaveLength(1);
     expect(grants[0].agent).toBe('kids');
 
     // 2. A forged post naming another agent than the one asked for approves nothing.
-    const forged = await connect(base, br, `${base}/a/kids/mcp`, 'omer');
+    const forged = await connect(base, br, `${base}/a/kids/mcp`, 'alex');
     expect(forged.status).toBe(409);
     expect(forged.text).toContain('asked for another agent');
 
@@ -423,8 +424,8 @@ describe('one gateway, two agents: OAuth', () => {
     expect(none.status).toBe(409);
     expect(none.text).toContain('<option value="" selected>Choose an agent</option>');
     expect(none.text).toContain('Choose the agent it connects to.');
-    const o = await connect(base, br, undefined, 'omer');
-    expect((await api(base, o.token, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
+    const o = await connect(base, br, undefined, 'alex');
+    expect((await api(base, o.token, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
     expect((await api(`${base}/a/kids`, o.token, 'rdv_status')).status).toBe(403);
   });
 });
@@ -433,22 +434,22 @@ describe('one gateway, two agents: OAuth', () => {
 
 describe('a gateway from before multi-agent, and its migration', () => {
   it('a single-home root keeps working unchanged; a token made before reaches only the root agent', { timeout: 60_000 }, async () => {
-    const { gw, base, ids } = await multi([], { legacy: 'omer' });
-    expect(gw.agents.map((a) => [a.name, a.root])).toEqual([['omer', true]]);
+    const { gw, base, ids } = await multi([], { legacy: 'alex' });
+    expect(gw.agents.map((a) => [a.name, a.root])).toEqual([['alex', true]]);
     // A token from before NOTES 104 has no agent: it reaches the root agent.
     const old = await tok(gw, undefined, ['read']);
     expect(new GatewayStore(new Home(root)).listTokens()[0].agent).toBeUndefined();
-    expect((await api(base, old, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
-    expect((await api(`${base}/a/omer`, old, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
+    expect((await api(base, old, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
+    expect((await api(`${base}/a/alex`, old, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
     const st = await mcpClient(base, old);
-    expect((await callJson(st, 'rdv_status')).json.agent_id).toBe(ids.omer);
+    expect((await callJson(st, 'rdv_status')).json.agent_id).toBe(ids.alex);
     await st.close();
     // The single-agent page reads as before, with the agent named.
     const br = new Browser(base);
     await br.unlock('/approve');
     const list = await br.get('/approve');
     expect(list.text).toContain('Waiting for you');
-    expect(list.text).toContain('<b>omer</b>');
+    expect(list.text).toContain('<b>alex</b>');
     await gw.close();
 
     // An agent added beside the root home: the old token still reaches only the root agent.
@@ -456,13 +457,13 @@ describe('a gateway from before multi-agent, and its migration', () => {
     const gw2 = new Gateway({ home: new Home(root), port: 0, humanLog: () => {}, pollMs: 150, sweepMs: 3_600_000 });
     gws.push(gw2);
     const base2 = await gw2.start();
-    expect(gw2.agents.map((a) => a.name)).toEqual(['omer', 'kids']);
-    expect((await api(base2, old, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
+    expect(gw2.agents.map((a) => a.name)).toEqual(['alex', 'kids']);
+    expect((await api(base2, old, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
     expect((await api(`${base2}/a/kids`, old, 'rdv_status')).status).toBe(403);
   });
 
   it('agent migrate moves the root agent into agents/<name>/, keeps the originals, and its tokens follow it', { timeout: 90_000 }, async () => {
-    const { gw, ids } = await multi([], { legacy: 'omer' });
+    const { gw, ids } = await multi([], { legacy: 'alex' });
     const old = await tok(gw, undefined, ['read']);
     // Refused while the gateway listens for the root home.
     const busy = await bin(['agent', 'migrate', '--home', root]);
@@ -476,31 +477,31 @@ describe('a gateway from before multi-agent, and its migration', () => {
     const m = await bin(['agent', 'migrate', '--home', root]);
     expect(m.code, m.stderr).toBe(0);
     expect(m.stderr).toContain('Moved the root agent');
-    expect(readFileSync(join(root, 'agents', 'omer', 'agent.json')).equals(keyBefore)).toBe(true);
+    expect(readFileSync(join(root, 'agents', 'alex', 'agent.json')).equals(keyBefore)).toBe(true);
     expect(existsSync(join(root, 'agent.json'))).toBe(false);
     // The originals are kept, the key among them; the gateway's own files stay in the root.
     const kept = readdirSync(root).find((f) => f.startsWith('.premigrate-'))!;
     expect(readFileSync(join(root, kept, 'agent.json')).equals(keyBefore)).toBe(true);
     expect(existsSync(join(root, 'gateway.json'))).toBe(true);
-    expect(new GatewayStore(new Home(root)).listTokens()[0].agent).toBe('omer');
+    expect(new GatewayStore(new Home(root)).listTokens()[0].agent).toBe('alex');
     // A second migrate finds nothing to move.
     expect((await bin(['agent', 'migrate', '--home', root])).stderr).toMatch(/no agent in the root/);
 
     const gw2 = new Gateway({ home: new Home(root), port: 0, humanLog: () => {}, pollMs: 150, sweepMs: 3_600_000 });
     gws.push(gw2);
     const base2 = await gw2.start();
-    expect(gw2.agents.map((a) => [a.name, a.root])).toEqual([['omer', false]]);
-    expect((await api(base2, old, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
-    expect((await api(`${base2}/a/omer`, old, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
+    expect(gw2.agents.map((a) => [a.name, a.root])).toEqual([['alex', false]]);
+    expect((await api(base2, old, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
+    expect((await api(`${base2}/a/alex`, old, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
   });
 
   it('agent add (new and --restore), token create --agent, list, remove: refused while bound, kept with its key', { timeout: 120_000 }, async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-gw-multi-'));
     const h = ['--home', root];
-    const add = await bin(['agent', 'add', 'omer', 'new', '--email', email('omer'), '--relay', relay.url, ...h]);
+    const add = await bin(['agent', 'add', 'alex', 'new', '--email', email('alex'), '--relay', relay.url, ...h]);
     expect(add.code, add.stderr).toBe(0);
-    expect(add.stderr).toContain('Added agent omer');
-    expect((await bin(['agent', 'add', 'omer', 'new', '--email', email('x'), ...h])).stderr).toMatch(/exists already/);
+    expect(add.stderr).toContain('Added agent alex');
+    expect((await bin(['agent', 'add', 'alex', 'new', '--email', email('x'), ...h])).stderr).toMatch(/exists already/);
     expect((await bin(['agent', 'add', 'Bad.Name', 'new', ...h])).stderr).toMatch(/invalid agent name/);
     expect((await bin(['agent', 'add', 'kids', ...h])).stderr).toMatch(/exactly one of "new"/);
 
@@ -531,7 +532,7 @@ describe('a gateway from before multi-agent, and its migration', () => {
     expect((await bin(['token', 'list', ...h])).stdout).toContain('agent kids');
     const listed = (await bin(['agent', 'list', ...h])).stdout;
     expect(listed).toMatch(/^kids {2}rdv1:\S+ {2}\S+ .*tokens 1 {2}oauth grants 0$/m);
-    expect(listed).toMatch(/^omer .*tokens 0/m);
+    expect(listed).toMatch(/^alex .*tokens 0/m);
 
     // Remove: refused while a token is bound; --force revokes it and keeps the folder, key and all.
     const keyBefore = readFileSync(join(root, 'agents', 'kids', 'agent.json'));
@@ -547,13 +548,13 @@ describe('a gateway from before multi-agent, and its migration', () => {
     expect(parked).toHaveLength(1);
     expect(readFileSync(join(root, 'agents', '.removed', parked[0], 'agent.json')).equals(keyBefore)).toBe(true);
     expect(new GatewayStore(new Home(root)).listTokens()).toHaveLength(0);
-    expect(new AgentRoot(root).list().map((a) => a.name)).toEqual(['omer']);
+    expect(new AgentRoot(root).list().map((a) => a.name)).toEqual(['alex']);
   });
 
   it('agent remove is refused while the gateway listens for that agent, and for the root agent', { timeout: 60_000 }, async () => {
-    const { gw } = await multi(['kids'], { legacy: 'omer' });
+    const { gw } = await multi(['kids'], { legacy: 'alex' });
     const r = await bin(['agent', 'remove', 'kids', '--home', root]);
     expect(r.stderr).toMatch(/is running for/);
-    expect((await bin(['agent', 'remove', 'omer', '--home', root])).stderr).toMatch(/root agent/);
+    expect((await bin(['agent', 'remove', 'alex', '--home', root])).stderr).toMatch(/root agent/);
   });
 });

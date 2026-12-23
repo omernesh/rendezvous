@@ -30,7 +30,7 @@ afterEach(async () => {
 describe('rdv_invite through the gateway', () => {
   it('M1 + L5: the link reaches only the asking token and the owner\'s page; suggestions are not preselected', { timeout: 60_000 }, async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-gw-invite-'));
-    const g = await startGateway(join(root, 'omer'), { relays: [relay.url], email: `omer.${process.pid}.${Date.now()}@example.com` });
+    const g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: `alex.${process.pid}.${Date.now()}@example.com` });
     gws.push(g);
     const asker = await g.token(['read', 'contact:request'], 'asker');
     const reader = await g.token(['read'], 'reader');
@@ -59,7 +59,7 @@ describe('rdv_invite through the gateway', () => {
     expect(page.text).not.toMatch(/name="f_name"[^>]*value="Evil/);
     expect(page.text).not.toMatch(/name="f_allow_invoke"[^>]*checked/);
 
-    const done = await b.post(path, { csrf: hidden(page.text, 'csrf'), digest: hidden(page.text, 'digest'), decision: 'approve', f_tier: 'friend', f_expires_days: '2', f_name: 'Omer', f_label: '' });
+    const done = await b.post(path, { csrf: hidden(page.text, 'csrf'), digest: hidden(page.text, 'digest'), decision: 'approve', f_tier: 'friend', f_expires_days: '2', f_name: 'Alex', f_label: '' });
     expect(done.status).toBe(200);
     // The owner sees the link on the page that approved it, escaped.
     const link = /<pre class="msg">(https:\/\/rendezvous\.nesher\.co\/i#[A-Za-z0-9_-]+)<\/pre>/.exec(done.text)?.[1];
@@ -92,7 +92,7 @@ describe('rdv_invite through the gateway', () => {
     // Every token sees the approval event, and none of them sees the link in it.
     const ev = await waitApi(g.base, reader, (e) => e.type === 'approval' && e.tool === 'rdv_invite', 'the approval event');
     expect(ev.outcome).toBe('decided');
-    expect(ev.result).toMatchObject({ created: true, tier: 'friend', name: 'Omer', invoke: [] });
+    expect(ev.result).toMatchObject({ created: true, tier: 'friend', name: 'Alex', invoke: [] });
     expect(JSON.stringify(ev)).not.toContain(link!.split('#')[1]);
     expect(ev.held_for_you).toMatch(/rdv_invite action "link"/);
     expect(readFileSync(join(g.home.dir, 'events.jsonl'), 'utf8')).not.toContain(link!.split('#')[1]);
@@ -111,7 +111,7 @@ describe('rdv_invite through the gateway', () => {
 
   it('another token asking the same call gets its own approval and never takes the first one\'s link; a blank days field is the default', { timeout: 60_000 }, async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-gw-invite-'));
-    const g = await startGateway(join(root, 'omer'), { relays: [relay.url], email: `omer.${process.pid}.${Date.now()}@example.com` });
+    const g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: `alex.${process.pid}.${Date.now()}@example.com` });
     gws.push(g);
     const a = await g.token(['read', 'contact:request'], 'first');
     const b = await g.token(['read', 'contact:request'], 'second');
@@ -129,7 +129,7 @@ describe('rdv_invite through the gateway', () => {
     const page = await br.get(urlA);
     expect(page.text).toContain('first'); // asked by the first token
     expect(page.text).not.toMatch(/Asked by[^<]*second/);
-    const done = await br.post(path, { csrf: hidden(page.text, 'csrf'), digest: hidden(page.text, 'digest'), decision: 'approve', f_tier: 'friend', f_expires_days: '', f_name: 'Omer', f_label: 'Dana' });
+    const done = await br.post(path, { csrf: hidden(page.text, 'csrf'), digest: hidden(page.text, 'digest'), decision: 'approve', f_tier: 'friend', f_expires_days: '', f_name: 'Alex', f_label: 'Dana' });
     expect(done.status).toBe(200);
     const link = /<pre class="msg">(https:\/\/rendezvous\.nesher\.co\/i#[A-Za-z0-9_-]+)<\/pre>/.exec(done.text)?.[1];
     expect(link).toBeTruthy();

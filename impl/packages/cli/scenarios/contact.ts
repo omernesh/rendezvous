@@ -1,9 +1,9 @@
 // PLAN.md §4.5: the scripted contact scenario, also the interop test.
 //
-//   1. John runs `rdv listen --json` on his home dir (Omer listens too, to see the grant).
-//   2. Omer: `rdv contact request john@doe.com --greeting "…"` (topic probe).
+//   1. John runs `rdv listen --json` on his home dir (Alex listens too, to see the grant).
+//   2. Alex: `rdv contact request john@doe.com --greeting "…"` (topic probe).
 //   3. John's bot sees `request` and runs `rdv contact grant <id> --tier friend`.
-//   4. Omer sees the grant as a `candidate` (anyone could answer a probe), confirms
+//   4. Alex sees the grant as a `candidate` (anyone could answer a probe), confirms
 //      it with `rdv contact confirm`, sends a message; John's inbox shows it.
 //   5. Every step is asserted with a timeout; any failure throws (exit 1 from the CLI).
 //
@@ -29,12 +29,12 @@ export interface ContactScenarioOptions {
 }
 
 export interface ContactScenarioResult {
-  omer: string;
+  alex: string;
   john: string;
   requestId: string;
   message: string;
   steps: Array<{ step: string; ms: number }>;
-  dirs: { omer: string; john: string };
+  dirs: { alex: string; john: string };
 }
 
 export async function runContactScenario(opts: ContactScenarioOptions): Promise<ContactScenarioResult> {
@@ -42,10 +42,10 @@ export async function runContactScenario(opts: ContactScenarioOptions): Promise<
   const timeout = opts.stepTimeoutMs ?? 20_000;
   const log = opts.log ?? (() => {});
   const tag = opts.tag ?? randomBytes(4).toString('hex');
-  const omerEmail = `omer+${tag}@example.com`;
+  const alexEmail = `alex+${tag}@example.com`;
   const johnEmail = `john+${tag}@doe.com`;
   const root = mkdtempSync(join(tmpdir(), 'rdv-scenario-'));
-  const dirs = { omer: join(root, 'omer'), john: join(root, 'john') };
+  const dirs = { alex: join(root, 'alex'), john: join(root, 'john') };
   const relayArgs = opts.relays.flatMap((r) => ['--relay', r]);
   const listeners: Listener[] = [];
   const steps: ContactScenarioResult['steps'] = [];
@@ -59,28 +59,28 @@ export async function runContactScenario(opts: ContactScenarioOptions): Promise<
   const text = `Thursday 20:00? (${tag})`;
 
   try {
-    const [omer, john] = await step('init both agents', async () => {
-      await rdv(['init', '--profile', 'omer', '--email', omerEmail, ...relayArgs], dirs.omer);
+    const [alex, john] = await step('init both agents', async () => {
+      await rdv(['init', '--profile', 'alex', '--email', alexEmail, ...relayArgs], dirs.alex);
       await rdv(['init', '--profile', 'john', '--email', johnEmail, ...relayArgs], dirs.john);
-      const o = (await rdv(['whoami'], dirs.omer)).lines[0].id as string;
+      const o = (await rdv(['whoami'], dirs.alex)).lines[0].id as string;
       const j = (await rdv(['whoami'], dirs.john)).lines[0].id as string;
       assert(o && j && o !== j, 'two distinct agent IDs');
       return [o, j];
     });
 
-    const [johnL, omerL] = await step('1. start listeners', async () => {
+    const [johnL, alexL] = await step('1. start listeners', async () => {
       const jl = new Listener('john', dirs.john);
-      const ol = new Listener('omer', dirs.omer);
+      const ol = new Listener('alex', dirs.alex);
       listeners.push(jl, ol);
       await jl.waitFor((l) => l.event === 'ready', 'john ready', timeout);
-      await ol.waitFor((l) => l.event === 'ready', 'omer ready', timeout);
+      await ol.waitFor((l) => l.event === 'ready', 'alex ready', timeout);
       return [jl, ol];
     });
 
-    const requestId = await step('2. omer requests contact by email', async () => {
+    const requestId = await step('2. alex requests contact by email', async () => {
       const r = await rdv(
-        ['contact', 'request', johnEmail, '--greeting', "Omer's agent would like to plan dinner."],
-        dirs.omer,
+        ['contact', 'request', johnEmail, '--greeting', "Alex's agent would like to plan dinner."],
+        dirs.alex,
         { timeoutMs: timeout },
       );
       const sent = r.lines.find((l) => l.event === 'request-sent');
@@ -91,40 +91,40 @@ export async function runContactScenario(opts: ContactScenarioOptions): Promise<
 
     await step('3. john sees the request and grants it', async () => {
       const req = await johnL.waitFor((l) => l.event === 'request' && l.id === requestId, 'request event', timeout);
-      assert(req.from === omer, 'request comes from omer');
+      assert(req.from === alex, 'request comes from alex');
       assert(req.binding === 'claimed', 'topic probe binding is claimed');
       assert(String(req.greeting).includes('dinner'), 'greeting delivered');
       const g = await rdv(['contact', 'grant', requestId, '--tier', 'friend'], dirs.john, { timeoutMs: timeout });
       const granted = g.lines.find((l) => l.event === 'granted');
-      assert(granted?.peer === omer && granted.tier === 'friend', 'john granted omer as friend');
+      assert(granted?.peer === alex && granted.tier === 'friend', 'john granted alex as friend');
     });
 
-    await step('4. omer sees the contact, sends a message, john receives it', async () => {
-      // A probe can be answered by anyone who saw it: Omer (the human) checks the fingerprint and confirms.
-      const cand = await omerL.waitFor((l) => l.event === 'candidate' && l.from === john, 'grant candidate', timeout);
+    await step('4. alex sees the contact, sends a message, john receives it', async () => {
+      // A probe can be answered by anyone who saw it: Alex (the human) checks the fingerprint and confirms.
+      const cand = await alexL.waitFor((l) => l.event === 'candidate' && l.from === john, 'grant candidate', timeout);
       assert(cand.claims_address === true && cand.granted_tier === 'friend', 'candidate claims the address, tier friend');
-      const conf = await rdv(['contact', 'confirm', cand.grant_id], dirs.omer, { timeoutMs: timeout });
+      const conf = await rdv(['contact', 'confirm', cand.grant_id], dirs.alex, { timeoutMs: timeout });
       const c = conf.lines.find((l) => l.event === 'confirmed');
-      assert(c?.peer === john && c.granted_tier === 'friend', 'omer confirms john (granted tier friend)');
-      assert(c.inbound === 'default', "john's rights towards omer stay the local default");
-      const list = await rdv(['contact', 'list'], dirs.omer);
-      assert(list.lines.some((l) => l.peer === john), 'john is in omer\'s contact list');
-      const s = await rdv(['send', john, '--json', JSON.stringify({ type: 'note', text })], dirs.omer, {
+      assert(c?.peer === john && c.granted_tier === 'friend', 'alex confirms john (granted tier friend)');
+      assert(c.inbound === 'default', "john's rights towards alex stay the local default");
+      const list = await rdv(['contact', 'list'], dirs.alex);
+      assert(list.lines.some((l) => l.peer === john), 'john is in alex\'s contact list');
+      const s = await rdv(['send', john, '--json', JSON.stringify({ type: 'note', text })], dirs.alex, {
         timeoutMs: timeout,
       });
       assert(s.lines[0]?.event === 'sent', 'send reports sent');
-      await johnL.waitFor((l) => l.event === 'message' && l.from === omer, 'message event', timeout);
+      await johnL.waitFor((l) => l.event === 'message' && l.from === alex, 'message event', timeout);
       await until(
         async () => {
           const inbox = await rdv(['inbox'], dirs.john);
-          return inbox.lines.find((l) => l.from === omer && l.payload?.text === text);
+          return inbox.lines.find((l) => l.from === alex && l.payload?.text === text);
         },
         "the message in john's inbox",
         timeout,
       );
     });
 
-    return { omer, john, requestId, message: text, steps, dirs };
+    return { alex, john, requestId, message: text, steps, dirs };
   } finally {
     await Promise.all(listeners.map((l) => l.stop()));
     if (!opts.keepDirs) rmSync(root, { recursive: true, force: true });

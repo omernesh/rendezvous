@@ -59,7 +59,7 @@ function selfSigned(): { key: string; cert: string } {
 }
 
 // --- the server ------------------------------------------------------------
-const plain = utf8ToBytes('The microsite copy John asked Omer to review.');
+const plain = utf8ToBytes('The microsite copy John asked Alex to review.');
 const { ciphertext, ref: encRef } = encryptFile(plain);
 const seen: Array<{ path: string; headers: IncomingHttpHeaders }> = [];
 let server: Server;
@@ -103,7 +103,7 @@ function route(req: IncomingMessage, res: ServerResponse) {
       res.writeHead(404);
       return res.end();
     case '/cookie': // sets a cookie and redirects: the next hop must not carry it
-      return go(302, '/file', { 'set-cookie': 'session=omer-secret; Path=/' });
+      return go(302, '/file', { 'set-cookie': 'session=alex-secret; Path=/' });
     case '/to-private':
       return go(302, 'https://10.0.0.1/file');
     case '/to-metadata':
@@ -225,7 +225,7 @@ describe('fetchFileRef', () => {
       expect(headers['proxy-authorization']).toBeUndefined();
       expect(headers['accept-encoding']).toBe('identity');
     }
-    expect(await failure(fetchFileRef({ ...encRef, uri: `https://omer:pw@127.0.0.1:${port}/file` }, local))).toBe('malformed');
+    expect(await failure(fetchFileRef({ ...encRef, uri: `https://alex:pw@127.0.0.1:${port}/file` }, local))).toBe('malformed');
   });
 
   it('enforces the size cap: by size, by Content-Length, and mid-stream', async () => {

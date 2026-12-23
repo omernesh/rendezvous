@@ -412,8 +412,8 @@ describe('outgoing files: prepared, attached, shown at the release gate', () => 
     }
     // A multi-agent root (no agent of its own): its files and anything beside them.
     const root = tmp();
-    mkdirSync(join(root, 'agents', 'omer'), { recursive: true });
-    for (const f of ['config.json', 'agent.json']) writeFileSync(join(root, 'agents', 'omer', f), '{}');
+    mkdirSync(join(root, 'agents', 'alex'), { recursive: true });
+    for (const f of ['config.json', 'agent.json']) writeFileSync(join(root, 'agents', 'alex', f), '{}');
     writeFileSync(join(root, 'notes.txt'), 'x');
     expect(() => prepareFile(home, join(root, 'notes.txt'))).toThrow(/inside a Rendezvous home/);
     const gwOnly = tmp();
@@ -485,7 +485,7 @@ describe('rdv file (commands)', () => {
 
   it('prepare, list, the direct-transfer setting, and usage errors; JSON never carries a key', async () => {
     const home = tmp();
-    await rdv(['init', '--profile', 'omer', '--email', 'omer@example.com', '--relay', relay.url], home);
+    await rdv(['init', '--profile', 'alex', '--email', 'alex@example.com', '--relay', relay.url], home);
     const src = join(tmp(), 'notes.md');
     writeFileSync(src, '# notes');
     const p = (await rdv(['file', 'prepare', src, '--mime', 'text/markdown'], home)).lines[0];

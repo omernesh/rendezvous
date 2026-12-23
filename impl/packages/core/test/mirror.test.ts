@@ -122,7 +122,7 @@ describe('lookups ask the mirrors too', () => {
   it('finds a card that only a mirror holds, with bounded concurrency, and survives a dead mirror', async () => {
     const own = await relay();
     const mirrors = await Promise.all([relay(), relay(), relay()]);
-    const { key, topic, card } = cardAt('omer@example.com');
+    const { key, topic, card } = cardAt('alex@example.com');
     const publisher = transport([mirrors[2].url], { key });
     await publisher.publishTopic(topic, card, [], { replaceable: true });
     const dead = 'ws://127.0.0.1:1';
@@ -175,7 +175,7 @@ describe('setRelays: a live transport moves to other relays', () => {
     const r = await relay();
     const agent = Agent.create((key) => transport([r.url], { key }), {
       rendezvous: [{ type: 'nostr', relay: r.url, pref: 1 }],
-      discovery: { addresses: [{ type: 'email', value: 'omer@example.com' }], public_pointer: true },
+      discovery: { addresses: [{ type: 'email', value: 'alex@example.com' }], public_pointer: true },
       policy: { public: true },
     });
     const before = agent.card;

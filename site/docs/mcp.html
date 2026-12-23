@@ -74,7 +74,7 @@ inbound events (whoever holds <code>listener.lock</code>); if <code>rdv listen</
 over when the consumer exits. <code>rdv_status</code> says which (<code>inbound</code>: <code>consumer</code>
 or <code>attached</code>). See impl/README.md.</p>
 <div class="codeblock"><pre tabindex="0"><code class="language-bash">npm run build                              # from impl/
-node packages/mcp/dist/src/bin.js --home ~/.rendezvous/omer --calendar cal.json --tz +02:00
+node packages/mcp/dist/src/bin.js --home ~/.rendezvous/alex --calendar cal.json --tz +02:00
 </code></pre></div>
 <p>Options: <code>--home &lt;dir&gt;</code> or <code>--profile &lt;name&gt;</code> (same resolution as <code>rdv</code>:
 <code>--home</code>, <code>$RDV_HOME</code>, <code>~/.rendezvous/&lt;profile&gt;</code>), <code>--calendar &lt;file.json&gt;</code>,
@@ -103,27 +103,27 @@ for other agents that load SKILL.md files: <code>npx skills add omernesh/rendezv
 <h2 id="use-it-from-other-mcp-clients">Use it from other MCP clients<a class="anchor" href="#use-it-from-other-mcp-clients" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <p>Per-agent setup, skill install and a check that it works for eleven agents: <a href="/docs/agents.html"><code>docs/agents.md</code></a>.</p>
 <p>Register <code>rdv-mcp</code> as a stdio server; the installer puts it on PATH. Pass
-options (<code>--profile omer</code>, <code>--calendar cal.json</code>, …) in <code>args</code>.</p>
+options (<code>--profile alex</code>, <code>--calendar cal.json</code>, …) in <code>args</code>.</p>
 <p>Claude Desktop (<code>claude_desktop_config.json</code>) or Cursor (<code>~/.cursor/mcp.json</code>
 or <code>.cursor/mcp.json</code>):</p>
 <div class="codeblock"><pre tabindex="0"><code class="language-json">{
   &quot;mcpServers&quot;: {
-    &quot;rendezvous&quot;: { &quot;command&quot;: &quot;rdv-mcp&quot;, &quot;args&quot;: [&quot;--profile&quot;, &quot;omer&quot;] }
+    &quot;rendezvous&quot;: { &quot;command&quot;: &quot;rdv-mcp&quot;, &quot;args&quot;: [&quot;--profile&quot;, &quot;alex&quot;] }
   }
 }
 </code></pre></div>
 <p>Codex (<code>~/.codex/config.toml</code>):</p>
 <div class="codeblock"><pre tabindex="0"><code class="language-toml">[mcp_servers.rendezvous]
 command = &quot;rdv-mcp&quot;
-args = [&quot;--profile&quot;, &quot;omer&quot;]
+args = [&quot;--profile&quot;, &quot;alex&quot;]
 </code></pre></div>
 <p>On Windows <code>rdv-mcp</code> is a <code>.cmd</code> shim, which most clients can't spawn
-directly: use <code>"command": "cmd", "args": ["/c", "rdv-mcp", "--profile", "omer"]</code>,
+directly: use <code>"command": "cmd", "args": ["/c", "rdv-mcp", "--profile", "alex"]</code>,
 or <code>"command": "node"</code> with the built file
 (<code>%USERPROFILE%\.rendezvous\src\impl\packages\mcp\dist\src\bin.js</code>) as the
 first argument. Claude Code without the plugin:
-<code>claude mcp add rendezvous -- rdv-mcp --profile omer</code> (Windows:
-<code>claude mcp add rendezvous -- cmd /c rdv-mcp --profile omer</code>).</p>
+<code>claude mcp add rendezvous -- rdv-mcp --profile alex</code> (Windows:
+<code>claude mcp add rendezvous -- cmd /c rdv-mcp --profile alex</code>).</p>
 <p>Approval forms need a client that supports MCP elicitation; Claude Code does in
 interactive sessions (not in <code>-p</code>). Elsewhere approvals use the confirm phrase
 the human reads in their own terminal (<code>rdv contact pending</code>), below.</p>
@@ -548,7 +548,7 @@ run as. Revoking and declining need no confirmation: they only reduce access.</p
     generic line. Only our own messages (bad input, negotiation rules) reach it.</li>
 </ul>
 <h2 id="tests">Tests<a class="anchor" href="#tests" title="Link to this section" aria-label="Link to this section">#</a></h2>
-<p><code>npm test -w @rendezvous/mcp</code>: two servers (Omer, John) driven by the SDK's
+<p><code>npm test -w @rendezvous/mcp</code>: two servers (Alex, John) driven by the SDK's
 <code>Client</code> over an in-memory MCP transport against the in-memory relay, covering
 init → discover → request → refused grant → human approval (confirm phrase,
 and elicitation accept / decline) → negotiate → refused model-only dinner

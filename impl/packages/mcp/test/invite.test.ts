@@ -54,71 +54,71 @@ describe('invite links from the chat', () => {
   it('create (form) -> rdv_init with invite -> contact at once, the inviter told; reuse waits; list and revoke', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-invite-mcp-'));
     const h = human({ tier: 'colleague', label: 'Dana', expires_days: 3 });
-    const omer = await side('omer', { elicit: h.handler });
-    const made = await ok(omer, 'rdv_invite', { action: 'create', label: 'Dan', name: 'Omer' });
+    const alex = await side('alex', { elicit: h.handler });
+    const made = await ok(alex, 'rdv_invite', { action: 'create', label: 'Dan', name: 'Alex' });
     // The form said what it does, and the human changed the tier, the label and the days.
     const msg = String(h.asked[0].message);
     expect(msg).toContain('Whoever opens this link first becomes your contact at once');
     expect(msg).toContain('send it only to the person you mean');
-    expect(msg).toContain('Your name in the link: "Omer"');
+    expect(msg).toContain('Your name in the link: "Alex"');
     expect((h.asked[0].requestedSchema.properties.tier as { enum: string[] }).enum).toEqual(['friend', 'colleague', 'business', 'stranger']);
-    expect(made).toMatchObject({ created: true, tier: 'colleague', local_label: 'Dana', name: 'Omer', may_propose_meetings: true });
+    expect(made).toMatchObject({ created: true, tier: 'colleague', local_label: 'Dana', name: 'Alex', may_propose_meetings: true });
     expect(Date.parse(made.expires) - Date.now()).toBeGreaterThan(3 * 86_400_000 - 60_000);
     expect(Date.parse(made.expires) - Date.now()).toBeLessThan(3 * 86_400_000 + 60_000);
     expect(made.share_text).toContain(made.url);
     const link = parseInvite(made.url, { unsafeAllowRelays: [relay.url] });
-    expect(readFileSync(join(omer.home.dir, 'agent.json'), 'utf8')).not.toContain(link.secret);
-    const omerId = (await ok(omer, 'rdv_status')).agent_id as string;
+    expect(readFileSync(join(alex.home.dir, 'agent.json'), 'utf8')).not.toContain(link.secret);
+    const alexId = (await ok(alex, 'rdv_status')).agent_id as string;
 
     // Dana's assistant: one call, with the link Dana pasted.
     const dana = await side('dana', {}, false);
     const init = await ok(dana, 'rdv_init', { profile: 'dana', relays: [relay.url], invite: `Accept this: ${made.url}`.slice('Accept this: '.length) });
     expect(init.created).toBe(true);
-    expect(init.invite).toMatchObject({ to: omerId, name_in_link: { untrusted_peer_text: 'Omer' } });
+    expect(init.invite).toMatchObject({ to: alexId, name_in_link: { untrusted_peer_text: 'Alex' } });
 
-    const red = await waitEvent(omer, (e) => e.type === 'invite_redeemed', 'invite_redeemed', 15_000);
+    const red = await waitEvent(alex, (e) => e.type === 'invite_redeemed', 'invite_redeemed', 15_000);
     expect(red).toMatchObject({ invite_id: made.invite_id, peer: init.agent_id, local_label: 'Dana', tier: 'colleague' });
     expect(red.next_step).toContain('rdv_revoke');
-    const c = await waitEvent(dana, (e) => e.type === 'contact' && e.peer === omerId, 'dana contact', 15_000);
+    const c = await waitEvent(dana, (e) => e.type === 'contact' && e.peer === alexId, 'dana contact', 15_000);
     expect(c.local_label).toBeNull();
-    await ok(dana, 'rdv_send', { agent_id: omerId, payload: { type: 'note', text: 'hi via invite' } });
-    await waitEvent(omer, (e) => e.type === 'message' && e.from === init.agent_id, 'message', 10_000);
+    await ok(dana, 'rdv_send', { agent_id: alexId, payload: { type: 'note', text: 'hi via invite' } });
+    await waitEvent(alex, (e) => e.type === 'message' && e.from === init.agent_id, 'message', 10_000);
 
-    // The same link again, by an agent that exists: an ordinary request for Omer's human.
+    // The same link again, by an agent that exists: an ordinary request for Alex's human.
     const eve = await side('eve');
     const again = await ok(eve, 'rdv_accept_invite', { invite: made.url });
-    await waitEvent(omer, (e) => e.type === 'contact_request' && e.request_id === again.request_id, 'eve waits', 15_000);
+    await waitEvent(alex, (e) => e.type === 'contact_request' && e.request_id === again.request_id, 'eve waits', 15_000);
 
-    const list = await ok(omer, 'rdv_invite', { action: 'list' });
+    const list = await ok(alex, 'rdv_invite', { action: 'list' });
     expect(list.invites).toEqual([expect.objectContaining({ invite_id: made.invite_id, status: 'used', redeemed_by: init.agent_id, local_label: 'Dana' })]);
     expect(JSON.stringify(list)).not.toContain(link.secret);
-    expect((await ok(omer, 'rdv_invite', { action: 'revoke', invite_id: made.invite_id })).note).toContain('already used');
+    expect((await ok(alex, 'rdv_invite', { action: 'revoke', invite_id: made.invite_id })).note).toContain('already used');
     // The link is in the result once, never in the human log or later listings.
-    expect(omer.humanLog.join('\n')).not.toContain(link.secret);
+    expect(alex.humanLog.join('\n')).not.toContain(link.secret);
   }, 90_000);
 
   it('a decline makes nothing; without a form it is refused and names the terminal command; revoke, bad and own links', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-invite-mcp-'));
     const h = human('decline', {});
-    const omer = await side('omer', { elicit: h.handler });
-    expect(await ok(omer, 'rdv_invite', { action: 'create' })).toMatchObject({ approved: false, answer: 'declined' });
-    expect((await ok(omer, 'rdv_invite', { action: 'list' })).invites).toEqual([]);
+    const alex = await side('alex', { elicit: h.handler });
+    expect(await ok(alex, 'rdv_invite', { action: 'create' })).toMatchObject({ approved: false, answer: 'declined' });
+    expect((await ok(alex, 'rdv_invite', { action: 'list' })).invites).toEqual([]);
 
-    const made = await ok(omer, 'rdv_invite', { action: 'create', may_propose_meetings: false });
+    const made = await ok(alex, 'rdv_invite', { action: 'create', may_propose_meetings: false });
     expect(made).toMatchObject({ tier: 'friend', may_propose_meetings: false });
     // No name in the link unless the human asks (NOTES 105); the message to send still names them.
     expect(made.name).toBeNull();
     expect(String(h.asked[1].message)).toContain('Your name in the link: (none)');
     expect(parseInvite(made.url, { unsafeAllowRelays: [relay.url] }).name).toBeUndefined();
-    expect(made.share_text).toContain('omer invites you');
+    expect(made.share_text).toContain('alex invites you');
     // Handed over verbatim: the result and both instruction sets say so.
     expect(made.next_step).toContain('exactly as returned and in full');
     expect(made.next_step).toContain('never shorten');
     expect(REMOTE_INSTRUCTIONS).toContain('exactly as returned, in full');
     expect(REMOTE_INSTRUCTIONS).toContain('ask them for the full link');
-    expect(await ok(omer, 'rdv_invite', { action: 'revoke', invite_id: made.invite_id })).toMatchObject({ status: 'revoked' });
-    expect((await omer.call('rdv_invite', { action: 'revoke', invite_id: 'nope' })).text).toContain('no invite');
-    const own = await omer.call('rdv_accept_invite', { invite: made.url });
+    expect(await ok(alex, 'rdv_invite', { action: 'revoke', invite_id: made.invite_id })).toMatchObject({ status: 'revoked' });
+    expect((await alex.call('rdv_invite', { action: 'revoke', invite_id: 'nope' })).text).toContain('no invite');
+    const own = await alex.call('rdv_accept_invite', { invite: made.url });
     expect([own.isError, own.text]).toEqual([true, expect.stringContaining('your own')]);
 
     const plain = await side('plain');
@@ -130,7 +130,7 @@ describe('invite links from the chat', () => {
 
     // A revoked invite: the request waits for the human.
     const r = await ok(plain, 'rdv_accept_invite', { invite: made.url });
-    await waitEvent(omer, (e) => e.type === 'contact_request' && e.request_id === r.request_id, 'request waits', 15_000);
+    await waitEvent(alex, (e) => e.type === 'contact_request' && e.request_id === r.request_id, 'request waits', 15_000);
 
     const bad = await plain.call('rdv_accept_invite', { invite: 'https://rendezvous.nesher.co/i#nope' });
     expect([bad.isError, bad.text]).toEqual([true, expect.stringContaining('not an invite')]);
@@ -155,28 +155,28 @@ describe('invite links from the chat', () => {
   it('M1: approved after the call returned, the link is kept out of events.jsonl and handed to the asking client once', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-invite-mcp-'));
     const h = human({});
-    const omer = await side('omer', { elicit: h.handler, formWaitMs: 0 });
-    const asked = await ok(omer, 'rdv_invite', { action: 'create', label: 'Dana' });
+    const alex = await side('alex', { elicit: h.handler, formWaitMs: 0 });
+    const asked = await ok(alex, 'rdv_invite', { action: 'create', label: 'Dana' });
     expect(asked).toMatchObject({ status: 'awaiting_human', via: 'approval form' });
-    const ev = await waitEvent(omer, (e) => e.type === 'approval' && e.tool === 'rdv_invite', 'the approval', 15_000);
+    const ev = await waitEvent(alex, (e) => e.type === 'approval' && e.tool === 'rdv_invite', 'the approval', 15_000);
     expect(ev.outcome).toBe('decided');
     expect(ev.result).toMatchObject({ created: true, local_label: 'Dana' });
     expect(ev.result.url).toBeUndefined();
     expect(ev.result.share_text).toBeUndefined();
     expect(ev.held_for_you).toContain('rdv_invite action "link"');
-    const got = await ok(omer, 'rdv_invite', { action: 'link', approval_id: ev.approval_id });
+    const got = await ok(alex, 'rdv_invite', { action: 'link', approval_id: ev.approval_id });
     expect(got.url).toMatch(/^https:\/\/rendezvous\.nesher\.co\/i#/);
     const secret = parseInvite(got.url, { unsafeAllowRelays: [relay.url] }).secret;
-    expect(readFileSync(join(omer.home.dir, 'events.jsonl'), 'utf8')).not.toContain(got.url.split('#')[1]);
-    expect(readFileSync(join(omer.home.dir, 'events.jsonl'), 'utf8')).not.toContain(secret);
-    const again = await omer.call('rdv_invite', { action: 'link', approval_id: ev.approval_id });
+    expect(readFileSync(join(alex.home.dir, 'events.jsonl'), 'utf8')).not.toContain(got.url.split('#')[1]);
+    expect(readFileSync(join(alex.home.dir, 'events.jsonl'), 'utf8')).not.toContain(secret);
+    const again = await alex.call('rdv_invite', { action: 'link', approval_id: ev.approval_id });
     expect([again.isError, again.text]).toEqual([true, expect.stringContaining('nothing is held')]);
   }, 60_000);
 
   it('L3: the terminal command named without a form carries no text from the model', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-invite-mcp-'));
     const plain = await side('plain');
-    const r = await plain.call('rdv_invite', { action: 'create', name: 'Omer $(touch pwned)', label: '`id` Dana', invoke: ['https://example.com/x;rm'] });
+    const r = await plain.call('rdv_invite', { action: 'create', name: 'Alex $(touch pwned)', label: '`id` Dana', invoke: ['https://example.com/x;rm'] });
     expect(r.isError).toBe(true);
     expect(r.text).toContain('rdv invite create --tier friend');
     expect(r.text).toContain('--name "<your name>" --label "<their name>"');

@@ -238,15 +238,15 @@ docker compose restart gateway                        # agents are read at start
 <div class="codeblock"><pre tabindex="0"><code class="language-yaml">      - --calendar
       - /data/calendar.json
 </code></pre></div>
-<p>With one agent, <code>--calendar &lt;file&gt;</code> is enough. With several agents, name whose calendar it is: <code>--calendar omer=/data/omer-cal.json</code>, once per agent (a single bare file is refused). An agent without a calendar has nothing to offer for meetings; its messages, tasks and files are unaffected. Only free/busy leaves the file: the other agent sees which times are free, never the <code>title</code>s.</p>
+<p>With one agent, <code>--calendar &lt;file&gt;</code> is enough. With several agents, name whose calendar it is: <code>--calendar alex=/data/alex-cal.json</code>, once per agent (a single bare file is refused). An agent without a calendar has nothing to offer for meetings; its messages, tasks and files are unaffected. Only free/busy leaves the file: the other agent sees which times are free, never the <code>title</code>s.</p>
 <h3 id="notifications-webhooks">Notifications (webhooks)<a class="anchor" href="#notifications-webhooks" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <p>Your assistant only hears about an accepted invite when it next reads its inbox. To be told the moment it happens, have the gateway POST each event to a receiver of yours (a small service that messages you, for example). Per agent:</p>
 <div class="codeblock"><pre tabindex="0"><code class="language-bash">openssl rand -hex 32 &gt; data/notify.secret &amp;&amp; chmod 600 data/notify.secret
-./gw notify set omer --url https://hooks.example.com/rdv --secret-file /data/notify.secret
-./gw notify set omer --url http://100.101.102.103:8080/rdv --allow-insecure-host 100.101.102.103 --secret-file /data/notify.secret
+./gw notify set alex --url https://hooks.example.com/rdv --secret-file /data/notify.secret
+./gw notify set alex --url http://100.101.102.103:8080/rdv --allow-insecure-host 100.101.102.103 --secret-file /data/notify.secret
 ./gw notify show                     # every agent's receiver (scheme and host), events, waiting events and dead letters (also on the settings page)
-./gw notify dead-letter omer         # events given up on; --retry sends them again (same ids)
-./gw notify clear omer
+./gw notify dead-letter alex         # events given up on; --retry sends them again (same ids)
+./gw notify clear alex
 </code></pre></div>
 <p>In PowerShell, write the secret as ASCII (<code>&gt;</code> and <code>Out-File</code> write UTF-16, which is refused):
 <code>$s = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)); [IO.File]::WriteAllText("$PWD\notify.secret", $s, [Text.Encoding]::ASCII)</code>.</p>
@@ -256,7 +256,7 @@ docker compose restart gateway                        # agents are read at start
 <li><strong>The URL:</strong> <code>https</code>, or <code>http</code> only to a host you allow with <code>--allow-insecure-host</code>: a host name, an IP address, or a range such as <code>100.64.0.0/10</code> (Tailscale). The gateway refuses private, CGNAT, loopback, link-local and metadata addresses, also when a name resolves to one. An allowed name or range opens only private ones. Loopback and <code>169.254.169.254</code> open only when you name that exact IP. The gateway follows no redirects.</li>
 <li>
 <p><strong>Each request:</strong> <code>POST</code>, <code>Content-Type: application/json</code>, one event:</p>
-<div class="codeblock"><pre tabindex="0"><code>{"v":1,"id":"evt_…","event":"invite_redeemed","agent":"rdv1:…","agent_name":"omer","at":"2026-11-01T09:30:00.000Z",
+<div class="codeblock"><pre tabindex="0"><code>{"v":1,"id":"evt_…","event":"invite_redeemed","agent":"rdv1:…","agent_name":"alex","at":"2026-11-01T09:30:00.000Z",
  "data":{"invite_id":"0123456789abcdef","tier":"friend","label":"Dana","redeemer_fingerprint":"…"}}
 </code></pre></div>
 <ul>
@@ -283,7 +283,7 @@ docker compose restart gateway                        # agents are read at start
 </li>
 </ul>
 <p><a href="https://github.com/omernesh/rendezvous/blob/main/docs/notify-receiver.py"><code>notify-receiver.py</code></a> is a complete receiver in about 70 lines of standard-library Python. It checks the signature (several secret files allowed, for rotation) and the timestamp, refuses bodies over 64 KiB, handles at most 8 requests at once with 15 s each, and dedupes in SQLite. Run it as <code>python3 notify-receiver.py 8080 100.101.102.103</code>; it binds <code>127.0.0.1</code> unless you give an address. From TypeScript, <code>verifyRdvSignature(secret | secrets[], header, rawBody)</code> in <code>@rendezvous/gateway</code> does the check.</p>
-<p>With the one-command install, run the same commands through its <code>./gw</code> helper (<code>./gw notify set omer --url … --secret-file …</code>).</p>
+<p>With the one-command install, run the same commands through its <code>./gw</code> helper (<code>./gw notify set alex --url … --secret-file …</code>).</p>
 <h3 id="7-update">7. Update<a class="anchor" href="#7-update" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <div class="codeblock"><pre tabindex="0"><code class="language-bash">cd ~/rdv-gateway/repo &amp;&amp; git fetch origin &amp;&amp; git checkout &lt;tag-or-commit&gt; &amp;&amp; cd ..
 docker run --rm -u &quot;$(id -u):$(id -g)&quot; -e HOME=/tmp -v &quot;$PWD/repo:/app&quot; -w /app/impl node:22-alpine \

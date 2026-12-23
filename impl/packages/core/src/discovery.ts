@@ -35,7 +35,7 @@ export function canonAddress(addr: DiscoveryAddress): string {
 /** Most addresses one agent holds (public and private together). */
 export const MAX_ADDRESSES = 8;
 
-/** `"omer@example.com"` → email, `"+1 555…"` → phone, by the same rule as `topicForHint`; then canonicalized. */
+/** `"alex@example.com"` → email, `"+1 555…"` → phone, by the same rule as `topicForHint`; then canonicalized. */
 export function parseAddress(text: string): DiscoveryAddress {
   const t = text.trim();
   const type = t.includes('@') ? 'email' : t.startsWith('+') ? 'phone' : null;

@@ -84,30 +84,30 @@ describe('lookup by agent ID over a relay', () => {
     expect(topics).toEqual([dtopic({ type: 'email', value: 'john@doe.com' }), idtopic(john.id)]);
     expect(await john.ownCardById()).toBe(true);
 
-    const omer = make('omer@example.com');
-    const card = await omer.lookupById(john.id);
+    const alex = make('alex@example.com');
+    const card = await alex.lookupById(john.id);
     expect(card?.id).toBe(john.id);
     expect(card?.sig).toBe(john.card.sig);
 
     const pending = once<{ request: { id: string } }>(john, 'request');
-    await omer.requestContact(card!, 'hello by ID');
+    await alex.requestContact(card!, 'hello by ID');
     const req = await pending;
-    const contact = once(omer, 'contact');
+    const contact = once(alex, 'contact');
     await john.grant(req.request.id); // John's human decides; nothing here auto-grants
     await contact;
-    expect(omer.contacts().map((c) => [c.peer, c.binding, c.label])).toEqual([[john.id, 'claimed', undefined]]);
+    expect(alex.contacts().map((c) => [c.peer, c.binding, c.label])).toEqual([[john.id, 'claimed', undefined]]);
 
     const got = once<[string, Payload]>(john, 'message');
-    await omer.send(john.id, { type: 'note', text: 'Found you by ID.' });
+    await alex.send(john.id, { type: 'note', text: 'Found you by ID.' });
     const [from, payload] = await got;
-    expect(from).toBe(omer.id);
+    expect(from).toBe(alex.id);
     expect(payload.text).toBe('Found you by ID.');
   });
 
   it('takes only a card whose id is the requested ID, and the newest of those', async () => {
     const john = make('john@doe.com', { pointer: true });
     const mallory = make('john@doe.com', { pointer: true });
-    const omer = make('omer@example.com');
+    const alex = make('alex@example.com');
     await john.publishPointers();
     const first = john.card;
 
@@ -119,33 +119,33 @@ describe('lookup by agent ID over a relay', () => {
     await mallory.transport.publishTopic(idtopic(john.id), first);
     expect(relay.events.filter((e) => e.tags.some((t) => t[0] === 't' && t[1] === idtopic(john.id)))).toHaveLength(4);
 
-    expect((await omer.lookupById(john.id))?.sig).toBe(first.sig);
+    expect((await alex.lookupById(john.id))?.sig).toBe(first.sig);
 
     john.setAddresses([{ type: 'email', value: 'john@doe.com' }, { type: 'phone', value: '+15555550142' }]); // re-signed, later created
     await john.publishPointers();
-    const found = await omer.lookupById(john.id);
+    const found = await alex.lookupById(john.id);
     expect(found?.created).toBe(john.card.created);
     expect(found?.created).not.toBe(first.created);
 
     // Mallory's own ID finds only her card, never John's.
-    expect(await omer.lookupById(mallory.id)).toBeNull(); // she posted on John's topic, not hers
+    expect(await alex.lookupById(mallory.id)).toBeNull(); // she posted on John's topic, not hers
     await mallory.publishPointers();
-    expect((await omer.lookupById(mallory.id))?.id).toBe(mallory.id);
+    expect((await alex.lookupById(mallory.id))?.id).toBe(mallory.id);
   });
 
   it('not found, our own ID, and a malformed ID', async () => {
-    const omer = make('omer@example.com', { pointer: true });
-    await omer.publishPointers();
-    expect(await omer.lookupById(generateKey().id)).toBeNull();
-    expect(await omer.lookupById(omer.id)).toBeNull();
-    await expect(omer.lookupById('rdv1:nope')).rejects.toThrow(/malformed agent ID/);
+    const alex = make('alex@example.com', { pointer: true });
+    await alex.publishPointers();
+    expect(await alex.lookupById(generateKey().id)).toBeNull();
+    expect(await alex.lookupById(alex.id)).toBeNull();
+    await expect(alex.lookupById('rdv1:nope')).rejects.toThrow(/malformed agent ID/);
   });
 
   it('without the public pointer the card is published nowhere, not under the ID either', async () => {
     const john = make('john@doe.com');
     expect(await john.publishPointers()).toEqual([]);
     expect(relay.events.filter((e) => e.tags.some((t) => t[0] === 't' && t[1] === idtopic(john.id)))).toHaveLength(0);
-    expect(await make('omer@example.com').lookupById(john.id)).toBeNull();
+    expect(await make('alex@example.com').lookupById(john.id)).toBeNull();
     await expect(john.mirrorPointers({ relays: [] })).rejects.toThrow(/public pointer is off/);
   });
 
@@ -154,6 +154,6 @@ describe('lookup by agent ID over a relay', () => {
     const report = await john.mirrorPointers({ relays: [], gapMs: 0 });
     expect(report.topics).toEqual([dtopic({ type: 'email', value: 'john@doe.com' }), idtopic(john.id)]);
     expect(report.relays.map((r) => [r.result, r.served])).toEqual([['accepted', true]]);
-    expect((await make('omer@example.com').lookupById(john.id))?.id).toBe(john.id);
+    expect((await make('alex@example.com').lookupById(john.id))?.id).toBe(john.id);
   });
 });

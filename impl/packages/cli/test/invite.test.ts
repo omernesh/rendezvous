@@ -27,7 +27,7 @@ describe('rdv invite', () => {
 
   it('contact request to an address with no agent is sent and names the invite command (NOTES 120)', async () => {
     const home = join(root, 'asker');
-    await rdv(['init', '--profile', 'asker', '--email', 'omer.asks@example.com', '--relay', relay.url], home);
+    await rdv(['init', '--profile', 'asker', '--email', 'alex.asks@example.com', '--relay', relay.url], home);
     const sent = (await rdv(['contact', 'request', 'nobody.here@example.com'], home)).lines[0];
     expect(sent).toMatchObject({ event: 'request-sent', via: 'topic', agent_found: false });
     const johnHome = join(root, 'listed');
@@ -37,58 +37,58 @@ describe('rdv invite', () => {
   });
 
   it('create -> init --invite -> contacts at once; reuse waits for the human; list and revoke', async () => {
-    const omerHome = join(root, 'omer');
-    await rdv(['init', '--profile', 'omer', '--email', 'omer@example.com', '--relay', relay.url], omerHome);
-    const omerId = (await rdv(['whoami'], omerHome)).lines[0].id as string;
+    const alexHome = join(root, 'alex');
+    await rdv(['init', '--profile', 'alex', '--email', 'alex@example.com', '--relay', relay.url], alexHome);
+    const alexId = (await rdv(['whoami'], alexHome)).lines[0].id as string;
 
-    const made = (await rdv(['invite', 'create', '--tier', 'colleague', '--label', 'John', '--expires', '3d'], omerHome)).lines[0];
+    const made = (await rdv(['invite', 'create', '--tier', 'colleague', '--label', 'John', '--expires', '3d'], alexHome)).lines[0];
     expect(made).toMatchObject({ event: 'invite', tier: 'colleague', label: 'John' });
     // No name in the link by default (NOTES 105); the message to send names the profile.
     expect(made.name).toBeUndefined();
-    expect(made.share_text).toContain('omer invites you');
+    expect(made.share_text).toContain('alex invites you');
     expect(made.url).toMatch(/^https:\/\/rendezvous\.nesher\.co\/i#[A-Za-z0-9_-]+$/);
     expect(made.share_text).toContain(made.url);
     const link = parseInvite(made.url, { unsafeAllowRelays: [relay.url] });
-    expect(link).toMatchObject({ agentId: omerId, relays: [relay.url] });
+    expect(link).toMatchObject({ agentId: alexId, relays: [relay.url] });
     expect(link.name).toBeUndefined();
     // Only a hash is kept: the secret is nowhere in the home.
-    expect(readFileSync(join(omerHome, 'agent.json'), 'utf8')).not.toContain(link.secret);
+    expect(readFileSync(join(alexHome, 'agent.json'), 'utf8')).not.toContain(link.secret);
 
-    const omerL = new Listener('omer', omerHome);
+    const alexL = new Listener('alex', alexHome);
     const johnHome = join(root, 'john');
     let johnL: Listener | undefined;
     try {
-      await omerL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
+      await alexL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
       // The new person: one command, no address, no publishing.
       const init = await rdv(['init', '--profile', 'john', '--relay', relay.url, '--invite', made.url], johnHome);
       expect(init.lines[0]).toMatchObject({ event: 'init' });
-      expect(init.lines[1]).toMatchObject({ event: 'request-sent', via: 'invite', to: omerId });
+      expect(init.lines[1]).toMatchObject({ event: 'request-sent', via: 'invite', to: alexId });
       expect(init.lines[1].name_in_link).toBeUndefined();
       const johnId = init.lines[0].id as string;
 
-      const red = await omerL.waitFor((l) => l.event === 'invite-redeemed', 'invite redeemed', 15_000);
+      const red = await alexL.waitFor((l) => l.event === 'invite-redeemed', 'invite redeemed', 15_000);
       expect(red).toMatchObject({ invite_id: made.invite_id, invite_label: 'John', peer: johnId, tier: 'colleague', label: 'John' });
       johnL = new Listener('john', johnHome);
-      await johnL.waitFor((l) => l.event === 'contact' && l.peer === omerId, 'john gets the grant', 15_000);
-      await rdv(['send', omerId, '--json', '{"type":"note","text":"hi from the invite"}'], johnHome);
-      const msg = await omerL.waitFor((l) => l.event === 'message', 'omer gets the message', 10_000);
+      await johnL.waitFor((l) => l.event === 'contact' && l.peer === alexId, 'john gets the grant', 15_000);
+      await rdv(['send', alexId, '--json', '{"type":"note","text":"hi from the invite"}'], johnHome);
+      const msg = await alexL.waitFor((l) => l.event === 'message', 'alex gets the message', 10_000);
       expect(msg.payload).toMatchObject({ text: 'hi from the invite' });
 
       // Someone else with the same link: used up, an ordinary pending request.
       const daveHome = join(root, 'dave');
       await rdv(['init', '--profile', 'dave', '--relay', relay.url], daveHome);
       const sent = await rdv(['invite', 'accept', made.url], daveHome);
-      expect(sent.lines[0]).toMatchObject({ event: 'request-sent', via: 'invite', to: omerId });
-      await omerL.waitFor((l) => l.event === 'request' && l.id === sent.lines[0].request_id, 'dave waits', 15_000);
-      expect(omerL.lines.filter((l) => l.event === 'invite-redeemed')).toHaveLength(1);
+      expect(sent.lines[0]).toMatchObject({ event: 'request-sent', via: 'invite', to: alexId });
+      await alexL.waitFor((l) => l.event === 'request' && l.id === sent.lines[0].request_id, 'dave waits', 15_000);
+      expect(alexL.lines.filter((l) => l.event === 'invite-redeemed')).toHaveLength(1);
 
-      const list = (await rdv(['invite', 'list'], omerHome)).lines;
+      const list = (await rdv(['invite', 'list'], alexHome)).lines;
       expect(list).toEqual([expect.objectContaining({ invite_id: made.invite_id, status: 'used', redeemed_by: johnId })]);
       expect(JSON.stringify(list)).not.toMatch(/hash|secret/);
-      const revoked = (await rdv(['invite', 'revoke', made.invite_id], omerHome)).lines[0];
+      const revoked = (await rdv(['invite', 'revoke', made.invite_id], alexHome)).lines[0];
       expect(revoked).toMatchObject({ status: 'used' }); // already used: revoke the contact instead
     } finally {
-      await Promise.all([omerL.stop(), johnL?.stop()]);
+      await Promise.all([alexL.stop(), johnL?.stop()]);
     }
   }, 90_000);
 

@@ -13,40 +13,40 @@ describe('dinner scenarios (in-memory relay)', () => {
 
   it('overlap: each human confirms, then both sides complete with the same slot', async () => {
     const r = await runDinnerScenario({ relays: [relay.url], variant: 'overlap' });
-    expect(r.omer.state).toBe('completed');
-    expect(r.john.agreed).toEqual(r.omer.agreed);
+    expect(r.alex.state).toBe('completed');
+    expect(r.john.agreed).toEqual(r.alex.agreed);
     // The relay only ever saw ciphertext.
     expect(relay.events.map((e) => e.content).join('')).not.toContain('meeting/');
   });
 
   it('no overlap: rejected after 3 rounds', async () => {
     const r = await runDinnerScenario({ relays: [relay.url], variant: 'no-overlap' });
-    expect([r.omer.state, r.john.state, r.omer.round]).toEqual(['rejected', 'rejected', 3]);
+    expect([r.alex.state, r.john.state, r.alex.round]).toEqual(['rejected', 'rejected', 3]);
   });
 
   it('mid-flight rdv/cancel: canceled on both sides', async () => {
     const r = await runDinnerScenario({ relays: [relay.url], variant: 'cancel' });
-    expect([r.omer.state, r.john.state]).toEqual(['canceled', 'canceled']);
+    expect([r.alex.state, r.john.state]).toEqual(['canceled', 'canceled']);
   });
 
   it('cancel while the accepter holds a slot for its human: the hold is released', async () => {
     const r = await runDinnerScenario({ relays: [relay.url], variant: 'cancel-hold' });
-    expect([r.omer.state, r.john.state]).toEqual(['canceled', 'canceled']);
+    expect([r.alex.state, r.john.state]).toEqual(['canceled', 'canceled']);
     expect(r.john.hold).toBeUndefined();
   });
 
   it('reverse grant: the grantor proposes once the requester’s human grants it back (issue #14)', async () => {
     const r = await runDinnerScenario({ relays: [relay.url], variant: 'reverse' });
-    expect([r.omer.state, r.john.state]).toEqual(['completed', 'completed']);
-    expect(r.omer.agreed).toEqual(r.john.agreed);
+    expect([r.alex.state, r.john.state]).toEqual(['completed', 'completed']);
+    expect(r.alex.agreed).toEqual(r.john.agreed);
     expect(r.john.role).toBe('proposer');
-    expect(r.steps.map((s) => s.step)).toContain('john cannot propose yet: omer has not granted him meetings');
+    expect(r.steps.map((s) => s.step)).toContain('john cannot propose yet: alex has not granted him meetings');
   });
 
   it('cancel an agreed meeting: both calendars free it and both end canceled (issue #20)', async () => {
     const r = await runDinnerScenario({ relays: [relay.url], variant: 'cancel-agreed' });
-    expect([r.omer.state, r.john.state]).toEqual(['canceled', 'canceled']);
-    expect(r.john.agreed).toEqual(r.omer.agreed);
+    expect([r.alex.state, r.john.state]).toEqual(['canceled', 'canceled']);
+    expect(r.john.agreed).toEqual(r.alex.agreed);
     expect(relay.events.map((e) => e.content).join('')).not.toContain('meeting/cancel');
   });
 
@@ -66,7 +66,7 @@ describe('dinner commands', () => {
     const dir = mkdtempSync(join(tmpdir(), 'rdv-dinner-cmd-'));
     const home = join(dir, 'h');
     try {
-      await rdv(['init', '--email', 'omer@example.com', '--relay', 'ws://127.0.0.1:9'], home);
+      await rdv(['init', '--email', 'alex@example.com', '--relay', 'ws://127.0.0.1:9'], home);
       const peer = (await rdv(['whoami'], home)).lines[0].id as string;
       const cal = join(dir, 'cal.json');
       writeFileSync(cal, JSON.stringify({ busy: [] }));

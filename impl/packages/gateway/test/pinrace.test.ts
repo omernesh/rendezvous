@@ -19,7 +19,7 @@ afterEach(async () => {
 
 async function one(): Promise<TestGateway> {
   root = mkdtempSync(join(tmpdir(), 'rdv-gw-race-'));
-  const g = await startGateway(join(root, 'omer'));
+  const g = await startGateway(join(root, 'alex'));
   gws.push(g.gw);
   return g;
 }
@@ -55,7 +55,7 @@ describe('a PIN change racing a PIN check', () => {
     assert.equal((await b.unlock('/approve/admin')).status, 303);
     const csrf = hidden((await b.get('/approve/admin')).text, 'csrf');
     changeDuringNextCheck(g, 'new-pin-7731');
-    const r = await b.post('/approve/admin/token/create', { agent: 'omer', name: 'late', s_read: '1', pin: PIN, csrf });
+    const r = await b.post('/approve/admin/token/create', { agent: 'alex', name: 'late', s_read: '1', pin: PIN, csrf });
     assert.equal(r.status, 409);
     assert.equal(g.gw.store.listTokens().length, 0);
   });

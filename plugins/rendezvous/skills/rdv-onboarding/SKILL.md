@@ -97,7 +97,7 @@ Ask one question, in your own words, and keep the note about the email in it:
 > reachable by invite link only.
 
 If you already know their name and email from this session, offer them as the
-recommended option ("Omer, omer@example.com") beside "Another email" and "No
+recommended option ("Alex, alex@example.com") beside "Another email" and "No
 email". Never use an email they have not said yes to here.
 
 Check the format (one `@`, a dot in the domain, no spaces). The email is only

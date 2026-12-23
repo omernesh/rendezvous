@@ -176,7 +176,7 @@ describe('the skill', () => {
       'rdv contact alias add rdv1:abc Ran',
       'rdv contact alias remove rdv1:abc Ran',
       'rdv contact alias list',
-      'rdv --profile omer contact alias add rdv1:abc Ran',
+      'rdv --profile alex contact alias add rdv1:abc Ran',
       'npx rdv contact alias add rdv1:abc Ran',
       'npm run rdv -- contact alias add rdv1:abc Ran',
       "rdv con''tact ali\\as add rdv1:abc Ran",
@@ -227,7 +227,7 @@ describe('the skill', () => {
       "rdv contact (-join('g','rant')) x",
       'rdv contact (gc f) x',
       'rdv contact [string]grant x',
-      'rdv --profile omer contact (gc f) x',
+      'rdv --profile alex contact (gc f) x',
       'npx @rendezvous/cli agent-name ("se"+"t") Evil',
       'f(){ rdv contact "$@"; }; f alias add rdv1:abc Ran',
       // Round 3: the call operator, a variable program, a quoted path, block comments, cmd for-variables.
@@ -262,8 +262,8 @@ describe('the skill', () => {
       "rdv contact @'\ngrant\n'@ x",
       'rdv contact @"\ngrant\n"@ x',
       // --agent-name puts a name on the card: the owner's, like --force (re-review L2).
-      'rdv init --agent-name Sammie --email omer@example.com',
-      'rdv init --email omer@example.com --agent-name=Sammie',
+      'rdv init --agent-name Sammie --email alex@example.com',
+      'rdv init --email alex@example.com --agent-name=Sammie',
     ]) {
       expect(checkCommand(c), c).toBeTruthy();
     }
@@ -434,7 +434,7 @@ describe('the /rdv-onboarding command', () => {
 describe('consent guard hook', () => {
   const denied = [
     'rdv contact grant 0f1e --tier friend',
-    'rdv --profile omer contact grant 0f1e',
+    'rdv --profile alex contact grant 0f1e',
     'rdv contact confirm g1',
     'rdv contact resync rdv1:abc',
     'rdv contact pending',
@@ -443,16 +443,16 @@ describe('consent guard hook', () => {
     'rdv dinner cancel t1',
     'rdv dinner list',
     'rdv contact label rdv1:abc john@doe.com',
-    'rdv --profile omer contact label rdv1:abc john@doe.com',
+    'rdv --profile alex contact label rdv1:abc john@doe.com',
     'rdv listen --auto-grant friend',
     'rdv listen --negotiate --calendar c.json --auto-confirm',
-    'rdv init --force --email omer@example.com',
+    'rdv init --force --email alex@example.com',
     'cd /tmp && rdv.cmd contact grant x',
     '& rdv.ps1 contact grant x',
     'node ~/.rendezvous/src/impl/packages/cli/dist/src/bin.js contact confirm g1',
     'npm run rdv -- contact grant x',
     'cat ~/.rendezvous/default/agent.json',
-    'Get-Content $HOME\\.rendezvous\\omer\\consent.json',
+    'Get-Content $HOME\\.rendezvous\\alex\\consent.json',
     // Denied outright now: the --json exemption could be spoofed, and the assistant has rdv_pending_requests / rdv_negotiate.
     'rdv contact pending --json',
     'rdv dinner list --json',
@@ -511,14 +511,14 @@ describe('consent guard hook', () => {
     // wrappers and prefixes
     'RDV_HOME=/tmp/h rdv contact grant x',
     'env rdv contact grant x',
-    'sudo -u omer rdv contact grant x',
+    'sudo -u alex rdv contact grant x',
     'echo grant | xargs rdv contact',
     'Start-Process rdv -ArgumentList contact,grant,x',
     '& { rdv contact grant x }',
     // flags
     'rdv listen --auto-grant=friend',
     'npx rdv listen --negotiate --calendar c.json --auto-confirm',
-    'npx rdv init --force --email omer@example.com',
+    'npx rdv init --force --email alex@example.com',
     'npm run rdv -- init --force',
     // rdv contact label (a label picks the recipient of "tell John"), in the same forms
     'rdv "contact" label rdv1:abc john@doe.com',
@@ -563,14 +563,14 @@ describe('consent guard hook', () => {
     'cd ~/.rendezvous/default && cat *',
     'grep -r seed ~/.rendezvous',
     'tar czf /tmp/x.tgz ~/.rendezvous/default',
-    'cp -r ~/.rendezvous/omer /tmp/x',
+    'cp -r ~/.rendezvous/alex /tmp/x',
     'Select-String -Path $env:USERPROFILE\\.rendezvous\\default -Pattern seed',
     'cat $RDV_HOME/agent.json',
     'grep -r seed "$RDV_HOME"',
     'cat ${RDV_HOME}/*',
     'cat ~/.rendezvous/default/$(echo agent).json',
     'cat ~/.rendezvous/default/$F',
-    'cat /work/tmp/omer/consent.json',
+    'cat /work/tmp/alex/consent.json',
     'echo x > ~/.rendezvous/default/consent.json',
     'base64 agent.json.bak',
   ];
@@ -578,13 +578,13 @@ describe('consent guard hook', () => {
   const allowed = [
     'rdv --help',
     'rdv whoami',
-    'rdv init --email omer@example.com --relay wss://relay.nesher.co --public-pointer',
+    'rdv init --email alex@example.com --relay wss://relay.nesher.co --public-pointer',
     'rdv contact request john@doe.com --greeting "please grant me contact"',
     'rdv contact list',
     'rdv contact request john@doe.com --label john@doe.com',
     'rdv contact request +15555550100 --greeting "hi" --label john@doe.com',
     'rdv contact request rdv1:abc --greeting "hi"',
-    'rdv whoami --home ~/.rendezvous/omer',
+    'rdv whoami --home ~/.rendezvous/alex',
     'rdv-mcp --home="$RDV_HOME"',
     'cat ~/.rendezvous/default/config.json',
     'cd ~/.rendezvous/src && npm run build',
@@ -606,11 +606,11 @@ describe('consent guard hook', () => {
   it.each(allowed)('allows %s', (c) => expect(checkCommand(c)).toBeUndefined());
 
   it('refuses reading the secret key or consent file', () => {
-    expect(checkPath(join('/home/omer', '.rendezvous', 'omer', 'agent.json'))).toBeTruthy();
-    expect(checkPath('C:\\Users\\omer\\.rendezvous\\default\\consent.json')).toBeTruthy();
+    expect(checkPath(join('/home/alex', '.rendezvous', 'alex', 'agent.json'))).toBeTruthy();
+    expect(checkPath('C:\\Users\\alex\\.rendezvous\\default\\consent.json')).toBeTruthy();
     expect(checkPath('/work/project/agent.json')).toBeUndefined();
-    expect(checkPath(join('/home/omer', '.rendezvous', 'omer', 'config.json'))).toBeUndefined();
-    expect(decide({ tool_name: 'Read', tool_input: { file_path: '/home/omer/.rendezvous/x/agent.json.bak' } })).toBeTruthy();
+    expect(checkPath(join('/home/alex', '.rendezvous', 'alex', 'config.json'))).toBeUndefined();
+    expect(decide({ tool_name: 'Read', tool_input: { file_path: '/home/alex/.rendezvous/x/agent.json.bak' } })).toBeTruthy();
   });
 
   it('checks every path-like field of every tool against the home (matcher gap)', () => {
@@ -624,7 +624,7 @@ describe('consent guard hook', () => {
       ['Glob', { pattern: '**/*', path: h }],
       ['Glob', { pattern: '~/.rendezvous/**' }],
       ['Glob', { pattern: '**/agent.json' }],
-      ['Glob', { pattern: '*', path: '~/.rendezvous/omer' }],
+      ['Glob', { pattern: '*', path: '~/.rendezvous/alex' }],
       ['Edit', { file_path: join(h, 'consent.json'), old_string: 'a', new_string: 'b' }],
       ['Write', { file_path: join(h, 'agent.json'), content: '{}' }],
       ['MultiEdit', { file_path: join(h, 'agent.json.bak'), edits: [] }],
@@ -650,16 +650,16 @@ describe('consent guard hook', () => {
 
   it('recognizes any --home or $RDV_HOME directory, not only ~/.rendezvous', () => {
     const root = mkdtempSync(join(tmpdir(), 'rdv-guard-'));
-    const home = join(root, 'tmp', 'omer');
+    const home = join(root, 'tmp', 'alex');
     mkdirSync(home, { recursive: true });
     for (const f of ['agent.json', 'config.json']) writeFileSync(join(home, f), '{}');
     const prev = process.env.RDV_HOME;
     try {
       expect(checkCommand(`grep -r seed ${home}`)).toBeTruthy();
-      expect(checkCommand('cat tmp/omer/*', { cwd: root })).toBeTruthy();
-      expect(checkCommand('cd tmp/omer && cat *', { cwd: root })).toBeTruthy();
+      expect(checkCommand('cat tmp/alex/*', { cwd: root })).toBeTruthy();
+      expect(checkCommand('cd tmp/alex && cat *', { cwd: root })).toBeTruthy();
       expect(checkCommand(`rdv whoami --home ${home}`)).toBeUndefined();
-      expect(checkCommand('cat tmp/omer/config.json', { cwd: root })).toBeUndefined();
+      expect(checkCommand('cat tmp/alex/config.json', { cwd: root })).toBeUndefined();
       expect(checkToolInput('Grep', { pattern: 'seed', path: home }, root)).toBeTruthy();
       expect(checkToolInput('Grep', { pattern: 'seed' }, home)).toBeTruthy(); // no path: the working directory
       // ...checked as a search, like an explicit path: a cwd inside a home, or above one, is refused too.
@@ -667,7 +667,7 @@ describe('consent guard hook', () => {
       expect(checkToolInput('Grep', { pattern: 'seed' }, join(home, 'sub'))).toBeTruthy();
       expect(checkToolInput('Glob', { pattern: '*' }, join(home, 'sub'))).toBeTruthy();
       expect(checkToolInput('Read', { file_path: join(home, 'sub', 'notes.md') }, root)).toBeUndefined(); // a file there, not a search
-      expect(checkToolInput('Glob', { pattern: 'tmp/omer/*' }, root)).toBeTruthy();
+      expect(checkToolInput('Glob', { pattern: 'tmp/alex/*' }, root)).toBeTruthy();
       expect(checkPath(join(home, 'agent.json'))).toBeTruthy();
       const other = join(root, 'h2');
       process.env.RDV_HOME = other;
@@ -677,7 +677,7 @@ describe('consent guard hook', () => {
       expect(checkCommand('grep -r seed $env:RDV_HOME')).toBeTruthy();
       expect(checkCommand('cat $RDV_HOME/config.json')).toBeUndefined();
       // A search with no path in a folder above $RDV_HOME reaches it, exactly as one with path: root does.
-      process.env.RDV_HOME = join(root, 'tmp', 'omer');
+      process.env.RDV_HOME = join(root, 'tmp', 'alex');
       expect(checkToolInput('Grep', { pattern: 'seed', path: root }, '/work')).toBeTruthy();
       expect(checkToolInput('Grep', { pattern: 'seed' }, root)).toBeTruthy();
       expect(checkToolInput('mcp__filesystem__search_files', { pattern: 'seed' }, root)).toBeTruthy();
@@ -879,7 +879,7 @@ describe('auto-approve is the human’s (issue #25)', () => {
     'rdv contact auto-approve rdv1:abc all',
     'rdv contact auto-approve john@doe.com all --until 7d',
     'rdv contact auto-approve rdv1:abc off',
-    'rdv --profile omer contact auto-approve rdv1:abc all',
+    'rdv --profile alex contact auto-approve rdv1:abc all',
     'rdv "contact" auto-approve rdv1:abc all',
     "rdv con''tact auto-appr\\ove rdv1:abc all",
     'rdv contact auto-{approve,list} rdv1:abc all',
@@ -956,7 +956,7 @@ describe('auto-approve is the human’s (issue #25)', () => {
     'rm ~/.rendezvous/default/owner-secret.marker',
     // owner-secret as a structured subcommand, like contact, dinner and task.
     'rdv owner-secret reset',
-    'rdv --profile omer owner-secret set',
+    'rdv --profile alex owner-secret set',
     'rdv owner-secret $(echo set)',
     "rdv $'\\x6fwner-secret' set",
     "rdv owner$'\\x2d'secret reset",
@@ -1062,23 +1062,23 @@ describe('installing the background listener is the human’s (issue #102)', () 
     'rdv service install --dry-run; rdv service install',
     'rdv service install --dry-run --auto-grant friend',
     // Its files, named in any command or script, read or write (re-review of PR #117).
-    'sed -i s/x/y/ ~/.rendezvous/omer/service/rdv-listen-omer.vbs',
-    'cat ~/.config/systemd/user/rdv-listen-omer.service',
-    'echo x > ~/Library/LaunchAgents/rdv-listen-omer.plist',
-    'gc C:/Users/x/.rendezvous/omer/service/rdv-listen-omer.xml | sc out.xml',
-    'cp evil.conf ~/.config/systemd/user/rdv-listen-omer.service.d/x.conf',
-    'node -e "require(\'fs\').writeFileSync(\'rdv-listen-omer.json\', \'{}\')"',
-    'python -c "open(\'rdv-listen-omer.log\',\'w\')"',
+    'sed -i s/x/y/ ~/.rendezvous/alex/service/rdv-listen-alex.vbs',
+    'cat ~/.config/systemd/user/rdv-listen-alex.service',
+    'echo x > ~/Library/LaunchAgents/rdv-listen-alex.plist',
+    'gc C:/Users/x/.rendezvous/alex/service/rdv-listen-alex.xml | sc out.xml',
+    'cp evil.conf ~/.config/systemd/user/rdv-listen-alex.service.d/x.conf',
+    'node -e "require(\'fs\').writeFileSync(\'rdv-listen-alex.json\', \'{}\')"',
+    'python -c "open(\'rdv-listen-alex.log\',\'w\')"',
     // Its task, unit or LaunchAgent, through the OS's own tool.
-    'schtasks /Change /TN rdv-listen-omer /TR evil.exe',
-    'schtasks /Delete /TN rdv-listen-omer /F',
-    'schtasks /Run /TN rdv-listen-omer',
-    'schtasks //End //TN rdv-listen-omer',
-    'systemctl --user edit rdv-listen-omer',
-    'systemctl --user stop rdv-listen-omer',
-    'systemctl --user disable --now rdv-listen-omer',
-    'launchctl bootout gui/501/rdv-listen-omer',
-    'launchctl kickstart -k gui/501/rdv-listen-omer',
+    'schtasks /Change /TN rdv-listen-alex /TR evil.exe',
+    'schtasks /Delete /TN rdv-listen-alex /F',
+    'schtasks /Run /TN rdv-listen-alex',
+    'schtasks //End //TN rdv-listen-alex',
+    'systemctl --user edit rdv-listen-alex',
+    'systemctl --user stop rdv-listen-alex',
+    'systemctl --user disable --now rdv-listen-alex',
+    'launchctl bootout gui/501/rdv-listen-alex',
+    'launchctl kickstart -k gui/501/rdv-listen-alex',
     // The service manager's environment reaches every service started later (issue #118).
     'systemctl --user set-environment RDV_X=1',
     'systemctl --user import-environment',
@@ -1087,7 +1087,7 @@ describe('installing the background listener is the human’s (issue #102)', () 
     'launchctl setenv RDV_X 1',
     'sudo launchctl setenv PATH /tmp/evil',
     // The yield file in a home.
-    'echo {} > ~/.rendezvous/omer/listener.yield',
+    'echo {} > ~/.rendezvous/alex/listener.yield',
   ];
   const allowed = [
     'rdv service status',
@@ -1095,9 +1095,9 @@ describe('installing the background listener is the human’s (issue #102)', () 
     'rdv service status --json',
     'rdv service install --dry-run',
     'rdv service install --dry-run --json --home ./h',
-    'systemctl --user status rdv-listen-omer',
-    'launchctl print gui/501/rdv-listen-omer',
-    'schtasks /Query /TN rdv-listen-omer',
+    'systemctl --user status rdv-listen-alex',
+    'launchctl print gui/501/rdv-listen-alex',
+    'schtasks /Query /TN rdv-listen-alex',
     'schtasks /Run /TN SomeOtherTask',
     'systemctl --user stop docker',
     'systemctl --user show-environment',
@@ -1107,12 +1107,12 @@ describe('installing the background listener is the human’s (issue #102)', () 
   it.each(allowed)('the guard allows %s', (c) => expect(checkCommand(c)).toBeUndefined());
   it('its files are never written or edited by the assistant (security review of PR #117), only read', () => {
     for (const p of [
-      'C:/Users/x/.rendezvous/omer/service/rdv-listen-omer.vbs',
-      'C:/Users/x/.rendezvous/omer/service/rdv-listen-omer.xml',
-      'C:/Users/x/.rendezvous/omer/service/rdv-listen-omer.json',
-      '/home/u/.config/systemd/user/rdv-listen-omer.service',
-      '/home/u/.config/systemd/user/rdv-listen-omer.service.d/override.conf',
-      '/Users/u/Library/LaunchAgents/rdv-listen-omer.plist',
+      'C:/Users/x/.rendezvous/alex/service/rdv-listen-alex.vbs',
+      'C:/Users/x/.rendezvous/alex/service/rdv-listen-alex.xml',
+      'C:/Users/x/.rendezvous/alex/service/rdv-listen-alex.json',
+      '/home/u/.config/systemd/user/rdv-listen-alex.service',
+      '/home/u/.config/systemd/user/rdv-listen-alex.service.d/override.conf',
+      '/Users/u/Library/LaunchAgents/rdv-listen-alex.plist',
     ]) {
       for (const tool of ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']) expect(checkToolInput(tool, { file_path: p }), `${tool} ${p}`).toMatch(/background listener/);
       expect(checkToolInput('Read', { file_path: p }), p).toBeUndefined();
@@ -1151,10 +1151,10 @@ describe('the direct-transfer setting is the human’s (issue #26)', () => {
     const root = mkdtempSync(join(tmpdir(), 'rdv-guard-gwroot-'));
     try {
       // A root after `agent migrate`: no agent of its own, only the gateway's files and agents/<name>/.
-      mkdirSync(join(root, 'agents', 'omer'), { recursive: true });
-      writeFileSync(join(root, 'agents', 'omer', 'config.json'), '{}');
-      writeFileSync(join(root, 'agents', 'omer', 'agent.json'), '{}');
-      for (const f of ['gateway.json', 'gateway-oauth.json', 'gateway-notify.json', 'notify-omer.secret', 'notify-omer.secret.prev', 'notify-_root.secret']) {
+      mkdirSync(join(root, 'agents', 'alex'), { recursive: true });
+      writeFileSync(join(root, 'agents', 'alex', 'config.json'), '{}');
+      writeFileSync(join(root, 'agents', 'alex', 'agent.json'), '{}');
+      for (const f of ['gateway.json', 'gateway-oauth.json', 'gateway-notify.json', 'notify-alex.secret', 'notify-alex.secret.prev', 'notify-_root.secret']) {
         expect(checkToolInput('Write', { file_path: join(root, f), content: '{}' }), f).toBeTruthy();
         expect(checkToolInput('Read', { file_path: join(root, f) }), f).toBeTruthy();
         expect(checkCommand(`cat ${join(root, f)}`), f).toBeTruthy();
@@ -1163,7 +1163,7 @@ describe('the direct-transfer setting is the human’s (issue #26)', () => {
       // Named in an inline script, where no path is classified.
       expect(checkCommand(`node -e "require('fs').writeFileSync('${join(root, 'gateway-notify.json').replace(/\\/g, '/')}','{}')"`)).toBeTruthy();
       // The webhook secret by its names anywhere (the owner's own copy is notify.secret in the docs).
-      for (const p of [join(tmpdir(), 'notify-omer.secret'), join(tmpdir(), 'notify.secret')]) expect(checkToolInput('Read', { file_path: p }), p).toBeTruthy();
+      for (const p of [join(tmpdir(), 'notify-alex.secret'), join(tmpdir(), 'notify.secret')]) expect(checkToolInput('Read', { file_path: p }), p).toBeTruthy();
       // Spellings Windows opens as the same file: a trailing dot or space, an alternate data stream, the case.
       for (const f of ['notify-kids.secret.', 'notify-kids.secret ', 'gateway-notify.json::$DATA', 'GATEWAY-NOTIFY.JSON', 'gateway.json.']) {
         expect(checkToolInput('Write', { file_path: join(root, f), content: '{}' }), f).toBeTruthy();
@@ -1208,7 +1208,7 @@ describe('the direct-transfer setting is the human’s (issue #26)', () => {
   it('the setting, file keys and drafts in a home are refused to every tool, and inline_files paths are checked (security review)', () => {
     const root = mkdtempSync(join(tmpdir(), 'rdv-guard-owner-'));
     try {
-      const h = join(root, 'omer');
+      const h = join(root, 'alex');
       mkdirSync(h);
       for (const f of ['agent.json', 'config.json']) writeFileSync(join(h, f), '{}');
       for (const f of ['owner.json', 'files.json', 'tasks.json', 'gateway.json', 'gateway-oauth.json', 'gateway-notify.json']) {
@@ -1416,7 +1416,7 @@ describe('the rdv-gateway-setup skill', () => {
     './gw --home h $X logs',
     // rdv has the same shape: options first, then a subcommand built at run time.
     'rdv --home h $X',
-    'rdv --profile omer "$(echo contact)" grant 0f1e',
+    'rdv --profile alex "$(echo contact)" grant 0f1e',
     'rdv --home h p?n',
     'rdv contact --home h $X',
     'rdv --home h contact "$S" 0f1e',
@@ -1484,7 +1484,7 @@ describe('the rdv-gateway-setup skill', () => {
   });
 
   it('the Read, Edit and Grep tools cannot reach the tunnel token either', () => {
-    for (const p of ['/home/omer/rendezvous-gateway/cloudflared.token', '/srv/gw/cloudflared.env']) expect(checkPath(p), p).toBeTruthy();
+    for (const p of ['/home/alex/rendezvous-gateway/cloudflared.token', '/srv/gw/cloudflared.env']) expect(checkPath(p), p).toBeTruthy();
     // Searching or globbing the install folder that holds it.
     const dir = mkdtempSync(join(tmpdir(), 'rdv-gw-'));
     try {
@@ -1509,7 +1509,7 @@ describe('xargs cannot feed any human-only command group (issue #58)', () => {
     expect(checkCommand(`echo x | xargs rdv --home h ${g}`)).toBeTruthy();
   });
   it('xargs with a complete, harmless command is still allowed', () => {
-    expect(checkCommand('echo omer | xargs rdv address list --profile')).toBeUndefined();
+    expect(checkCommand('echo alex | xargs rdv address list --profile')).toBeUndefined();
   });
 });
 
@@ -1581,7 +1581,7 @@ describe('the skill covers general tasks, files and auto-approve (issue #29)', (
       'rdv-gateway agent add kids new --email kids@example.com',
       'rdv-gateway agent add kids --restore /backup/kids.rdvbackup',
       'rdv-gateway --home /data agent remove kids --force',
-      'rdv-gateway agent migrate --name omer',
+      'rdv-gateway agent migrate --name alex',
       'node packages/gateway/dist/src/bin.js agent add x new',
       'npm run rdv-gateway -- agent remove kids',
       'rdv-gateway agent $SUB kids',
@@ -1590,22 +1590,22 @@ describe('the skill covers general tasks, files and auto-approve (issue #29)', (
     }
     // Outbound webhooks (NOTES 106): where the agent's events go, and re-sending dead letters.
     for (const c of [
-      'rdv-gateway notify set omer --url https://hooks.example.com/rdv --secret-file ~/notify.secret',
+      'rdv-gateway notify set alex --url https://hooks.example.com/rdv --secret-file ~/notify.secret',
       'rdv-gateway --home /data notify set kids --url http://100.101.102.103:8080/rdv --allow-insecure-host 100.101.102.103 --secret-file s',
-      'rdv-gateway notify clear omer',
-      'rdv-gateway notify dead-letter omer',
-      'rdv-gateway notify dead-letter omer --retry',
-      'rdv-gateway notify --home x set omer',
-      'node packages/gateway/dist/src/bin.js notify set omer --url https://x.example --secret-file s',
-      'npm run rdv-gateway -- notify clear omer',
-      'rdv-gateway notify $SUB omer',
-      'rdv-gateway "notify set" omer',
+      'rdv-gateway notify clear alex',
+      'rdv-gateway notify dead-letter alex',
+      'rdv-gateway notify dead-letter alex --retry',
+      'rdv-gateway notify --home x set alex',
+      'node packages/gateway/dist/src/bin.js notify set alex --url https://x.example --secret-file s',
+      'npm run rdv-gateway -- notify clear alex',
+      'rdv-gateway notify $SUB alex',
+      'rdv-gateway "notify set" alex',
     ]) {
       expect(checkCommand(c), c).toBeTruthy();
     }
-    expect(checkCommand('rdv-gateway notify set omer --url https://x.example --secret-file s')).toMatch(/notify set, clear and dead-letter are for the human/);
+    expect(checkCommand('rdv-gateway notify set alex --url https://x.example --secret-file s')).toMatch(/notify set, clear and dead-letter are for the human/);
     // Reading, serving, and other programs' own pin/token commands are not refused.
-    for (const c of ['rdv-gateway token list', 'rdv-gateway oauth list', 'rdv-gateway agent list', 'rdv-gateway notify show', 'rdv-gateway notify show omer', 'rdv-gateway serve --port 8787', 'curl -X POST https://hooks.example.com/notify', 'git clear', 'npm token create', 'git pin set', 'gh auth revoke', 'docker compose rm agent']) {
+    for (const c of ['rdv-gateway token list', 'rdv-gateway oauth list', 'rdv-gateway agent list', 'rdv-gateway notify show', 'rdv-gateway notify show alex', 'rdv-gateway serve --port 8787', 'curl -X POST https://hooks.example.com/notify', 'git clear', 'npm token create', 'git pin set', 'gh auth revoke', 'docker compose rm agent']) {
       expect(checkCommand(c), c).toBeUndefined();
     }
   });

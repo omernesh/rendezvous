@@ -29,31 +29,31 @@ describe('rdv-mcp: a listening relay goes down and comes back', () => {
     const a = await startTestRelay();
     const b = await startTestRelay();
     relays.push(a, b);
-    const omer = await makeSide('omer', join(root, 'omer'));
-    sides.push(omer);
-    await ok(omer, 'rdv_init', { profile: 'omer', email: 'omer@example.com', relays: [a.url, b.url] });
+    const alex = await makeSide('alex', join(root, 'alex'));
+    sides.push(alex);
+    await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex@example.com', relays: [a.url, b.url] });
     const port = Number(new URL(a.url).port);
 
     await a.close();
-    const down = await waitEvent(omer, (e) => e.type === 'relay_down', 'relay_down', 15_000);
+    const down = await waitEvent(alex, (e) => e.type === 'relay_down', 'relay_down', 15_000);
     expect(down).toMatchObject({ relay: a.url, healthy_relays: 1, total_relays: 2 });
     expect(down.next_step).toContain('approval');
-    const degraded = await waitEvent(omer, (e) => e.type === 'relays_degraded', 'relays_degraded', 5_000);
+    const degraded = await waitEvent(alex, (e) => e.type === 'relays_degraded', 'relays_degraded', 5_000);
     expect(degraded).toMatchObject({ healthy_relays: 1, total_relays: 2 });
 
-    const st = await ok(omer, 'rdv_status');
+    const st = await ok(alex, 'rdv_status');
     const [sa, sb] = st.relay_health;
     expect(typeof sa.down_since).toBe('string');
     expect(sb.down_since).toBeNull();
 
     relays.push(await startTestRelay(port));
-    const up = await waitEvent(omer, (e) => e.type === 'relay_up', 'relay_up', 20_000);
+    const up = await waitEvent(alex, (e) => e.type === 'relay_up', 'relay_up', 20_000);
     expect(up).toMatchObject({ relay: a.url, healthy_relays: 2, total_relays: 2 });
-    expect((await ok(omer, 'rdv_status')).relay_health[0].down_since).toBeNull();
+    expect((await ok(alex, 'rdv_status')).relay_health[0].down_since).toBeNull();
 
     // Once each, however long the outage lasted.
     await new Promise((r) => setTimeout(r, 800));
-    const all = (await ok(omer, 'rdv_inbox', { since: 0 })).events as Array<{ type: string }>;
+    const all = (await ok(alex, 'rdv_inbox', { since: 0 })).events as Array<{ type: string }>;
     for (const type of ['relay_down', 'relays_degraded', 'relay_up']) expect(all.filter((e) => e.type === type)).toHaveLength(1);
   }, 60_000);
 });

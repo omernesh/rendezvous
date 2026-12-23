@@ -15,11 +15,11 @@ const relays = (process.env.RDV_LIVE_RELAYS ?? '')
 describe.skipIf(relays.length === 0)('rdv-mcp live', () => {
   it(`two MCP servers book dinner on ${relays.join(', ') || '(none)'}`, async () => {
     const root = mkdtempSync(join(tmpdir(), 'rdv-mcp-live-'));
-    const omer = await makeSide('omer', join(root, 'omer'));
+    const alex = await makeSide('alex', join(root, 'alex'));
     const john = await makeSide('john', join(root, 'john'));
     const t0 = Date.now();
     try {
-      const r = await dinnerFlow(omer, john, {
+      const r = await dinnerFlow(alex, john, {
         relays,
         root,
         tag: randomBytes(4).toString('hex'),
@@ -32,7 +32,7 @@ describe.skipIf(relays.length === 0)('rdv-mcp live', () => {
       });
       console.log(`live: agreed ${r.agreed.start} in ${Date.now() - t0} ms`);
     } finally {
-      await omer.close();
+      await alex.close();
       await john.close();
       rmSync(root, { recursive: true, force: true });
     }
@@ -40,12 +40,12 @@ describe.skipIf(relays.length === 0)('rdv-mcp live', () => {
 
   it(`chat onboarding (plugin skill): init, request by address, both humans approve, first message on ${relays.join(', ') || '(none)'}`, async () => {
     const root = mkdtempSync(join(tmpdir(), 'rdv-mcp-live-onboard-'));
-    // John's client can show forms (Claude Code interactive); Omer's cannot, so his human types the phrase.
+    // John's client can show forms (Claude Code interactive); Alex's cannot, so his human types the phrase.
     const john = await makeSide('john', join(root, 'john'), { elicit: () => ({ action: 'accept', content: { approve: true } }) });
-    const omer = await makeSide('omer', join(root, 'omer'));
+    const alex = await makeSide('alex', join(root, 'alex'));
     const t0 = Date.now();
     try {
-      await onboardingFlow(omer, john, {
+      await onboardingFlow(alex, john, {
         relays,
         tag: randomBytes(4).toString('hex'),
         timeoutMs: 45_000,
@@ -59,7 +59,7 @@ describe.skipIf(relays.length === 0)('rdv-mcp live', () => {
       });
       console.log(`live: onboarding to first message in ${Date.now() - t0} ms`);
     } finally {
-      await omer.close();
+      await alex.close();
       await john.close();
       rmSync(root, { recursive: true, force: true });
     }

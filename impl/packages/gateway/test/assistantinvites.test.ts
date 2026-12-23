@@ -36,7 +36,7 @@ const uniq = (who: string) => `${who}.ai${process.pid}.${Date.now()}.${++n}@exam
 
 async function gateway(extra: Parameters<typeof startGateway>[1] = {}): Promise<{ g: TestGateway; token: string; b: Browser }> {
   root = mkdtempSync(join(tmpdir(), 'rdv-gw-ainv-'));
-  const g = await startGateway(join(root, 'omer'), { relays: [relay.url], email: uniq('omer'), ...extra });
+  const g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: uniq('alex'), ...extra });
   cleanup.push(() => g.gw.close());
   const token = await g.token(['read', 'contact:request'], 'assistant');
   const b = new Browser(g.base);
@@ -52,7 +52,7 @@ async function side(name: string): Promise<Side> {
 }
 
 /** The owner turns the setting on (PIN again) for this agent. */
-async function turnOn(b: Browser, agent = 'omer') {
+async function turnOn(b: Browser, agent = 'alex') {
   const csrf = hidden((await b.get('/approve/admin')).text, 'csrf');
   const r = await b.post('/approve/admin/assistant-invites/on', { csrf, agent, pin: PIN });
   expect(r.status, r.text).toBe(200);
@@ -227,7 +227,7 @@ describe('on: anything more goes to the page, never lowered', () => {
     await turnOn(b);
     const made = direct(await create(g, token));
     const page = await b.get('/approve/admin');
-    const off = await b.post('/approve/admin/assistant-invites/off', { csrf: hidden(page.text, 'csrf'), agent: 'omer' });
+    const off = await b.post('/approve/admin/assistant-invites/off', { csrf: hidden(page.text, 'csrf'), agent: 'alex' });
     expect(off.status).toBe(200);
     expect(off.text).toContain('Off: every invite asks you');
     expect(off.text).toContain(made.invite_id);
@@ -304,16 +304,16 @@ describe('who can reach it', () => {
     const bearer = { authorization: `Bearer ${all}` };
     const csrf = hidden((await b.get('/approve/admin')).text, 'csrf');
     for (const [path, form] of [
-      ['/approve/admin/assistant-invites/on', { agent: 'omer', pin: PIN, csrf }],
-      ['/approve/admin/assistant-invites/off', { agent: 'omer', csrf }],
-      ['/approve/admin/invite/revoke', { agent: 'omer', id: '0123456789abcdef', csrf }],
+      ['/approve/admin/assistant-invites/on', { agent: 'alex', pin: PIN, csrf }],
+      ['/approve/admin/assistant-invites/off', { agent: 'alex', csrf }],
+      ['/approve/admin/invite/revoke', { agent: 'alex', id: '0123456789abcdef', csrf }],
     ] as const) {
       expect((await b.post(path, form, bearer)).status, path).toBe(403);
       // The bearer alone, no cookie.
       const r = await fetch(new URL(path, g.base), { method: 'POST', headers: { ...bearer, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(form).toString() });
       expect(r.status, path).toBe(403);
       // Nothing under an agent's URL.
-      expect((await fetch(new URL(`/a/omer${path}`, g.base), { method: 'POST', headers: bearer })).status, path).toBe(404);
+      expect((await fetch(new URL(`/a/alex${path}`, g.base), { method: 'POST', headers: bearer })).status, path).toBe(404);
     }
     expect(g.gw.store.assistantInvitesOn(ROOT_BINDING, g.gw.primary.id!)).toBe(false);
     // No REST route or tool for it, and an argument is refused or dropped rather than obeyed.
@@ -332,24 +332,24 @@ describe('who can reach it', () => {
     const id = g.gw.primary.id!;
     const csrf = hidden((await b.get('/approve/admin')).text, 'csrf');
     const on = (form: Record<string, string>, extra: Record<string, string> = {}) => b.post('/approve/admin/assistant-invites/on', form, extra);
-    const wrong = await on({ csrf, agent: 'omer', pin: 'not-the-pin' });
+    const wrong = await on({ csrf, agent: 'alex', pin: 'not-the-pin' });
     expect(wrong.status).toBe(403);
     expect(wrong.text).toContain('Nothing changed');
     expect(g.log.some((l) => l.includes('wrong PIN was entered on the gateway settings page (assistant invites)'))).toBe(true);
-    expect((await on({ csrf, agent: 'omer' })).status).toBe(403);
-    expect((await on({ csrf: 'forged', agent: 'omer', pin: PIN })).status).toBe(403);
-    expect((await on({ csrf, agent: 'omer', pin: PIN }, { origin: 'https://attacker.example' })).status).toBe(403);
-    expect((await on({ csrf, agent: 'omer', pin: PIN }, { 'sec-fetch-site': 'cross-site' })).status).toBe(403);
+    expect((await on({ csrf, agent: 'alex' })).status).toBe(403);
+    expect((await on({ csrf: 'forged', agent: 'alex', pin: PIN })).status).toBe(403);
+    expect((await on({ csrf, agent: 'alex', pin: PIN }, { origin: 'https://attacker.example' })).status).toBe(403);
+    expect((await on({ csrf, agent: 'alex', pin: PIN }, { 'sec-fetch-site': 'cross-site' })).status).toBe(403);
     expect((await on({ csrf, agent: 'nobody', pin: PIN })).status).toBe(400);
-    expect((await new Browser(g.base).post('/approve/admin/assistant-invites/on', { csrf, agent: 'omer', pin: PIN })).status).toBe(401);
+    expect((await new Browser(g.base).post('/approve/admin/assistant-invites/on', { csrf, agent: 'alex', pin: PIN })).status).toBe(401);
     expect(g.gw.store.assistantInvitesOn(ROOT_BINDING, id)).toBe(false);
-    expect((await on({ csrf, agent: 'omer', pin: PIN })).status).toBe(200);
+    expect((await on({ csrf, agent: 'alex', pin: PIN })).status).toBe(200);
     expect(g.gw.store.assistantInvitesOn(ROOT_BINDING, id)).toBe(true);
     // Off asks no PIN; still the session and CSRF.
-    expect((await b.post('/approve/admin/assistant-invites/off', { csrf: 'forged', agent: 'omer' })).status).toBe(403);
-    expect((await new Browser(g.base).post('/approve/admin/assistant-invites/off', { csrf, agent: 'omer' })).status).toBe(401);
+    expect((await b.post('/approve/admin/assistant-invites/off', { csrf: 'forged', agent: 'alex' })).status).toBe(403);
+    expect((await new Browser(g.base).post('/approve/admin/assistant-invites/off', { csrf, agent: 'alex' })).status).toBe(401);
     expect(g.gw.store.assistantInvitesOn(ROOT_BINDING, id)).toBe(true);
-    expect((await b.post('/approve/admin/assistant-invites/off', { csrf, agent: 'omer' })).status).toBe(200);
+    expect((await b.post('/approve/admin/assistant-invites/off', { csrf, agent: 'alex' })).status).toBe(200);
     expect(g.gw.store.assistantInvitesOn(ROOT_BINDING, id)).toBe(false);
   });
 
@@ -362,7 +362,7 @@ describe('who can reach it', () => {
     await b.post(new URL(asked.body.result.approve_url).pathname, { csrf: hidden(form.text, 'csrf'), digest: hidden(form.text, 'digest'), decision: 'approve', f_tier: 'friend', f_expires_days: '2', f_name: '', f_label: '' });
     const owners = (await waitApi(g.base, token, (e) => e.type === 'approval' && e.tool === 'rdv_invite', 'the owner\'s invite')).result.invite_id as string;
     const csrf = hidden((await b.get('/approve/admin')).text, 'csrf');
-    const revoke = (id: string, agent = 'omer') => b.post('/approve/admin/invite/revoke', { csrf, agent, id });
+    const revoke = (id: string, agent = 'alex') => b.post('/approve/admin/invite/revoke', { csrf, agent, id });
     expect((await revoke(owners)).status).toBe(404);
     expect((await revoke('../../etc')).status).toBe(404);
     expect((await revoke(made.invite_id, 'nobody')).status).toBe(400);
@@ -514,12 +514,12 @@ describe('the setting persists, bound to its agent', () => {
     const id = `rdv1:${'c'.repeat(52)}`;
     await store.setPin(PIN);
     await store.enableAssistantInvites(ROOT_BINDING, id, store.pinSetAt()!);
-    await store.rebindAgent('omer', 'main');
+    await store.rebindAgent('alex', 'main');
     expect(store.assistantInvitesOn(ROOT_BINDING, id)).toBe(false);
     expect(store.assistantInvitesOn('main', id)).toBe(true);
     await store.unbindAgent('main');
     expect(store.assistantInvitesOn(ROOT_BINDING, id)).toBe(true);
-    await store.rebindAgent('omer', 'main');
+    await store.rebindAgent('alex', 'main');
     await store.revokeAgent('main');
     expect(store.assistantInvitesOn('main', id)).toBe(false);
     // An old PIN check authorizes nothing once the PIN changed.
@@ -675,7 +675,7 @@ describe('a webhook set before this version', () => {
     expect(r.text).not.toContain('does not include the invite_created_by_assistant event');
     expect((await b.get('/approve/admin')).text).not.toContain('so you will not hear about each link');
     const csrf0 = hidden((await b.get('/approve/admin')).text, 'csrf');
-    await b.post('/approve/admin/assistant-invites/off', { csrf: csrf0, agent: 'omer' });
+    await b.post('/approve/admin/assistant-invites/off', { csrf: csrf0, agent: 'alex' });
     await g.gw.notifyStore.set(ROOT_BINDING, { url: 'http://127.0.0.1:9/rdv', events: ['contact_request'], insecureHosts: ['127.0.0.1'] }, Buffer.from('rdv-test-secret-0123456789abcdef'), 0, new Date(), g.gw.primary.id);
     r = await turnOn(b);
     expect(r.text).toContain('does not include the invite_created_by_assistant event');

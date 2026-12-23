@@ -30,16 +30,16 @@ const TASKS = 'https://rendezvous.dev/ext/tasks/v1';
 const T0 = new Date('2026-10-20T10:00:00Z');
 
 function contactBook() {
-  const omer = generateKey();
+  const alex = generateKey();
   const john = generateKey();
   const hints = (relay: string) => [{ type: 'nostr' as const, relay, pref: 1 }];
-  const omerCard = createCard(omer, { rendezvous: hints('wss://a.example'), now: T0 });
+  const alexCard = createCard(alex, { rendezvous: hints('wss://a.example'), now: T0 });
   const johnCard = createCard(john, { rendezvous: hints('wss://a.example'), now: T0 });
-  const req = createContactRequest(john, johnCard, { toHint: omer.id, greeting: 'hi', now: T0 });
-  const grant = createGrant(omer, omerCard, req, { tier: 'friend', scope: grantScope(DEFAULT_GRANT_SCOPE), now: T0 });
+  const req = createContactRequest(john, johnCard, { toHint: alex.id, greeting: 'hi', now: T0 });
+  const grant = createGrant(alex, alexCard, req, { tier: 'friend', scope: grantScope(DEFAULT_GRANT_SCOPE), now: T0 });
   const book = new ContactBook();
   book.recordIssuedGrant(grant, req, 'claimed', 'John');
-  return { omer, john, johnCard, book };
+  return { alex, john, johnCard, book };
 }
 
 describe('ContactBook.receiveCardUpdate', () => {
@@ -76,7 +76,7 @@ describe('ContactBook.receiveCardUpdate', () => {
   });
 
   it("refuses another key's card, a stranger, a bad signature, a card far ahead of our clock, and an oversized one", () => {
-    const { omer, john, johnCard, book } = contactBook();
+    const { alex, john, johnCard, book } = contactBook();
     const stranger = generateKey();
     const strangerCard = createCard(stranger, { rendezvous: [{ type: 'nostr', relay: 'wss://x.example', pref: 1 }], now });
     // A valid card, but not the sender's.
@@ -85,7 +85,7 @@ describe('ContactBook.receiveCardUpdate', () => {
     expect(book.receiveCardUpdate(strangerCard, stranger.id, now)).toMatchObject({ rejected: 'not-contact' });
     // A card for John's id signed by someone else.
     const { sig: _s, ...body } = reissueCardRelays(john, johnCard, ['wss://b.example'], now);
-    expect(book.receiveCardUpdate(signDoc(body, omer), john.id, now)).toMatchObject({ rejected: 'invalid' });
+    expect(book.receiveCardUpdate(signDoc(body, alex), john.id, now)).toMatchObject({ rejected: 'invalid' });
     expect(book.receiveCardUpdate({ junk: true }, john.id, now)).toMatchObject({ rejected: 'invalid' });
     const ahead = reissueCardRelays(john, johnCard, ['wss://b.example'], new Date(now.getTime() + CARD_UPDATE_SKEW_MS + 60_000));
     expect(book.receiveCardUpdate(ahead, john.id, now)).toMatchObject({ rejected: 'future' });
@@ -158,101 +158,101 @@ describe('two agents over Nostr relays', () => {
     return agent;
   };
 
-  /** Omer asks John by card; John's human grants. */
-  async function contacts(omer: Agent, john: Agent) {
+  /** Alex asks John by card; John's human grants. */
+  async function contacts(alex: Agent, john: Agent) {
     await settle();
     const asked = once(john, 'request');
-    await omer.requestContact(john.card, 'hi', { label: 'John' });
+    await alex.requestContact(john.card, 'hi', { label: 'John' });
     const [p] = await asked;
-    const got = once(omer, 'contact');
-    await john.grant(p.request.id, { tier: 'friend', label: 'Omer' });
+    const got = once(alex, 'contact');
+    await john.grant(p.request.id, { tier: 'friend', label: 'Alex' });
     await got;
   }
 
   it('a contact that moved relays sends its new card; we then reach it there, and consent is untouched', async () => {
-    const omer = make([a.url]);
+    const alex = make([a.url]);
     const john = make([a.url]);
-    await contacts(omer, john);
-    const before = structuredClone(john.book.contact(omer.id)!);
+    await contacts(alex, john);
+    const before = structuredClone(john.book.contact(alex.id)!);
     expect(relaysOf(before.card)).toEqual([a.url]);
-    // John's grant carried his card and Omer's request carried his: nothing to send.
+    // John's grant carried his card and Alex's request carried his: nothing to send.
     expect(john.cardUpdatesDue()).toEqual([]);
-    expect(omer.cardUpdatesDue()).toEqual([]);
+    expect(alex.cardUpdatesDue()).toEqual([]);
 
-    // Omer moves to relay B only, then tells his contacts, also on his old relays.
-    omer.setRelays([b.url]);
+    // Alex moves to relay B only, then tells his contacts, also on his old relays.
+    alex.setRelays([b.url]);
     await settle();
     const updated = once(john, 'card-update');
-    const report = await omer.sendCardUpdates({ alsoRelays: [a.url] });
+    const report = await alex.sendCardUpdates({ alsoRelays: [a.url] });
     expect(report).toEqual({ sent: [john.id], failed: [] });
     const [u] = (await updated) as [CardUpdate];
     expect(u.change.relays).toEqual({ added: [b.url], removed: [a.url] });
     expect(u.change.capabilities).toEqual({ added: [], removed: [] });
-    expect(u.contact.peer).toBe(omer.id);
-    const after = john.book.contact(omer.id)!;
-    expect(after.card).toEqual(omer.card);
+    expect(u.contact.peer).toBe(alex.id);
+    const after = john.book.contact(alex.id)!;
+    expect(after.card).toEqual(alex.card);
     expect({ ...after, card: before.card }).toEqual(before); // tier, scopes, grant, label, expiry unchanged
 
-    // John now sends to Omer's new relay, where Omer listens (and no longer on A).
-    const got = once(omer, 'message');
-    await john.send(omer.id, { type: 'note', text: 'found you' });
+    // John now sends to Alex's new relay, where Alex listens (and no longer on A).
+    const got = once(alex, 'message');
+    await john.send(alex.id, { type: 'note', text: 'found you' });
     const [from, payload] = await got;
     expect(from).toBe(john.id);
     expect(payload).toMatchObject({ text: 'found you' });
 
     // Sent once: nothing due now, and a second call sends nothing.
-    expect(omer.cardUpdatesDue()).toEqual([]);
-    expect(await omer.sendCardUpdates()).toEqual({ sent: [], failed: [] });
+    expect(alex.cardUpdatesDue()).toEqual([]);
+    expect(await alex.sendCardUpdates()).toEqual({ sent: [], failed: [] });
   });
 
   it('a capability added after the handshake reaches the contact (the issue #45 repro, core side)', async () => {
-    const omer = make([a.url]);
+    const alex = make([a.url]);
     const john = make([a.url], ['rdv/v1', 'a2a/0.3']);
-    await contacts(omer, john);
-    expect(omer.book.contact(john.id)!.card.capabilities).not.toContain(TASKS);
+    await contacts(alex, john);
+    expect(alex.book.contact(john.id)!.card.capabilities).not.toContain(TASKS);
     expect(john.refreshCapabilities(['rdv/v1', 'a2a/0.3', TASKS])).toBe(true);
-    const updated = once(omer, 'card-update');
-    expect((await john.sendCardUpdates()).sent).toEqual([omer.id]);
+    const updated = once(alex, 'card-update');
+    expect((await john.sendCardUpdates()).sent).toEqual([alex.id]);
     const [u] = (await updated) as [CardUpdate];
     expect(u.change.capabilities.added).toEqual([TASKS]);
-    expect(omer.book.contact(john.id)!.card.capabilities).toContain(TASKS);
-    expect(omer.book.mayInvoke(john.id, TASKS, 'outbound')).toBe(false); // advertising is not a grant
+    expect(alex.book.contact(john.id)!.card.capabilities).toContain(TASKS);
+    expect(alex.book.mayInvoke(john.id, TASKS, 'outbound')).toBe(false); // advertising is not a grant
   });
 
   it('a stale card sent again is dropped with a reason; a stranger cannot send one', async () => {
-    const omer = make([a.url]);
+    const alex = make([a.url]);
     const john = make([a.url]);
-    await contacts(omer, john);
+    await contacts(alex, john);
     const old = john.card;
     john.setRelays([a.url, b.url]);
-    const first = once(omer, 'card-update');
+    const first = once(alex, 'card-update');
     await john.sendCardUpdates();
     await first;
     // John's agent (say, a restored backup) sends its old card.
-    const dropped = once(omer, 'dropped');
-    await (john as unknown as { deliver(p: string, x: object, r: string[]): Promise<unknown> }).deliver(omer.id, { type: 'rdv/card-update', card: old }, [a.url]);
+    const dropped = once(alex, 'dropped');
+    await (john as unknown as { deliver(p: string, x: object, r: string[]): Promise<unknown> }).deliver(alex.id, { type: 'rdv/card-update', card: old }, [a.url]);
     const [reason, detail] = await dropped;
     expect(reason).toBe('card update rejected: not newer than the card we hold');
     expect(detail).toMatchObject({ peer: john.id, code: 'stale' });
-    expect(omer.book.contact(john.id)!.card).toEqual(john.card);
+    expect(alex.book.contact(john.id)!.card).toEqual(john.card);
     // A stranger, by a sealed envelope: refused before any state is kept.
     const eve = make([a.url]);
-    const strangerDrop = once(omer, 'dropped');
-    await (eve as unknown as { deliver(p: string, x: object, r: string[]): Promise<unknown> }).deliver(omer.id, { type: 'rdv/card-update', card: eve.card }, [a.url]);
+    const strangerDrop = once(alex, 'dropped');
+    await (eve as unknown as { deliver(p: string, x: object, r: string[]): Promise<unknown> }).deliver(alex.id, { type: 'rdv/card-update', card: eve.card }, [a.url]);
     expect((await strangerDrop)[0]).toBe('card update from a non-contact');
-    expect(omer.book.contact(eve.id)).toBeUndefined();
+    expect(alex.book.contact(eve.id)).toBeUndefined();
     // And it is not an application payload: send() refuses it.
-    await expect(john.send(omer.id, { type: 'rdv/card-update', card: john.card })).rejects.toThrow(/dedicated method/);
+    await expect(john.send(alex.id, { type: 'rdv/card-update', card: john.card })).rejects.toThrow(/dedicated method/);
   });
 
   it('card updates are rate-limited per contact', async () => {
-    const omer = make([a.url]);
+    const alex = make([a.url]);
     const john = make([a.url]);
-    await contacts(omer, john);
+    await contacts(alex, john);
     const seen: CardUpdate[] = [];
     const drops: string[] = [];
-    omer.on('card-update', (u) => seen.push(u));
-    omer.on('dropped', (r) => drops.push(r));
+    alex.on('card-update', (u) => seen.push(u));
+    alex.on('dropped', (r) => drops.push(r));
     for (let i = 0; i <= CARD_UPDATE_LIMIT.count; i++) {
       john.refreshCapabilities([...john.card.capabilities, `https://example.com/ext/x${i}/v1`]);
       await john.sendCardUpdates();
@@ -263,32 +263,32 @@ describe('two agents over Nostr relays', () => {
   }, 20_000);
 
   it('a contact made by a topic probe holds the card the probe carried: not due', async () => {
-    const omer = make([a.url]);
+    const alex = make([a.url]);
     const john = make([a.url], undefined, 'john@doe.com');
     await settle();
     const asked = once(john, 'request');
-    await omer.requestContact('john@doe.com', 'hi');
+    await alex.requestContact('john@doe.com', 'hi');
     const [p] = await asked;
-    const candidate = once(omer, 'candidate');
+    const candidate = once(alex, 'candidate');
     await john.grant(p.request.id, { tier: 'friend' });
     const [c] = await candidate;
-    omer.confirmCandidate(c.grant.id);
-    expect(omer.cardUpdatesDue()).toEqual([]);
+    alex.confirmCandidate(c.grant.id);
+    expect(alex.cardUpdatesDue()).toEqual([]);
     expect(john.cardUpdatesDue()).toEqual([]);
   });
 
   it('who is due survives a restart; a contact from state without cardSent gets one update', async () => {
-    const omer = make([a.url]);
+    const alex = make([a.url]);
     const john = make([a.url]);
-    await contacts(omer, john);
-    omer.setRelays([a.url, b.url]);
-    const state = omer.toJSON();
+    await contacts(alex, john);
+    alex.setRelays([a.url, b.url]);
+    const state = alex.toJSON();
     expect(Agent.fromJSON(state, (key) => new NostrTransport({ key, relays: [a.url] })).cardUpdatesDue()).toEqual([john.id]);
     // State saved before card updates existed: every contact is due once.
     const legacy = john.toJSON();
     delete legacy.cardSent;
-    expect(Agent.fromJSON(legacy, (key) => new NostrTransport({ key, relays: [a.url] })).cardUpdatesDue()).toEqual([omer.id]);
-    expect(john.toJSON().cardSent).toEqual({ [omer.id]: john.card.created });
+    expect(Agent.fromJSON(legacy, (key) => new NostrTransport({ key, relays: [a.url] })).cardUpdatesDue()).toEqual([alex.id]);
+    expect(john.toJSON().cardSent).toEqual({ [alex.id]: john.card.created });
   });
 });
 

@@ -41,36 +41,36 @@ describe('rdv send refuses gated payload types', () => {
 
   it('sends a note, refuses every other family without sending, then sends again at the next seq', async () => {
     const johnHome = join(root, 'john');
-    const omerHome = join(root, 'omer');
+    const alexHome = join(root, 'alex');
     await rdv(['init', '--profile', 'john', '--email', 'john@doe.com', '--relay', relay.url, '--public-pointer'], johnHome);
-    await rdv(['init', '--profile', 'omer', '--email', 'omer@example.com', '--relay', relay.url], omerHome);
+    await rdv(['init', '--profile', 'alex', '--email', 'alex@example.com', '--relay', relay.url], alexHome);
     const johnId = (await rdv(['whoami'], johnHome)).lines[0].id as string;
     await rdv(['card', 'publish'], johnHome);
     const johnL = new Listener('john', johnHome, ['--auto-grant', 'stranger']);
-    const omerL = new Listener('omer', omerHome);
+    const alexL = new Listener('alex', alexHome);
     try {
       await johnL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
-      await omerL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
-      await rdv(['contact', 'request', johnId], omerHome);
+      await alexL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
+      await rdv(['contact', 'request', johnId], alexHome);
       await johnL.waitFor((l) => l.event === 'contact', 'john grants', 10_000);
-      await omerL.waitFor((l) => l.event === 'contact' && l.peer === johnId, 'omer contact', 10_000);
+      await alexL.waitFor((l) => l.event === 'contact' && l.peer === johnId, 'alex contact', 10_000);
 
-      const first = await rdv(['send', johnId, '--json', '{"type":"note","text":"one"}'], omerHome);
+      const first = await rdv(['send', johnId, '--json', '{"type":"note","text":"one"}'], alexHome);
       expect(first.lines[0]).toMatchObject({ event: 'sent', type: 'note' });
       const seq = first.lines[0].seq as number;
       for (const [type, hint] of REFUSED) {
-        const r = await rdv(['send', johnId, '--json', JSON.stringify({ type, text: 'sneaky' })], omerHome, { check: false });
+        const r = await rdv(['send', johnId, '--json', JSON.stringify({ type, text: 'sneaky' })], alexHome, { check: false });
         expect(r.code, type).toBe(2);
         const msg = (JSON.parse(r.stderr.trim()) as { error: string }).error;
         expect(msg, type).toMatch(hint);
         expect(msg, type).toContain('{"type":"note",…}');
       }
-      const second = await rdv(['send', johnId, '--json', '{"type":"note","text":"two"}'], omerHome);
+      const second = await rdv(['send', johnId, '--json', '{"type":"note","text":"two"}'], alexHome);
       expect(second.lines[0]).toMatchObject({ event: 'sent', seq: seq + 1 }); // nothing went out in between
       await johnL.waitFor((l) => l.event === 'message' && l.payload?.text === 'two', 'john gets the second note', 10_000);
       expect(johnL.lines.some((l) => l.event === 'message' && l.payload?.text === 'sneaky')).toBe(false);
     } finally {
-      await Promise.all([johnL.stop(), omerL.stop()]);
+      await Promise.all([johnL.stop(), alexL.stop()]);
     }
   }, 60_000);
 });

@@ -66,39 +66,39 @@ const approval = (id: string, outcome?: string) => (e: { type: string; approval_
 const taskEvent = (id: string, kind: string) => (e: { type: string; task_id: string; kind: string }) => e.type === 'task' && e.task_id === id && e.kind === kind;
 
 /**
- * Omer (no forms) and John (a client with forms that it shows after the turn:
- * formWaitMs 0). John's grant to Omer, with request/v1, goes through John's
+ * Alex (no forms) and John (a client with forms that it shows after the turn:
+ * formWaitMs 0). John's grant to Alex, with request/v1, goes through John's
  * first async form: the step completes when he answers.
  */
 async function connected(opts: { johnForms?: boolean } = {}) {
   root = mkdtempSync(join(tmpdir(), 'rdv-async-'));
   const h = human();
-  const omer = await makeSide('omer', join(root, 'omer'));
+  const alex = await makeSide('alex', join(root, 'alex'));
   const john = await makeSide('john', join(root, 'john'), { elicit: h.handler, formWaitMs: 0, forms: opts.johnForms });
-  sides.push(omer, john);
+  sides.push(alex, john);
   const tag = randomBytes(3).toString('hex');
-  const o = await ok(omer, 'rdv_init', { profile: 'omer', email: `omer+${tag}@example.com`, relays: [relay.url] });
+  const o = await ok(alex, 'rdv_init', { profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
   const j = await ok(john, 'rdv_init', { profile: 'john', email: `john+${tag}@doe.com`, relays: [relay.url], public_pointer: true });
   await ok(john, 'rdv_publish_card');
   await new Promise((r) => setTimeout(r, 300));
-  await ok(omer, 'rdv_discover', { address: `john+${tag}@doe.com` });
-  await ok(omer, 'rdv_request_contact', { target: j.agent_id });
+  await ok(alex, 'rdv_discover', { address: `john+${tag}@doe.com` });
+  await ok(alex, 'rdv_request_contact', { target: j.agent_id });
   const req = await waitEvent(john, (e) => e.type === 'contact_request', 'the request', T);
-  return { h, omer, john, omerId: o.agent_id as string, johnId: j.agent_id as string, requestId: req.request_id as string };
+  return { h, alex, john, alexId: o.agent_id as string, johnId: j.agent_id as string, requestId: req.request_id as string };
 }
 
-/** John grants Omer request/v1 through his (async) form, and Omer sees the grant. */
+/** John grants Alex request/v1 through his (async) form, and Alex sees the grant. */
 async function grantThroughForm(c: Awaited<ReturnType<typeof connected>>) {
   const r = await ok(c.john, 'rdv_grant', { request_id: c.requestId, invoke: [REQUEST_URI] });
   expect(r.status).toBe('awaiting_human');
   ;(await c.h.next('')).answer({ action: 'accept', content: { approve: true, allow_invoke: true } });
   await waitEvent(c.john, approval(r.approval_id, 'decided'), 'the grant decided', T);
-  await waitEvent(c.omer, (e) => e.type === 'contact' && e.peer === c.johnId, 'the grant (omer)', T);
+  await waitEvent(c.alex, (e) => e.type === 'contact' && e.peer === c.johnId, 'the grant (alex)', T);
 }
 
-/** Omer asks John's agent for a task; John's agent holds it at the start gate. */
+/** Alex asks John's agent for a task; John's agent holds it at the start gate. */
 async function taskWaiting(c: Awaited<ReturnType<typeof connected>>, text: string): Promise<string> {
-  const r = await ok(c.omer, 'rdv_task', { action: 'request', agent_id: c.johnId, text });
+  const r = await ok(c.alex, 'rdv_task', { action: 'request', agent_id: c.johnId, text });
   await waitEvent(c.john, taskEvent(r.task_id, 'start-needed'), 'the start gate', T);
   return r.task_id as string;
 }
@@ -125,7 +125,7 @@ describe('approval forms that do not block the tool call (issue #103)', () => {
     form.answer({ action: 'accept', content: { approve: true, allow_invoke: true } });
     const done = await waitEvent(c.john, approval(r.approval_id), 'the approval event', T);
     expect(done).toMatchObject({ outcome: 'decided', tool: 'rdv_grant', result: { granted: true } });
-    await waitEvent(c.omer, (e) => e.type === 'contact' && e.peer === c.johnId, 'the grant (omer)', T);
+    await waitEvent(c.alex, (e) => e.type === 'contact' && e.peer === c.johnId, 'the grant (alex)', T);
     expect((await ok(c.john, 'rdv_status')).approval).toContain('approval form (elicitation)');
   }, 60_000);
 
@@ -147,7 +147,7 @@ describe('approval forms that do not block the tool call (issue #103)', () => {
     fd.answer({ action: 'decline' });
     const nd = await waitEvent(c.john, approval(rd.approval_id), 'D declined', T);
     expect(nd).toMatchObject({ outcome: 'decided', result: { state: 'rejected', answer: 'declined' } });
-    await waitEvent(c.omer, taskEvent(d, 'rejected'), 'D rejected (omer)', T);
+    await waitEvent(c.alex, taskEvent(d, 'rejected'), 'D rejected (alex)', T);
 
     // B: yes.
     fb.answer({ action: 'accept', content: { approve: true } });
@@ -161,11 +161,11 @@ describe('approval forms that do not block the tool call (issue #103)', () => {
     expect(xa.outcome).toBe('dismissed');
     expect((await ok(c.john, 'rdv_task', { action: 'status', task_id: a })).state).toBe('submitted');
 
-    // A again, then Omer cancels A before John answers: the answer is stale and starts nothing.
+    // A again, then Alex cancels A before John answers: the answer is stale and starts nothing.
     const ra2 = await ok(c.john, 'rdv_task', { action: 'approve-start', task_id: a });
     expect(ra2.approval_id).not.toBe(ra.approval_id);
     const fa2 = await c.h.next('Task A');
-    await ok(c.omer, 'rdv_task', { action: 'cancel', task_id: a });
+    await ok(c.alex, 'rdv_task', { action: 'cancel', task_id: a });
     await waitEvent(c.john, taskEvent(a, 'canceled'), 'A canceled (john)', T);
     fa2.answer({ action: 'accept', content: { approve: true } });
     const sa = await waitEvent(c.john, approval(ra2.approval_id), 'A stale', T);
@@ -177,24 +177,24 @@ describe('approval forms that do not block the tool call (issue #103)', () => {
   it('a stale answer to a form whose item changed does nothing (changed); a form left open expires', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-async-'));
     const h = human();
-    const omer = await makeSide('omer', join(root, 'omer'), { elicit: h.handler, formWaitMs: 0 });
-    sides.push(omer);
-    await ok(omer, 'rdv_init', { profile: 'omer', email: 'omer.stale@example.com', relays: [relay.url] });
+    const alex = await makeSide('alex', join(root, 'alex'), { elicit: h.handler, formWaitMs: 0 });
+    sides.push(alex);
+    await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex.stale@example.com', relays: [relay.url] });
     const two = await startTestRelay();
     const three = await startTestRelay();
     try {
-      const r2 = await ok(omer, 'rdv_relays', { action: 'add', url: two.url });
-      const r3 = await ok(omer, 'rdv_relays', { action: 'add', url: three.url });
+      const r2 = await ok(alex, 'rdv_relays', { action: 'add', url: two.url });
+      const r3 = await ok(alex, 'rdv_relays', { action: 'add', url: three.url });
       const f2 = await h.next(two.url);
       const f3 = await h.next(three.url);
       f3.answer({ action: 'accept', content: { approve: true } });
-      await waitEvent(omer, approval(r3.approval_id, 'decided'), 'three added', T);
+      await waitEvent(alex, approval(r3.approval_id, 'decided'), 'three added', T);
       // The form for two showed the relays before three was added: built again now it differs, so the yes does nothing.
       f2.answer({ action: 'accept', content: { approve: true } });
-      const stale = await waitEvent(omer, approval(r2.approval_id), 'two stale', T);
+      const stale = await waitEvent(alex, approval(r2.approval_id), 'two stale', T);
       expect(stale.outcome).toBe('changed');
       expect(stale.note).toContain('did nothing');
-      expect((await ok(omer, 'rdv_relays', { action: 'list' })).relays).toEqual([relay.url, three.url]);
+      expect((await ok(alex, 'rdv_relays', { action: 'list' })).relays).toEqual([relay.url, three.url]);
     } finally {
       await two.close();
       await three.close();
@@ -238,30 +238,30 @@ describe('"Don\'t ask again for this contact" (issue #103)', () => {
     const done = await waitEvent(c.john, approval(r.approval_id), 'started', T);
     expect(done.result).toMatchObject({ state: 'working', auto_approve: { state: 'on', covers: [REQUEST_URI], until: 'until your user turns it off' } });
     expect(done.result.auto_approve.how_to_turn_off).toContain('rdv_auto_approve');
-    const on = await waitEvent(c.john, (e) => e.type === 'auto_approve_on' && e.agent_id === c.omerId, 'auto_approve_on', T);
+    const on = await waitEvent(c.john, (e) => e.type === 'auto_approve_on' && e.agent_id === c.alexId, 'auto_approve_on', T);
     expect(on.covers).toEqual([REQUEST_URI]);
     const set = c.john.home.readAudit().filter((x) => x.gate === 'auto-approve');
-    expect(set).toEqual([expect.objectContaining({ peer: c.omerId, by: 'human', action: 'set', via: 'form', capabilities: [REQUEST_URI], until: null })]);
-    const status = (await ok(c.john, 'rdv_status')).contacts.find((x: { agent_id: string }) => x.agent_id === c.omerId);
+    expect(set).toEqual([expect.objectContaining({ peer: c.alexId, by: 'human', action: 'set', via: 'form', capabilities: [REQUEST_URI], until: null })]);
+    const status = (await ok(c.john, 'rdv_status')).contacts.find((x: { agent_id: string }) => x.agent_id === c.alexId);
     expect(status.auto_approve).toMatchObject({ covers: [REQUEST_URI] });
 
     // Its result leaves without asking, and the next task starts without asking: no form.
     const sent = await ok(c.john, 'rdv_task', { action: 'submit', task_id: id, text: 'Here it is.' });
     expect(sent).toMatchObject({ sent: true, auto_approved: true });
-    const next = await ok(c.omer, 'rdv_task', { action: 'request', agent_id: c.johnId, text: 'And another.' });
+    const next = await ok(c.alex, 'rdv_task', { action: 'request', agent_id: c.johnId, text: 'And another.' });
     await waitEvent(c.john, (e) => taskEvent(next.task_id, 'started')(e) && e.auto_approved === true, 'auto start', T);
     await new Promise((res) => setTimeout(res, 100));
     expect(c.h.open).toHaveLength(0);
 
     // Off (the user asks the model): reduce-only, the gate is back, and the box is offered again.
-    await ok(c.john, 'rdv_auto_approve', { action: 'off', agent_id: c.omerId });
+    await ok(c.john, 'rdv_auto_approve', { action: 'off', agent_id: c.alexId });
     const third = await taskWaiting(c, 'A third.');
     await ok(c.john, 'rdv_task', { action: 'approve-start', task_id: third });
     const again = await c.h.next('A third.');
     expect(again.schema.properties[ALWAYS_ALLOW_FIELD]).toBeDefined();
     again.answer({ action: 'accept', content: { approve: true } }); // not ticked: approves this task only
     await waitEvent(c.john, taskEvent(third, 'started'), 'third started', T);
-    expect((await ok(c.john, 'rdv_status')).contacts.find((x: { agent_id: string }) => x.agent_id === c.omerId).auto_approve).toBeNull();
+    expect((await ok(c.john, 'rdv_status')).contacts.find((x: { agent_id: string }) => x.agent_id === c.alexId).auto_approve).toBeNull();
   }, 90_000);
 
   it('ticked on the release form: the result goes out, and later results leave without asking', async () => {
@@ -279,8 +279,8 @@ describe('"Don\'t ask again for this contact" (issue #103)', () => {
     form.answer({ action: 'accept', content: { approve: true, [ALWAYS_ALLOW_FIELD]: true } });
     const done = await waitEvent(c.john, approval(rr.approval_id), 'released', T);
     expect(done.result.auto_approve).toMatchObject({ state: 'on', covers: [REQUEST_URI] });
-    await waitEvent(c.omer, taskEvent(id, 'completed'), 'completed (omer)', T);
-    const next = await ok(c.omer, 'rdv_task', { action: 'request', agent_id: c.johnId, text: 'Next one.' });
+    await waitEvent(c.alex, taskEvent(id, 'completed'), 'completed (alex)', T);
+    const next = await ok(c.alex, 'rdv_task', { action: 'request', agent_id: c.johnId, text: 'Next one.' });
     await waitEvent(c.john, (e) => taskEvent(next.task_id, 'started')(e) && e.auto_approved === true, 'auto start', T);
   }, 90_000);
 
@@ -304,7 +304,7 @@ describe('"Don\'t ask again for this contact" (issue #103)', () => {
     const unticked = await waitEvent(c.john, approval(r2.approval_id), 'left unticked', T);
     expect(unticked).toMatchObject({ outcome: 'declined', result: { answer: 'left unticked' } });
     expect(c.john.home.readAudit().filter((x) => x.gate === 'auto-approve')).toEqual([]);
-    expect((await ok(c.john, 'rdv_status')).contacts.find((x: { agent_id: string }) => x.agent_id === c.omerId).auto_approve).toBeNull();
+    expect((await ok(c.john, 'rdv_status')).contacts.find((x: { agent_id: string }) => x.agent_id === c.alexId).auto_approve).toBeNull();
   }, 90_000);
 
   it('on the confirm form of a dinner the contact proposed (never one we proposed): the next dinner it proposes is accepted without asking', async () => {
@@ -316,41 +316,41 @@ describe('"Don\'t ask again for this contact" (issue #103)', () => {
       const tick = String(p.message).includes('confirm this dinner') && Object.hasOwn(props, ALWAYS_ALLOW_FIELD);
       return { action: 'accept', content: { approve: true, ...(tick ? { [ALWAYS_ALLOW_FIELD]: true } : {}) } };
     };
-    const omer = await makeSide('omer', join(root, 'omer'), { elicit: handler });
+    const alex = await makeSide('alex', join(root, 'alex'), { elicit: handler });
     const john = await makeSide('john', join(root, 'john'), { elicit: handler });
-    sides.push(omer, john);
+    sides.push(alex, john);
     const tag = randomBytes(3).toString('hex');
-    const cal = { omer: join(root, 'omer-cal.json'), john: join(root, 'john-cal.json') };
-    writeCalendars(cal.omer, cal.john);
-    const omerId = (await ok(omer, 'rdv_init', { profile: 'omer', email: `omer+${tag}@example.com`, relays: [relay.url], calendar: cal.omer, window: WINDOW, tz: TZ })).agent_id as string;
+    const cal = { alex: join(root, 'alex-cal.json'), john: join(root, 'john-cal.json') };
+    writeCalendars(cal.alex, cal.john);
+    const alexId = (await ok(alex, 'rdv_init', { profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url], calendar: cal.alex, window: WINDOW, tz: TZ })).agent_id as string;
     const johnId = (await ok(john, 'rdv_init', { profile: 'john', email: `john+${tag}@doe.com`, relays: [relay.url], public_pointer: true, calendar: cal.john, window: WINDOW, tz: TZ })).agent_id as string;
     await ok(john, 'rdv_publish_card');
     await new Promise((r) => setTimeout(r, 300));
-    await ok(omer, 'rdv_discover', { address: `john+${tag}@doe.com` });
-    await ok(omer, 'rdv_request_contact', { target: johnId });
+    await ok(alex, 'rdv_discover', { address: `john+${tag}@doe.com` });
+    await ok(alex, 'rdv_request_contact', { target: johnId });
     const req = await waitEvent(john, (e) => e.type === 'contact_request', 'the request', T);
     await ok(john, 'rdv_grant', { request_id: req.request_id });
-    await waitEvent(omer, (e) => e.type === 'contact' && e.peer === johnId, 'the contact', T);
+    await waitEvent(alex, (e) => e.type === 'contact' && e.peer === johnId, 'the contact', T);
 
-    // Omer proposes; John's agent holds it for John (no auto-approve yet).
-    const n = await ok(omer, 'rdv_negotiate', { agent_id: johnId, intent: 'dinner' });
+    // Alex proposes; John's agent holds it for John (no auto-approve yet).
+    const n = await ok(alex, 'rdv_negotiate', { agent_id: johnId, intent: 'dinner' });
     const dinner = (id: string, kind: string) => (e: { type: string; task_id: string; kind: string }) => e.type === 'dinner' && e.task_id === id && e.kind === kind;
     await waitEvent(john, dinner(n.task_id, 'confirm-needed'), 'confirm-needed (john)', T);
     const confirmed = await ok(john, 'rdv_negotiate', { action: 'confirm', task_id: n.task_id });
     const johnForm = asked.filter((a) => a.message.includes('confirm this dinner')).at(-1)!;
     expect(johnForm.fields).toContain(ALWAYS_ALLOW_FIELD);
     expect(confirmed.auto_approve).toMatchObject({ state: 'on', covers: [MEETINGS_CAPABILITY] });
-    expect(john.home.readAudit().find((a) => a.gate === 'auto-approve')).toMatchObject({ peer: omerId, via: 'form', capabilities: [MEETINGS_CAPABILITY] });
+    expect(john.home.readAudit().find((a) => a.gate === 'auto-approve')).toMatchObject({ peer: alexId, via: 'form', capabilities: [MEETINGS_CAPABILITY] });
 
-    // Omer started it: his own confirm form never offers the box.
-    await waitEvent(omer, dinner(n.task_id, 'confirm-needed'), 'confirm-needed (omer)', T);
-    await ok(omer, 'rdv_negotiate', { action: 'confirm', task_id: n.task_id });
-    const omerForm = asked.filter((a) => a.message.includes('confirm this dinner')).at(-1)!;
-    expect(omerForm.fields).not.toContain(ALWAYS_ALLOW_FIELD);
+    // Alex started it: his own confirm form never offers the box.
+    await waitEvent(alex, dinner(n.task_id, 'confirm-needed'), 'confirm-needed (alex)', T);
+    await ok(alex, 'rdv_negotiate', { action: 'confirm', task_id: n.task_id });
+    const alexForm = asked.filter((a) => a.message.includes('confirm this dinner')).at(-1)!;
+    expect(alexForm.fields).not.toContain(ALWAYS_ALLOW_FIELD);
     await waitEvent(john, dinner(n.task_id, 'completed'), 'completed (john)', T);
 
-    // The next dinner Omer proposes is accepted for John without asking.
-    const n2 = await ok(omer, 'rdv_negotiate', { agent_id: johnId, intent: 'dinner' });
+    // The next dinner Alex proposes is accepted for John without asking.
+    const n2 = await ok(alex, 'rdv_negotiate', { agent_id: johnId, intent: 'dinner' });
     const accepted = await waitEvent(john, dinner(n2.task_id, 'accepted'), 'auto accept (john)', T);
     expect(accepted.auto_approved).toBe(true);
   }, 90_000);
@@ -360,7 +360,7 @@ describe('"Don\'t ask again for this contact" (issue #103)', () => {
     const g = await c.john.call('rdv_grant', { request_id: c.requestId, invoke: [REQUEST_URI] });
     expect(g.isError).toBe(true);
     await ok(c.john, 'rdv_grant', { request_id: c.requestId, invoke: [REQUEST_URI], confirm_phrase: phraseFromHumanLog(c.john, c.requestId) });
-    await waitEvent(c.omer, (e) => e.type === 'contact' && e.peer === c.johnId, 'the grant (omer)', T);
+    await waitEvent(c.alex, (e) => e.type === 'contact' && e.peer === c.johnId, 'the grant (alex)', T);
     const id = await taskWaiting(c, 'Phrase task.');
     const asked = await c.john.call('rdv_task', { action: 'approve-start', task_id: id });
     expect(asked.isError).toBe(true);

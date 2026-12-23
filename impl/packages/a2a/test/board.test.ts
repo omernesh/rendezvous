@@ -23,7 +23,7 @@ import {
 } from '../src/index.js';
 
 const id = (c: string) => `rdv1:${c.repeat(52)}`;
-const OMER = id('a');
+const ALEX = id('a');
 const JOHN = id('b');
 const DANA = id('c');
 const EVE = id('d');
@@ -33,7 +33,7 @@ const later = (ms: number) => new Date(NOW.getTime() + ms);
 
 let n = 0;
 const newId = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
-const ctx = (me: string, over: Partial<BoardCtx> = {}): BoardCtx => ({ now: NOW, me, members: [OMER, JOHN, DANA], admins: [OMER], ...over });
+const ctx = (me: string, over: Partial<BoardCtx> = {}): BoardCtx => ({ now: NOW, me, members: [ALEX, JOHN, DANA], admins: [ALEX], ...over });
 
 /** Feed items in order to one member's board. */
 function feed(me: string, items: Array<{ from: string; body: unknown }>, board: BoardState = emptyBoard(GROUP), c: Partial<BoardCtx> = {}): BoardStep & { all: BoardStep[] } {
@@ -67,19 +67,19 @@ const artifact = (taskId: string, requester: string, text: string): TaskPayload 
 
 describe('parsing', () => {
   it('pairwise parsing never takes the group verbs or an assignee', () => {
-    const claim = boardVerb(GROUP, newId(), { rdv: 'task/claim', requester: OMER }, { newId });
+    const claim = boardVerb(GROUP, newId(), { rdv: 'task/claim', requester: ALEX }, { newId });
     expect(parseTaskPayload(claim)).toMatchObject({ ok: false });
     expect(parseGroupTaskPayload(claim)).toMatchObject({ ok: true });
-    const r = request(OMER, { assignee: DANA });
+    const r = request(ALEX, { assignee: DANA });
     expect(parseTaskPayload(r.payload)).toMatchObject({ ok: false, reason: expect.stringContaining('assignee') });
     expect(parseGroupTaskPayload(r.payload)).toMatchObject({ ok: true, value: { data: { rdv: 'task/request', assignee: DANA } } });
   });
 
   it('refuses malformed group verbs', () => {
-    const bad = boardVerb(GROUP, newId(), { rdv: 'task/claim', requester: OMER }, { newId }) as { message: { parts: Array<{ data?: Record<string, unknown> }> } };
+    const bad = boardVerb(GROUP, newId(), { rdv: 'task/claim', requester: ALEX }, { newId }) as { message: { parts: Array<{ data?: Record<string, unknown> }> } };
     bad.message.parts[0].data!.requester = 'rdv1:nope';
     expect(parseGroupTaskPayload(bad).ok).toBe(false);
-    bad.message.parts[0].data!.requester = OMER;
+    bad.message.parts[0].data!.requester = ALEX;
     bad.message.parts[0].data!.extra = 1;
     expect(parseGroupTaskPayload(bad).ok).toBe(false);
   });
@@ -87,42 +87,42 @@ describe('parsing', () => {
 
 describe('the board (design B.5 steps 4 to 7)', () => {
   it('open task, claim, assign: the assignee executes the request without the assignee field', () => {
-    const r = request(OMER);
-    const claim = boardVerb(GROUP, r.taskId, { rdv: 'task/claim', requester: OMER }, { text: 'I can do it today', newId });
-    const assign = boardVerb(GROUP, r.taskId, { rdv: 'task/assign', requester: OMER, assignee: DANA }, { newId });
+    const r = request(ALEX);
+    const claim = boardVerb(GROUP, r.taskId, { rdv: 'task/claim', requester: ALEX }, { text: 'I can do it today', newId });
+    const assign = boardVerb(GROUP, r.taskId, { rdv: 'task/assign', requester: ALEX, assignee: DANA }, { newId });
     const dana = feed(DANA, [
-      { from: OMER, body: r.payload },
+      { from: ALEX, body: r.payload },
       { from: DANA, body: claim },
-      { from: OMER, body: assign },
+      { from: ALEX, body: assign },
     ]);
     expect(dana.events.map((e) => e.kind)).toEqual(['posted', 'claimed', 'assigned']);
     expect(dana.events[1].peerText).toEqual(['I can do it today']);
-    const t = dana.board.tasks[boardKey(OMER, r.taskId)];
+    const t = dana.board.tasks[boardKey(ALEX, r.taskId)];
     expect(t).toMatchObject({ assignee: DANA, claims: [DANA], state: 'submitted', title: 'Draft the landing-page copy' });
     expect(dana.effects).toHaveLength(1);
     const ex = dana.effects[0];
-    expect(ex).toMatchObject({ kind: 'execute', requester: OMER, taskId: r.taskId });
+    expect(ex).toMatchObject({ kind: 'execute', requester: ALEX, taskId: r.taskId });
     const parsed = parseTaskPayload((ex as { request: TaskPayload }).request);
     expect(parsed).toMatchObject({ ok: true, value: { data: { rdv: 'task/request', capability: REQUEST_URI } } });
     // John sees the same board, and nothing is his to do.
     const john = feed(JOHN, [
-      { from: OMER, body: r.payload },
+      { from: ALEX, body: r.payload },
       { from: DANA, body: claim },
-      { from: OMER, body: assign },
+      { from: ALEX, body: assign },
     ]);
     expect(john.effects).toEqual([]);
     expect(john.board.tasks).toEqual(dana.board.tasks);
   });
 
   it('a task for one member executes on arrival', () => {
-    const r = request(OMER, { assignee: JOHN });
-    const john = feed(JOHN, [{ from: OMER, body: r.payload }]);
-    expect(john.effects).toMatchObject([{ kind: 'execute', requester: OMER, taskId: r.taskId }]);
-    expect(feed(DANA, [{ from: OMER, body: r.payload }]).effects).toEqual([]);
+    const r = request(ALEX, { assignee: JOHN });
+    const john = feed(JOHN, [{ from: ALEX, body: r.payload }]);
+    expect(john.effects).toMatchObject([{ kind: 'execute', requester: ALEX, taskId: r.taskId }]);
+    expect(feed(DANA, [{ from: ALEX, body: r.payload }]).effects).toEqual([]);
     // The requester cannot be its own assignee, nor can a non-member.
-    for (const who of [OMER, EVE]) {
-      const bad = boardRequest(GROUP, { capability: REQUEST_URI, text: ['x'], assignee: who === OMER ? DANA : who }, { now: NOW, me: OMER, newId });
-      const step = feed(JOHN, [{ from: who === OMER ? DANA : OMER, body: bad.payload }]);
+    for (const who of [ALEX, EVE]) {
+      const bad = boardRequest(GROUP, { capability: REQUEST_URI, text: ['x'], assignee: who === ALEX ? DANA : who }, { now: NOW, me: ALEX, newId });
+      const step = feed(JOHN, [{ from: who === ALEX ? DANA : ALEX, body: bad.payload }]);
       expect(step.events.map((e) => e.kind)).toEqual(['ignored']);
     }
   });
@@ -130,73 +130,73 @@ describe('the board (design B.5 steps 4 to 7)', () => {
   it('only the requester assigns; an admin only once the requester left', () => {
     const r = request(JOHN);
     const byDana = boardVerb(GROUP, r.taskId, { rdv: 'task/assign', requester: JOHN, assignee: DANA }, { newId });
-    const byOmer = boardVerb(GROUP, r.taskId, { rdv: 'task/assign', requester: JOHN, assignee: DANA }, { newId });
+    const byAlex = boardVerb(GROUP, r.taskId, { rdv: 'task/assign', requester: JOHN, assignee: DANA }, { newId });
     const s = feed(DANA, [
       { from: JOHN, body: r.payload },
       { from: DANA, body: byDana },
-      { from: OMER, body: byOmer },
+      { from: ALEX, body: byAlex },
     ]);
     expect(s.events.map((e) => e.kind)).toEqual(['posted', 'ignored', 'ignored']);
     expect(s.effects).toEqual([]);
     // John left; his task was not assigned, so it is canceled locally; one already assigned can be reassigned by the admin.
     const assigned = request(JOHN, { assignee: DANA });
-    let b = feed(OMER, [
+    let b = feed(ALEX, [
       { from: JOHN, body: r.payload },
       { from: JOHN, body: assigned.payload },
     ]).board;
-    const gone = boardDeparted(b, JOHN, ctx(OMER, { members: [OMER, DANA] }));
+    const gone = boardDeparted(b, JOHN, ctx(ALEX, { members: [ALEX, DANA] }));
     expect(gone.events.map((e) => [e.kind, e.task])).toEqual([['canceled', r.taskId]]);
     b = gone.board;
     const release = boardVerb(GROUP, assigned.taskId, { rdv: 'task/release', requester: JOHN }, { newId });
     const reassign = boardVerb(GROUP, assigned.taskId, { rdv: 'task/assign', requester: JOHN, assignee: DANA }, { newId });
-    const after = feed(OMER, [
+    const after = feed(ALEX, [
       { from: DANA, body: release },
-      { from: OMER, body: reassign },
-    ], b, { members: [OMER, DANA] });
+      { from: ALEX, body: reassign },
+    ], b, { members: [ALEX, DANA] });
     expect(after.events.map((e) => e.kind)).toEqual(['released', 'assigned']);
   });
 
   it('only the assignee reports, forward only, and it names the requester', () => {
-    const r = request(OMER, { assignee: DANA });
+    const r = request(ALEX, { assignee: DANA });
     const s = feed(JOHN, [
-      { from: OMER, body: r.payload },
-      { from: JOHN, body: status(r.taskId, OMER, 'completed') }, // not the assignee
-      { from: DANA, body: { ...status(r.taskId, OMER, 'working'), update: { ...(status(r.taskId, OMER, 'working') as { update: object }).update, metadata: {} } } }, // no requester
+      { from: ALEX, body: r.payload },
+      { from: JOHN, body: status(r.taskId, ALEX, 'completed') }, // not the assignee
+      { from: DANA, body: { ...status(r.taskId, ALEX, 'working'), update: { ...(status(r.taskId, ALEX, 'working') as { update: object }).update, metadata: {} } } }, // no requester
       { from: DANA, body: status(r.taskId, DANA, 'working') }, // names another requester: another task, which we do not hold
-      { from: DANA, body: status(r.taskId, OMER, 'working') },
-      { from: DANA, body: artifact(r.taskId, OMER, 'Launch faster with Rendezvous.') },
-      { from: DANA, body: status(r.taskId, OMER, 'completed') },
-      { from: DANA, body: status(r.taskId, OMER, 'working') }, // after completed
+      { from: DANA, body: status(r.taskId, ALEX, 'working') },
+      { from: DANA, body: artifact(r.taskId, ALEX, 'Launch faster with Rendezvous.') },
+      { from: DANA, body: status(r.taskId, ALEX, 'completed') },
+      { from: DANA, body: status(r.taskId, ALEX, 'working') }, // after completed
     ]);
     expect(s.events.map((e) => e.kind)).toEqual(['posted', 'ignored', 'status', 'artifact', 'status', 'ignored']);
-    const t = s.board.tasks[boardKey(OMER, r.taskId)];
+    const t = s.board.tasks[boardKey(ALEX, r.taskId)];
     expect(t).toMatchObject({ state: 'completed', artifacts: [expect.objectContaining({ text: 'Launch faster with Rendezvous.', done: true, name: 'copy' })] });
     expect(t.request).toBeUndefined(); // dropped once finished
   });
 
   it('release returns the task to open; the requester taking it back unassigns the assignee', () => {
-    const r = request(OMER, { assignee: DANA });
-    const back = boardVerb(GROUP, r.taskId, { rdv: 'task/release', requester: OMER }, { newId });
-    const byJohn = boardVerb(GROUP, r.taskId, { rdv: 'task/release', requester: OMER }, { newId });
+    const r = request(ALEX, { assignee: DANA });
+    const back = boardVerb(GROUP, r.taskId, { rdv: 'task/release', requester: ALEX }, { newId });
+    const byJohn = boardVerb(GROUP, r.taskId, { rdv: 'task/release', requester: ALEX }, { newId });
     const s = feed(DANA, [
-      { from: OMER, body: r.payload },
+      { from: ALEX, body: r.payload },
       { from: JOHN, body: byJohn },
-      { from: OMER, body: back },
+      { from: ALEX, body: back },
     ]);
     expect(s.events.map((e) => e.kind)).toEqual(['posted', 'ignored', 'released']);
     expect(s.effects.map((e) => e.kind)).toEqual(['execute', 'unassign']);
-    expect(s.board.tasks[boardKey(OMER, r.taskId)].assignee).toBeUndefined();
+    expect(s.board.tasks[boardKey(ALEX, r.taskId)].assignee).toBeUndefined();
   });
 
   it('input and cancel from the requester only, forwarded to the assignee', () => {
-    const r = request(OMER, { assignee: DANA });
+    const r = request(ALEX, { assignee: DANA });
     const input = boardVerb(GROUP, r.taskId, { rdv: 'task/input' }, { text: 'shorter please', newId });
     const cancel = boardVerb(GROUP, r.taskId, { rdv: 'rdv/cancel' }, { newId });
     const s = feed(DANA, [
-      { from: OMER, body: r.payload },
+      { from: ALEX, body: r.payload },
       { from: JOHN, body: cancel }, // John's own task under that ID: we hold none
-      { from: OMER, body: input },
-      { from: OMER, body: cancel },
+      { from: ALEX, body: input },
+      { from: ALEX, body: cancel },
     ]);
     expect(s.events.map((e) => e.kind)).toEqual(['posted', 'input', 'canceled']);
     expect(s.effects.map((e) => e.kind)).toEqual(['execute', 'forward', 'forward']);
@@ -204,61 +204,61 @@ describe('the board (design B.5 steps 4 to 7)', () => {
   });
 
   it('a member reusing another requester task ID names its own task, never that one', () => {
-    const r = request(OMER);
+    const r = request(ALEX);
     const copy = structuredClone(r.payload) as { message: { messageId: string } };
     copy.message.messageId = newId();
     const s = feed(JOHN, [
-      { from: OMER, body: r.payload },
+      { from: ALEX, body: r.payload },
       { from: DANA, body: copy },
     ]);
-    expect(Object.keys(s.board.tasks).sort()).toEqual([boardKey(OMER, r.taskId), boardKey(DANA, r.taskId)].sort());
-    expect(s.board.tasks[boardKey(OMER, r.taskId)].requester).toBe(OMER);
+    expect(Object.keys(s.board.tasks).sort()).toEqual([boardKey(ALEX, r.taskId), boardKey(DANA, r.taskId)].sort());
+    expect(s.board.tasks[boardKey(ALEX, r.taskId)].requester).toBe(ALEX);
   });
 
   it('messages that arrive before their task wait, bounded, and apply in order', () => {
-    const r = request(OMER);
-    const claim = boardVerb(GROUP, r.taskId, { rdv: 'task/claim', requester: OMER }, { newId });
-    const assign = boardVerb(GROUP, r.taskId, { rdv: 'task/assign', requester: OMER, assignee: DANA }, { newId });
+    const r = request(ALEX);
+    const claim = boardVerb(GROUP, r.taskId, { rdv: 'task/claim', requester: ALEX }, { newId });
+    const assign = boardVerb(GROUP, r.taskId, { rdv: 'task/assign', requester: ALEX, assignee: DANA }, { newId });
     const s = feed(JOHN, [
-      { from: DANA, body: status(r.taskId, OMER, 'working') },
+      { from: DANA, body: status(r.taskId, ALEX, 'working') },
       { from: DANA, body: claim },
-      { from: OMER, body: assign },
-      { from: OMER, body: r.payload },
+      { from: ALEX, body: assign },
+      { from: ALEX, body: r.payload },
     ]);
     expect(s.events.map((e) => e.kind)).toEqual(['posted', 'claimed', 'assigned', 'status']);
     expect(s.board.early).toBeUndefined();
     // Bounded per sender, and dropped after a while.
     let b = emptyBoard(GROUP);
-    for (let i = 0; i < 10; i++) b = boardReceive(b, { from: EVE, board: true, body: status(newId(), OMER, 'working') }, ctx(JOHN, { members: [OMER, JOHN, EVE] })).board;
+    for (let i = 0; i < 10; i++) b = boardReceive(b, { from: EVE, board: true, body: status(newId(), ALEX, 'working') }, ctx(JOHN, { members: [ALEX, JOHN, EVE] })).board;
     expect(b.early).toHaveLength(4);
     expect(boardSweep(b, { ...ctx(JOHN), now: later(11 * 60_000) }).board.early).toBeUndefined();
   });
 
   it('a non-member, another group, or a note changes nothing', () => {
-    const r = request(OMER);
+    const r = request(ALEX);
     expect(feed(JOHN, [{ from: EVE, body: r.payload }]).board.tasks).toEqual({});
-    const other = boardRequest('22222222-2222-4222-8222-222222222222', { capability: REQUEST_URI, text: ['x'] }, { now: NOW, me: OMER, newId });
-    expect(feed(JOHN, [{ from: OMER, body: other.payload }]).board.tasks).toEqual({});
-    expect(feed(JOHN, [{ from: OMER, body: { type: 'note', text: 'hello' } }]).events).toEqual([]);
+    const other = boardRequest('22222222-2222-4222-8222-222222222222', { capability: REQUEST_URI, text: ['x'] }, { now: NOW, me: ALEX, newId });
+    expect(feed(JOHN, [{ from: ALEX, body: other.payload }]).board.tasks).toEqual({});
+    expect(feed(JOHN, [{ from: ALEX, body: { type: 'note', text: 'hello' } }]).events).toEqual([]);
   });
 
   it('the assignee leaving reopens its task; expiry ends open tasks', () => {
-    const r = request(OMER, { assignee: DANA });
-    const b = feed(JOHN, [{ from: OMER, body: r.payload }]).board;
-    const gone = boardDeparted(b, DANA, ctx(JOHN, { members: [OMER, JOHN] }));
+    const r = request(ALEX, { assignee: DANA });
+    const b = feed(JOHN, [{ from: ALEX, body: r.payload }]).board;
+    const gone = boardDeparted(b, DANA, ctx(JOHN, { members: [ALEX, JOHN] }));
     expect(gone.events).toMatchObject([{ kind: 'reopened', assignee: DANA }]);
-    expect(gone.board.tasks[boardKey(OMER, r.taskId)]).toMatchObject({ state: 'submitted' });
-    expect(gone.board.tasks[boardKey(OMER, r.taskId)].assignee).toBeUndefined();
+    expect(gone.board.tasks[boardKey(ALEX, r.taskId)]).toMatchObject({ state: 'submitted' });
+    expect(gone.board.tasks[boardKey(ALEX, r.taskId)].assignee).toBeUndefined();
     const swept = boardSweep(gone.board, { ...ctx(JOHN), now: later(3 * 86_400_000) });
     expect(swept.events).toMatchObject([{ kind: 'expired' }]);
-    expect(swept.board.tasks[boardKey(OMER, r.taskId)].state).toBe('canceled');
+    expect(swept.board.tasks[boardKey(ALEX, r.taskId)].state).toBe('canceled');
   });
 
   it('one requester has at most 16 open tasks on a board', () => {
     let b = emptyBoard(GROUP);
     const kinds: string[] = [];
     for (let i = 0; i < 17; i++) {
-      const step = boardReceive(b, { from: OMER, board: true, body: request(OMER).payload }, ctx(JOHN));
+      const step = boardReceive(b, { from: ALEX, board: true, body: request(ALEX).payload }, ctx(JOHN));
       kinds.push(...step.events.map((e) => e.kind));
       b = step.board;
     }
@@ -286,7 +286,7 @@ describe('the join scope as the limiter (max_open, max_frequency)', () => {
     expect(admitGroupInvoke(undefined, { invoke: { [REQUEST_URI]: {} } }, REQUEST_URI, { open: 0, maxOpen: 4 }, NOW)).toEqual({ verdict: { ok: true }, counters: {} });
   });
   it('the requester key travels in update metadata', () => {
-    const u = status(newId(), OMER, 'working') as { update: { metadata: Record<string, unknown> } };
-    expect(u.update.metadata[GROUP_REQUESTER_KEY]).toBe(OMER);
+    const u = status(newId(), ALEX, 'working') as { update: { metadata: Record<string, unknown> } };
+    expect(u.update.metadata[GROUP_REQUESTER_KEY]).toBe(ALEX);
   });
 });

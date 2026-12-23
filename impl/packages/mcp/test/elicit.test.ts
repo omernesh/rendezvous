@@ -80,27 +80,27 @@ function expectNoPhrase(s: Side) {
   expect(s.transcript.join('\n')).not.toMatch(PHRASE);
 }
 
-/** Omer asks John for contact; John's server holds the request. */
-async function pendingRequest(john: Side): Promise<{ requestId: string; omer: Side }> {
-  const omer = await side('omer');
-  await ok(omer, 'rdv_init', { profile: 'omer', email: 'omer.elicit@example.com', relays: [relay.url] });
+/** Alex asks John for contact; John's server holds the request. */
+async function pendingRequest(john: Side): Promise<{ requestId: string; alex: Side }> {
+  const alex = await side('alex');
+  await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex.elicit@example.com', relays: [relay.url] });
   await ok(john, 'rdv_init', { profile: 'john', email: 'john.elicit@doe.com', relays: [relay.url] });
   await new Promise((r) => setTimeout(r, 300)); // subscriptions settle
-  await ok(omer, 'rdv_request_contact', { target: 'john.elicit@doe.com', greeting: 'Omer would like to connect.' });
+  await ok(alex, 'rdv_request_contact', { target: 'john.elicit@doe.com', greeting: 'Alex would like to connect.' });
   const req = await waitEvent(john, (e) => e.type === 'contact_request', 'the contact request', 15_000);
-  return { requestId: req.request_id, omer };
+  return { requestId: req.request_id, alex };
 }
 
 describe('approval forms nobody answers fall back to the confirm phrase (issue #65)', () => {
   it('rdv_relays: an unanswered form is withdrawn at the timeout, the phrase path takes over for that call, and the next gate asks with a form again', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-elicit-'));
     const h = human(() => 'never');
-    const omer = await side('omer', h);
-    await ok(omer, 'rdv_init', { profile: 'omer', email: 'omer.relays@example.com', relays: [relay.url] });
+    const alex = await side('alex', h);
+    await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex.relays@example.com', relays: [relay.url] });
     const two = await newRelay();
 
     const t0 = Date.now();
-    const r = await omer.call('rdv_relays', { action: 'add', url: two });
+    const r = await alex.call('rdv_relays', { action: 'add', url: two });
     expect(Date.now() - t0).toBeLessThan(TIMEOUT + 5_000);
     expect(r.isError).toBe(true);
     expect(r.text).toContain('got no answer within');
@@ -113,56 +113,56 @@ describe('approval forms nobody answers fall back to the confirm phrase (issue #
     expect(h.forms[0].message).toContain(TICK_NOTE);
     await new Promise((res) => setTimeout(res, 50));
     expect(h.forms[0].withdrawn).toBe(true); // the SDK sent notifications/cancelled
-    expect(omer.humanLog.some((l) => l.includes('got no answer'))).toBe(true);
-    expect(phraseFromHumanLog(omer, two)).toMatch(PHRASE); // issued to the human only
+    expect(alex.humanLog.some((l) => l.includes('got no answer'))).toBe(true);
+    expect(phraseFromHumanLog(alex, two)).toMatch(PHRASE); // issued to the human only
 
     // The human accepts the stale form afterwards: it approves nothing.
     h.late.forEach((f) => f());
     await new Promise((res) => setTimeout(res, 100));
-    expect((await ok(omer, 'rdv_relays', { action: 'list' })).relays).toEqual([relay.url]);
+    expect((await ok(alex, 'rdv_relays', { action: 'list' })).relays).toEqual([relay.url]);
 
     // The next gate sends a form again (an unanswered one says nothing about the client: issue #103).
-    expect((await ok(omer, 'rdv_status')).approval).toContain('approval form (elicitation)');
+    expect((await ok(alex, 'rdv_status')).approval).toContain('approval form (elicitation)');
     const three = await newRelay();
-    const again = await omer.call('rdv_relays', { action: 'add', url: three });
+    const again = await alex.call('rdv_relays', { action: 'add', url: three });
     expect(again.isError).toBe(true);
     expect(again.text).toContain('got no answer');
     expect(again.text).toContain('rdv relays list');
     expect(h.forms).toHaveLength(2);
 
     // The human's phrase (the latest relay ask replaces the earlier one), typed to the model, approves exactly that change.
-    expect((await ok(omer, 'rdv_relays', { action: 'add', url: three, confirm_phrase: phraseFromHumanLog(omer, three) })).relays).toEqual([relay.url, three]);
-    expectNoPhrase(omer);
+    expect((await ok(alex, 'rdv_relays', { action: 'add', url: three, confirm_phrase: phraseFromHumanLog(alex, three) })).relays).toEqual([relay.url, three]);
+    expectNoPhrase(alex);
   }, 30_000);
 
   it('rdv_relays: a dismissed (cancelled) form approves nothing and falls back to the phrase; a decline is a plain no', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-elicit-'));
     let next: ElicitResult = { action: 'cancel' };
     const h = human(() => next);
-    const omer = await side('omer', h);
-    await ok(omer, 'rdv_init', { profile: 'omer', email: 'omer.cancel@example.com', relays: [relay.url] });
+    const alex = await side('alex', h);
+    await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex.cancel@example.com', relays: [relay.url] });
     const two = await newRelay();
 
-    const dismissed = await omer.call('rdv_relays', { action: 'add', url: two });
+    const dismissed = await alex.call('rdv_relays', { action: 'add', url: two });
     expect(dismissed.isError).toBe(true);
     expect(dismissed.text).toContain('closed without an answer');
     expect(dismissed.text).toContain('rdv relays list');
-    phraseFromHumanLog(omer, two); // issued to the human
-    expect((await ok(omer, 'rdv_relays', { action: 'list' })).relays).toEqual([relay.url]);
+    phraseFromHumanLog(alex, two); // issued to the human
+    expect((await ok(alex, 'rdv_relays', { action: 'list' })).relays).toEqual([relay.url]);
 
     // A dismissal is not "this client can't show forms": the next gate asks with a form again.
     next = { action: 'decline' };
-    const no = await omer.call('rdv_relays', { action: 'add', url: two });
+    const no = await alex.call('rdv_relays', { action: 'add', url: two });
     expect(h.forms).toHaveLength(2);
     expect([no.isError, no.json.approved, no.json.answer]).toEqual([false, false, 'declined']);
     expect(no.text).toContain('Nothing changed');
     next = { action: 'accept', content: { approve: false } };
-    const unticked = await omer.call('rdv_relays', { action: 'add', url: two });
+    const unticked = await alex.call('rdv_relays', { action: 'add', url: two });
     expect([unticked.isError, unticked.json.answer]).toEqual([false, 'left unticked']);
     expect(unticked.text).toContain('tick the box before Accept');
-    expect((await ok(omer, 'rdv_relays', { action: 'list' })).relays).toEqual([relay.url]);
-    expect((await ok(omer, 'rdv_status')).approval).toContain('approval form (elicitation)');
-    expectNoPhrase(omer);
+    expect((await ok(alex, 'rdv_relays', { action: 'list' })).relays).toEqual([relay.url]);
+    expect((await ok(alex, 'rdv_status')).approval).toContain('approval form (elicitation)');
+    expectNoPhrase(alex);
   }, 30_000);
 
   it('rdv_grant: a form nobody answers falls back to the request phrase at the timeout; a late accept grants nothing', async () => {

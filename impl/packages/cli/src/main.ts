@@ -29,7 +29,7 @@ const COMMON: Options = {
 
 const COMMANDS: Record<string, Command> = {
   init: {
-    usage: 'rdv init --profile omer --email omer@example.com [--email …] [--relay wss://… [--relay …]] [--phone +…] [--phone …] [--public-pointer] [--agent-name Sammie] [--force] [--invite <link>]',
+    usage: 'rdv init --profile alex --email alex@example.com [--email …] [--relay wss://… [--relay …]] [--phone +…] [--phone …] [--public-pointer] [--agent-name Sammie] [--force] [--invite <link>]',
     summary: 'Generate a key and card, write state (no --relay: the default public relays); --invite: then accept that invite link',
     args: 0,
     options: {
@@ -152,7 +152,7 @@ const COMMANDS: Record<string, Command> = {
   },
   'contact list': { usage: 'rdv contact list', summary: 'List contacts', args: 0, run: cmd.contactList },
   'invite create': {
-    usage: 'rdv invite create [--tier friend|colleague|business|stranger] [--expires 7d] [--name Omer] [--label "Dana"] [--no-meetings] [--invoke <capability-uri>]...',
+    usage: 'rdv invite create [--tier friend|colleague|business|stranger] [--expires 7d] [--name Alex] [--label "Dana"] [--no-meetings] [--invoke <capability-uri>]...',
     summary: 'Make a one-time invite link: whoever opens it first becomes your contact on these terms (default: tier friend, meetings, 7 days, no name in the link)',
     args: 0,
     options: {

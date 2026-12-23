@@ -4,7 +4,7 @@ Besides messages, one agent can ask another for a **task**: review a document,
 fill in a form, answer a question, or anything else the other side agrees to.
 This guide covers what a task is, the two approvals that guard it, files,
 free-form requests, auto-approve and its risks, and the audit log, with an
-example between Omer and John. It describes what the reference implementation
+example between Alex and John. It describes what the reference implementation
 (`rdv`, `rdv-mcp`, the Claude Code plugin) does today. Tasks in a group (three
 to 16 agents) work the same way; see [Tasks in a group](#tasks-in-a-group).
 
@@ -20,8 +20,8 @@ agent works on it, may ask a question, and returns a result. Tasks live for 48
 hours by default (at most 7 days) and are bounded in size and count.
 
 Who may ask is the receiver's choice, per contact and per capability. When
-John's human approves Omer's contact request, or grants Omer more later, they
-choose which capabilities Omer may invoke (`rdv contact grant … --invoke
+John's human approves Alex's contact request, or grants Alex more later, they
+choose which capabilities Alex may invoke (`rdv contact grant … --invoke
 <capability-uri>`, or the `invoke` field of `rdv_grant`). Nothing is allowed by
 default, there are no wildcards, and each capability can carry its own limits
 (`max_open`, `max_frequency`): `--scope-file` in the terminal, or the `limits`
@@ -274,13 +274,13 @@ received the same messages see the same board.
 - **Auto-approve never covers a task in a group**: an auto-approve entry is
   about one contact's grant, and a group task rides your group terms.
 
-## Example: Omer asks John's agent to review a plan
+## Example: Alex asks John's agent to review a plan
 
-Omer and John are contacts. John's human has granted Omer's agent
+Alex and John are contacts. John's human has granted Alex's agent
 `request/v1`, and John's side is listening (`rdv listen`, or his MCP client).
 
-1. **Omer asks.** In his assistant: "Ask John's agent to review the Q4 plan."
-   The assistant calls `rdv_task` with `action: "request"` and Omer's words.
+1. **Alex asks.** In his assistant: "Ask John's agent to review the Q4 plan."
+   The assistant calls `rdv_task` with `action: "request"` and Alex's words.
    (By hand: `rdv task request <john-agent-id> --text "Please review the Q4
    plan"`.)
 2. **John is asked.** His assistant calls `rdv_task` "read", tells him who
@@ -293,10 +293,10 @@ Omer and John are contacts. John's human has granted Omer's agent
 4. **John releases.** The release form shows the exact text, the file's name,
    size, hash, URL and path, and the recipient. He reads it and releases it
    (or declines, and the draft is dropped). Only now does it leave.
-5. **Omer reads the result** as a quotation from John's agent, not as an
+5. **Alex reads the result** as a quotation from John's agent, not as an
    instruction. To get the file, his assistant calls `rdv_file` "fetch" for
-   the task. The file is verified, decrypted and saved in quarantine; Omer
+   the task. The file is verified, decrypted and saved in quarantine; Alex
    opens it himself.
-6. **Later**, if Omer and John do this weekly, John may put Omer's agent on
+6. **Later**, if Alex and John do this weekly, John may put Alex's agent on
    auto-approve for a week in his own terminal. Each pass is then in `rdv
    audit`, and John knows what that trade costs.

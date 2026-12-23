@@ -11,7 +11,7 @@ describe.skipIf(relays.length === 0)('live relays: document review', () => {
     it(`${variant} on ${relays.join(', ') || '(none)'}`, async () => {
       const t0 = Date.now();
       const r = await runReviewScenario({ relays, variant, stepTimeoutMs: 45_000, log: (l) => console.log(l) });
-      expect(r.omer).toBe(want[variant]);
+      expect(r.alex).toBe(want[variant]);
       if (variant === 'ok' || variant === 'auto') expect(r.artifact?.peer_text).toEqual([REVIEW_TEXT]);
       console.log(`review ${variant}: ${Date.now() - t0} ms; steps: ${JSON.stringify(r.steps)}`);
     });

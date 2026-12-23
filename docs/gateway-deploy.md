@@ -257,7 +257,7 @@ Put the file under `data/` (for example `data/calendar.json`), which the contain
       - /data/calendar.json
 ```
 
-With one agent, `--calendar <file>` is enough. With several agents, name whose calendar it is: `--calendar omer=/data/omer-cal.json`, once per agent (a single bare file is refused). An agent without a calendar has nothing to offer for meetings; its messages, tasks and files are unaffected. Only free/busy leaves the file: the other agent sees which times are free, never the `title`s.
+With one agent, `--calendar <file>` is enough. With several agents, name whose calendar it is: `--calendar alex=/data/alex-cal.json`, once per agent (a single bare file is refused). An agent without a calendar has nothing to offer for meetings; its messages, tasks and files are unaffected. Only free/busy leaves the file: the other agent sees which times are free, never the `title`s.
 
 ### Notifications (webhooks)
 
@@ -265,11 +265,11 @@ Your assistant only hears about an accepted invite when it next reads its inbox.
 
 ```bash
 openssl rand -hex 32 > data/notify.secret && chmod 600 data/notify.secret
-./gw notify set omer --url https://hooks.example.com/rdv --secret-file /data/notify.secret
-./gw notify set omer --url http://100.101.102.103:8080/rdv --allow-insecure-host 100.101.102.103 --secret-file /data/notify.secret
+./gw notify set alex --url https://hooks.example.com/rdv --secret-file /data/notify.secret
+./gw notify set alex --url http://100.101.102.103:8080/rdv --allow-insecure-host 100.101.102.103 --secret-file /data/notify.secret
 ./gw notify show                     # every agent's receiver (scheme and host), events, waiting events and dead letters (also on the settings page)
-./gw notify dead-letter omer         # events given up on; --retry sends them again (same ids)
-./gw notify clear omer
+./gw notify dead-letter alex         # events given up on; --retry sends them again (same ids)
+./gw notify clear alex
 ```
 
 In PowerShell, write the secret as ASCII (`>` and `Out-File` write UTF-16, which is refused):
@@ -281,7 +281,7 @@ In PowerShell, write the secret as ASCII (`>` and `Out-File` write UTF-16, which
 - **Each request:** `POST`, `Content-Type: application/json`, one event:
 
   ```json
-  {"v":1,"id":"evt_…","event":"invite_redeemed","agent":"rdv1:…","agent_name":"omer","at":"2026-11-01T09:30:00.000Z",
+  {"v":1,"id":"evt_…","event":"invite_redeemed","agent":"rdv1:…","agent_name":"alex","at":"2026-11-01T09:30:00.000Z",
    "data":{"invite_id":"0123456789abcdef","tier":"friend","label":"Dana","redeemer_fingerprint":"…"}}
   ```
 
@@ -304,7 +304,7 @@ In PowerShell, write the secret as ASCII (`>` and `Out-File` write UTF-16, which
 
 [`notify-receiver.py`](notify-receiver.py) is a complete receiver in about 70 lines of standard-library Python. It checks the signature (several secret files allowed, for rotation) and the timestamp, refuses bodies over 64 KiB, handles at most 8 requests at once with 15 s each, and dedupes in SQLite. Run it as `python3 notify-receiver.py 8080 100.101.102.103`; it binds `127.0.0.1` unless you give an address. From TypeScript, `verifyRdvSignature(secret | secrets[], header, rawBody)` in `@rendezvous/gateway` does the check.
 
-With the one-command install, run the same commands through its `./gw` helper (`./gw notify set omer --url … --secret-file …`).
+With the one-command install, run the same commands through its `./gw` helper (`./gw notify set alex --url … --secret-file …`).
 
 ### 7. Update
 

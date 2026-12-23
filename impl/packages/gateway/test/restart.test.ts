@@ -34,8 +34,8 @@ const stamp = (iso: string) => `${iso.slice(0, 16).replace('T', ' ')} UTC`;
 /** Gateway one (closed) and gateway two on the same home; the token of one still works on two. */
 async function restarted() {
   root = mkdtempSync(join(tmpdir(), 'rdv-gw-restart-'));
-  const dir = join(root, 'omer');
-  const g1 = await startGateway(dir, { relays: [relay.url], email: `omer.${process.pid}.${Date.now()}@example.com` });
+  const dir = join(root, 'alex');
+  const g1 = await startGateway(dir, { relays: [relay.url], email: `alex.${process.pid}.${Date.now()}@example.com` });
   const token = await g1.token(['read', 'contact:request'], 'asker');
   const first = await api(g1.base, token, 'rdv_invite', { action: 'create', label: 'Dana' });
   expect(first.body.result.status).toBe('awaiting_human');
@@ -100,7 +100,7 @@ describe('gateway restart', () => {
     const b1 = new Browser(g1.base);
     await b1.unlock(path);
     const page = await b1.get(oldUrl);
-    const done = await b1.post(path, { csrf: hidden(page.text, 'csrf'), digest: hidden(page.text, 'digest'), decision: 'approve', f_tier: 'friend', f_expires_days: '', f_name: 'Omer', f_label: 'Dana' });
+    const done = await b1.post(path, { csrf: hidden(page.text, 'csrf'), digest: hidden(page.text, 'digest'), decision: 'approve', f_tier: 'friend', f_expires_days: '', f_name: 'Alex', f_label: 'Dana' });
     expect(done.status).toBe(200);
     const approvalId = path.split('/').pop()!;
     expect((await api(g1.base, token, 'rdv_invite', { action: 'list' })).body.result.invites).toHaveLength(1);
@@ -123,7 +123,7 @@ describe('gateway restart', () => {
 
   it('the same process: a link taken once reads as taken, another client gets no revoke advice, a revoked token\'s ask reads as disconnected', { timeout: 90_000 }, async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-gw-restart-'));
-    const g = await startGateway(join(root, 'omer'), { relays: [relay.url], email: `omer.${process.pid}.${Date.now()}@example.com` });
+    const g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: `alex.${process.pid}.${Date.now()}@example.com` });
     gws.push(g);
     const mk = await g.gw.store.createToken('asker', ['read', 'contact:request']);
     const other = await g.token(['read', 'contact:request'], 'other');
@@ -133,7 +133,7 @@ describe('gateway restart', () => {
     const b = new Browser(g.base);
     await b.unlock(path);
     const page = await b.get(url);
-    await b.post(path, { csrf: hidden(page.text, 'csrf'), digest: hidden(page.text, 'digest'), decision: 'approve', f_tier: 'friend', f_expires_days: '', f_name: 'Omer', f_label: 'Dana' });
+    await b.post(path, { csrf: hidden(page.text, 'csrf'), digest: hidden(page.text, 'digest'), decision: 'approve', f_tier: 'friend', f_expires_days: '', f_name: 'Alex', f_label: 'Dana' });
     const id = path.split('/').pop()!;
     const stolen = JSON.stringify((await api(g.base, other, 'rdv_invite', { action: 'link', approval_id: id })).body);
     expect(stolen).toContain('another client asked for it');

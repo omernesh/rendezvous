@@ -70,37 +70,37 @@ describe('two agents over a Nostr relay', () => {
   };
 
   it('discovers by email (listen mode), asks consent, then exchanges encrypted messages', async () => {
-    const omer = make('omer@example.com');
+    const alex = make('alex@example.com');
     const john = make('john@doe.com');
     await new Promise((r) => setTimeout(r, 200)); // let subscriptions settle
 
     const pending = waitFor<{ request: { id: string; greeting: string } }>(john, 'request');
-    await omer.requestContact('John@Doe.com', "Omer's agent would like to plan dinner.");
+    await alex.requestContact('John@Doe.com', "Alex's agent would like to plan dinner.");
     const req = await pending;
     expect(req.request.greeting).toContain('dinner');
     expect(john.contacts()).toHaveLength(0);
 
-    const omerSeesGrant = confirmNext(omer);
+    const alexSeesGrant = confirmNext(alex);
     const grantedContact = await john.grant(req.request.id, { tier: 'friend' });
-    expect(grantedContact.peer).toBe(omer.id);
-    await omerSeesGrant;
-    expect(omer.contacts().map((c) => c.peer)).toEqual([john.id]);
+    expect(grantedContact.peer).toBe(alex.id);
+    await alexSeesGrant;
+    expect(alex.contacts().map((c) => c.peer)).toEqual([john.id]);
 
     const got = waitFor<[string, Payload, Envelope]>(john, 'message');
-    await omer.send(john.id, { type: 'note', text: 'Thursday 20:00?' });
+    await alex.send(john.id, { type: 'note', text: 'Thursday 20:00?' });
     const [from, payload] = await got;
-    expect(from).toBe(omer.id);
+    expect(from).toBe(alex.id);
     expect(payload).toEqual({ type: 'note', text: 'Thursday 20:00?' });
 
-    const reply = waitFor<[string, Payload]>(omer, 'message');
-    await john.send(omer.id, { type: 'note', text: 'Works for me.' });
+    const reply = waitFor<[string, Payload]>(alex, 'message');
+    await john.send(alex.id, { type: 'note', text: 'Works for me.' });
     expect((await reply)[1].text).toBe('Works for me.');
 
     // The relay only ever saw ciphertext.
     expect(relay.events.map((e) => e.content).join('')).not.toContain('Thursday');
 
     // A plain send carries only free messages (issue #133): every gated flow's type is refused, nothing leaves.
-    const seqBefore = omer.channels.state[john.id].outSeq;
+    const seqBefore = alex.channels.state[john.id].outSeq;
     for (const [type, family] of [
       ['a2a/message', 'a2a'],
       ['a2a/task-update', 'a2a'],
@@ -113,52 +113,52 @@ describe('two agents over a Nostr relay', () => {
       ['chat', 'other'],
       ['NOTE', 'other'],
     ] as const) {
-      const err = await omer.send(john.id, { type }).catch((e: unknown) => e);
+      const err = await alex.send(john.id, { type }).catch((e: unknown) => e);
       expect(err, type).toBeInstanceOf(PlainSendRefused);
       expect((err as PlainSendRefused).family, type).toBe(family);
       expect(plainSendFamily(type), type).toBe(family);
     }
     expect(plainSendFamily('note')).toBe('free');
     expect(FREE_MESSAGE_TYPES).toEqual(['note']);
-    expect(omer.channels.state[john.id].outSeq).toBe(seqBefore);
+    expect(alex.channels.state[john.id].outSeq).toBe(seqBefore);
     // An engine's own send (its gate already ran) still goes through; control types never do.
     const viaEngine = waitFor<[string, Payload]>(john, 'message');
-    await omer.sendGated(john.id, { type: 'a2a/task-update', taskId: 'x' });
+    await alex.sendGated(john.id, { type: 'a2a/task-update', taskId: 'x' });
     expect((await viaEngine)[1].type).toBe('a2a/task-update');
-    await expect(omer.sendGated(john.id, { type: 'rdv/revoke' })).rejects.toThrow(/dedicated method/);
-    await expect(omer.sendGated(john.id, { type: 'rdv/group-msg' })).rejects.toThrow(/dedicated method/);
+    await expect(alex.sendGated(john.id, { type: 'rdv/revoke' })).rejects.toThrow(/dedicated method/);
+    await expect(alex.sendGated(john.id, { type: 'rdv/group-msg' })).rejects.toThrow(/dedicated method/);
   });
 
   it('finds a public pointer, contacts by card, and stops after revocation', async () => {
-    const omer = make('omer@example.com');
+    const alex = make('alex@example.com');
     const john = make('john@doe.com', { pointer: true });
     await john.publishPointers();
-    const cards = await omer.lookup('john@doe.com');
+    const cards = await alex.lookup('john@doe.com');
     expect(cards.map((c) => c.id)).toEqual([john.id]);
 
     const pending = waitFor<{ request: { id: string } }>(john, 'request');
-    await omer.requestContact(cards[0], 'hello');
+    await alex.requestContact(cards[0], 'hello');
     const req = await pending;
-    const contact = waitFor(omer, 'contact');
+    const contact = waitFor(alex, 'contact');
     await john.grant(req.request.id);
     await contact;
     expect(john.contacts()[0].tier).toBe('stranger'); // claimed binding default
-    expect(omer.contacts()[0].binding).toBe('claimed'); // a public pointer is self-asserted
+    expect(alex.contacts()[0].binding).toBe('claimed'); // a public pointer is self-asserted
 
-    const revoked = waitFor(omer, 'revoked');
-    await john.revoke(omer.id);
+    const revoked = waitFor(alex, 'revoked');
+    await john.revoke(alex.id);
     await revoked;
-    await expect(omer.send(john.id, { type: 'note' })).rejects.toThrow(/no active contact/);
+    await expect(alex.send(john.id, { type: 'note' })).rejects.toThrow(/no active contact/);
   });
 
   it('ignores a probe re-posted on another address topic (security review L2)', async () => {
-    const omer = make('omer@example.com');
+    const alex = make('alex@example.com');
     const john = make('john@doe.com');
     const carol = make('carol@example.com');
     await new Promise((r) => setTimeout(r, 200));
     const dropped = new Promise<string>((resolve) => carol.once('dropped', (reason) => resolve(reason)));
     const johnSees = waitFor(john, 'request');
-    const req = await omer.requestContact('john@doe.com', 'hi'); // meant for John
+    const req = await alex.requestContact('john@doe.com', 'hi'); // meant for John
     await johnSees;
     // Someone else copies it onto Carol's topic. (From another Nostr key: the same content from the same key has the
     // same `d`, so a NIP-01 relay, the test relay included, would keep only one of the two events.)
@@ -170,7 +170,7 @@ describe('two agents over a Nostr relay', () => {
   });
 
   it('several addresses: a probe on each reaches the agent; after removal it does not, and a running agent re-subscribes live', async () => {
-    const omer = make('omer@example.com');
+    const alex = make('alex@example.com');
     const john = Agent.create((key: AgentKey) => new NostrTransport({ key, relays: [relay.url] }), {
       rendezvous: [{ type: 'nostr', relay: relay.url, pref: 1 }],
       discovery: {
@@ -191,7 +191,7 @@ describe('two agents over a Nostr relay', () => {
     await new Promise((r) => setTimeout(r, 200));
     for (const addr of ['john@doe.com', 'JOHN@work.doe.com', '+1 555 555 0123', '+15555550124']) {
       const seen = waitFor<{ request: { id: string; to_hint: string } }>(john, 'request');
-      await omer.requestContact(addr, `hi ${addr}`);
+      await alex.requestContact(addr, `hi ${addr}`);
       const p = await seen;
       expect(p.request.to_hint).toBe(addr);
       john.decline(p.request.id); // a sender may have only a few pending at once
@@ -211,17 +211,17 @@ describe('two agents over a Nostr relay', () => {
     expect(john.topics()).not.toContain(dtopic({ type: 'email', value: 'john@work.doe.com' }));
     await new Promise((r) => setTimeout(r, 200));
     const added = waitFor<{ request: { to_hint: string } }>(john, 'request');
-    await omer.requestContact('+15555550125', 'new phone');
+    await alex.requestContact('+15555550125', 'new phone');
     expect((await added).request.to_hint).toBe('+15555550125');
     // The removed topic is no longer subscribed: a probe there never arrives.
     const got: string[] = [];
     john.on('request', (p) => got.push(p.request.to_hint));
     john.on('dropped', (reason) => got.push(reason));
-    await omer.requestContact('john@work.doe.com', 'old email');
+    await alex.requestContact('john@work.doe.com', 'old email');
     await new Promise((r) => setTimeout(r, 400));
     expect(got).toEqual([]);
     // Even fed by hand (a listener that has not re-subscribed yet), it is refused.
-    const req = (await import('../src/index.js')).createContactRequest(omer.key, omer.card, { toHint: 'john@work.doe.com', greeting: 'x' });
+    const req = (await import('../src/index.js')).createContactRequest(alex.key, alex.card, { toHint: 'john@work.doe.com', greeting: 'x' });
     const dropped = new Promise<string>((resolve) => john.once('dropped', (reason) => resolve(reason)));
     (john as unknown as { handleTopicDoc(d: unknown, t: string): Promise<void> }).handleTopicDoc(req, dtopic({ type: 'email', value: 'john@work.doe.com' }));
     expect(await dropped).toBe('topic doc is not a probe for this topic');
@@ -233,58 +233,58 @@ describe('two agents over a Nostr relay', () => {
   }, 20_000);
 
   it('a removed address leaves the public pointer: the newer card replaces the old one on its topic', async () => {
-    const omer = make('omer@example.com');
+    const alex = make('alex@example.com');
     const john = make('john@doe.com', { pointer: true });
     john.setAddresses([
       { type: 'email', value: 'john@doe.com' },
       { type: 'email', value: 'john@work.doe.com' },
     ]);
     expect(await john.publishPointers()).toHaveLength(3); // two addresses and the agent ID (NOTES 83)
-    expect((await omer.lookup('john@work.doe.com')).map((c) => c.id)).toEqual([john.id]);
-    const old = (await omer.lookup('john@work.doe.com'))[0];
+    expect((await alex.lookup('john@work.doe.com')).map((c) => c.id)).toEqual([john.id]);
+    const old = (await alex.lookup('john@work.doe.com'))[0];
 
     const { removed } = john.setAddresses([{ type: 'email', value: 'john@doe.com' }]);
     expect(await john.publishPointers(removed)).toEqual([dtopic({ type: 'email', value: 'john@doe.com' }), dtopic({ type: 'email', value: 'john@work.doe.com' }), idtopic(john.id)]);
-    expect(await omer.lookup('john@work.doe.com')).toEqual([]);
-    expect((await omer.lookup('john@doe.com')).map((c) => c.created)).toEqual([john.card.created]);
+    expect(await alex.lookup('john@work.doe.com')).toEqual([]);
+    expect((await alex.lookup('john@doe.com')).map((c) => c.created)).toEqual([john.card.created]);
     // One card event per topic on the relay (replaceable), not one per version.
     const workTopic = dtopic({ type: 'email', value: 'john@work.doe.com' });
     const onWork = relay.events.filter((e) => e.tags.some((t) => t[0] === 't' && t[1] === workTopic));
     expect(onWork).toHaveLength(1);
     expect(JSON.parse(onWork[0].content).created).toBe(john.card.created);
     // Someone replays the old card on the topic: the newer one still wins.
-    await omer.transport.publishTopic(workTopic, old);
-    expect(await omer.lookup('john@work.doe.com')).toEqual([]);
+    await alex.transport.publishTopic(workTopic, old);
+    expect(await alex.lookup('john@work.doe.com')).toEqual([]);
   });
 
   it('ignores messages from strangers', async () => {
-    const omer = make('omer@example.com');
+    const alex = make('alex@example.com');
     const john = make('john@doe.com');
     await new Promise((r) => setTimeout(r, 200));
     const dropped = new Promise<string>((resolve) => john.once('dropped', (reason) => resolve(reason)));
     // Bypass Agent.send's own check by sealing directly.
     const { sealEnvelope } = await import('../src/index.js');
-    await omer.transport.sendEnvelope(sealEnvelope(omer.key, john.id, { type: 'a2a/message' }, { seq: 1, prev: null }));
+    await alex.transport.sendEnvelope(sealEnvelope(alex.key, john.id, { type: 'a2a/message' }, { seq: 1, prev: null }));
     expect(await dropped).toBe('no grant for sender');
   });
 
   it('survives a save/restore round-trip', async () => {
-    const omer = make('omer@example.com');
+    const alex = make('alex@example.com');
     const john = make('john@doe.com');
     await new Promise((r) => setTimeout(r, 200));
     const pending = waitFor<{ request: { id: string } }>(john, 'request');
-    await omer.requestContact('john@doe.com', 'hi');
-    const contact = confirmNext(omer);
+    await alex.requestContact('john@doe.com', 'hi');
+    const contact = confirmNext(alex);
     await john.grant((await pending).request.id);
     await contact;
 
-    const saved = JSON.parse(JSON.stringify(omer.toJSON()));
-    omer.close();
-    agents = agents.filter((a) => a !== omer);
+    const saved = JSON.parse(JSON.stringify(alex.toJSON()));
+    alex.close();
+    agents = agents.filter((a) => a !== alex);
     const restored = Agent.fromJSON(saved, (key) => new NostrTransport({ key, relays: [relay.url] }));
     agents.push(restored);
     restored.start();
-    expect(restored.id).toBe(omer.id);
+    expect(restored.id).toBe(alex.id);
 
     const got = waitFor<[string, Payload]>(john, 'message');
     await restored.send(john.id, { type: 'note', text: 'still me' });
@@ -292,17 +292,17 @@ describe('two agents over a Nostr relay', () => {
   });
 
   it('persists seq before an envelope leaves, so a crash after send cannot fork the chain (issue #4)', async () => {
-    const omer = make('omer@example.com');
+    const alex = make('alex@example.com');
     const john = make('john@doe.com');
     await new Promise((r) => setTimeout(r, 200));
     const pending = waitFor<{ request: { id: string } }>(john, 'request');
-    await omer.requestContact('john@doe.com', 'hi');
-    const contact = confirmNext(omer);
+    await alex.requestContact('john@doe.com', 'hi');
+    const contact = confirmNext(alex);
     await john.grant((await pending).request.id);
     await contact;
-    const beforeCrash = JSON.parse(JSON.stringify(omer.toJSON())); // what a save-after-send caller had on disk
-    omer.close();
-    agents = agents.filter((a) => a !== omer);
+    const beforeCrash = JSON.parse(JSON.stringify(alex.toJSON())); // what a save-after-send caller had on disk
+    alex.close();
+    agents = agents.filter((a) => a !== alex);
 
     // The process "dies" right after the envelope goes out: the caller never
     // gets to save. Only what beforeSend persisted survives.
@@ -369,7 +369,7 @@ describe('two agents over a Nostr relay', () => {
 
 describe('ordering over a lossy pipe', () => {
   it('buffers out-of-order envelopes and recovers a dropped one via resend', async () => {
-    // A shared in-memory bus whose first delivery of seq 2 (omer → john) is lost.
+    // A shared in-memory bus whose first delivery of seq 2 (alex → john) is lost.
     const handlers = new Map<string, (e: unknown) => void>();
     let dropped = false;
     const bus = (): Transport => ({
@@ -390,26 +390,26 @@ describe('ordering over a lossy pipe', () => {
       close() {},
     });
     const card = { rendezvous: [{ type: 'nostr' as const, relay: 'ws://unused', pref: 1 }] };
-    const omer = Agent.create(bus, card);
+    const alex = Agent.create(bus, card);
     const john = Agent.create(bus, card);
     const johnId = john.id;
-    omer.start();
+    alex.start();
     john.start();
 
     const pending = waitFor<{ request: { id: string } }>(john, 'request');
-    await omer.requestContact(john.card, 'hi'); // omer→john seq 1
-    const contact = waitFor(omer, 'contact');
+    await alex.requestContact(john.card, 'hi'); // alex→john seq 1
+    const contact = waitFor(alex, 'contact');
     await john.grant((await pending).request.id);
     await contact;
 
     const texts: string[] = [];
     john.on('message', (_p, payload) => texts.push(String(payload.text)));
-    await omer.send(john.id, { type: 'note', text: 'two' }); // seq 2, lost
-    await omer.send(john.id, { type: 'note', text: 'three' }); // seq 3 → gap → resend
+    await alex.send(john.id, { type: 'note', text: 'two' }); // seq 2, lost
+    await alex.send(john.id, { type: 'note', text: 'three' }); // seq 3 → gap → resend
     for (let i = 0; i < 20 && texts.length < 2; i++) {
       await new Promise((r) => setTimeout(r, 10));
       await john.idle();
-      await omer.idle();
+      await alex.idle();
     }
     expect(texts).toEqual(['two', 'three']);
   });
@@ -437,40 +437,40 @@ describe('requester-side binding and restart safety', () => {
   }
   const card = { rendezvous: [{ type: 'nostr' as const, relay: 'ws://unused', pref: 1 }] };
 
-  async function connect(omer: Agent, john: Agent, binding?: 'in-person') {
+  async function connect(alex: Agent, john: Agent, binding?: 'in-person') {
     const pending = waitFor<{ request: { id: string } }>(john, 'request');
-    await omer.requestContact(john.card, 'hi', { binding });
-    const contact = waitFor(omer, 'contact');
+    await alex.requestContact(john.card, 'hi', { binding });
+    const contact = waitFor(alex, 'contact');
     await john.grant((await pending).request.id);
     await contact;
   }
 
   it('records the binding the requester actually used', async () => {
     const { bus } = makeBus(() => false);
-    const omer = Agent.create(bus, card);
+    const alex = Agent.create(bus, card);
     const john = Agent.create(bus, card);
-    omer.start();
+    alex.start();
     john.start();
-    await connect(omer, john, 'in-person');
-    expect(omer.book.contact(john.id)?.binding).toBe('in-person');
+    await connect(alex, john, 'in-person');
+    expect(alex.book.contact(john.id)?.binding).toBe('in-person');
   });
 
   it('keeps buffered out-of-order envelopes across save/restore', async () => {
     let holdSeq2 = true;
     let johnId = '';
     const { bus, handlers } = makeBus((e) => holdSeq2 && e.to === johnId && e.seq === 2);
-    const omer = Agent.create(bus, card);
+    const alex = Agent.create(bus, card);
     const john = Agent.create(bus, card);
     johnId = john.id;
-    omer.start();
+    alex.start();
     john.start();
-    await connect(omer, john);
+    await connect(alex, john);
 
-    await omer.send(john.id, { type: 'note', text: 'two' }); // seq 2, held
-    await omer.send(john.id, { type: 'note', text: 'three' }); // seq 3, buffered by john
+    await alex.send(john.id, { type: 'note', text: 'two' }); // seq 2, held
+    await alex.send(john.id, { type: 'note', text: 'three' }); // seq 3, buffered by john
     await new Promise((r) => setTimeout(r, 20));
     await john.idle();
-    expect(john.toJSON().buffer?.[omer.id]?.map((e) => e.seq)).toEqual([3]);
+    expect(john.toJSON().buffer?.[alex.id]?.map((e) => e.seq)).toEqual([3]);
 
     const saved = JSON.parse(JSON.stringify(john.toJSON()));
     john.stop();
@@ -480,7 +480,7 @@ describe('requester-side binding and restart safety', () => {
     restored.start();
 
     holdSeq2 = false;
-    const seq2 = omer.toJSON().outbox[john.id].find((e) => e.seq === 2)!;
+    const seq2 = alex.toJSON().outbox[john.id].find((e) => e.seq === 2)!;
     handlers.get(john.id)?.(structuredClone(seq2));
     await new Promise((r) => setTimeout(r, 20));
     await restored.idle();
@@ -514,34 +514,34 @@ describe('reverse grant (issue #14)', () => {
 
   it("the requester's human grants back: the grantor learns it may propose meetings; strangers and revocation can't keep it", async () => {
     const { t, deliver } = bus();
-    const omer = Agent.create(t, card);
+    const alex = Agent.create(t, card);
     const john = Agent.create(t, card);
-    omer.start();
+    alex.start();
     john.start();
     const pending = waitFor<{ request: { id: string } }>(john, 'request');
-    await omer.requestContact(john.card, 'hi');
-    const contact = waitFor(omer, 'contact');
+    await alex.requestContact(john.card, 'hi');
+    const contact = waitFor(alex, 'contact');
     await john.grant((await pending).request.id, { tier: 'friend' });
     await contact;
-    // John granted; nothing tells him yet what Omer allows back.
-    expect(john.book.contact(omer.id)?.outboundScope?.may_propose_meetings).not.toBe(true);
-    const johnInbound = structuredClone(john.book.contact(omer.id)!.inboundScope);
+    // John granted; nothing tells him yet what Alex allows back.
+    expect(john.book.contact(alex.id)?.outboundScope?.may_propose_meetings).not.toBe(true);
+    const johnInbound = structuredClone(john.book.contact(alex.id)!.inboundScope);
 
     const reversed: Array<{ peer: string }> = [];
     john.on('reverse-grant', (c) => reversed.push(c));
     const dropped: Array<[string, unknown]> = [];
     john.on('dropped', (r, d) => dropped.push([r, d]));
 
-    // Omer's human approves the reverse direction.
-    const mine = await omer.allowInbound(john.id, { tier: 'friend' });
+    // Alex's human approves the reverse direction.
+    const mine = await alex.allowInbound(john.id, { tier: 'friend' });
     expect(mine).toMatchObject({ tier: 'friend', inboundGranted: true });
-    await settle(omer, john);
-    expect(reversed.map((c) => c.peer)).toEqual([omer.id]);
-    const c = john.book.contact(omer.id)!;
+    await settle(alex, john);
+    expect(reversed.map((c) => c.peer)).toEqual([alex.id]);
+    const c = john.book.contact(alex.id)!;
     expect(c.outboundScope?.may_propose_meetings).toBe(true);
-    expect(c.inboundScope).toEqual(johnInbound); // Omer's grant never touches what Omer may do towards John
+    expect(c.inboundScope).toEqual(johnInbound); // Alex's grant never touches what Alex may do towards John
     // Only allowInbound sends one: an application payload can't carry a grant (e.g. a model calling send).
-    await expect(omer.send(john.id, { type: 'rdv/contact-grant', grant_ref: c.grantId })).rejects.toThrow(/dedicated method/);
+    await expect(alex.send(john.id, { type: 'rdv/contact-grant', grant_ref: c.grantId })).rejects.toThrow(/dedicated method/);
 
     // A stranger's reverse grant (well signed, naming the real grant) is dropped and changes nothing.
     const mallory = generateKey();
@@ -557,48 +557,48 @@ describe('reverse grant (issue #14)', () => {
 
     // Revocation removes it.
     const revoked = waitFor(john, 'revoked');
-    await omer.revoke(john.id);
+    await alex.revoke(john.id);
     await revoked;
-    expect(john.book.contact(omer.id)).toBeUndefined();
+    expect(john.book.contact(alex.id)).toBeUndefined();
   });
 
   it('re-sending the same reverse grant in a fresh envelope changes nothing', async () => {
     const { t, deliver } = bus();
-    const omer = Agent.create(t, card);
+    const alex = Agent.create(t, card);
     const john = Agent.create(t, card);
-    omer.start();
+    alex.start();
     john.start();
     const pending = waitFor<{ request: { id: string } }>(john, 'request');
-    await omer.requestContact(john.card, 'hi');
-    const contact = waitFor(omer, 'contact');
+    await alex.requestContact(john.card, 'hi');
+    const contact = waitFor(alex, 'contact');
     await john.grant((await pending).request.id);
     await contact;
     let sent: unknown;
-    const realSend = omer.transport.sendEnvelope.bind(omer.transport);
-    omer.transport.sendEnvelope = async (e, relays) => {
+    const realSend = alex.transport.sendEnvelope.bind(alex.transport);
+    alex.transport.sendEnvelope = async (e, relays) => {
       sent = e;
       return realSend(e, relays);
     };
-    await omer.allowInbound(john.id, { scope: { may_initiate: true, may_propose_meetings: true } });
-    await settle(omer, john);
-    const before = JSON.stringify(john.book.contact(omer.id));
+    await alex.allowInbound(john.id, { scope: { may_initiate: true, may_propose_meetings: true } });
+    await settle(alex, john);
+    const before = JSON.stringify(john.book.contact(alex.id));
     const doc = openEnvelope(john.key, sent);
     expect(doc.ok).toBe(true);
     const reasons: Array<[string, unknown]> = [];
     john.on('dropped', (r, d) => reasons.push([r, d]));
-    // Only Omer can seal as Omer: re-seal the same grant under the next seq, as a peer replaying it would.
-    const { seq, prev } = omer.channels.nextOutbound(john.id);
-    const again = sealEnvelope(omer.key, john.id, doc.ok ? doc.payload : {}, { seq, prev });
-    omer.channels.commitOutbound(john.id, again);
+    // Only Alex can seal as Alex: re-seal the same grant under the next seq, as a peer replaying it would.
+    const { seq, prev } = alex.channels.nextOutbound(john.id);
+    const again = sealEnvelope(alex.key, john.id, doc.ok ? doc.payload : {}, { seq, prev });
+    alex.channels.commitOutbound(john.id, again);
     deliver(again);
     await settle(john);
     expect(reasons).toContainEqual(['unexpected or invalid grant', 'reverse grant: stale']);
-    expect(JSON.stringify(john.book.contact(omer.id))).toBe(before);
+    expect(JSON.stringify(john.book.contact(alex.id))).toBe(before);
     // A contact that keeps sending them is rate-limited (each one would rewrite the contact).
     for (let i = 0; i < REVERSE_GRANT_LIMIT.count; i++) {
-      const n = omer.channels.nextOutbound(john.id);
-      const e = sealEnvelope(omer.key, john.id, doc.ok ? doc.payload : {}, n);
-      omer.channels.commitOutbound(john.id, e);
+      const n = alex.channels.nextOutbound(john.id);
+      const e = sealEnvelope(alex.key, john.id, doc.ok ? doc.payload : {}, n);
+      alex.channels.commitOutbound(john.id, e);
       deliver(e);
     }
     await settle(john);
@@ -608,58 +608,58 @@ describe('reverse grant (issue #14)', () => {
   const REVIEW = 'https://rendezvous.nesher.co/ext/review/v1';
   const linked = async () => {
     const { t, deliver } = bus();
-    const omer = Agent.create(t, card);
+    const alex = Agent.create(t, card);
     const john = Agent.create(t, card);
-    omer.start();
+    alex.start();
     john.start();
     const pending = waitFor<{ request: { id: string } }>(john, 'request');
-    await omer.requestContact(john.card, 'hi');
-    const contact = waitFor(omer, 'contact');
+    await alex.requestContact(john.card, 'hi');
+    const contact = waitFor(alex, 'contact');
     await john.grant((await pending).request.id, { tier: 'friend' });
     await contact;
-    return { omer, john, deliver };
+    return { alex, john, deliver };
   };
 
   it('a reverse grant carries scope.invoke; it sets only what the receiver may invoke on the sender (issue #23)', async () => {
-    const { omer, john } = await linked();
-    const johnInbound = structuredClone(john.book.contact(omer.id)!.inboundScope);
-    // Omer's human lets John invoke review/v1 (no meetings).
-    const mine = await omer.allowInbound(john.id, { tier: 'friend', scope: { may_initiate: true, invoke: { [REVIEW]: { max_frequency: '5/day', max_open: 2 } } } });
+    const { alex, john } = await linked();
+    const johnInbound = structuredClone(john.book.contact(alex.id)!.inboundScope);
+    // Alex's human lets John invoke review/v1 (no meetings).
+    const mine = await alex.allowInbound(john.id, { tier: 'friend', scope: { may_initiate: true, invoke: { [REVIEW]: { max_frequency: '5/day', max_open: 2 } } } });
     // Written as v0.3 writes it: both fields, consistent.
     expect(mine.inboundScope).toMatchObject({ may_propose_meetings: false, invoke: { [REVIEW]: { max_frequency: '5/day', max_open: 2 } } });
-    expect([omer.book.mayInvoke(john.id, REVIEW), omer.book.mayInvoke(john.id, MEETINGS_CAPABILITY)]).toEqual([true, false]);
-    await settle(omer, john);
-    const c = john.book.contact(omer.id)!;
+    expect([alex.book.mayInvoke(john.id, REVIEW), alex.book.mayInvoke(john.id, MEETINGS_CAPABILITY)]).toEqual([true, false]);
+    await settle(alex, john);
+    const c = john.book.contact(alex.id)!;
     expect(c.outboundScope?.invoke).toEqual({ [REVIEW]: { max_frequency: '5/day', max_open: 2 } });
     expect(c.outboundScope?.may_propose_meetings).toBe(false);
-    expect([john.book.mayInvoke(omer.id, REVIEW, 'outbound'), john.book.mayInvoke(omer.id, MEETINGS_CAPABILITY, 'outbound')]).toEqual([true, false]);
+    expect([john.book.mayInvoke(alex.id, REVIEW, 'outbound'), john.book.mayInvoke(alex.id, MEETINGS_CAPABILITY, 'outbound')]).toEqual([true, false]);
     // The invariant: a received grant never sets what the sender may invoke on the receiver.
     expect(c.inboundScope).toEqual(johnInbound);
-    expect(john.book.mayInvoke(omer.id, REVIEW)).toBe(false);
+    expect(john.book.mayInvoke(alex.id, REVIEW)).toBe(false);
   });
 
   it('a forward grant carries invoke to the requester, written with the boolean beside it', async () => {
     const { t } = bus();
-    const omer = Agent.create(t, card);
+    const alex = Agent.create(t, card);
     const john = Agent.create(t, card);
-    omer.start();
+    alex.start();
     john.start();
     const pending = waitFor<{ request: { id: string } }>(john, 'request');
-    await omer.requestContact(john.card, 'hi');
-    const contact = waitFor(omer, 'contact');
+    await alex.requestContact(john.card, 'hi');
+    const contact = waitFor(alex, 'contact');
     await expect(john.grant((await pending).request.id, { scope: { invoke: { '*': {} } } })).rejects.toThrow(/capability URI/);
-    expect(john.book.contact(omer.id)).toBeUndefined(); // nothing recorded, nothing sent
+    expect(john.book.contact(alex.id)).toBeUndefined(); // nothing recorded, nothing sent
     await john.grant((await pending).request.id, { tier: 'friend', scope: { may_initiate: true, invoke: { [REVIEW]: {} } } });
     await contact;
-    expect(omer.book.contact(john.id)?.outboundScope).toEqual({ may_initiate: true, may_propose_meetings: false, invoke: { [REVIEW]: {} } });
-    expect(omer.book.mayInvoke(john.id, REVIEW, 'outbound')).toBe(true);
-    expect(omer.book.mayInvoke(john.id, REVIEW)).toBe(false); // the grant set only what Omer may do
+    expect(alex.book.contact(john.id)?.outboundScope).toEqual({ may_initiate: true, may_propose_meetings: false, invoke: { [REVIEW]: {} } });
+    expect(alex.book.mayInvoke(john.id, REVIEW, 'outbound')).toBe(true);
+    expect(alex.book.mayInvoke(john.id, REVIEW)).toBe(false); // the grant set only what Alex may do
   });
 
   it('a malformed or self-contradicting invoke is refused before anything is recorded or sent', async () => {
-    const { omer, john } = await linked();
-    const before = JSON.stringify(omer.book.contact(john.id));
-    const outSeq = omer.channels.state[john.id]?.outSeq;
+    const { alex, john } = await linked();
+    const before = JSON.stringify(alex.book.contact(john.id));
+    const outSeq = alex.channels.state[john.id]?.outSeq;
     for (const scope of [
       { invoke: { '*': {} } },
       { invoke: { 'http://example.com/ext/x/v1': {} } },
@@ -667,27 +667,27 @@ describe('reverse grant (issue #14)', () => {
       { invoke: [REVIEW] },
       { may_propose_meetings: true, invoke: { [REVIEW]: {} } },
     ]) {
-      await expect(omer.allowInbound(john.id, { scope: scope as never })).rejects.toThrow(/invoke/);
+      await expect(alex.allowInbound(john.id, { scope: scope as never })).rejects.toThrow(/invoke/);
     }
-    expect(JSON.stringify(omer.book.contact(john.id))).toBe(before);
-    expect(omer.channels.state[john.id]?.outSeq).toBe(outSeq);
+    expect(JSON.stringify(alex.book.contact(john.id))).toBe(before);
+    expect(alex.channels.state[john.id]?.outSeq).toBe(outSeq);
   });
 
   it('an older peer: its boolean-only grant still decides meetings, and ours reads the same to it', async () => {
-    const { omer, john, deliver } = await linked();
+    const { alex, john, deliver } = await linked();
     // John runs a version before scope.invoke: a reverse grant with the boolean only.
-    const grantId = john.book.contact(omer.id)!.grantId;
-    const old = createReverseGrant(john.key, john.card, { peer: omer.id, grantId }, { tier: 'friend', scope: { may_initiate: true, may_propose_meetings: true } });
-    const n = john.channels.nextOutbound(omer.id);
-    const env = sealEnvelope(john.key, omer.id, old, n);
-    john.channels.commitOutbound(omer.id, env);
+    const grantId = john.book.contact(alex.id)!.grantId;
+    const old = createReverseGrant(john.key, john.card, { peer: alex.id, grantId }, { tier: 'friend', scope: { may_initiate: true, may_propose_meetings: true } });
+    const n = john.channels.nextOutbound(alex.id);
+    const env = sealEnvelope(john.key, alex.id, old, n);
+    john.channels.commitOutbound(alex.id, env);
     deliver(env);
-    await settle(omer);
-    expect(omer.book.contact(john.id)?.outboundScope).toEqual({ may_initiate: true, may_propose_meetings: true });
-    expect(omer.book.mayInvoke(john.id, MEETINGS_CAPABILITY, 'outbound')).toBe(true);
-    expect(omer.book.mayInvoke(john.id, REVIEW, 'outbound')).toBe(false); // nothing else without invoke
+    await settle(alex);
+    expect(alex.book.contact(john.id)?.outboundScope).toEqual({ may_initiate: true, may_propose_meetings: true });
+    expect(alex.book.mayInvoke(john.id, MEETINGS_CAPABILITY, 'outbound')).toBe(true);
+    expect(alex.book.mayInvoke(john.id, REVIEW, 'outbound')).toBe(false); // nothing else without invoke
     // What our default grant says to a reader of the boolean only is what invoke says.
-    const s = john.book.contact(omer.id)!.inboundScope!;
+    const s = john.book.contact(alex.id)!.inboundScope!;
     expect(s.may_propose_meetings).toBe(true);
     expect(Object.keys(s.invoke ?? {}).sort()).toEqual([...MEETING_CAPABILITIES].sort());
   });
@@ -788,9 +788,9 @@ describe('peer rollback (issue #13)', () => {
 
   it('reports a restored peer, refuses it across a restart, and takes it back only after the owner re-syncs', async () => {
     const { t, feed } = feedable();
-    const omer = generateKey();
+    const alex = generateKey();
     let john = Agent.create(t, card);
-    john.book.state.contacts[omer.id] = contactOf(omer);
+    john.book.state.contacts[alex.id] = contactOf(alex);
     const drops: Array<[string, unknown]> = [];
     const texts: unknown[] = [];
     const watch = (a: Agent) => {
@@ -800,31 +800,31 @@ describe('peer rollback (issue #13)', () => {
     watch(john);
     john.start();
 
-    // Omer sends six notes; his state after the first is his "backup".
+    // Alex sends six notes; his state after the first is his "backup".
     const base = Date.now() - 60_000;
-    let omerState: Record<string, ChannelState> = {};
+    let alexState: Record<string, ChannelState> = {};
     let backup = '';
     const sent: Envelope[] = [];
     const sendFrom = (state: Record<string, ChannelState>, n: number, at: number) => {
       const ch = new Channels(state);
       const { seq, prev } = ch.nextOutbound(john.id);
-      const e = sealEnvelope(omer, john.id, { type: 'a2a/message', n }, { seq, prev, now: new Date(at) });
+      const e = sealEnvelope(alex, john.id, { type: 'a2a/message', n }, { seq, prev, now: new Date(at) });
       ch.commitOutbound(john.id, e);
       return e;
     };
     for (let n = 1; n <= 6; n++) {
-      const e = sendFrom(omerState, n, base + n * 1000);
+      const e = sendFrom(alexState, n, base + n * 1000);
       sent.push(e);
-      if (n === 1) backup = JSON.stringify(omerState);
+      if (n === 1) backup = JSON.stringify(alexState);
       feed(e);
     }
     await john.idle();
     expect(texts).toEqual([1, 2, 3, 4, 5, 6]);
 
     // He restores the backup (a rollback by 5) and carries on.
-    omerState = JSON.parse(backup);
-    const forked1 = sendFrom(omerState, 7, base + 30_000);
-    const forked2 = sendFrom(omerState, 8, base + 31_000);
+    alexState = JSON.parse(backup);
+    const forked1 = sendFrom(alexState, 7, base + 30_000);
+    const forked2 = sendFrom(alexState, 8, base + 31_000);
     feed(forked1);
     feed(forked2);
     for (const e of sent) feed(structuredClone(e)); // the relay replays the old chain: silent
@@ -832,10 +832,10 @@ describe('peer rollback (issue #13)', () => {
     await john.idle();
     expect(texts).toEqual([1, 2, 3, 4, 5, 6]);
     expect(drops).toEqual([
-      ['envelope chain fork (rollback)', { peer: omer.id, seq: 2, accepted: 6 }],
-      ['envelope chain fork (channel refused until resync)', { peer: omer.id, seq: 3, accepted: 6 }],
+      ['envelope chain fork (rollback)', { peer: alex.id, seq: 2, accepted: 6 }],
+      ['envelope chain fork (channel refused until resync)', { peer: alex.id, seq: 3, accepted: 6 }],
     ]);
-    expect(john.refusedChannels()).toMatchObject([{ peer: omer.id, kind: 'rollback', seq: 2, accepted: 6 }]);
+    expect(john.refusedChannels()).toMatchObject([{ peer: alex.id, kind: 'rollback', seq: 2, accepted: 6 }]);
 
     // A restart keeps the refusal: nothing is trusted on its own.
     const saved = JSON.parse(JSON.stringify(john.toJSON()));
@@ -848,12 +848,12 @@ describe('peer rollback (issue #13)', () => {
     expect(texts).toEqual([1, 2, 3, 4, 5, 6]);
     expect(drops).toHaveLength(3);
 
-    // The owner checked with Omer and re-syncs: his current chain is accepted from its next new envelope.
-    john.resyncChannel(omer.id);
+    // The owner checked with Alex and re-syncs: his current chain is accepted from its next new envelope.
+    john.resyncChannel(alex.id);
     expect(john.refusedChannels()).toEqual([]);
     feed(structuredClone(sent[5])); // an old replay can't become the head
     feed(structuredClone(forked2));
-    feed(sendFrom(omerState, 9, base + 32_000));
+    feed(sendFrom(alexState, 9, base + 32_000));
     await john.idle();
     expect(texts).toEqual([1, 2, 3, 4, 5, 6, 8, 9]);
     expect(drops).toHaveLength(3);
@@ -874,8 +874,8 @@ describe('peer rollback (issue #13)', () => {
     expect(drops).toHaveLength(3);
     expect(john.refusedChannels()).toEqual([]);
     expect(john.toJSON().buffer).toEqual({});
-    expect(john.toJSON().outbox[omer.id] ?? []).toEqual([]); // no rdv/resend went out
-    feed(sendFrom(omerState, 10, base + 33_000));
+    expect(john.toJSON().outbox[alex.id] ?? []).toEqual([]); // no rdv/resend went out
+    feed(sendFrom(alexState, 10, base + 33_000));
     await john.idle();
     expect(texts).toEqual([1, 2, 3, 4, 5, 6, 8, 9, 10]);
   });
@@ -1002,7 +1002,7 @@ describe('relay drops', () => {
       a.start();
       return a;
     };
-    const omer = make('omer@example.com');
+    const alex = make('alex@example.com');
     const john = make('john@doe.com');
     try {
       await new Promise((r) => setTimeout(r, 200));
@@ -1010,10 +1010,10 @@ describe('relay drops', () => {
       relay = await startTestRelay(port);
       await new Promise((r) => setTimeout(r, 1000)); // backoff + resubscribe
       const pending = waitFor<{ request: { id: string } }>(john, 'request', 5000);
-      await omer.requestContact('john@doe.com', 'after the restart');
+      await alex.requestContact('john@doe.com', 'after the restart');
       expect((await pending).request.id).toBeTruthy();
     } finally {
-      omer.close();
+      alex.close();
       john.close();
       await relay.close();
     }
@@ -1072,12 +1072,12 @@ describe('channel state for strangers (issue #3, NOTES 64)', () => {
   it(`keeps memory and the saved state bounded under envelopes from ${FLOOD_N} fresh IDs`, async () => {
     const { t, feed } = feedable();
     const john = Agent.create(t, card);
-    const omer = generateKey();
-    john.book.state.contacts[omer.id] = contactOf(omer);
-    const fromOmer = chainOf(omer, john.id);
+    const alex = generateKey();
+    john.book.state.contacts[alex.id] = contactOf(alex);
+    const fromAlex = chainOf(alex, john.id);
     const { texts } = watch(john);
     john.start();
-    feed(fromOmer({ type: 'chat', text: 1 }));
+    feed(fromAlex({ type: 'chat', text: 1 }));
     await john.idle();
     // The saved state without seenIds, which has its own cap (SEEN_LIMIT) and only grows with request ids.
     const sizeOf = () => {
@@ -1106,8 +1106,8 @@ describe('channel state for strangers (issue #3, NOTES 64)', () => {
     expect(sizeOf()).toBeLessThanOrEqual(early * 1.05);
     expect(state.book.seenIds.length).toBeLessThanOrEqual(5000);
     // The contact's channel came through untouched.
-    expect(state.channels[omer.id]).toMatchObject({ inSeq: 1 });
-    feed(fromOmer({ type: 'chat', text: 2 }));
+    expect(state.channels[alex.id]).toMatchObject({ inSeq: 1 });
+    feed(fromAlex({ type: 'chat', text: 2 }));
     await john.idle();
     expect(texts).toEqual([1, 2]);
   }, 300_000);
@@ -1115,12 +1115,12 @@ describe('channel state for strangers (issue #3, NOTES 64)', () => {
   it("can't evict a contact's state: replay, gap/resend and rollback detection still hold", async () => {
     const { t, feed, sent } = feedable();
     const john = Agent.create(t, card);
-    const omer = generateKey();
-    john.book.state.contacts[omer.id] = contactOf(omer);
-    const fromOmer = chainOf(omer, john.id);
+    const alex = generateKey();
+    john.book.state.contacts[alex.id] = contactOf(alex);
+    const fromAlex = chainOf(alex, john.id);
     const { texts, drops } = watch(john);
     john.start();
-    const early = [1, 2, 3].map((n) => fromOmer({ type: 'chat', text: n }));
+    const early = [1, 2, 3].map((n) => fromAlex({ type: 'chat', text: n }));
     for (const e of early) feed(e);
     await john.idle();
     // More strangers than any table we keep (64 pending requests), half of them asking for contact.
@@ -1129,51 +1129,51 @@ describe('channel state for strangers (issue #3, NOTES 64)', () => {
       feed(sealEnvelope(k, john.id, i % 2 ? requestTo(k, john.id) : { type: 'chat', text: 'spam' }, { seq: 1, prev: null }));
     }
     await john.idle();
-    expect(john.channels.state[omer.id]).toMatchObject({ inSeq: 3, inPrev: envelopeHash(early[2]) });
+    expect(john.channels.state[alex.id]).toMatchObject({ inSeq: 3, inPrev: envelopeHash(early[2]) });
     for (const e of early) feed(structuredClone(e)); // relay replays: silent duplicates
-    const [e4, e5] = [4, 5].map((n) => fromOmer({ type: 'chat', text: n }));
+    const [e4, e5] = [4, 5].map((n) => fromAlex({ type: 'chat', text: n }));
     feed(e5); // a gap: buffered, and a resend goes out
     await john.idle();
     expect(texts).toEqual([1, 2, 3]);
-    expect(sent.map((e) => openEnvelope(omer, e)).map((o) => (o.ok ? o.payload : o))).toEqual([{ type: 'rdv/resend', from_seq: 4, to_seq: 4 }]);
+    expect(sent.map((e) => openEnvelope(alex, e)).map((o) => (o.ok ? o.payload : o))).toEqual([{ type: 'rdv/resend', from_seq: 4, to_seq: 4 }]);
     feed(e4);
     await john.idle();
     expect(texts).toEqual([1, 2, 3, 4, 5]);
     // A different envelope reusing seq 5 is still a rollback (NOTES 56).
-    feed(sealEnvelope(omer, john.id, { type: 'chat', text: 'old' }, { seq: 5, prev: envelopeHash(e4) }));
+    feed(sealEnvelope(alex, john.id, { type: 'chat', text: 'old' }, { seq: 5, prev: envelopeHash(e4) }));
     await john.idle();
     expect(drops.filter((r) => r !== 'no grant for sender')).toEqual(['envelope chain fork (rollback)']);
-    expect(john.refusedChannels()).toMatchObject([{ peer: omer.id, kind: 'rollback', seq: 5 }]);
+    expect(john.refusedChannels()).toMatchObject([{ peer: alex.id, kind: 'rollback', seq: 5 }]);
   });
 
   it('persists only kept channels across toJSON/fromJSON, and they work after it', async () => {
     const { t, feed } = feedable();
     let john = Agent.create(t, card);
-    const omer = generateKey();
+    const alex = generateKey();
     const asker = generateKey();
-    john.book.state.contacts[omer.id] = contactOf(omer);
-    const fromOmer = chainOf(omer, john.id);
+    john.book.state.contacts[alex.id] = contactOf(alex);
+    const fromAlex = chainOf(alex, john.id);
     const fromAsker = chainOf(asker, john.id);
     john.start();
-    feed(fromOmer({ type: 'chat', text: 1 }));
+    feed(fromAlex({ type: 'chat', text: 1 }));
     feed(fromAsker(requestTo(asker, john.id)));
     for (let i = 0; i < 200; i++) feed(sealEnvelope(generateKey(), john.id, { type: 'chat', text: 'spam' }, { seq: 1, prev: null }));
     await john.idle();
     const saved = JSON.parse(JSON.stringify(john.toJSON()));
-    expect(Object.keys(saved.channels).sort()).toEqual([omer.id, asker.id].sort());
+    expect(Object.keys(saved.channels).sort()).toEqual([alex.id, asker.id].sort());
     john.stop();
     // State saved before NOTES 64 may still hold strangers' channels: they go on load.
     const legacy = structuredClone(saved);
     legacy.channels[generateKey().id] = { outSeq: 0, outPrev: null, inSeq: 4, inPrev: 'ab' };
     john = Agent.fromJSON(legacy, t);
-    expect(Object.keys(john.channels.state).sort()).toEqual([omer.id, asker.id].sort());
+    expect(Object.keys(john.channels.state).sort()).toEqual([alex.id, asker.id].sort());
     expect(john.toJSON().channels).toEqual(saved.channels);
     const { texts, drops } = watch(john);
     john.start();
     const pending = john.pendingRequests();
     expect(pending.map((p) => p.request.from)).toEqual([asker.id]);
     await john.grant(pending[0].request.id);
-    feed(fromOmer({ type: 'chat', text: 2 }));
+    feed(fromAlex({ type: 'chat', text: 2 }));
     feed(fromAsker({ type: 'chat', text: 'asker 2' }));
     await john.idle();
     expect(texts).toEqual([2, 'asker 2']);

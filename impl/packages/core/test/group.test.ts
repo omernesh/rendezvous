@@ -72,11 +72,11 @@ function bookAt(me: AgentKey, s: GroupState, policyName: 'ask' | 'trust-admin' =
 }
 
 describe('rdv/group-state: shape and signature', () => {
-  const omer = generateKey();
+  const alex = generateKey();
   const john = generateKey();
 
   it('accepts epoch 0 signed by its creator, an admin in it', () => {
-    const s0 = state(omer, 0, null, [member(omer, 'admin')]);
+    const s0 = state(alex, 0, null, [member(alex, 'admin')]);
     expect(verifyGroupState(s0, T0)).toMatchObject({ ok: true });
   });
 
@@ -87,142 +87,142 @@ describe('rdv/group-state: shape and signature', () => {
       group: GROUP,
       epoch: 0,
       prev: null,
-      from: omer.id,
+      from: alex.id,
       members,
       policy,
       name: 'x',
       ts: T0.toISOString(),
       ...extra,
     });
-    expect(verifyGroupState(signDoc(body([member(omer, 'member'), member(john, 'admin')]), omer), T0)).toMatchObject({ ok: false, reason: expect.stringMatching(/creator/) });
-    expect(verifyGroupState(signDoc(body([member(omer, 'member')]), omer), T0)).toMatchObject({ ok: false, reason: expect.stringMatching(/admin/) });
-    expect(verifyGroupState(signDoc(body([member(omer, 'admin'), member(omer, 'member')]), omer), T0)).toMatchObject({ ok: false, reason: expect.stringMatching(/twice/) });
+    expect(verifyGroupState(signDoc(body([member(alex, 'member'), member(john, 'admin')]), alex), T0)).toMatchObject({ ok: false, reason: expect.stringMatching(/creator/) });
+    expect(verifyGroupState(signDoc(body([member(alex, 'member')]), alex), T0)).toMatchObject({ ok: false, reason: expect.stringMatching(/admin/) });
+    expect(verifyGroupState(signDoc(body([member(alex, 'admin'), member(alex, 'member')]), alex), T0)).toMatchObject({ ok: false, reason: expect.stringMatching(/twice/) });
     const many = Array.from({ length: GROUP_LIMITS.members + 1 }, () => member(generateKey()));
-    expect(verifyGroupState(signDoc(body([member(omer, 'admin'), ...many.slice(2)]), omer), T0)).toMatchObject({ ok: true });
-    expect(verifyGroupState(signDoc(body([member(omer, 'admin'), ...many.slice(1)]), omer), T0)).toMatchObject({ ok: false, reason: expect.stringMatching(/1 to 16/) });
-    expect(verifyGroupState(signDoc(body([member(omer, 'admin')], { extra: 1 }), omer), T0)).toMatchObject({ ok: false, reason: expect.stringMatching(/unknown field/) });
-    expect(verifyGroupState(signDoc(body([member(omer, 'admin')]), john), T0)).toMatchObject({ ok: false, reason: 'bad signature' });
-    expect(verifyGroupState({ ...state(omer, 0, null, [member(omer, 'admin')]), name: 'renamed' }, T0)).toMatchObject({ ok: false, reason: 'bad signature' });
+    expect(verifyGroupState(signDoc(body([member(alex, 'admin'), ...many.slice(2)]), alex), T0)).toMatchObject({ ok: true });
+    expect(verifyGroupState(signDoc(body([member(alex, 'admin'), ...many.slice(1)]), alex), T0)).toMatchObject({ ok: false, reason: expect.stringMatching(/1 to 16/) });
+    expect(verifyGroupState(signDoc(body([member(alex, 'admin')], { extra: 1 }), alex), T0)).toMatchObject({ ok: false, reason: expect.stringMatching(/unknown field/) });
+    expect(verifyGroupState(signDoc(body([member(alex, 'admin')]), john), T0)).toMatchObject({ ok: false, reason: 'bad signature' });
+    expect(verifyGroupState({ ...state(alex, 0, null, [member(alex, 'admin')]), name: 'renamed' }, T0)).toMatchObject({ ok: false, reason: 'bad signature' });
   });
 
   it('chains: epoch one higher, prev the hash of the state before, signed by an admin of it', () => {
-    const s0 = state(omer, 0, null, [member(omer, 'admin')]);
-    const s1 = state(omer, 1, s0, [member(omer, 'admin'), member(john)]);
+    const s0 = state(alex, 0, null, [member(alex, 'admin')]);
+    const s1 = state(alex, 1, s0, [member(alex, 'admin'), member(john)]);
     expect(successorProblem(s0, s1)).toBeNull();
     // Skipped epoch, wrong prev, another group.
-    expect(successorProblem(s0, state(omer, 2, s0, [member(omer, 'admin')]))).toMatch(/does not follow/);
-    expect(successorProblem(s1, state(omer, 2, s0, [member(omer, 'admin')]))).toMatch(/prev/);
+    expect(successorProblem(s0, state(alex, 2, s0, [member(alex, 'admin')]))).toMatch(/does not follow/);
+    expect(successorProblem(s1, state(alex, 2, s0, [member(alex, 'admin')]))).toMatch(/prev/);
     // Signed by John, a member of s1 but not an admin of it: refused even though John is an admin in the new state.
-    const byJohn = createGroupState(john, { group: GROUP, epoch: 2, prev: docHash(s1), members: [member(omer, 'admin'), member(john, 'admin')], policy, name: 'x', ts: T0.toISOString() });
+    const byJohn = createGroupState(john, { group: GROUP, epoch: 2, prev: docHash(s1), members: [member(alex, 'admin'), member(john, 'admin')], policy, name: 'x', ts: T0.toISOString() });
     expect(successorProblem(s1, byJohn)).toMatch(/admin of the previous/);
   });
 });
 
 describe('GroupBook: the state chain at a member', () => {
-  const omer = generateKey();
+  const alex = generateKey();
   const john = generateKey();
   const dana = generateKey();
-  const s0 = state(omer, 0, null, [member(omer, 'admin')]);
-  const s1 = state(omer, 1, s0, [member(omer, 'admin'), member(john)]);
+  const s0 = state(alex, 0, null, [member(alex, 'admin')]);
+  const s1 = state(alex, 1, s0, [member(alex, 'admin'), member(john)]);
 
   it('applies the next state; a duplicate is quiet; an older or skipped one waits or is ignored', () => {
     const book = bookAt(john, s1);
-    const s2 = state(omer, 2, s1, [member(omer, 'admin'), member(john), member(dana)], later(1000));
-    const s3 = state(omer, 3, s2, [member(omer, 'admin'), member(john)], later(2000));
+    const s2 = state(alex, 2, s1, [member(alex, 'admin'), member(john), member(dana)], later(1000));
+    const s3 = state(alex, 3, s2, [member(alex, 'admin'), member(john)], later(2000));
     // s3 first: ahead of us, kept until s2 arrives.
-    expect(book.receiveState(s3, omer.id, ctxFor(john, [omer], later(3000)))).toEqual({ kind: 'future' });
-    const got = book.receiveState(s2, omer.id, ctxFor(john, [omer], later(3000)));
+    expect(book.receiveState(s3, alex.id, ctxFor(john, [alex], later(3000)))).toEqual({ kind: 'future' });
+    const got = book.receiveState(s2, alex.id, ctxFor(john, [alex], later(3000)));
     expect(got.kind).toBe('applied');
     if (got.kind !== 'applied') return;
     expect(got.change.added).toEqual([dana.id]);
     expect(got.also.map((c) => c.removed)).toEqual([[dana.id]]);
     expect(book.group(GROUP)!.state.epoch).toBe(3);
-    expect(book.receiveState(s2, omer.id, ctxFor(john, [omer], later(3000)))).toEqual({ kind: 'duplicate' });
-    expect(book.receiveState(s0, omer.id, ctxFor(john, [omer], later(3000)))).toMatchObject({ kind: 'ignored' });
+    expect(book.receiveState(s2, alex.id, ctxFor(john, [alex], later(3000)))).toEqual({ kind: 'duplicate' });
+    expect(book.receiveState(s0, alex.id, ctxFor(john, [alex], later(3000)))).toMatchObject({ kind: 'ignored' });
   });
 
   it('refuses a state from someone other than its signer, from a non-member, or signed by a member that is not an admin', () => {
     const book = bookAt(john, s1);
-    const s2 = state(omer, 2, s1, [member(omer, 'admin'), member(john)]);
-    expect(book.receiveState(s2, john.id, ctxFor(john, [omer]))).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/signer/) });
+    const s2 = state(alex, 2, s1, [member(alex, 'admin'), member(john)]);
+    expect(book.receiveState(s2, john.id, ctxFor(john, [alex]))).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/signer/) });
     const eve = generateKey();
     const byEve = createGroupState(eve, { group: GROUP, epoch: 2, prev: docHash(s1), members: [member(eve, 'admin'), member(john)], policy, name: 'x', ts: T0.toISOString() });
-    expect(book.receiveState(byEve, eve.id, ctxFor(john, [omer]))).toMatchObject({ kind: 'ignored', reason: expect.stringMatching(/non-member/) });
+    expect(book.receiveState(byEve, eve.id, ctxFor(john, [alex]))).toMatchObject({ kind: 'ignored', reason: expect.stringMatching(/non-member/) });
     // Dana, a member, issues a state on top: not an admin of s1.
-    const s1d = state(omer, 1, s0, [member(omer, 'admin'), member(john), member(dana)]);
+    const s1d = state(alex, 1, s0, [member(alex, 'admin'), member(john), member(dana)]);
     const bookD = bookAt(john, s1d);
     const byDana = createGroupState(dana, { group: GROUP, epoch: 2, prev: docHash(s1d), members: [member(dana, 'admin'), member(john)], policy, name: 'x', ts: T0.toISOString() });
-    expect(bookD.receiveState(byDana, dana.id, ctxFor(john, [omer]))).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/admin of the previous/) });
+    expect(bookD.receiveState(byDana, dana.id, ctxFor(john, [alex]))).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/admin of the previous/) });
     expect(bookD.group(GROUP)!.state.epoch).toBe(1);
   });
 
   it('a fork: the same admin signs two states at one epoch, so membership freezes until our human re-syncs', () => {
     const book = bookAt(john, s1);
-    const a = state(omer, 2, s1, [member(omer, 'admin'), member(john), member(dana)], later(1000));
-    const b = state(omer, 2, s1, [member(omer, 'admin'), member(john)], later(2000));
-    expect(book.receiveState(a, omer.id, ctxFor(john, [omer], later(3000))).kind).toBe('applied');
-    const fork = book.receiveState(b, omer.id, ctxFor(john, [omer], later(3000)));
+    const a = state(alex, 2, s1, [member(alex, 'admin'), member(john), member(dana)], later(1000));
+    const b = state(alex, 2, s1, [member(alex, 'admin'), member(john)], later(2000));
+    expect(book.receiveState(a, alex.id, ctxFor(john, [alex], later(3000))).kind).toBe('applied');
+    const fork = book.receiveState(b, alex.id, ctxFor(john, [alex], later(3000)));
     expect(fork.kind).toBe('fork');
     const r = book.group(GROUP)!;
-    expect(r.frozen).toMatchObject({ epoch: 2, signers: [omer.id], hashes: [docHash(a), docHash(b)] });
+    expect(r.frozen).toMatchObject({ epoch: 2, signers: [alex.id], hashes: [docHash(a), docHash(b)] });
     expect(r.state).toEqual(a); // frozen at the last state we hold
     // Nothing applies while frozen, not even a correct successor.
-    const c = state(omer, 3, a, [member(omer, 'admin'), member(john)], later(4000));
-    expect(book.receiveState(c, omer.id, ctxFor(john, [omer], later(5000)))).toMatchObject({ kind: 'ignored', reason: expect.stringMatching(/frozen/) });
+    const c = state(alex, 3, a, [member(alex, 'admin'), member(john)], later(4000));
+    expect(book.receiveState(c, alex.id, ctxFor(john, [alex], later(5000)))).toMatchObject({ kind: 'ignored', reason: expect.stringMatching(/frozen/) });
     // The same forked state again is not a new event.
-    expect(book.receiveState(b, omer.id, ctxFor(john, [omer], later(5000)))).toEqual({ kind: 'duplicate' });
+    expect(book.receiveState(b, alex.id, ctxFor(john, [alex], later(5000)))).toEqual({ kind: 'duplicate' });
     book.resync(GROUP);
-    expect(book.receiveState(c, omer.id, ctxFor(john, [omer], later(5000))).kind).toBe('applied');
+    expect(book.receiveState(c, alex.id, ctxFor(john, [alex], later(5000))).kind).toBe('applied');
   });
 
   it('two admins issue the same epoch: frozen, not resolved, in either order and even when a hash would win (review of #80)', () => {
-    const both = state(omer, 1, s0, [member(omer, 'admin'), member(dana, 'admin'), member(john)]);
-    const fromOmer = state(omer, 2, both, [member(omer, 'admin'), member(dana, 'admin'), member(john)], later(1000));
-    // Dana demotes Omer; any number of re-signings to get a lower hash changes nothing.
-    const demoting = createGroupState(dana, { group: GROUP, epoch: 2, prev: docHash(both), members: [member(omer), member(dana, 'admin'), member(john)], policy, name: 'x', ts: later(2000).toISOString() });
+    const both = state(alex, 1, s0, [member(alex, 'admin'), member(dana, 'admin'), member(john)]);
+    const fromAlex = state(alex, 2, both, [member(alex, 'admin'), member(dana, 'admin'), member(john)], later(1000));
+    // Dana demotes Alex; any number of re-signings to get a lower hash changes nothing.
+    const demoting = createGroupState(dana, { group: GROUP, epoch: 2, prev: docHash(both), members: [member(alex), member(dana, 'admin'), member(john)], policy, name: 'x', ts: later(2000).toISOString() });
     for (const order of [
-      [fromOmer, demoting],
-      [demoting, fromOmer],
+      [fromAlex, demoting],
+      [demoting, fromAlex],
     ]) {
       const book = bookAt(john, both);
-      const first = book.receiveState(order[0], order[0].from, ctxFor(john, [omer, dana], later(3000)));
+      const first = book.receiveState(order[0], order[0].from, ctxFor(john, [alex, dana], later(3000)));
       expect(first.kind).toBe('applied');
-      const second = book.receiveState(order[1], order[1].from, ctxFor(john, [omer, dana], later(3000)));
+      const second = book.receiveState(order[1], order[1].from, ctxFor(john, [alex, dana], later(3000)));
       expect(second.kind).toBe('fork');
       const r = book.group(GROUP)!;
       expect(r.state).toEqual(order[0]); // the state we held stays; nothing picked a winner
       expect(r.frozen).toMatchObject({ epoch: 2, hashes: [docHash(order[0]), docHash(order[1])] });
-      expect([...r.frozen!.signers].sort()).toEqual([omer.id, dana.id].sort());
+      expect([...r.frozen!.signers].sort()).toEqual([alex.id, dana.id].sort());
       // A successor of either is refused until our human re-syncs.
-      const next = state(omer, 3, fromOmer, [member(omer, 'admin'), member(dana, 'admin'), member(john)], later(4000));
-      expect(book.receiveState(next, omer.id, ctxFor(john, [omer, dana], later(5000)))).toMatchObject({ kind: 'ignored', reason: expect.stringMatching(/frozen/) });
+      const next = state(alex, 3, fromAlex, [member(alex, 'admin'), member(dana, 'admin'), member(john)], later(4000));
+      expect(book.receiveState(next, alex.id, ctxFor(john, [alex, dana], later(5000)))).toMatchObject({ kind: 'ignored', reason: expect.stringMatching(/frozen/) });
     }
     // A rival waiting ahead of the chain is a fork too, not dropped when the chain reaches it.
     const book = bookAt(john, both);
-    const s3a = state(omer, 3, fromOmer, [member(omer, 'admin'), member(dana, 'admin'), member(john)], later(4000));
-    const s3b = createGroupState(dana, { group: GROUP, epoch: 3, prev: docHash(fromOmer), members: [member(dana, 'admin'), member(john)], policy, name: 'x', ts: later(4000).toISOString() });
-    expect(book.receiveState(s3a, omer.id, ctxFor(john, [omer, dana], later(5000))).kind).toBe('future');
-    expect(book.receiveState(s3b, dana.id, ctxFor(john, [omer, dana], later(5000))).kind).toBe('fork');
+    const s3a = state(alex, 3, fromAlex, [member(alex, 'admin'), member(dana, 'admin'), member(john)], later(4000));
+    const s3b = createGroupState(dana, { group: GROUP, epoch: 3, prev: docHash(fromAlex), members: [member(dana, 'admin'), member(john)], policy, name: 'x', ts: later(4000).toISOString() });
+    expect(book.receiveState(s3a, alex.id, ctxFor(john, [alex, dana], later(5000))).kind).toBe('future');
+    expect(book.receiveState(s3b, dana.id, ctxFor(john, [alex, dana], later(5000))).kind).toBe('fork');
     expect(book.group(GROUP)!.state).toEqual(both);
   });
 });
 
 describe('only an admin can make a fork (review of #80)', () => {
-  const omer = generateKey();
+  const alex = generateKey();
   const john = generateKey();
   const dana = generateKey();
-  const s0 = state(omer, 0, null, [member(omer, 'admin')]);
-  const s1 = state(omer, 1, s0, [member(omer, 'admin'), member(john), member(dana)]);
-  const s2 = state(omer, 2, s1, [member(omer, 'admin'), member(john), member(dana)], later(1000));
+  const s0 = state(alex, 0, null, [member(alex, 'admin')]);
+  const s1 = state(alex, 1, s0, [member(alex, 'admin'), member(john), member(dana)]);
+  const s2 = state(alex, 2, s1, [member(alex, 'admin'), member(john), member(dana)], later(1000));
 
   it("a member's state at an epoch we hold does not freeze the group", () => {
     const book = bookAt(john, s1);
-    expect(book.receiveState(s2, omer.id, ctxFor(john, [omer], later(2000))).kind).toBe('applied');
+    expect(book.receiveState(s2, alex.id, ctxFor(john, [alex], later(2000))).kind).toBe('applied');
     // Dana, a member and never an admin, signs her own epoch 2 on top of s1, and an epoch 1 too.
     const byDana2 = createGroupState(dana, { group: GROUP, epoch: 2, prev: docHash(s1), members: [member(dana, 'admin'), member(john)], policy, name: 'x', ts: later(1500).toISOString() });
     const byDana1 = createGroupState(dana, { group: GROUP, epoch: 1, prev: docHash(s0), members: [member(dana, 'admin'), member(john)], policy, name: 'x', ts: later(1500).toISOString() });
     for (const s of [byDana2, byDana1]) {
-      expect(book.receiveState(s, dana.id, ctxFor(john, [omer], later(2000))).kind).toBe('ignored');
+      expect(book.receiveState(s, dana.id, ctxFor(john, [alex], later(2000))).kind).toBe('ignored');
       expect(book.group(GROUP)!.frozen).toBeUndefined();
     }
     expect(book.group(GROUP)!.state).toEqual(s2);
@@ -231,43 +231,43 @@ describe('only an admin can make a fork (review of #80)', () => {
   it("a member's state ahead of ours is not queued, and cannot freeze the admin's later one", () => {
     const book = bookAt(john, s1);
     const byDana3 = createGroupState(dana, { group: GROUP, epoch: 3, prev: docHash(s2), members: [member(dana, 'admin'), member(john)], policy, name: 'x', ts: later(1500).toISOString() });
-    expect(book.receiveState(byDana3, dana.id, ctxFor(john, [omer], later(2000)))).toMatchObject({ kind: 'ignored', reason: expect.stringMatching(/not signed by an admin/) });
+    expect(book.receiveState(byDana3, dana.id, ctxFor(john, [alex], later(2000)))).toMatchObject({ kind: 'ignored', reason: expect.stringMatching(/not signed by an admin/) });
     expect(book.group(GROUP)!.future).toEqual([]);
-    // Omer's own epoch 3 ahead of us is queued, then applies once epoch 2 arrives; nothing froze.
-    const s3 = state(omer, 3, s2, [member(omer, 'admin'), member(john)], later(3000));
-    expect(book.receiveState(s3, omer.id, ctxFor(john, [omer], later(4000))).kind).toBe('future');
-    expect(book.receiveState(byDana3, dana.id, ctxFor(john, [omer], later(4000))).kind).toBe('ignored');
-    expect(book.receiveState(s2, omer.id, ctxFor(john, [omer], later(4000))).kind).toBe('applied');
+    // Alex's own epoch 3 ahead of us is queued, then applies once epoch 2 arrives; nothing froze.
+    const s3 = state(alex, 3, s2, [member(alex, 'admin'), member(john)], later(3000));
+    expect(book.receiveState(s3, alex.id, ctxFor(john, [alex], later(4000))).kind).toBe('future');
+    expect(book.receiveState(byDana3, dana.id, ctxFor(john, [alex], later(4000))).kind).toBe('ignored');
+    expect(book.receiveState(s2, alex.id, ctxFor(john, [alex], later(4000))).kind).toBe('applied');
     expect(book.group(GROUP)!.state).toEqual(s3);
     expect(book.group(GROUP)!.frozen).toBeUndefined();
   });
 });
 
 describe('invites and joins', () => {
-  const omer = generateKey();
+  const alex = generateKey();
   const john = generateKey();
   const dana = generateKey();
   const eve = generateKey();
 
   function admin() {
     const book = new GroupBook();
-    const r = book.create(omer, cardOf(omer), { name: 'Microsite launch', now: T0 });
+    const r = book.create(alex, cardOf(alex), { name: 'Microsite launch', now: T0 });
     return { book, group: r.group };
   }
 
   it('an invite carries the current state; only a contact that is an admin of it, inviting us, is kept', () => {
     const { book, group } = admin();
-    const inv = book.invite(omer, group, john.id, { greeting: 'help with the site?', name: 'John', now: T0 });
+    const inv = book.invite(alex, group, john.id, { greeting: 'help with the site?', name: 'John', now: T0 });
     expect(verifyGroupInvite(inv, T0)).toMatchObject({ ok: true });
     const johns = new GroupBook();
     // Not from a contact: dropped before anything is kept.
-    expect(johns.receiveInvite(inv, omer.id, ctxFor(john, [], T0))).toEqual({ status: 'not-contact' });
+    expect(johns.receiveInvite(inv, alex.id, ctxFor(john, [], T0))).toEqual({ status: 'not-contact' });
     // Relayed by someone else: not its sender.
     expect(johns.receiveInvite(inv, eve.id, ctxFor(john, [eve], T0))).toMatchObject({ status: 'invalid' });
     // For someone else.
-    expect(new GroupBook().receiveInvite(inv, omer.id, ctxFor(dana, [omer], T0))).toMatchObject({ status: 'invalid' });
-    expect(johns.receiveInvite(inv, omer.id, ctxFor(john, [omer], T0))).toMatchObject({ status: 'pending' });
-    expect(johns.receiveInvite(inv, omer.id, ctxFor(john, [omer], T0))).toEqual({ status: 'duplicate' });
+    expect(new GroupBook().receiveInvite(inv, alex.id, ctxFor(dana, [alex], T0))).toMatchObject({ status: 'invalid' });
+    expect(johns.receiveInvite(inv, alex.id, ctxFor(john, [alex], T0))).toMatchObject({ status: 'pending' });
+    expect(johns.receiveInvite(inv, alex.id, ctxFor(john, [alex], T0))).toEqual({ status: 'duplicate' });
     // An invite whose inviter is not an admin of the state it carries.
     const fake = createGroupInvite(eve, { state: inv.state, to: john.id, now: T0 });
     expect(verifyGroupInvite(fake, T0)).toMatchObject({ ok: false, reason: expect.stringMatching(/not an admin/) });
@@ -275,12 +275,12 @@ describe('invites and joins', () => {
 
   it('expired invites, too-long invites and invites to members are refused', () => {
     const { book, group } = admin();
-    const inv = book.invite(omer, group, john.id, { now: T0 });
+    const inv = book.invite(alex, group, john.id, { now: T0 });
     expect(verifyGroupInvite(inv, later(GROUP_LIMITS.inviteTtlMs + 1))).toMatchObject({ ok: false, reason: 'invite expired' });
-    const long = createGroupInvite(omer, { state: inv.state, to: dana.id, expires: later(30 * 86_400_000).toISOString(), now: T0 });
+    const long = createGroupInvite(alex, { state: inv.state, to: dana.id, expires: later(30 * 86_400_000).toISOString(), now: T0 });
     expect(verifyGroupInvite(long, T0)).toMatchObject({ ok: false, reason: expect.stringMatching(/too long/) });
-    expect(() => book.invite(omer, group, omer.id, { now: T0 })).toThrow(/ourselves/);
-    expect(() => book.invite(omer, group, john.id, { now: T0 })).toThrow(/already open/);
+    expect(() => book.invite(alex, group, alex.id, { now: T0 })).toThrow(/ourselves/);
+    expect(() => book.invite(alex, group, john.id, { now: T0 })).toThrow(/already open/);
   });
 
   it('bounds: 2 invites per admin, 16 in all (the oldest goes)', () => {
@@ -299,8 +299,8 @@ describe('invites and joins', () => {
     const busy = new GroupBook();
     const theirs = new GroupBook();
     const outs = [0, 1, 2].map((i) => {
-      const r = theirs.create(omer, cardOf(omer), { name: `g${i}`, now: T0 });
-      return busy.receiveInvite(theirs.invite(omer, r.group, john.id, { now: T0 }), omer.id, ctxFor(john, [omer], T0)).status;
+      const r = theirs.create(alex, cardOf(alex), { name: `g${i}`, now: T0 });
+      return busy.receiveInvite(theirs.invite(alex, r.group, john.id, { now: T0 }), alex.id, ctxFor(john, [alex], T0)).status;
     });
     expect(outs).toEqual(['pending', 'pending', 'rate-limited']);
   });
@@ -308,63 +308,63 @@ describe('invites and joins', () => {
   it('the 16-member cap: open invites count, a full group invites no one, and its invite is refused anyway', () => {
     const { book, group } = admin();
     const others = Array.from({ length: GROUP_LIMITS.members - 1 }, () => generateKey());
-    for (const k of others) book.invite(omer, group, k.id, { now: T0 });
-    expect(() => book.invite(omer, group, john.id, { now: T0 })).toThrow(/at most 16/);
-    const full = state(omer, 0, null, [member(omer, 'admin'), ...others.map((k) => member(k))]);
+    for (const k of others) book.invite(alex, group, k.id, { now: T0 });
+    expect(() => book.invite(alex, group, john.id, { now: T0 })).toThrow(/at most 16/);
+    const full = state(alex, 0, null, [member(alex, 'admin'), ...others.map((k) => member(k))]);
     expect(full.members).toHaveLength(16);
-    const inv = createGroupInvite(omer, { state: full, to: john.id, now: T0 });
+    const inv = createGroupInvite(alex, { state: full, to: john.id, now: T0 });
     expect(verifyGroupInvite(inv, T0)).toMatchObject({ ok: false, reason: 'the group is full' });
   });
 
   it('a join needs an open invite of ours, from the invitee, bound to the state the invite carried', () => {
     const { book, group } = admin();
-    const inv = book.invite(omer, group, john.id, { name: 'John', now: T0 });
+    const inv = book.invite(alex, group, john.id, { name: 'John', now: T0 });
     const johnCard = cardOf(john);
-    const goodJoin = createGroupJoin(john, { group, to: omer.id, inviteRef: inv.id, state: inv.state, card: johnCard, scope: { invoke: { [REQUEST]: {} } }, now: T0 });
+    const goodJoin = createGroupJoin(john, { group, to: alex.id, inviteRef: inv.id, state: inv.state, card: johnCard, scope: { invoke: { [REQUEST]: {} } }, now: T0 });
     expect(verifyGroupJoin(goodJoin, T0)).toMatchObject({ ok: true });
-    const ctx = ctxFor(omer, [john, dana], T0);
+    const ctx = ctxFor(alex, [john, dana], T0);
     // Uninvited: Dana answers John's invite.
-    const danaJoin = createGroupJoin(dana, { group, to: omer.id, inviteRef: inv.id, state: inv.state, card: cardOf(dana), scope: {}, now: T0 });
-    expect(book.receiveJoin(omer, danaJoin, dana.id, ctx)).toMatchObject({ ok: false, code: 'no-invite' });
+    const danaJoin = createGroupJoin(dana, { group, to: alex.id, inviteRef: inv.id, state: inv.state, card: cardOf(dana), scope: {}, now: T0 });
+    expect(book.receiveJoin(alex, danaJoin, dana.id, ctx)).toMatchObject({ ok: false, code: 'no-invite' });
     // Relayed: John's join from Dana's channel.
-    expect(book.receiveJoin(omer, goodJoin, dana.id, ctx)).toMatchObject({ ok: false, code: 'invalid' });
+    expect(book.receiveJoin(alex, goodJoin, dana.id, ctx)).toMatchObject({ ok: false, code: 'invalid' });
     // Approves another state than the invite carried.
-    const other = state(omer, 0, null, [member(omer, 'admin'), member(eve)]);
-    const stale = createGroupJoin(john, { group, to: omer.id, inviteRef: inv.id, state: other, card: johnCard, scope: {}, now: T0 });
-    expect(book.receiveJoin(omer, stale, john.id, ctx)).toMatchObject({ ok: false, code: 'stale' });
+    const other = state(alex, 0, null, [member(alex, 'admin'), member(eve)]);
+    const stale = createGroupJoin(john, { group, to: alex.id, inviteRef: inv.id, state: other, card: johnCard, scope: {}, now: T0 });
+    expect(book.receiveJoin(alex, stale, john.id, ctx)).toMatchObject({ ok: false, code: 'stale' });
     // A forged card, or a card that is not the joiner's.
     expect(verifyGroupJoin({ ...goodJoin, card: cardOf(dana) }, T0)).toMatchObject({ ok: false });
     // The good one: the next state, John in it, named as the admin's human named him.
-    const ok = book.receiveJoin(omer, goodJoin, john.id, ctx);
+    const ok = book.receiveJoin(alex, goodJoin, john.id, ctx);
     expect(ok.ok).toBe(true);
     if (!ok.ok) return;
     expect(ok.state.epoch).toBe(1);
-    expect(ok.state.members).toEqual([member(omer, 'admin'), { id: john.id, role: 'member', card: docHash(johnCard), name: 'John' }]);
+    expect(ok.state.members).toEqual([member(alex, 'admin'), { id: john.id, role: 'member', card: docHash(johnCard), name: 'John' }]);
     expect(successorProblem(inv.state, ok.state)).toBeNull();
     expect(ok.change.record.approved).toEqual([john.id]); // our contact: approved at once
     // The invite is used up.
-    expect(book.receiveJoin(omer, goodJoin, john.id, ctx)).toMatchObject({ ok: false });
+    expect(book.receiveJoin(alex, goodJoin, john.id, ctx)).toMatchObject({ ok: false });
   });
 
   it('joining needs a pending invite (what our human approves), and stays joining until the admin admits us', () => {
     const { book, group } = admin();
-    const inv = book.invite(omer, group, john.id, { now: T0 });
+    const inv = book.invite(alex, group, john.id, { now: T0 });
     const johns = new GroupBook();
     expect(() => johns.join(john, cardOf(john), inv.id, { now: T0 })).toThrow(/no pending group invite/);
-    johns.receiveInvite(inv, omer.id, ctxFor(john, [omer], T0));
+    johns.receiveInvite(inv, alex.id, ctxFor(john, [alex], T0));
     expect(() => johns.join(john, cardOf(john), inv.id, { now: later(GROUP_LIMITS.inviteTtlMs + 1) })).toThrow(/no pending group invite|expired/);
     const again = new GroupBook();
-    again.receiveInvite(inv, omer.id, ctxFor(john, [omer], T0));
+    again.receiveInvite(inv, alex.id, ctxFor(john, [alex], T0));
     const { join, record } = again.join(john, cardOf(john), inv.id, { scope: { invoke: { [REQUEST]: {} } }, policy: 'trust-admin', now: T0 });
     expect(record.status).toBe('joining');
     expect(join.state).toBe(docHash(inv.state));
     expect(join.scope).toEqual({ invoke: { [REQUEST]: {} } });
     expect(again.invites()).toHaveLength(0);
     // A state from anyone but the admin we joined through admits nothing.
-    const ok = book.receiveJoin(omer, join, john.id, ctxFor(omer, [john], T0));
+    const ok = book.receiveJoin(alex, join, john.id, ctxFor(alex, [john], T0));
     if (!ok.ok) throw new Error(ok.reason);
-    expect(again.receiveState(ok.state, eve.id, ctxFor(john, [omer], T0))).toMatchObject({ kind: 'invalid' });
-    const admitted = again.receiveState(ok.state, omer.id, ctxFor(john, [omer], T0));
+    expect(again.receiveState(ok.state, eve.id, ctxFor(john, [alex], T0))).toMatchObject({ kind: 'invalid' });
+    const admitted = again.receiveState(ok.state, alex.id, ctxFor(john, [alex], T0));
     expect(admitted.kind).toBe('applied');
     if (admitted.kind === 'applied') expect(admitted.change.admitted).toBe(true);
     expect(again.group(group)!.status).toBe('active');
@@ -372,8 +372,8 @@ describe('invites and joins', () => {
 
   it('a group scope holds only invoke and max_frequency, and never the groups extension', () => {
     const { book, group } = admin();
-    const inv = book.invite(omer, group, john.id, { now: T0 });
-    const mk = (scope: object) => () => createGroupJoin(john, { group, to: omer.id, inviteRef: inv.id, state: inv.state, card: cardOf(john), scope: scope as never, now: T0 });
+    const inv = book.invite(alex, group, john.id, { now: T0 });
+    const mk = (scope: object) => () => createGroupJoin(john, { group, to: alex.id, inviteRef: inv.id, state: inv.state, card: cardOf(john), scope: scope as never, now: T0 });
     expect(mk({ invoke: { [GROUPS_EXTENSION]: {} } })).toThrow(/not a capability/);
     expect(mk({ may_propose_meetings: true })).toThrow(/only invoke and max_frequency/);
     expect(mk({ max_frequency: 'often' })).toThrow(/max_frequency/);
@@ -382,42 +382,42 @@ describe('invites and joins', () => {
 });
 
 describe('the newcomer policy', () => {
-  const omer = generateKey();
+  const alex = generateKey();
   const john = generateKey();
   const dana = generateKey();
-  const s0 = state(omer, 0, null, [member(omer, 'admin')]);
-  const s1 = state(omer, 1, s0, [member(omer, 'admin'), member(john)]);
-  const s2 = state(omer, 2, s1, [member(omer, 'admin'), member(john), member(dana)], later(1000));
+  const s0 = state(alex, 0, null, [member(alex, 'admin')]);
+  const s1 = state(alex, 1, s0, [member(alex, 'admin'), member(john)]);
+  const s2 = state(alex, 2, s1, [member(alex, 'admin'), member(john), member(dana)], later(1000));
 
   it('ask (default): a newcomer that is not our contact waits for our human; trust-admin approves at once; a contact always does', () => {
     const ask = bookAt(john, s1, 'ask');
-    const got = ask.receiveState(s2, omer.id, ctxFor(john, [omer], later(2000)));
+    const got = ask.receiveState(s2, alex.id, ctxFor(john, [alex], later(2000)));
     expect(got.kind === 'applied' && got.change.newcomers).toEqual([dana.id]);
     expect(ask.group(GROUP)!.approved).toEqual([]);
     expect(Object.keys(ask.group(GROUP)!.newcomers)).toEqual([dana.id]);
-    expect(() => ask.approveNewcomer(GROUP, omer.id)).toThrow(/not waiting/);
+    expect(() => ask.approveNewcomer(GROUP, alex.id)).toThrow(/not waiting/);
     ask.approveNewcomer(GROUP, dana.id);
     expect(ask.group(GROUP)!.approved).toEqual([dana.id]);
     expect(ask.group(GROUP)!.newcomers).toEqual({});
 
     const trusting = bookAt(john, s1, 'trust-admin');
-    const t = trusting.receiveState(s2, omer.id, ctxFor(john, [omer], later(2000)));
+    const t = trusting.receiveState(s2, alex.id, ctxFor(john, [alex], later(2000)));
     expect(t.kind === 'applied' && t.change.newcomers).toEqual([]);
     expect(trusting.group(GROUP)!.approved).toEqual([dana.id]);
 
     const friends = bookAt(john, s1, 'ask');
-    friends.receiveState(s2, omer.id, ctxFor(john, [omer, dana], later(2000)));
+    friends.receiveState(s2, alex.id, ctxFor(john, [alex, dana], later(2000)));
     expect(friends.group(GROUP)!.approved).toEqual([dana.id]);
   });
 
   it('a removed newcomer leaves the queue; a state without us removes us', () => {
     const book = bookAt(john, s1, 'ask');
-    book.receiveState(s2, omer.id, ctxFor(john, [omer], later(2000)));
-    const s3 = state(omer, 3, s2, [member(omer, 'admin'), member(john)], later(3000));
-    book.receiveState(s3, omer.id, ctxFor(john, [omer], later(4000)));
+    book.receiveState(s2, alex.id, ctxFor(john, [alex], later(2000)));
+    const s3 = state(alex, 3, s2, [member(alex, 'admin'), member(john)], later(3000));
+    book.receiveState(s3, alex.id, ctxFor(john, [alex], later(4000)));
     expect(book.group(GROUP)!.newcomers).toEqual({});
-    const s4 = state(omer, 4, s3, [member(omer, 'admin')], later(5000));
-    const out = book.receiveState(s4, omer.id, ctxFor(john, [omer], later(6000)));
+    const s4 = state(alex, 4, s3, [member(alex, 'admin')], later(5000));
+    const out = book.receiveState(s4, alex.id, ctxFor(john, [alex], later(6000)));
     expect(out.kind === 'applied' && out.change.left).toBe(true);
     expect(book.group(GROUP)!.status).toBe('removed');
     expect(book.admittedPeers(john.id).size).toBe(0);
@@ -425,36 +425,36 @@ describe('the newcomer policy', () => {
 });
 
 describe('slice 3 (issue #79): handing on the admin role, and changing our own terms', () => {
-  const omer = generateKey();
+  const alex = generateKey();
   const john = generateKey();
   const dana = generateKey();
-  const s0 = state(omer, 0, null, [member(omer, 'admin')]);
-  const s1 = state(omer, 1, s0, [member(omer, 'admin'), member(john)]);
-  const s2 = state(omer, 2, s1, [member(omer, 'admin'), member(john), member(dana)], later(1000));
+  const s0 = state(alex, 0, null, [member(alex, 'admin')]);
+  const s1 = state(alex, 1, s0, [member(alex, 'admin'), member(john)]);
+  const s2 = state(alex, 2, s1, [member(alex, 'admin'), member(john), member(dana)], later(1000));
 
   it('the last admin cannot leave; it promotes a member, which every member applies; then it can', () => {
-    const book = bookAt(omer, s2);
-    expect(book.leaveProblem(GROUP, omer.id)).toMatch(/rdv group promote/);
+    const book = bookAt(alex, s2);
+    expect(book.leaveProblem(GROUP, alex.id)).toMatch(/rdv group promote/);
     expect(() => book.promote(john, GROUP, dana.id, ctxFor(john))).toThrow(/only an admin/);
-    expect(() => book.promote(omer, GROUP, omer.id, ctxFor(omer))).toThrow(/already an admin/);
-    const change = book.promote(omer, GROUP, dana.id, ctxFor(omer, [], later(2000)));
+    expect(() => book.promote(alex, GROUP, alex.id, ctxFor(alex))).toThrow(/already an admin/);
+    const change = book.promote(alex, GROUP, dana.id, ctxFor(alex, [], later(2000)));
     const s3 = change.record.state;
     expect(s3.epoch).toBe(3);
     expect(memberOf(s3, dana.id)?.role).toBe('admin');
     expect(successorProblem(s2, s3)).toBeNull();
-    expect(book.leaveProblem(GROUP, omer.id)).toBeNull();
+    expect(book.leaveProblem(GROUP, alex.id)).toBeNull();
     const at = bookAt(john, s2, 'trust-admin');
-    expect(at.receiveState(s3, omer.id, ctxFor(john, [omer], later(3000)))).toMatchObject({ kind: 'applied' });
+    expect(at.receiveState(s3, alex.id, ctxFor(john, [alex], later(3000)))).toMatchObject({ kind: 'applied' });
     expect(memberOf(at.group(GROUP)!.state, dana.id)?.role).toBe('admin');
   });
 
   it('our new terms: our join signed again with the new scope; members keep it only from us (or an admin), and only if newer', () => {
     const johnBook = bookAt(john, s2);
-    const first = createGroupJoin(john, { group: GROUP, to: omer.id, inviteRef: '00000000-0000-4000-8000-0000000000b1', state: s1, card: cardOf(john), scope: { invoke: {} }, now: T0 });
+    const first = createGroupJoin(john, { group: GROUP, to: alex.id, inviteRef: '00000000-0000-4000-8000-0000000000b1', state: s1, card: cardOf(john), scope: { invoke: {} }, now: T0 });
     johnBook.group(GROUP)!.joins[john.id] = first;
     const join = johnBook.updateTerms(john, GROUP, { scope: { invoke: { [REQUEST]: { max_open: 2 } }, max_frequency: '5/day' }, policy: 'trust-admin', now: later(1000) });
     expect(verifyGroupJoin(join, later(1000))).toMatchObject({ ok: true });
-    expect(join).toMatchObject({ from: john.id, to: omer.id, invite_ref: first.invite_ref, state: docHash(s2), scope: { invoke: { [REQUEST]: { max_open: 2 } }, max_frequency: '5/day' } });
+    expect(join).toMatchObject({ from: john.id, to: alex.id, invite_ref: first.invite_ref, state: docHash(s2), scope: { invoke: { [REQUEST]: { max_open: 2 } }, max_frequency: '5/day' } });
     expect(docHash(join.card)).toBe(docHash(first.card));
     expect(johnBook.group(GROUP)!).toMatchObject({ scope: join.scope, policy: 'trust-admin' });
     expect(() => johnBook.updateTerms(john, GROUP, { scope: { invoke: { [GROUPS_EXTENSION]: {} } } })).toThrow(/groups extension/);
@@ -462,15 +462,15 @@ describe('slice 3 (issue #79): handing on the admin role, and changing our own t
     const members = (joins: unknown[]) => ({ type: 'rdv/group-members', group: GROUP, joins });
     const danaBook = bookAt(dana, s2);
     danaBook.group(GROUP)!.joins[john.id] = first;
-    // From John himself, his own join only: kept. From Dana's view, Omer (an admin) could send it too.
+    // From John himself, his own join only: kept. From Dana's view, Alex (an admin) could send it too.
     expect(danaBook.receiveMembers(members([join]), john.id, ctxFor(dana, [], later(2000)))).toEqual({ group: GROUP, stored: [john.id] });
     expect(danaBook.group(GROUP)!.joins[john.id].scope).toEqual(join.scope);
     // An older one does not replace it, whoever sends it.
     expect(danaBook.receiveMembers(members([first]), john.id, ctxFor(dana, [], later(2000)))).toEqual({ group: GROUP, stored: [] });
     // A member may not carry another member's join.
-    const omerBook = bookAt(omer, s2);
-    expect(omerBook.receiveMembers(members([join]), dana.id, ctxFor(omer, [], later(2000)))).toMatchObject({ rejected: expect.any(String) });
-    expect(omerBook.receiveMembers(members([join]), john.id, ctxFor(omer, [], later(2000)))).toEqual({ group: GROUP, stored: [john.id] });
+    const alexBook = bookAt(alex, s2);
+    expect(alexBook.receiveMembers(members([join]), dana.id, ctxFor(alex, [], later(2000)))).toMatchObject({ rejected: expect.any(String) });
+    expect(alexBook.receiveMembers(members([join]), john.id, ctxFor(alex, [], later(2000)))).toEqual({ group: GROUP, stored: [john.id] });
   });
 });
 
@@ -497,7 +497,7 @@ async function until(cond: () => boolean, ms = 5000): Promise<void> {
   }
 }
 
-describe('Omer, John and Dana form a group (design B.5 steps 1-3)', () => {
+describe('Alex, John and Dana form a group (design B.5 steps 1-3)', () => {
   let relay: TestRelay;
   let agents: Agent[] = [];
   beforeEach(async () => {
@@ -532,32 +532,32 @@ describe('Omer, John and Dana form a group (design B.5 steps 1-3)', () => {
     await got;
   }
 
-  it('Omer creates, invites both, both humans join, and all three hold the same state and joins', async () => {
-    const omer = make();
+  it('Alex creates, invites both, both humans join, and all three hold the same state and joins', async () => {
+    const alex = make();
     const john = make();
     const dana = make();
-    await contacts(omer, john);
-    await contacts(omer, dana);
+    await contacts(alex, john);
+    await contacts(alex, dana);
 
-    const g = omer.createGroup('Microsite launch');
+    const g = alex.createGroup('Microsite launch');
     expect(g.state.epoch).toBe(0);
 
     // John: invited, his human joins with trust-admin and lets members ask for request/v1.
     const johnInvited = once(john, 'group-invite');
-    await omer.inviteToGroup(g.group, john.id, { name: 'John', greeting: 'help with the microsite?' });
+    await alex.inviteToGroup(g.group, john.id, { name: 'John', greeting: 'help with the microsite?' });
     const [ji] = await johnInvited;
-    expect(ji.invite.state.members.map((m) => m.id)).toEqual([omer.id]);
+    expect(ji.invite.state.members.map((m) => m.id)).toEqual([alex.id]);
     const johnIn = once(john, 'group-state', 5000, (c) => c.admitted);
     await john.joinGroup(ji.invite.id, { scope: { invoke: { [REQUEST]: {} } }, policy: 'trust-admin' });
     expect(john.groups.group(g.group)!.status).toBe('joining');
     await johnIn;
 
-    // Dana: the invite shows Omer (her contact) and John (named by the admin). Policy ask.
+    // Dana: the invite shows Alex (her contact) and John (named by the admin). Policy ask.
     const danaInvited = once(dana, 'group-invite');
-    await omer.inviteToGroup(g.group, dana.id, { name: 'Dana' });
+    await alex.inviteToGroup(g.group, dana.id, { name: 'Dana' });
     const [di] = await danaInvited;
     expect(di.invite.state.members.map((m) => [m.id, m.name])).toEqual([
-      [omer.id, undefined],
+      [alex.id, undefined],
       [john.id, 'John'],
     ]);
     const danaIn = once(dana, 'group-state', 5000, (c) => c.admitted);
@@ -569,20 +569,20 @@ describe('Omer, John and Dana form a group (design B.5 steps 1-3)', () => {
     // John trusts the admin: Dana is approved at once. Dana asks: John (not her contact) waits for her human.
     expect(seen.newcomers).toEqual([]);
     expect(admitted.newcomers).toEqual([john.id]);
-    expect(dana.groups.group(g.group)!.approved).toEqual([omer.id]);
+    expect(dana.groups.group(g.group)!.approved).toEqual([alex.id]);
     dana.approveGroupNewcomer(g.group, john.id);
 
     // Converged: one state at epoch 2, the same bytes everywhere, and every member's join (cards inside) at each.
-    await until(() => [omer, john, dana].every((a) => Object.keys(a.groups.group(g.group)!.joins).length === 3));
-    const hashes = [omer, john, dana].map((a) => docHash(a.groups.group(g.group)!.state));
+    await until(() => [alex, john, dana].every((a) => Object.keys(a.groups.group(g.group)!.joins).length === 3));
+    const hashes = [alex, john, dana].map((a) => docHash(a.groups.group(g.group)!.state));
     expect(new Set(hashes).size).toBe(1);
-    const s = omer.groups.group(g.group)!.state;
+    const s = alex.groups.group(g.group)!.state;
     expect(s.epoch).toBe(2);
-    expect(s.members.map((m) => m.id)).toEqual([omer.id, john.id, dana.id]);
-    for (const a of [omer, john, dana]) {
+    expect(s.members.map((m) => m.id)).toEqual([alex.id, john.id, dana.id]);
+    for (const a of [alex, john, dana]) {
       const r = a.groups.group(g.group)!;
       expect(r.status).toBe('active');
-      expect([...r.approved].sort()).toEqual([omer.id, john.id, dana.id].filter((id) => id !== a.id).sort());
+      expect([...r.approved].sort()).toEqual([alex.id, john.id, dana.id].filter((id) => id !== a.id).sort());
       expect(r.newcomers).toEqual({});
     }
     // The joins are the group-scoped grants: Dana holds what John lets members invoke on him.
@@ -598,15 +598,15 @@ describe('Omer, John and Dana form a group (design B.5 steps 1-3)', () => {
   });
 
   it('only contacts are invited, and only peers whose card lists groups; a stranger’s invite is dropped', async () => {
-    const omer = make();
+    const alex = make();
     const john = make();
     const old = make(['rdv/v1', 'a2a/0.3']);
     const eve = make();
-    await contacts(omer, john);
-    await contacts(omer, old);
-    const g = omer.createGroup('Microsite launch');
-    await expect(omer.inviteToGroup(g.group, eve.id)).rejects.toThrow(/only contacts are invited/);
-    await expect(omer.inviteToGroup(g.group, old.id)).rejects.toThrow(/does not list groups/);
+    await contacts(alex, john);
+    await contacts(alex, old);
+    const g = alex.createGroup('Microsite launch');
+    await expect(alex.inviteToGroup(g.group, eve.id)).rejects.toThrow(/only contacts are invited/);
+    await expect(alex.inviteToGroup(g.group, old.id)).rejects.toThrow(/does not list groups/);
     // Eve, not John's contact, sends John an invite of her own group by envelope.
     const eg = eve.createGroup('spam');
     const inv = eve.groups.invite(eve.key, eg.group, john.id);

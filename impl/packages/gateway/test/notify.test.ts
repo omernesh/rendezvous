@@ -199,22 +199,22 @@ describe('signature', () => {
   });
 
   it('notify set copies the secret into the root under a fixed name; a new one keeps the old signing for 24 h', async () => {
-    const { root, list } = await agents(['omer']);
+    const { root, list } = await agents(['alex']);
     const rcv = await receiver();
     const store = new NotifyStore(new Home(root));
     const t0 = Date.now();
-    await store.set('omer', local(rcv.url), readSecretFile(secretFile(root)), 0, new Date(t0));
-    const kept = join(root, secretFileName('omer'));
+    await store.set('alex', local(rcv.url), readSecretFile(secretFile(root)), 0, new Date(t0));
+    const kept = join(root, secretFileName('alex'));
     expect(secretFileName(ROOT_BINDING)).toBe('notify-_root.secret');
     expect(readFileSync(kept, 'utf8')).toBe(SECRET);
     if (process.platform !== 'win32') expect((await import('node:fs')).statSync(kept).mode & 0o777).toBe(0o600);
     expect(readFileSync(join(root, 'gateway-notify.json'), 'utf8')).not.toContain(SECRET);
     // The same secret again: no rotation.
-    await store.set('omer', local(rcv.url), Buffer.from(SECRET), 0, new Date(t0));
-    expect(store.config('omer')?.previousUntil).toBeUndefined();
+    await store.set('alex', local(rcv.url), Buffer.from(SECRET), 0, new Date(t0));
+    expect(store.config('alex')?.previousUntil).toBeUndefined();
     // A new secret: the old one signs too (second), for 24 h.
-    await store.set('omer', local(rcv.url), Buffer.from(SECRET2), 0, new Date(t0));
-    expect(store.config('omer')?.previousUntil).toBe(new Date(t0 + SECRET_OVERLAP_MS).toISOString());
+    await store.set('alex', local(rcv.url), Buffer.from(SECRET2), 0, new Date(t0));
+    expect(store.config('alex')?.previousUntil).toBe(new Date(t0 + SECRET_OVERLAP_MS).toISOString());
     const clock = { t: t0 };
     const n = notifier(store, list, clock);
     await appendEvents(list[0].home, [redeemed()]);
@@ -235,9 +235,9 @@ describe('signature', () => {
     // Its 24 h over, the previous secret is deleted from disk.
     expect(existsSync(`${kept}.prev`)).toBe(false);
     // clear deletes both secret files.
-    await store.set('omer', local(rcv.url), Buffer.from(SECRET), 0, new Date(clock.t));
+    await store.set('alex', local(rcv.url), Buffer.from(SECRET), 0, new Date(clock.t));
     expect(existsSync(`${kept}.prev`)).toBe(true);
-    await store.clear('omer');
+    await store.clear('alex');
     expect(existsSync(kept) || existsSync(`${kept}.prev`)).toBe(false);
   });
 });
@@ -246,8 +246,8 @@ describe('event shapes', () => {
   it('carry only checked metadata: never an invite link or secret, a key, or message text', () => {
     const r = eventData(redeemed('0123456789abcdef', { secret: 'S3CRET', url: 'https://rendezvous.nesher.co/i#xyz' }), () => undefined)!;
     expect(r).toEqual({ event: 'invite_redeemed', data: { invite_id: '0123456789abcdef', tier: 'friend', label: 'Dana', redeemer_fingerprint: expect.any(String) } });
-    const body = eventBody({ id: 'evt_1', event: r.event, agent: PEER, agentName: 'omer', at: '2026-11-01T00:00:00.000Z', data: r.data });
-    expect(JSON.parse(body)).toEqual({ v: 1, id: 'evt_1', event: 'invite_redeemed', agent: PEER, agent_name: 'omer', at: '2026-11-01T00:00:00.000Z', data: r.data });
+    const body = eventBody({ id: 'evt_1', event: r.event, agent: PEER, agentName: 'alex', at: '2026-11-01T00:00:00.000Z', data: r.data });
+    expect(JSON.parse(body)).toEqual({ v: 1, id: 'evt_1', event: 'invite_redeemed', agent: PEER, agent_name: 'alex', at: '2026-11-01T00:00:00.000Z', data: r.data });
     expect(body).not.toMatch(/S3CRET|nesher|#xyz/);
 
     const msg = eventData({ event: 'message', from: PEER, seq: 7, payload: { type: 'text', text: 'the secret plan' } }, (p) => (p === PEER ? 'John' : undefined))!;
@@ -360,20 +360,20 @@ describe('URL rules and SSRF', () => {
 
 describe('the state file', () => {
   it('is schema-checked: bad JSON, a bad shape or a URL the rules refuse fails closed, also at gateway start', async () => {
-    const { root } = await agents(['omer']);
+    const { root } = await agents(['alex']);
     const store = new NotifyStore(new Home(root));
     const path = join(root, 'gateway-notify.json');
     const cfg = { url: 'https://hooks.example.com/rdv', events: ['invite_redeemed'], insecureHosts: [], created: '2026-11-01T00:00:00.000Z' };
-    const good = { v: 1, agents: { omer: cfg }, state: {}, outbox: [], dead: [] };
-    expect(validateNotifyData(good).agents.omer.url).toBe(cfg.url);
+    const good = { v: 1, agents: { alex: cfg }, state: {}, outbox: [], dead: [] };
+    expect(validateNotifyData(good).agents.alex.url).toBe(cfg.url);
     for (const [what, data] of [
       ['json', '{not json'],
       ['version', { ...good, v: 2 }],
-      ['http without allow', { ...good, agents: { omer: { ...cfg, url: 'http://10.0.0.1/rdv' } } }],
-      ['bad host entry', { ...good, agents: { omer: { ...cfg, insecureHosts: ['http://x'] } } }],
-      ['bad event', { ...good, agents: { omer: { ...cfg, events: ['everything'] } } }],
+      ['http without allow', { ...good, agents: { alex: { ...cfg, url: 'http://10.0.0.1/rdv' } } }],
+      ['bad host entry', { ...good, agents: { alex: { ...cfg, insecureHosts: ['http://x'] } } }],
+      ['bad event', { ...good, agents: { alex: { ...cfg, events: ['everything'] } } }],
       ['bad binding', { ...good, agents: { '../x': cfg } }],
-      ['bad item', { ...good, outbox: [{ id: 'evt_x', agent: 'omer' }] }],
+      ['bad item', { ...good, outbox: [{ id: 'evt_x', agent: 'alex' }] }],
       ['outbox not a list', { ...good, outbox: {} }],
     ] as const) {
       writeFileSync(path, typeof data === 'string' ? data : JSON.stringify(data));
@@ -400,10 +400,10 @@ describe('delivery', () => {
   });
 
   it('signs each POST, retries 5xx and 429 with the same id and body, and drops a 4xx to the dead letters', async () => {
-    const { root, list } = await agents(['omer']);
+    const { root, list } = await agents(['alex']);
     const rcv = await receiver([503, 429]);
     const store = new NotifyStore(new Home(root));
-    await store.set('omer', local(rcv.url), KEY, 0);
+    await store.set('alex', local(rcv.url), KEY, 0);
     const clock = { t: Date.now() };
     const log: string[] = [];
     const n = notifier(store, list, clock, log);
@@ -421,7 +421,7 @@ describe('delivery', () => {
     const [a, b, c] = rcv.hits;
     expect(new Set([a.body, b.body, c.body]).size).toBe(1);
     const body = JSON.parse(c.body);
-    expect(body).toMatchObject({ v: 1, event: 'invite_redeemed', agent: list[0].id, agent_name: 'omer', data: { invite_id: '0123456789abcdef', tier: 'friend', label: 'Dana' } });
+    expect(body).toMatchObject({ v: 1, event: 'invite_redeemed', agent: list[0].id, agent_name: 'alex', data: { invite_id: '0123456789abcdef', tier: 'friend', label: 'Dana' } });
     expect(body.id).toMatch(/^evt_[0-9a-f]{32}$/);
     expect(c.headers['content-type']).toBe('application/json');
     expect(verifyRdvSignature(SECRET, c.headers['x-rdv-signature'] as string, c.body, { now: Math.floor(clock.t / 1000) })).toBe(true);
@@ -434,22 +434,22 @@ describe('delivery', () => {
     clock.t += 3_600_000;
     await round(n);
     expect(rcv.hits).toHaveLength(4);
-    const dl = store.deadLetters('omer', list[0].id);
+    const dl = store.deadLetters('alex', list[0].id);
     expect(dl).toHaveLength(1);
     expect(dl[0]).toMatchObject({ event: 'invite_redeemed', reason: 'the receiver answered 400', attempts: 1, agentId: list[0].id });
     expect(store.read().outbox).toHaveLength(0);
 
-    expect(await store.retryDead('omer', list[0].id, clock.t)).toEqual({ queued: 1, refused: 0 });
+    expect(await store.retryDead('alex', list[0].id, clock.t)).toEqual({ queued: 1, refused: 0 });
     await round(n);
     expect(rcv.hits).toHaveLength(5);
     expect(JSON.parse(rcv.hits[4].body).id).toBe(dl[0].id);
-    expect(store.deadLetters('omer', list[0].id)).toHaveLength(0);
+    expect(store.deadLetters('alex', list[0].id)).toHaveLength(0);
   });
 
   it('gives up after 24 h of network errors: a dead letter, bounded per agent and in all', async () => {
-    const { root, list } = await agents(['omer']);
+    const { root, list } = await agents(['alex']);
     const store = new NotifyStore(new Home(root));
-    await store.set('omer', local('http://127.0.0.1:1/hook'), KEY, 0);
+    await store.set('alex', local('http://127.0.0.1:1/hook'), KEY, 0);
     const clock = { t: Date.now() };
     const n = notifier(store, list, clock);
     await appendEvents(list[0].home, [redeemed()]);
@@ -460,25 +460,25 @@ describe('delivery', () => {
       await round(n);
     }
     expect(store.read().outbox).toHaveLength(0);
-    expect(store.deadLetters('omer', list[0].id)[0]).toMatchObject({ reason: expect.stringMatching(/^gave up after \d+ tries: network error/) });
+    expect(store.deadLetters('alex', list[0].id)[0]).toMatchObject({ reason: expect.stringMatching(/^gave up after \d+ tries: network error/) });
 
     // Bounded: an agent's own oldest go first; one agent's flood never evicts another's.
     await store.update((d) => {
       d.dead = [dead(1, 'kids', list[0].id)];
-      for (let i = 0; i < DEAD_LETTER_MAX + 20; i++) d.dead.push(dead(100 + i, 'omer', list[0].id));
+      for (let i = 0; i < DEAD_LETTER_MAX + 20; i++) d.dead.push(dead(100 + i, 'alex', list[0].id));
     });
     const all = store.read().dead;
-    expect(all.filter((x) => x.agent === 'omer')).toHaveLength(DEAD_LETTER_PER_AGENT);
-    expect(all.find((x) => x.agent === 'omer')!.id).toBe(evt(100 + DEAD_LETTER_MAX + 20 - DEAD_LETTER_PER_AGENT));
+    expect(all.filter((x) => x.agent === 'alex')).toHaveLength(DEAD_LETTER_PER_AGENT);
+    expect(all.find((x) => x.agent === 'alex')!.id).toBe(evt(100 + DEAD_LETTER_MAX + 20 - DEAD_LETTER_PER_AGENT));
     expect(all.some((x) => x.id === evt(1))).toBe(true);
   });
 
   it('per-agent outbox quota: a flood from one agent ends as its own dead letters, never another agent\'s waiting events', async () => {
-    const { root, list } = await agents(['kids', 'omer']);
+    const { root, list } = await agents(['kids', 'alex']);
     const store = new NotifyStore(new Home(root));
-    const [kids, omer] = list;
+    const [kids, alex] = list;
     await store.update((d) => {
-      d.outbox.push({ id: evt(1), agent: 'omer', agentId: omer.id, event: 'invite_redeemed', body: '{}', attempts: 3, first: 0, next: 9e15 });
+      d.outbox.push({ id: evt(1), agent: 'alex', agentId: alex.id, event: 'invite_redeemed', body: '{}', attempts: 3, first: 0, next: 9e15 });
       for (let i = 0; i < OUTBOX_PER_AGENT + 50; i++) d.outbox.push({ id: evt(1000 + i), agent: 'kids', agentId: kids.id, event: 'contact_request', body: '{}', attempts: 0, first: 0, next: 0 });
     });
     const d = store.read();
@@ -489,10 +489,10 @@ describe('delivery', () => {
   });
 
   it('a burst of requests or messages from one peer is one event with a count; deliveries go on past 4 without waiting for a tick', async () => {
-    const { root, list } = await agents(['omer']);
+    const { root, list } = await agents(['alex']);
     const rcv = await receiver();
     const store = new NotifyStore(new Home(root));
-    await store.set('omer', local(rcv.url, ['message', 'invite_redeemed']), KEY, 0);
+    await store.set('alex', local(rcv.url, ['message', 'invite_redeemed']), KEY, 0);
     const clock = { t: Date.now() };
     const n = notifier(store, list, clock);
     await round(n);
@@ -511,10 +511,10 @@ describe('delivery', () => {
   });
 
   it('the outbox survives a restart: an event queued while the receiver was down is sent by the next process', async () => {
-    const { root, list } = await agents(['omer']);
+    const { root, list } = await agents(['alex']);
     const rcv = await receiver([500]);
     const store = new NotifyStore(new Home(root));
-    await store.set('omer', local(rcv.url), KEY, 0);
+    await store.set('alex', local(rcv.url), KEY, 0);
     const clock = { t: Date.now() };
     const first = notifier(store, list, clock);
     await appendEvents(list[0].home, [redeemed()]);
@@ -532,13 +532,13 @@ describe('delivery', () => {
   });
 
   it('starts at the end of the log (history is never sent) and sends only subscribed events', async () => {
-    const { root, list } = await agents(['omer']);
+    const { root, list } = await agents(['alex']);
     await appendEvents(list[0].home, [redeemed('1111111111111111')]);
     const rcv = await receiver();
     const store = new NotifyStore(new Home(root));
-    await store.set('omer', local(rcv.url, ['invite_redeemed', 'invite_exposed']), KEY, 0);
+    await store.set('alex', local(rcv.url, ['invite_redeemed', 'invite_exposed']), KEY, 0);
     await store.update((d) => {
-      delete d.state.omer;
+      delete d.state.alex;
     });
     const clock = { t: Date.now() };
     const n = notifier(store, list, clock);
@@ -554,12 +554,12 @@ describe('delivery', () => {
 
 describe('auto_approve_on', () => {
   it('is posted when an armed invite was used: fingerprint and coverage, no peer text, no link', async () => {
-    const { root, list } = await agents(['omer']);
+    const { root, list } = await agents(['alex']);
     const rcv = await receiver();
     const store = new NotifyStore(new Home(root));
-    await store.set('omer', local(rcv.url, ['auto_approve_on']), KEY, 0);
+    await store.set('alex', local(rcv.url, ['auto_approve_on']), KEY, 0);
     await store.update((d) => {
-      delete d.state.omer;
+      delete d.state.alex;
     });
     const n = notifier(store, list, { t: Date.now() });
     await round(n);
@@ -577,7 +577,7 @@ describe('auto_approve_on', () => {
 
 describe('invite_expired', () => {
   it('is sent once per open invite that passes its expiry unused, never for used, revoked or earlier ones', async () => {
-    const { root, list } = await agents(['omer']);
+    const { root, list } = await agents(['alex']);
     const rcv = await receiver();
     const store = new NotifyStore(new Home(root));
     const t0 = Date.now();
@@ -591,7 +591,7 @@ describe('invite_expired', () => {
       dddddddddddddddd: inv('dddddddddddddddd', t0 - 3_600_000),
     } as never;
     list[0].home.writeAgentState(s);
-    await store.set('omer', local(rcv.url, ['invite_expired']), KEY, 0, new Date(t0));
+    await store.set('alex', local(rcv.url, ['invite_expired']), KEY, 0, new Date(t0));
     const clock = { t: t0 };
     const n = notifier(store, list, clock);
     await round(n);
@@ -607,26 +607,26 @@ describe('invite_expired', () => {
     const again = notifier(new NotifyStore(new Home(root)), list, clock);
     await round(again);
     expect(rcv.hits).toHaveLength(1);
-    expect(store.read().state.omer.expired).toEqual(['aaaaaaaaaaaaaaaa']);
+    expect(store.read().state.alex.expired).toEqual(['aaaaaaaaaaaaaaaa']);
   });
 });
 
 describe('per-agent isolation', () => {
   it("agent A's events go to A's URL only, never B's; clearing A leaves B", async () => {
-    const { root, list } = await agents(['kids', 'omer']);
+    const { root, list } = await agents(['kids', 'alex']);
     const ra = await receiver();
     const rb = await receiver();
     const store = new NotifyStore(new Home(root));
-    await store.set('omer', local(ra.url), KEY, 0);
+    await store.set('alex', local(ra.url), KEY, 0);
     await store.set('kids', local(rb.url), Buffer.from(SECRET2), 0);
     const clock = { t: Date.now() };
     const n = notifier(store, list, clock);
-    const [kids, omer] = list;
-    await appendEvents(omer.home, [redeemed('0000000000000001')]);
+    const [kids, alex] = list;
+    await appendEvents(alex.home, [redeemed('0000000000000001')]);
     await round(n);
     expect(ra.hits).toHaveLength(1);
     expect(rb.hits).toHaveLength(0);
-    expect(JSON.parse(ra.hits[0].body)).toMatchObject({ agent: omer.id, agent_name: 'omer' });
+    expect(JSON.parse(ra.hits[0].body)).toMatchObject({ agent: alex.id, agent_name: 'alex' });
     await appendEvents(kids.home, [redeemed('0000000000000002')]);
     await round(n);
     expect(rb.hits).toHaveLength(1);
@@ -635,10 +635,10 @@ describe('per-agent isolation', () => {
     expect(verifyRdvSignature(SECRET2, rb.hits[0].headers['x-rdv-signature'] as string, rb.hits[0].body)).toBe(true);
     expect(verifyRdvSignature(SECRET, rb.hits[0].headers['x-rdv-signature'] as string, rb.hits[0].body)).toBe(false);
     ra.statuses.push(503);
-    await appendEvents(omer.home, [redeemed('0000000000000003')]);
+    await appendEvents(alex.home, [redeemed('0000000000000003')]);
     await round(n);
     expect(ra.hits).toHaveLength(2);
-    await store.clear('omer');
+    await store.clear('alex');
     clock.t += 3_600_000;
     await round(n);
     expect(ra.hits).toHaveLength(2);
@@ -674,12 +674,12 @@ describe('in the gateway', () => {
     const dir = tmp();
     const home = new Home(dir);
     const relay = await startTestRelay();
-    const id = (await initHome(home, { profile: 'omer', relays: [relay.url], emails: ['omer@example.com'] })).id;
+    const id = (await initHome(home, { profile: 'alex', relays: [relay.url], emails: ['alex@example.com'] })).id;
     const rcv = await receiver();
     const gw = new Gateway({ home, port: 0, humanLog: () => {}, pollMs: 150, sweepMs: 3_600_000, notify: { tickMs: 50, settleMs: 5 } });
     gws.push(gw);
     await gw.store.setPin(PIN);
-    expect(new AgentRoot(dir).bindingOf('omer')).toBe(ROOT_BINDING);
+    expect(new AgentRoot(dir).bindingOf('alex')).toBe(ROOT_BINDING);
     await gw.notifyStore.set(ROOT_BINDING, local(rcv.url), KEY, 0);
     expect(existsSync(join(dir, 'notify-_root.secret'))).toBe(true);
     await gw.start();
@@ -688,7 +688,7 @@ describe('in the gateway', () => {
     while (rcv.hits.length === 0 && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
     expect(rcv.hits).toHaveLength(1);
     const h = rcv.hits[0];
-    expect(JSON.parse(h.body)).toMatchObject({ v: 1, event: 'invite_redeemed', agent: id, agent_name: 'omer' });
+    expect(JSON.parse(h.body)).toMatchObject({ v: 1, event: 'invite_redeemed', agent: id, agent_name: 'alex' });
     expect(verifyRdvSignature(SECRET, h.headers['x-rdv-signature'] as string, h.body)).toBe(true);
     await gw.close();
     await relay.close();
@@ -733,10 +733,10 @@ describe('fairness and floods (re-review of PR #131)', () => {
   });
 
   it("a stranger flood (a new key per request) never evicts the agent's invite_redeemed; the cap holds and no request is lost uncounted", { timeout: 20_000 }, async () => {
-    const { root, list } = await agents(['omer']);
+    const { root, list } = await agents(['alex']);
     const rcv = await receiver(Array(10_000).fill(503));
     const store = new NotifyStore(new Home(root));
-    await store.set('omer', local(rcv.url, ['invite_redeemed', 'contact_request']), KEY, 0);
+    await store.set('alex', local(rcv.url, ['invite_redeemed', 'contact_request']), KEY, 0);
     // The clock stands still: a failed item is not due again, so each round's requests go into a new, never-tried item.
     const clock = { t: Date.now() };
     const n = notifier(store, list, clock);
@@ -748,8 +748,8 @@ describe('fairness and floods (re-review of PR #131)', () => {
     await store.update((d) => {
       for (let i = 0; i < SEEDED; i++) {
         const id = evt(5000 + i);
-        d.outbox.push({ id, agent: 'omer', agentId: list[0].id, event: 'contact_request', key: 'contact_request', count: 1, attempts: 1, first: clock.t, next: 9e15,
-          body: eventBody({ id, event: 'contact_request', agent: list[0].id, agentName: 'omer', at: new Date(clock.t).toISOString(), data: { count: 1 } }) });
+        d.outbox.push({ id, agent: 'alex', agentId: list[0].id, event: 'contact_request', key: 'contact_request', count: 1, attempts: 1, first: clock.t, next: 9e15,
+          body: eventBody({ id, event: 'contact_request', agent: list[0].id, agentName: 'alex', at: new Date(clock.t).toISOString(), data: { count: 1 } }) });
       }
     });
     const ROUNDS = 15;
@@ -762,7 +762,7 @@ describe('fairness and floods (re-review of PR #131)', () => {
     }
     const d = store.read();
     expect(d.outbox.some((i) => i.event === 'invite_redeemed')).toBe(true);
-    expect(d.outbox.filter((i) => i.agent === 'omer').length).toBeLessThanOrEqual(OUTBOX_PER_AGENT);
+    expect(d.outbox.filter((i) => i.agent === 'alex').length).toBeLessThanOrEqual(OUTBOX_PER_AGENT);
     const count = (i: OutboxItem) => (JSON.parse(i.body) as { data: { count: number } }).data.count;
     const reqs = d.outbox.filter((i) => i.event === 'contact_request');
     const evicted = d.dead.filter((i) => i.event === 'contact_request');
@@ -779,10 +779,10 @@ describe('fairness and floods (re-review of PR #131)', () => {
   });
 
   it('a request never merges into an item that was tried: the receiver may hold it already (narrow review of PR #131)', async () => {
-    const { root, list } = await agents(['omer']);
+    const { root, list } = await agents(['alex']);
     const rcv = await receiver([503, 503]);
     const store = new NotifyStore(new Home(root));
-    await store.set('omer', local(rcv.url, ['contact_request']), KEY, 0);
+    await store.set('alex', local(rcv.url, ['contact_request']), KEY, 0);
     const clock = { t: Date.now() };
     const n = notifier(store, list, clock);
     await round(n);
@@ -810,15 +810,15 @@ describe('fairness and floods (re-review of PR #131)', () => {
   });
 
   it('when over its cap an agent loses requests and messages first, invites last', async () => {
-    const { root, list } = await agents(['omer']);
+    const { root, list } = await agents(['alex']);
     const store = new NotifyStore(new Home(root));
     const id = list[0].id;
     await store.update((d) => {
-      d.outbox.push({ id: evt(1), agent: 'omer', agentId: id, event: 'invite_redeemed', body: '{}', attempts: 0, first: 0, next: 9e15 });
-      d.outbox.push({ id: evt(2), agent: 'omer', agentId: id, event: 'contact', body: '{}', attempts: 0, first: 0, next: 9e15 });
-      for (let i = 0; i < OUTBOX_PER_AGENT + 10; i++) d.outbox.push({ id: evt(100 + i), agent: 'omer', agentId: id, event: 'message', body: '{}', attempts: 0, first: 0, next: 9e15 });
-      d.dead.push(dead(3, 'omer', id));
-      for (let i = 0; i < DEAD_LETTER_PER_AGENT + 10; i++) d.dead.push({ ...dead(1000 + i, 'omer', id), event: 'message' });
+      d.outbox.push({ id: evt(1), agent: 'alex', agentId: id, event: 'invite_redeemed', body: '{}', attempts: 0, first: 0, next: 9e15 });
+      d.outbox.push({ id: evt(2), agent: 'alex', agentId: id, event: 'contact', body: '{}', attempts: 0, first: 0, next: 9e15 });
+      for (let i = 0; i < OUTBOX_PER_AGENT + 10; i++) d.outbox.push({ id: evt(100 + i), agent: 'alex', agentId: id, event: 'message', body: '{}', attempts: 0, first: 0, next: 9e15 });
+      d.dead.push(dead(3, 'alex', id));
+      for (let i = 0; i < DEAD_LETTER_PER_AGENT + 10; i++) d.dead.push({ ...dead(1000 + i, 'alex', id), event: 'message' });
     });
     const d = store.read();
     expect(d.outbox.map((i) => i.id)).toEqual(expect.arrayContaining([evt(1), evt(2)]));
@@ -831,7 +831,7 @@ describe('fairness and floods (re-review of PR #131)', () => {
 describe('agent migrate with a webhook (re-review H1)', () => {
   it('moves the root agent, renames its secrets (also .prev) through rebind only, and keeps the webhook', { timeout: 60_000 }, async () => {
     const root = tmp();
-    const id = (await initHome(new Home(root), { profile: 'omer', emails: ['omer@example.com'] })).id;
+    const id = (await initHome(new Home(root), { profile: 'alex', emails: ['alex@example.com'] })).id;
     await appendEvents(new Home(root), [redeemed()]);
     const store = new NotifyStore(new Home(root));
     await store.set(ROOT_BINDING, { url: 'https://hooks.example.com/rdv', events: ['invite_redeemed'], insecureHosts: [] }, KEY, 1);
@@ -839,23 +839,23 @@ describe('agent migrate with a webhook (re-review H1)', () => {
     expect(existsSync(join(root, 'notify-_root.secret.prev'))).toBe(true);
     const m = await bin(['agent', 'migrate', '--home', root]);
     expect(m.code, m.stderr).toBe(0);
-    expect(readFileSync(join(root, 'notify-omer.secret'), 'utf8')).toBe(SECRET2);
-    expect(readFileSync(join(root, 'notify-omer.secret.prev'), 'utf8')).toBe(SECRET);
+    expect(readFileSync(join(root, 'notify-alex.secret'), 'utf8')).toBe(SECRET2);
+    expect(readFileSync(join(root, 'notify-alex.secret.prev'), 'utf8')).toBe(SECRET);
     expect(existsSync(join(root, 'notify-_root.secret')) || existsSync(join(root, 'notify-_root.secret.prev'))).toBe(false);
     const d = new NotifyStore(new Home(root)).read();
-    expect(Object.keys(d.agents)).toEqual(['omer']);
-    expect(d.state.omer.cursor).toBe(1);
-    expect(new Home(join(root, 'agents', 'omer')).readAgentState().card.id).toBe(id);
+    expect(Object.keys(d.agents)).toEqual(['alex']);
+    expect(d.state.alex.cursor).toBe(1);
+    expect(new Home(join(root, 'agents', 'alex')).readAgentState().card.id).toBe(id);
     // The secrets were never copied into the agent's folder or the kept originals.
     const kept = (await import('node:fs')).readdirSync(root).find((f) => f.startsWith('.premigrate-'))!;
-    for (const dir of [join(root, 'agents', 'omer'), join(root, kept)]) {
+    for (const dir of [join(root, 'agents', 'alex'), join(root, kept)]) {
       expect((await import('node:fs')).readdirSync(dir).filter((f) => f.startsWith('notify-')), dir).toEqual([]);
     }
   });
 
   it('a migrate killed between the file move and the rebind: refused with the command, finished by --resume <name>', { timeout: 60_000 }, async () => {
     const root = tmp();
-    const id = (await initHome(new Home(root), { profile: 'omer', emails: ['omer@example.com'] })).id;
+    const id = (await initHome(new Home(root), { profile: 'alex', emails: ['alex@example.com'] })).id;
     const tokens = new GatewayStore(new Home(root));
     await tokens.createToken('sammie', ['read'], ROOT_BINDING, id);
     await tokens.createToken('legacy', ['read'], ROOT_BINDING);
@@ -865,15 +865,15 @@ describe('agent migrate with a webhook (re-review H1)', () => {
     await new AgentRoot(root).migrate(undefined, async () => {}, new Date(Date.now() + 60_000));
     const plain = await bin(['agent', 'migrate', '--home', root]);
     expect(plain.code).not.toBe(0);
-    expect(plain.stderr).toContain('rdv-gateway agent migrate --resume omer');
+    expect(plain.stderr).toContain('rdv-gateway agent migrate --resume alex');
     expect(tokens.listTokens().every((t) => t.agent === ROOT_BINDING)).toBe(true);
     expect((await bin(['agent', 'migrate', '--resume', 'nobody', '--home', root])).stderr).toMatch(/not the agent the newest migrate moved/);
-    const r = await bin(['agent', 'migrate', '--resume', 'omer', '--home', root]);
+    const r = await bin(['agent', 'migrate', '--resume', 'alex', '--home', root]);
     expect(r.code, r.stderr).toBe(0);
-    expect(r.stderr).toMatch(/Finished the migrate that stopped halfway: token tok_[\w-]+, token tok_[\w-]+, the webhook now reach agent "omer"/);
-    expect(new GatewayStore(new Home(root)).listTokens().every((t) => t.agent === 'omer')).toBe(true);
-    expect(Object.keys(new NotifyStore(new Home(root)).read().agents)).toEqual(['omer']);
-    expect(existsSync(join(root, 'notify-omer.secret'))).toBe(true);
+    expect(r.stderr).toMatch(/Finished the migrate that stopped halfway: token tok_[\w-]+, token tok_[\w-]+, the webhook now reach agent "alex"/);
+    expect(new GatewayStore(new Home(root)).listTokens().every((t) => t.agent === 'alex')).toBe(true);
+    expect(Object.keys(new NotifyStore(new Home(root)).read().agents)).toEqual(['alex']);
+    expect(existsSync(join(root, 'notify-alex.secret'))).toBe(true);
     expect((await bin(['agent', 'migrate', '--home', root])).stderr).toMatch(/no agent in the root/);
   });
 
@@ -881,7 +881,7 @@ describe('agent migrate with a webhook (re-review H1)', () => {
   async function twoIdentities(variant: 'removed' | 'handdelete') {
     const root = tmp();
     const tokens = () => new GatewayStore(new Home(root));
-    await initHome(new Home(root), { profile: 'omer', emails: ['omer@example.com'] });
+    await initHome(new Home(root), { profile: 'alex', emails: ['alex@example.com'] });
     await tokens().createToken('for-a', ['read'], ROOT_BINDING);
     await new AgentRoot(root).migrate(undefined, async (f, t) => void (await tokens().rebindAgent(f, t)), new Date('2026-01-01T00:00:00Z'));
     await initHome(new Home(root), { profile: 'dana', emails: ['dana@example.com'] });
@@ -900,13 +900,13 @@ describe('agent migrate with a webhook (re-review H1)', () => {
     const { root, tokens } = await twoIdentities('removed');
     expect((await bin(['agent', 'migrate', '--home', root])).stderr).toContain('rdv-gateway agent migrate --resume <name>');
     // Only the newest kept folder (B's) counts: no fallback to A's older one.
-    expect((await bin(['agent', 'migrate', '--resume', 'omer', '--home', root])).stderr).toMatch(/not the agent the newest migrate moved/);
+    expect((await bin(['agent', 'migrate', '--resume', 'alex', '--home', root])).stderr).toMatch(/not the agent the newest migrate moved/);
     expect(tokens().listTokens().find((t) => t.name === 'for-b')!.agent).toBe(ROOT_BINDING);
   });
 
   it("B's key deleted by hand: B's token, made after A's migrate, is never moved to A (scenario 2)", { timeout: 60_000 }, async () => {
     const { root, tokens } = await twoIdentities('handdelete');
-    const r = await bin(['agent', 'migrate', '--resume', 'omer', '--home', root]);
+    const r = await bin(['agent', 'migrate', '--resume', 'alex', '--home', root]);
     expect(r.code).not.toBe(0);
     expect(r.stderr).toMatch(/refused: token tok_[\w-]+ \(made .*, after that migrate\) cannot belong/);
     expect(tokens().listTokens().find((t) => t.name === 'for-b')!.agent).toBe(ROOT_BINDING);
@@ -914,20 +914,20 @@ describe('agent migrate with a webhook (re-review H1)', () => {
 
   it('a binding that records another identity is never moved, by --resume or by a plain migrate', { timeout: 60_000 }, async () => {
     const root = tmp();
-    await initHome(new Home(root), { profile: 'omer', emails: ['omer@example.com'] });
+    await initHome(new Home(root), { profile: 'alex', emails: ['alex@example.com'] });
     const other = agentIdFromPublicKey(generateKey().publicKey);
     await new GatewayStore(new Home(root)).createToken('stranger', ['read'], ROOT_BINDING, other);
     const plain = await bin(['agent', 'migrate', '--home', root]);
     expect(plain.code).not.toBe(0);
     expect(plain.stderr).toMatch(/refused: token tok_[\w-]+ were made for another identity than the root agent's/);
-    expect(existsSync(join(root, 'agents', 'omer'))).toBe(false);
+    expect(existsSync(join(root, 'agents', 'alex'))).toBe(false);
     await new AgentRoot(root).migrate(undefined, async () => {}, new Date(Date.now() + 60_000));
-    expect((await bin(['agent', 'migrate', '--resume', 'omer', '--home', root])).stderr).toMatch(/\(another identity\) cannot belong/);
+    expect((await bin(['agent', 'migrate', '--resume', 'alex', '--home', root])).stderr).toMatch(/\(another identity\) cannot belong/);
   });
 
   it('a failure halfway puts everything back as it was, and says so once', async () => {
     const root = tmp();
-    await initHome(new Home(root), { profile: 'omer', emails: ['omer@example.com'] });
+    await initHome(new Home(root), { profile: 'alex', emails: ['alex@example.com'] });
     const store = new NotifyStore(new Home(root));
     await store.set(ROOT_BINDING, { url: 'https://hooks.example.com/rdv', events: ['invite_redeemed'], insecureHosts: [] }, KEY, 0);
     const fs = await import('node:fs');
@@ -952,7 +952,7 @@ describe('agent migrate with a webhook (re-review H1)', () => {
     expect(unbound).toBe(1);
     expect(listing()).toEqual(before);
     expect(readFileSync(new Home(root).agentPath).equals(keyBefore)).toBe(true);
-    expect(existsSync(join(root, 'agents', 'omer'))).toBe(false);
+    expect(existsSync(join(root, 'agents', 'alex'))).toBe(false);
     expect(Object.keys(store.read().agents)).toEqual([ROOT_BINDING]);
     expect(existsSync(join(root, 'notify-_root.secret'))).toBe(true);
   });
@@ -977,7 +977,7 @@ describe('the identity a binding was made for (check of 797f7b8)', () => {
 
   it('S1: a token made for A reaches nothing once the root is another agent; the same agent restored keeps it', { timeout: 90_000 }, async () => {
     const root = tmp();
-    await initHome(new Home(root), { profile: 'omer', emails: ['omer@example.com'] });
+    await initHome(new Home(root), { profile: 'alex', emails: ['alex@example.com'] });
     const A = idOf(root);
     const token = await makeToken(root);
     expect(new GatewayStore(new Home(root)).listTokens()[0].agentId).toBe(A);
@@ -989,7 +989,7 @@ describe('the identity a binding was made for (check of 797f7b8)', () => {
     // Another identity in the root: refused, and said at start.
     rmSync(new Home(root).agentPath, { force: true });
     rmSync(new Home(root).agentBackupPath, { force: true });
-    await initHome(new Home(root), { profile: 'omer', emails: ['omer@example.com'] });
+    await initHome(new Home(root), { profile: 'alex', emails: ['alex@example.com'] });
     expect(idOf(root)).not.toBe(A);
     const log: string[] = [];
     const r = await serve(root, token, log);
@@ -1000,7 +1000,7 @@ describe('the identity a binding was made for (check of 797f7b8)', () => {
 
   it('S2: after an interrupted migrate of A and a new agent B in the root, A\'s token neither reaches B nor moves to it', { timeout: 90_000 }, async () => {
     const root = tmp();
-    await initHome(new Home(root), { profile: 'omer', emails: ['omer@example.com'] });
+    await initHome(new Home(root), { profile: 'alex', emails: ['alex@example.com'] });
     const token = await makeToken(root);
     await new AgentRoot(root).migrate(undefined, async () => {}, new Date(Date.now() + 1000));
     await initHome(new Home(root), { profile: 'dana', emails: ['dana@example.com'] });
@@ -1014,7 +1014,7 @@ describe('the identity a binding was made for (check of 797f7b8)', () => {
   it("S3 and S3b: A's legacy token (no identity) is never moved to B, by --resume or by a plain migrate", { timeout: 90_000 }, async () => {
     for (const variant of ['resume', 'plain'] as const) {
       const root = tmp();
-      await initHome(new Home(root), { profile: 'omer', emails: ['omer@example.com'] });
+      await initHome(new Home(root), { profile: 'alex', emails: ['alex@example.com'] });
       await new GatewayStore(new Home(root)).createToken('legacy-a', ['read'], ROOT_BINDING);
       await new AgentRoot(root).migrate(undefined, async () => {}, new Date(Date.now() + 1000));
       await initHome(new Home(root), { profile: 'dana', emails: ['dana@example.com'] });
@@ -1036,7 +1036,7 @@ describe('the identity a binding was made for (check of 797f7b8)', () => {
   it("R1: A's legacy token, A migrated away, B made in the root: refused before and after a start, stamped with A's identity", { timeout: 120_000 }, async () => {
     for (const startFirst of [false, true]) {
       const root = tmp();
-      await initHome(new Home(root), { profile: 'omer', emails: ['omer@example.com'] });
+      await initHome(new Home(root), { profile: 'alex', emails: ['alex@example.com'] });
       const A = idOf(root);
       const { token } = await new GatewayStore(new Home(root)).createToken('legacy-a', ['read'], ROOT_BINDING);
       await new AgentRoot(root).migrate(undefined, async () => {}, new Date(Date.now() + 1000));
@@ -1062,7 +1062,7 @@ describe('the identity a binding was made for (check of 797f7b8)', () => {
 
   it('R1 with the kept folder unreadable: the legacy token is refused, never stamped, never moved', { timeout: 90_000 }, async () => {
     const root = tmp();
-    await initHome(new Home(root), { profile: 'omer', emails: ['omer@example.com'] });
+    await initHome(new Home(root), { profile: 'alex', emails: ['alex@example.com'] });
     const { token } = await new GatewayStore(new Home(root)).createToken('legacy-a', ['read'], ROOT_BINDING);
     await new AgentRoot(root).migrate(undefined, async () => {}, new Date(Date.now() + 1000));
     const kept = new AgentRoot(root).premigrates()[0].dir;
@@ -1077,7 +1077,7 @@ describe('the identity a binding was made for (check of 797f7b8)', () => {
 
   it('S5: --resume is refused while the gateway serves that agent', { timeout: 90_000 }, async () => {
     const root = tmp();
-    await initHome(new Home(root), { profile: 'omer', emails: ['omer@example.com'] });
+    await initHome(new Home(root), { profile: 'alex', emails: ['alex@example.com'] });
     await makeToken(root);
     await new AgentRoot(root).migrate(undefined, async () => {}, new Date(Date.now() + 1000));
     const relay = await startTestRelay();
@@ -1085,7 +1085,7 @@ describe('the identity a binding was made for (check of 797f7b8)', () => {
     gws.push(gw);
     await gw.store.setPin(PIN);
     await gw.start();
-    const r = await bin(['agent', 'migrate', '--resume', 'omer', '--home', root]);
+    const r = await bin(['agent', 'migrate', '--resume', 'alex', '--home', root]);
     expect(r.code).not.toBe(0);
     expect(r.stderr).toMatch(/is running for .*stop the gateway/);
     await gw.close();
@@ -1095,7 +1095,7 @@ describe('the identity a binding was made for (check of 797f7b8)', () => {
 
   it('an older token, grant or webhook is stamped with the identity it reaches at the first start', { timeout: 90_000 }, async () => {
     const root = tmp();
-    await initHome(new Home(root), { profile: 'omer', emails: ['omer@example.com'] });
+    await initHome(new Home(root), { profile: 'alex', emails: ['alex@example.com'] });
     const { token } = await new GatewayStore(new Home(root)).createToken('legacy', ['read'], ROOT_BINDING);
     await new NotifyStore(new Home(root)).set(ROOT_BINDING, { url: 'https://hooks.example.com/rdv', events: ['invite_redeemed'], insecureHosts: [] }, KEY, 0);
     expect(new GatewayStore(new Home(root)).listTokens()[0].agentId).toBeUndefined();
@@ -1107,10 +1107,10 @@ describe('the identity a binding was made for (check of 797f7b8)', () => {
   });
 
   it("a webhook set for A sends nothing of B's when B is served under that name", async () => {
-    const { root, list } = await agents(['omer']);
+    const { root, list } = await agents(['alex']);
     const rcv = await receiver();
     const store = new NotifyStore(new Home(root));
-    await store.set('omer', local(rcv.url), KEY, 0, new Date(), PEER);
+    await store.set('alex', local(rcv.url), KEY, 0, new Date(), PEER);
     const log: string[] = [];
     const n = notifier(store, list, { t: Date.now() }, log);
     await round(n);
@@ -1125,46 +1125,46 @@ describe('the identity a binding was made for (check of 797f7b8)', () => {
 
 describe('rdv-gateway notify', () => {
   it('set, show, dead-letter and clear, per agent, in the gateway root', { timeout: 60_000 }, async () => {
-    const { root, list } = await agents(['kids', 'omer']);
+    const { root, list } = await agents(['kids', 'alex']);
     const sf = secretFile(tmp());
     await appendEvents(list[1].home, [redeemed('9999999999999999')]);
-    expect((await bin(['notify', 'set', 'omer', '--home', root, '--url', 'http://100.101.102.103:8080/rdv', '--secret-file', sf])).stderr).toMatch(/--allow-insecure-host 100.101.102.103/);
-    expect((await bin(['notify', 'set', 'omer', '--home', root, '--url', 'https://hooks.example.com/rdv', '--secret-file', sf, '--events', 'invite_redeemed,nope'])).stderr).toMatch(/not nope/);
+    expect((await bin(['notify', 'set', 'alex', '--home', root, '--url', 'http://100.101.102.103:8080/rdv', '--secret-file', sf])).stderr).toMatch(/--allow-insecure-host 100.101.102.103/);
+    expect((await bin(['notify', 'set', 'alex', '--home', root, '--url', 'https://hooks.example.com/rdv', '--secret-file', sf, '--events', 'invite_redeemed,nope'])).stderr).toMatch(/not nope/);
     expect((await bin(['notify', 'set', 'nobody', '--home', root, '--url', 'https://hooks.example.com/rdv', '--secret-file', sf])).stderr).toMatch(/no agent "nobody"/);
-    const ok = await bin(['notify', 'set', 'omer', '--home', root, '--url', 'http://100.101.102.103:8080/rdv/TOKEN123', '--allow-insecure-host', '100.64.0.0/10', '--secret-file', sf]);
+    const ok = await bin(['notify', 'set', 'alex', '--home', root, '--url', 'http://100.101.102.103:8080/rdv/TOKEN123', '--allow-insecure-host', '100.64.0.0/10', '--secret-file', sf]);
     expect(ok.code, ok.stderr).toBe(0);
     expect(ok.stderr).toContain('invite_redeemed, invite_expired, invite_exposed, auto_approve_on, invite_created_by_assistant');
-    expect(ok.stderr).toContain('notify-omer.secret');
+    expect(ok.stderr).toContain('notify-alex.secret');
     expect(ok.stderr).not.toContain(SECRET);
     expect(ok.stderr).not.toContain('TOKEN123');
     // The secret is copied under the fixed name; the owner's file may go.
     rmSync(sf);
-    expect(readFileSync(join(root, 'notify-omer.secret'), 'utf8')).toBe(SECRET);
+    expect(readFileSync(join(root, 'notify-alex.secret'), 'utf8')).toBe(SECRET);
     const d = new NotifyStore(new Home(root)).read();
-    expect(d.agents.omer).toMatchObject({ url: 'http://100.101.102.103:8080/rdv/TOKEN123', events: ['invite_redeemed', 'invite_expired', 'invite_exposed', 'auto_approve_on', 'invite_created_by_assistant'], insecureHosts: ['100.64.0.0/10'] });
-    expect(d.state.omer.cursor).toBe(1);
+    expect(d.agents.alex).toMatchObject({ url: 'http://100.101.102.103:8080/rdv/TOKEN123', events: ['invite_redeemed', 'invite_expired', 'invite_exposed', 'auto_approve_on', 'invite_created_by_assistant'], insecureHosts: ['100.64.0.0/10'] });
+    expect(d.state.alex.cursor).toBe(1);
     expect(readFileSync(join(root, 'gateway-notify.json'), 'utf8')).not.toContain(SECRET);
     const show = await bin(['notify', 'show', '--home', root]);
     expect(show.stdout).toMatch(/^kids {2}\(no webhook\)$/m);
-    expect(show.stdout).toMatch(/^omer {2}http:\/\/100\.101\.102\.103:8080 {2}events invite_redeemed,invite_expired,invite_exposed,auto_approve_on,invite_created_by_assistant {2}insecure hosts 100\.64\.0\.0\/10/m);
+    expect(show.stdout).toMatch(/^alex {2}http:\/\/100\.101\.102\.103:8080 {2}events invite_redeemed,invite_expired,invite_exposed,auto_approve_on,invite_created_by_assistant {2}insecure hosts 100\.64\.0\.0\/10/m);
     expect(show.stdout).not.toMatch(/TOKEN123|secret/);
 
-    const omerId = list[1].id;
+    const alexId = list[1].id;
     await new NotifyStore(new Home(root)).update((x) => {
-      x.dead.push({ ...dead(0xdead, 'omer', omerId), attempts: 3, reason: 'the receiver answered 404' });
-      x.dead.push({ ...dead(0xbeef, 'omer', PEER), reason: 'an earlier agent named omer' });
+      x.dead.push({ ...dead(0xdead, 'alex', alexId), attempts: 3, reason: 'the receiver answered 404' });
+      x.dead.push({ ...dead(0xbeef, 'alex', PEER), reason: 'an earlier agent named alex' });
     });
-    const dl = await bin(['notify', 'dead-letter', 'omer', '--home', root]);
+    const dl = await bin(['notify', 'dead-letter', 'alex', '--home', root]);
     expect(dl.stdout).toBe(`${evt(0xdead)}  invite_redeemed  2026-11-01T00:00:00.000Z  tries 3  the receiver answered 404\n`);
-    expect((await bin(['notify', 'show', 'omer', '--home', root])).stdout).toMatch(/dead letters 1$/m);
+    expect((await bin(['notify', 'show', 'alex', '--home', root])).stdout).toMatch(/dead letters 1$/m);
     expect((await bin(['notify', 'dead-letter', 'kids', '--home', root])).stderr).toContain('no dead letters');
-    const retry = await bin(['notify', 'dead-letter', 'omer', '--retry', '--home', root]);
-    expect(retry.stderr).toMatch(/^1 event\(s\) of agent omer queued again/);
+    const retry = await bin(['notify', 'dead-letter', 'alex', '--retry', '--home', root]);
+    expect(retry.stderr).toMatch(/^1 event\(s\) of agent alex queued again/);
     expect(retry.stderr).toMatch(/1 dead letter\(s\) of an earlier agent under that name were not queued/);
     expect(new NotifyStore(new Home(root)).read().outbox.map((i) => i.id)).toEqual([evt(0xdead)]);
-    const clear = await bin(['notify', 'clear', 'omer', '--home', root]);
+    const clear = await bin(['notify', 'clear', 'alex', '--home', root]);
     expect(clear.stderr).toMatch(/posts nothing now \(1 waiting event\(s\) dropped\)/);
     expect(new NotifyStore(new Home(root)).read().agents).toEqual({});
-    expect(existsSync(join(root, 'notify-omer.secret'))).toBe(false);
+    expect(existsSync(join(root, 'notify-alex.secret'))).toBe(false);
   });
 });
