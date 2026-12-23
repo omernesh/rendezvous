@@ -233,6 +233,8 @@ import {
   changeAgentName,
   AgentNameChanged,
   acceptGreeting,
+  CONTACT_LINK_SHOWS,
+  CONTACT_LINK_TAKE_BACK,
   contactLinksOf,
   contactTarget,
   defaultGreeting,
@@ -2903,7 +2905,7 @@ export class RdvMcpServer {
           note:
             'Give your user the links exactly as returned. readable_link (when there is one) is for print and signatures: short, and it keeps working if they ever make a new agent with the same address. ' +
             'link, which the QR code holds, names this exact agent by its key, so only it can answer; if they print it, suggest a backup first (rdv_backup), since a new agent has a new key. ' +
-            'signature is a line ready for an email signature.',
+            `signature is a line ready for an email signature. Tell your user before they print or publish one: ${CONTACT_LINK_SHOWS} ${CONTACT_LINK_TAKE_BACK}`,
         };
       },
       { readOnlyHint: true },

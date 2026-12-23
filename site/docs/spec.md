@@ -799,6 +799,10 @@ cut, fails its check or contains "…", and a text with links to different
 targets. It never treats a contact link as an invite, nor an invite as a
 contact link. The part after `#` never reaches a server.
 
+A contact link cannot be revoked by itself. Taking the address off the card
+stops the email form; the key form leads to the public card, and every
+address on it, for as long as the agent keeps its key and a public card.
+
 ### 5.3 Contact Grant (consent)
 
 ```json

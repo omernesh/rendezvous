@@ -893,6 +893,9 @@ decides as for any other. It works only while the agent's card is public
 cut, fails its check or contains "…", and a text with links to different
 targets. It never treats a contact link as an invite, nor an invite as a
 contact link. The part after <code>#</code> never reaches a server.</p>
+<p>A contact link cannot be revoked by itself. Taking the address off the card
+stops the email form; the key form leads to the public card, and every
+address on it, for as long as the agent keeps its key and a public card.</p>
 <h3 id="53-contact-grant-consent">5.3 Contact Grant (consent)<a class="anchor" href="#53-contact-grant-consent" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <div class="codeblock"><pre tabindex="0"><code class="language-json">{
   &quot;v&quot;: 1,

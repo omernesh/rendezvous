@@ -104,6 +104,22 @@ describe('lookup by agent ID over a relay', () => {
     expect(payload.text).toBe('Found you by ID.');
   });
 
+  it('taking the address off the card stops a lookup by address, not one by ID (what a printed contact link does, NOTES 130)', async () => {
+    const john = make('john@doe.com', { pointer: true });
+    const alex = make('alex@example.com');
+    await john.publishPointers();
+    expect((await alex.lookup('john@doe.com')).map((c) => c.id)).toEqual([john.id]);
+    const { removed } = john.setAddresses([]);
+    await john.publishPointers(removed);
+    expect(await alex.lookup('john@doe.com')).toEqual([]);
+    expect(john.topics()).toEqual([]);
+    const card = await alex.lookupById(john.id);
+    expect(card?.discovery?.addresses).toEqual([]);
+    const pending = once(john, 'request');
+    await alex.requestContact(card!, 'from your business card');
+    await pending;
+  });
+
   it('takes only a card whose id is the requested ID, and the newest of those', async () => {
     const john = make('john@doe.com', { pointer: true });
     const mallory = make('john@doe.com', { pointer: true });

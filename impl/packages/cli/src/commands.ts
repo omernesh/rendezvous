@@ -892,6 +892,15 @@ export function contactTarget(target: string): string {
   }
 }
 
+/** What a contact link shows, and what stops one that is out in the world (NOTES 130). The CLI and rdv_contact_link both say it. */
+export const CONTACT_LINK_SHOWS =
+  'Anyone may see the link. The exact one, in the QR code, leads to the public card, with every public email and phone number on it.';
+export const CONTACT_LINK_TAKE_BACK =
+  'A link that is out cannot be revoked by itself. ' +
+  'Making the address private ("rdv address private") stops the email link; the QR code still reaches this agent. ' +
+  'Blocking a sender stops that one agent, through either. ' +
+  'Only a new agent, with a new key, ends the QR code; the email link then leads to the new agent if it has the address, and all contacts must be made again.';
+
 /** This agent's own contact links (NOTES 130). They work only while its card is public, so there are none before that. */
 export function contactLinksOf(agent: Agent): { link: string; readable_link?: string; qr_url: string; signature: string } {
   const addrs = agent.card.discovery?.addresses ?? [];
@@ -928,6 +937,8 @@ export async function contactLinkCmd({ home, out, values }: Ctx): Promise<void> 
       '',
       file !== undefined ? `QR code written to ${file}` : `QR code to save or print: ${r.qr_url}`,
       '',
+      CONTACT_LINK_SHOWS,
+      CONTACT_LINK_TAKE_BACK,
       'The exact link names this agent\'s key. Back the agent up ("rdv backup") before you print it: a new agent has a new key.',
     ].join('\n'),
   );
