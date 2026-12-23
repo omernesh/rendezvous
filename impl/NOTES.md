@@ -5533,6 +5533,15 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
     - **Covered by.** `gateway/test/restart.test.ts` (a second `Gateway` on the
       same home).
 
+125. **Analytics on the website, never on an invite page**
+    - The owner wants general visitor numbers for the site and no trackers in
+      agents' communication. Cloudflare injects its script at the edge.
+    - An invite page's address holds the invite after the `#`, and any script
+      on the page can read it. Cloudflare's script strips the `#` part today, but
+      that is its choice, so `/i`, `/qr` and `404.html` block it.
+    - The block is in the header and in a `<meta>` (policies add up, so the
+      stricter wins), so a header rule that stops matching does not open it.
+
 ## Not implemented yet
 
 
