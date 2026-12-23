@@ -148,6 +148,14 @@ describe('site CSP', () => {
     }
   });
 
+  it('scripts and styles are never cached without a check, on either host: a new page with an old script breaks', () => {
+    const headers = text(join(SITE, '_headers')).split(/\r?\n(?=\/)/);
+    expect(headers.find((r) => r.startsWith('/*\n') || r.startsWith('/*\r'))).toMatch(/Cache-Control: no-cache/);
+    for (const r of headers.filter((r) => /^\/\S*\.(js|css)\s/.test(r))) expect(r).not.toMatch(/Cache-Control/);
+    const nginx = text(join(SITE, '..', 'impl', 'deploy', 'site', 'nginx.conf'));
+    expect(nginx).toMatch(/\(\?:css\|js\)\$ \{\s+add_header Cache-Control "no-cache";/);
+  });
+
   it.each(PAGES)('%s has no inline script, style or event handler', (page) => {
     const html = text(join(SITE, page));
     for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
