@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { newInviteSecret, parseInvite, inviteUrl } from '@rendezvous/core';
+import { newInviteSecret, parseInvite, inviteUrl, qrPng } from '@rendezvous/core';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import type { ElicitRequest } from '@modelcontextprotocol/sdk/types.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -67,6 +67,9 @@ describe('invite links from the chat', () => {
     expect(Date.parse(made.expires) - Date.now()).toBeLessThan(3 * 86_400_000 + 60_000);
     expect(made.share_text).toContain(made.url);
     expect(made.qr_url).toBe(made.url.replace('/i#', '/qr#'));
+    // Requests of any kind come with it unless the human unticks them, each still at the two gates (NOTES 127).
+    expect(made).toMatchObject({ may_send_requests: true, invoke: [] });
+    expect(msg).toContain('you approve each request before it starts and each answer before it leaves');
     const link = parseInvite(made.url, { unsafeAllowRelays: [relay.url] });
     expect(readFileSync(join(alex.home.dir, 'agent.json'), 'utf8')).not.toContain(link.secret);
     const alexId = (await ok(alex, 'rdv_status')).agent_id as string;
@@ -98,6 +101,18 @@ describe('invite links from the chat', () => {
     expect(alex.humanLog.join('\n')).not.toContain(link.secret);
   }, 90_000);
 
+  it('the link also comes as a QR code picture, only in the result that hands over the link', async () => {
+    root = mkdtempSync(join(tmpdir(), 'rdv-invite-mcp-'));
+    const alex = await side('alex', { elicit: human().handler });
+    const r = await alex.call('rdv_invite', { action: 'create' });
+    const url = (r.json as { url: string }).url;
+    expect(r.images).toEqual([{ mimeType: 'image/png', data: Buffer.from(qrPng(url)!).toString('base64') }]);
+    expect((r.json as { next_step: string }).next_step).toContain('QR code image');
+    expect((await alex.call('rdv_invite', { action: 'list' })).images).toEqual([]);
+    expect((await alex.call('rdv_status')).images).toEqual([]);
+    expect(readFileSync(join(alex.home.dir, 'events.jsonl'), { encoding: 'utf8', flag: 'a+' })).not.toContain('image/png');
+  }, 60_000);
+
   it('a decline makes nothing; without a form it is refused and names the terminal command; revoke, bad and own links', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-invite-mcp-'));
     const h = human('decline', {});
@@ -105,8 +120,9 @@ describe('invite links from the chat', () => {
     expect(await ok(alex, 'rdv_invite', { action: 'create' })).toMatchObject({ approved: false, answer: 'declined' });
     expect((await ok(alex, 'rdv_invite', { action: 'list' })).invites).toEqual([]);
 
-    const made = await ok(alex, 'rdv_invite', { action: 'create', may_propose_meetings: false });
-    expect(made).toMatchObject({ tier: 'friend', may_propose_meetings: false });
+    const made = await ok(alex, 'rdv_invite', { action: 'create', may_propose_meetings: false, may_send_requests: false });
+    expect(made).toMatchObject({ tier: 'friend', may_propose_meetings: false, may_send_requests: false });
+    expect(alex.home.readAgentState().book.invites![made.invite_id].scope.invoke).toEqual({});
     // No name in the link unless the human asks (NOTES 105); the message to send still names them.
     expect(made.name).toBeNull();
     expect(String(h.asked[1].message)).toContain('Your name in the link: (none)');

@@ -5542,6 +5542,32 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
     - The block is in the header and in a `<meta>` (policies add up, so the
       stricter wins), so a header rule that stops matching does not open it.
 
+126. **The QR code as a picture**
+    - `rdv_invite` returns the invite link as a PNG image beside the text, and
+      the gateway's result page shows it. The owner wants to pass it on by
+      WhatsApp, email or Telegram. Hermes stores a tool's image and can send it.
+    - It is drawn in core (`qr.ts`, no new dependency) from the link the same
+      result already holds, so it reveals nothing more. Where the link is kept
+      from the assistant (NOTES 112), so is the picture. It never goes into the
+      event log. `qr_url` (NOTES 124) stays for clients that hide tool images.
+    - The site keeps its own copy of the encoder, because it has no build step; a
+      test checks that both draw the same code.
+127. **An invited contact may ask for anything, not only meetings** (**spec change**, §7.6.4)
+    - Invites used to grant messages and meetings only. Other requests
+      (questions, files, forms, tasks: `request/v1`) needed a second approval that
+      few would find. The owner wants a general channel between agents.
+    - The invite form now has "May ask your assistant for other things", ticked
+      to start. `rdv invite create` has `--no-requests`. A link the assistant
+      makes without a page (NOTES 113) includes it too, still without meetings:
+      a meeting proposal is answered from the calendar, a request never is.
+    - What protects the owner is unchanged: each request waits for them before it
+      starts and each answer before it leaves; at most 4 wait per contact.
+    - "Don't ask again" on an invite does not cover these requests when they are
+      there only by default. It does, and says so, when the call names
+      `request/v1` in `invoke`, as before.
+    - Contacts approved from a request (`rdv_grant`, `rdv contact grant`) are
+      unchanged: they still get meetings, and more only when asked for.
+
 ## Not implemented yet
 
 

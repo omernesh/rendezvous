@@ -27,6 +27,8 @@ export interface Call {
   isError: boolean;
   text: string;
   json: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  /** Pictures in the result (an invite's QR code). */
+  images: Array<{ data: string; mimeType: string }>;
 }
 
 export interface Side {
@@ -82,7 +84,8 @@ export async function makeSide(
       const r = await client.callTool({ name: tool, arguments: args });
       const text = (r.content as Array<{ type: string; text?: string }>).map((c) => c.text ?? '').join('\n');
       side.transcript.push(text);
-      return { isError: r.isError === true, text, json: parseResult(text) };
+      const images = (r.content as Array<{ type: string; data?: string; mimeType?: string }>).filter((c) => c.type === 'image').map((c) => ({ data: c.data!, mimeType: c.mimeType! }));
+      return { isError: r.isError === true, text, json: parseResult(text), images };
     },
     async close() {
       await client.close();
