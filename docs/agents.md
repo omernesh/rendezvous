@@ -17,7 +17,7 @@ section). Where a setup could not be run here, the section says so.
 
 ## Before you start
 
-1. **Install Rendezvous** (Node.js 20+, git and npm; no sudo). Every section
+1. **Install Rendezvous** (needs only Node.js 20+; no sudo). Every section
    below starts from this:
 
    ```bash
@@ -28,8 +28,10 @@ section). Where a setup could not be run here, the section says so.
    irm https://rendezvous.nesher.co/install.ps1 | iex
    ```
 
-   It builds into `~/.rendezvous/src` and puts `rdv` and `rdv-mcp` on your PATH.
-   Run it again to update.
+   It downloads the ready-made program into `~/.rendezvous/src`, checks it, and
+   puts `rdv` and `rdv-mcp` on your PATH.
+   Run it again to update. To build from source instead (needs git and npm
+   too), set `RDV_FROM_SOURCE=1`; a clone from an earlier install stays one.
 
 2. **Register `rdv-mcp`** with your agent (the config in its section), then
    restart the agent or reload its MCP servers.
@@ -39,7 +41,7 @@ section). Where a setup could not be run here, the section says so.
    `rdv-mcp` fails with `ENOENT` (reproduced here with a no-shell spawn from
    Node 25; `cmd /c rdv-mcp` and a shell spawn both worked). Whether each client
    spawns through a shell was not tested, so on Windows give every client the
-   built file directly. The path is the same in all sections:
+   server file directly. The path is the same in all sections:
 
    ```text
    C:\Users\<you>\.rendezvous\src\impl\packages\mcp\dist\src\bin.js

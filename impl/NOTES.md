@@ -5618,6 +5618,27 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       name would save little (the frequent ones are those it must see), and a
       mistake in that pattern would switch the guard off without a sign.
 
+131. **Installing without git and without a build** (issue #170). `npm run
+    release` bundles `rdv` and `rdv-mcp` into one file each (the second is the
+    plugin's own bundle, byte for byte), and `site/install.sh` and
+    `install.ps1` download them. Node.js is then the only requirement.
+    - **Trust.** The installer holds the version and the SHA-256 of each file;
+      `release.mjs` writes them there. The site serves the installer and
+      GitHub the files, so neither alone can change what is installed. All
+      files are checked before any is placed. Not signed: a signature's key
+      would have to come from the same site as the sums do now.
+    - **Same paths as a build**: `~/.rendezvous/src/impl/packages/*/dist/src/
+      bin.js`. Clients' settings, services, the plugin's launcher and the
+      consent guard (older versions of it too) name these paths, so they work
+      with either, and an owner can change from one to the other.
+    - **Who gets which.** A clone stays a clone. `RDV_FROM_SOURCE` or
+      `RDV_REPO` ask for source; the ready-made files are then removed first,
+      by name, and only when the marker file says this installer put them
+      there. With no release pinned, everyone builds from source as before.
+    - **One-file server.** `INSTALLED_CLI` in `mcp/src/server.ts` finds the
+      `rdv` beside it for the background listener, and tells a full install
+      from the plugin alone.
+
 ## Not implemented yet
 
 

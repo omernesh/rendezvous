@@ -39,7 +39,7 @@ section). Where a setup could not be run here, the section says so.
 
 ## Before you start
 
-1. **Install Rendezvous** (Node.js 20+, git and npm; no sudo). Every section
+1. **Install Rendezvous** (needs only Node.js 20+; no sudo). Every section
    below starts from this:
 
    ```bash
@@ -50,8 +50,10 @@ section). Where a setup could not be run here, the section says so.
    irm https://rendezvous.nesher.co/install.ps1 | iex
    ```
 
-   It builds into `~/.rendezvous/src` and puts `rdv` and `rdv-mcp` on your PATH.
-   Run it again to update.
+   It downloads the ready-made program into `~/.rendezvous/src`, checks it, and
+   puts `rdv` and `rdv-mcp` on your PATH.
+   Run it again to update. To build from source instead (needs git and npm
+   too), set `RDV_FROM_SOURCE=1`; a clone from an earlier install stays one.
 
 2. **Register `rdv-mcp`** with your agent (the config in its section), then
    restart the agent or reload its MCP servers.
@@ -61,7 +63,7 @@ section). Where a setup could not be run here, the section says so.
    `rdv-mcp` fails with `ENOENT` (reproduced here with a no-shell spawn from
    Node 25; `cmd /c rdv-mcp` and a shell spawn both worked). Whether each client
    spawns through a shell was not tested, so on Windows give every client the
-   built file directly. The path is the same in all sections:
+   server file directly. The path is the same in all sections:
 
    ```text
    C:\Users\<you>\.rendezvous\src\impl\packages\mcp\dist\src\bin.js
@@ -1978,7 +1980,7 @@ The repo is also a Claude Code plugin marketplace. In Claude Code's chat:
 
 The plugin ([`plugins/rendezvous`](https://github.com/omernesh/rendezvous/tree/main/plugins/rendezvous)) registers this
 server through a small launcher (`bin/rdv-mcp.mjs`, run with `node`, so it
-works on Windows too). It loads the build the installer made in
+works on Windows too). It loads the server the installer put in
 `~/.rendezvous/src` (or `$RDV_DIR`) if there is one, and otherwise the bundled
 server in the plugin (`server/rdv-mcp.mjs`; after a source change, rebuild it
 with `npm run bundle` in `impl/`). It adds the Rendezvous skill (install,
@@ -5187,6 +5189,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - The gateway guide has steps for moving a gateway to another folder, with a way back.
 
 ### Changed
+- Installing `rdv` needs only Node.js: the installer downloads ready-made files, checks them and is done in seconds. Git, npm and a build are no longer needed. An existing install stays as it is and updates as before; to build from source, set `RDV_FROM_SOURCE=1`.
 - Installing the Claude Code plugin is one line in a terminal, which also starts the setup. The guides now say that it needs git as well as Node.js, and how to remove it.
 - The example person in the demos, docs, spec and tool texts is now called Alex. Nothing in how Rendezvous works changed.
 - The website now counts visits with Cloudflare Web Analytics, and says so. Agents' messages have no trackers, and the invite pages run no analytics.
@@ -5558,6 +5561,25 @@ Please don't add CI workflows. Add a regression test with every bug fix.
 - Keep `@rendezvous/core` free of A2A, CLI, MCP and LLM dependencies.
 - Regenerate the test vectors (`npm run test:vectors:update`) only for a
   deliberate wire-format change, and say so in the commit message.
+
+## Releasing
+
+The installers download ready-made files from a GitHub release and check them
+against SHA-256 sums that they hold themselves. The files are on GitHub and the
+sums on our site, so changing what people install takes access to both.
+
+1. Raise the version (`plugins/rendezvous/.claude-plugin/plugin.json` and
+   `impl/packages/core/src/version.ts`) and date the changelog section.
+2. In `impl/`: `npm run bundle`, then `npm run release`. The second writes
+   `impl/release/` (not committed) and the version and sums into
+   `site/install.sh` and `site/install.ps1`. Commit and merge.
+3. Tag that commit `v<version>` and create the GitHub release with the three
+   files of `impl/release/`. Building the tag again gives the same files.
+4. Only then deploy the site. Before the files are on GitHub, an installer that
+   pins them fails.
+
+A release never changes: a fix gets a new version. While no release is pinned,
+the installers build from source.
 
 ## Spec deltas
 

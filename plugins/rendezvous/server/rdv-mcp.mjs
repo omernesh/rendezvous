@@ -55393,6 +55393,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash as createHash6, randomBytes as randomBytes8, timingSafeEqual as timingSafeEqual6 } from "node:crypto";
 import { existsSync as existsSync10, realpathSync as realpathSync2 } from "node:fs";
 import { dirname as dirname6, isAbsolute, relative, resolve as resolve5 } from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // node_modules/zod/v3/helpers/util.js
 var util;
@@ -64380,6 +64381,7 @@ function updateCheckFromEnv(env, kind) {
 
 // packages/mcp/dist/src/server.js
 var INBOX_URI = "rdv://inbox";
+var INSTALLED_CLI = fileURLToPath2(new URL("../../../cli/dist/src/bin.js", import.meta.url));
 var DELIVERY_NOTE = `Delivery: a contact whose agent confirms delivery sends a receipt for what it holds. rdv_send says "delivery": "pending" until it comes, and rdv_status shows per contact what is delivered, still waiting, or not confirmed. Unconfirmed messages are sent again on their own, and again whenever a relay comes back ("delivery_resent"). A "delivery_unconfirmed" event means a message got no receipt after every retry (about half an hour): tell your user in plain words, e.g. "your message to John is not confirmed delivered yet; his agent may be offline", never that it failed or was lost: it stays on the relays for 48 hours and a later receipt comes as "delivery_confirmed". "delivery": "untracked" means that contact's agent does not send receipts, so sent is all anyone can know.`;
 var INVITE_LINK_NOTE = 'Invite links: give your user the url and share_text of rdv_invite exactly as returned, in full, the link on its own line or in a code block. Never shorten, abbreviate, summarize or re-type a link, and never put "\u2026" in it: a cut link does not work. When your user gives you an invite link that looks cut (it contains "\u2026" or "...", or is much shorter than a full link of about 106 characters), or rdv_accept_invite says it looks cut off, ask them for the full link, exactly as it was sent; never guess the missing part.';
 var PHRASE_TIERS = ["friend", "colleague", "business", "stranger"];
@@ -67389,7 +67391,7 @@ The owner passphrase is what you type to turn auto-approve on for a contact (rdv
   }
   // --- the background listener (issue #102 item 6, NOTES 100) ----------------------
   serviceCtx() {
-    return { env: this.serviceOpts.env ?? defaultServiceEnv(), run: this.serviceOpts.run ?? spawnRunner };
+    return { env: this.serviceOpts.env ?? { ...defaultServiceEnv(), bin: INSTALLED_CLI }, run: this.serviceOpts.run ?? spawnRunner };
   }
   serviceView(s2) {
     return {
@@ -69901,8 +69903,8 @@ var server = new RdvMcpServer({
   calendarDirs: [...values["calendar-dir"] ?? [], ...process.env.RDV_CALENDAR_DIR ? [process.env.RDV_CALENDAR_DIR] : []],
   window: values.window ?? process.env.RDV_WINDOW,
   tz: values.tz ?? process.env.RDV_TZ,
-  // The plugin's bundle is one file; a full install has the server's modules beside this one.
-  updateCheck: updateCheckFromEnv(process.env, existsSync11(new URL("./server.js", import.meta.url)) ? "full" : "plugin"),
+  // Only a full install has the rdv command next to the server; the plugin's bundle is alone.
+  updateCheck: updateCheckFromEnv(process.env, existsSync11(INSTALLED_CLI) ? "full" : "plugin"),
   ...elicitOptionsFromEnv(process.env, (line) => process.stderr.write(`[rdv-mcp] ${line}
 `))
 });

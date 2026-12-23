@@ -3,13 +3,18 @@
 #
 #   curl -fsSL https://rendezvous.nesher.co/install.sh | sh
 #
-# Clones (or updates) the reference implementation into ~/.rendezvous/src,
-# builds it with npm, and writes `rdv` and `rdv-mcp` shims into ~/.local/bin.
-# No sudo. Safe to run again: it pulls and rebuilds.
+# Downloads the ready-made `rdv` and `rdv-mcp` of one release from GitHub into
+# ~/.rendezvous/src, checks them against the SHA-256 sums below, and writes
+# `rdv` and `rdv-mcp` shims into ~/.local/bin. Needs only Node.js 20 or newer.
+# No sudo. Safe to run again: that is how you update.
+#
+# With RDV_FROM_SOURCE=1 or RDV_REPO, or when ~/.rendezvous/src is already a
+# git clone, it clones (or pulls) the source and builds it with npm instead.
 #
 # Overrides (environment variables):
+#   RDV_FROM_SOURCE  1: build from source (needs git and npm too)
 #   RDV_REPO     git URL or local path to clone   (default: https://github.com/omernesh/rendezvous)
-#   RDV_DIR      where the clone lives            (default: ~/.rendezvous/src)
+#   RDV_DIR      where the files or clone live    (default: ~/.rendezvous/src)
 #   RDV_BIN_DIR  where the shims go               (default: ~/.local/bin)
 #
 # Note: rdv keeps profiles in ~/.rendezvous/<profile>, so don't name a profile "src".
@@ -20,6 +25,16 @@
 set -eu
 
 MARKER='rendezvous-installer-shim'
+
+# The release to download and the SHA-256 of its files. Written by impl/scripts/release.mjs, never by hand.
+# Without a release here, the installer builds from source.
+RELEASE=''
+SHA_RDV=''
+SHA_RDV_MCP=''
+SHA_LICENSES=''
+RELEASE_URL='https://github.com/omernesh/rendezvous/releases/download'
+# A folder holding this file was filled by this installer from a release.
+READY_MARKER='rendezvous-release.txt'
 
 die() {
   printf 'rendezvous install: error: %s\n' "$*" >&2
@@ -94,6 +109,61 @@ same_repo() {
   [ "$a" = "$b" ]
 }
 
+# Download one file of the release and check it. Nothing is installed before every file has passed.
+fetch_file() {
+  url="$RELEASE_URL/v$RELEASE/$1"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL --retry 2 -o "$WORK/$1" "$url" || die "could not download $url. Nothing was changed; try again later"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q -O "$WORK/$1" "$url" || die "could not download $url. Nothing was changed; try again later"
+  else
+    die 'curl or wget is required but neither was found on PATH'
+  fi
+  sum=$(node -e 'process.stdout.write(require("crypto").createHash("sha256").update(require("fs").readFileSync(process.argv[1])).digest("hex"))' "$WORK/$1") || die "could not read the downloaded $1"
+  [ "$sum" = "$2" ] || die "$1 is not the file this installer expects (SHA-256 $sum, expected $2). Nothing was changed. Download the installer again; if it happens again, report it: https://github.com/omernesh/rendezvous/issues"
+}
+
+# Put a checked file in its place in one step, so a server starting meanwhile never reads half a file.
+place() {
+  mkdir -p "$(dirname "$2")" || die "cannot create $(dirname "$2")"
+  cp "$WORK/$1" "$2.tmp.$$" || die "cannot write $2.tmp.$$"
+  mv -f "$2.tmp.$$" "$2" || die "cannot write $2"
+}
+
+# The ready-made files go where a build from source puts them, so everything that names these paths (clients' settings,
+# the background listener, the Claude Code plugin) works with either.
+install_ready() {
+  if [ -e "$DIR" ] && [ ! -f "$DIR/$READY_MARKER" ] && [ -n "$(ls -A "$DIR" 2>/dev/null || echo x)" ]; then
+    die "$DIR exists but was not made by this installer. Move it away or set RDV_DIR"
+  fi
+  WORK=$(mktemp -d) || die 'cannot create a temporary folder'
+  trap 'rm -rf "$WORK"' EXIT
+  trap 'exit 1' HUP INT TERM
+  step "Downloading Rendezvous $RELEASE"
+  fetch_file rdv.mjs "$SHA_RDV"
+  fetch_file rdv-mcp.mjs "$SHA_RDV_MCP"
+  fetch_file THIRD-PARTY-LICENSES.txt "$SHA_LICENSES"
+  step 'The files match their SHA-256 sums'
+  mkdir -p "$DIR" || die "cannot create $DIR"
+  printf 'Rendezvous %s, downloaded by the installer. Run the installer again to update.\n' "$RELEASE" >"$DIR/$READY_MARKER" || die "cannot write to $DIR"
+  printf '{ "private": true, "type": "module" }\n' >"$DIR/package.json" || die "cannot write to $DIR"
+  place THIRD-PARTY-LICENSES.txt "$DIR/THIRD-PARTY-LICENSES.txt"
+  place rdv.mjs "$RDV_JS"
+  place rdv-mcp.mjs "$MCP_JS"
+}
+
+# From ready-made files to a clone: git needs an empty folder. Only the files install_ready wrote are removed.
+clear_ready() {
+  [ -f "$DIR/$READY_MARKER" ] || return 0
+  step "Replacing the ready-made files in $DIR with a clone"
+  rm -f "$RDV_JS" "$MCP_JS" "$DIR/THIRD-PARTY-LICENSES.txt" "$DIR/package.json" "$DIR/$READY_MARKER"
+  for d in impl/packages/cli/dist/src impl/packages/cli/dist impl/packages/cli impl/packages/mcp/dist/src impl/packages/mcp/dist impl/packages/mcp impl/packages impl .; do
+    rmdir "$DIR/$d" 2>/dev/null || :
+  done
+  # "rmdir dir/." is refused by some systems.
+  rmdir "$DIR" 2>/dev/null || :
+}
+
 write_shim() {
   name=$1
   target=$2
@@ -107,28 +177,8 @@ write_shim() {
   mv -f "$tmp" "$path" || die "cannot move $tmp to $path"
 }
 
-main() {
-  [ -n "${HOME:-}" ] || die 'HOME is not set'
-
-  REPO=${RDV_REPO:-https://github.com/omernesh/rendezvous}
-  DIR=${RDV_DIR:-$HOME/.rendezvous/src}
-  BIN_DIR=${RDV_BIN_DIR:-$HOME/.local/bin}
-  check_path "$DIR" RDV_DIR
-  check_path "$BIN_DIR" RDV_BIN_DIR
-
-  # --- prerequisites -------------------------------------------------------
-  need git
-  need node
-  need npm
-  node_version=$(node -p 'process.versions.node') || die 'could not read the Node.js version'
-  node_major=${node_version%%.*}
-  case "$node_major" in
-    '' | *[!0-9]*) die "could not parse the Node.js version: $node_version" ;;
-  esac
-  [ "$node_major" -ge 20 ] || die "Node.js 20 or newer is required (found v$node_version). Get it from https://nodejs.org"
-  step "node v$node_version, $(git --version), npm $(npm --version)"
-
-  # --- clone or update ------------------------------------------------------
+# Clone or update the source, and build it.
+build_source() {
   if [ -d "$DIR/.git" ] || [ -f "$DIR/.git" ]; then
     origin=$(git -C "$DIR" remote get-url origin) || die "$DIR is a git clone without an 'origin' remote"
     same_repo "$origin" "$REPO" || die "$DIR is a clone of '$origin', not '$REPO'. Move it away or set RDV_DIR"
@@ -143,17 +193,52 @@ main() {
   fi
 
   # --- build ----------------------------------------------------------------
-  IMPL="$DIR/impl"
   [ -f "$IMPL/package.json" ] || die "$IMPL/package.json not found; is $REPO the Rendezvous repo?"
   step 'npm ci'
   (cd "$IMPL" && npm ci --no-audit --no-fund) || die 'npm ci failed'
   step 'npm run build'
   (cd "$IMPL" && npm run build) || die 'npm run build failed'
 
-  RDV_JS="$IMPL/packages/cli/dist/src/bin.js"
-  MCP_JS="$IMPL/packages/mcp/dist/src/bin.js"
   [ -f "$RDV_JS" ] || die "build finished but $RDV_JS is missing"
   [ -f "$MCP_JS" ] || die "build finished but $MCP_JS is missing"
+}
+
+main() {
+  [ -n "${HOME:-}" ] || die 'HOME is not set'
+
+  REPO=${RDV_REPO:-https://github.com/omernesh/rendezvous}
+  DIR=${RDV_DIR:-$HOME/.rendezvous/src}
+  BIN_DIR=${RDV_BIN_DIR:-$HOME/.local/bin}
+  check_path "$DIR" RDV_DIR
+  check_path "$BIN_DIR" RDV_BIN_DIR
+
+  IMPL="$DIR/impl"
+  RDV_JS="$IMPL/packages/cli/dist/src/bin.js"
+  MCP_JS="$IMPL/packages/mcp/dist/src/bin.js"
+
+  # A clone from an earlier install stays a clone.
+  FROM_SOURCE=1
+  if [ -n "$RELEASE" ] && [ -z "${RDV_FROM_SOURCE:-}" ] && [ -z "${RDV_REPO:-}" ] && [ ! -e "$DIR/.git" ]; then FROM_SOURCE=; fi
+
+  # --- prerequisites -------------------------------------------------------
+  if [ -n "$FROM_SOURCE" ]; then need git; fi
+  need node
+  if [ -n "$FROM_SOURCE" ]; then need npm; fi
+  node_version=$(node -p 'process.versions.node') || die 'could not read the Node.js version'
+  node_major=${node_version%%.*}
+  case "$node_major" in
+    '' | *[!0-9]*) die "could not parse the Node.js version: $node_version" ;;
+  esac
+  [ "$node_major" -ge 20 ] || die "Node.js 20 or newer is required (found v$node_version). Get it from https://nodejs.org"
+
+  if [ -n "$FROM_SOURCE" ]; then
+    step "node v$node_version, $(git --version), npm $(npm --version)"
+    clear_ready
+    build_source
+  else
+    step "node v$node_version"
+    install_ready
+  fi
 
   # --- shims ----------------------------------------------------------------
   mkdir -p "$BIN_DIR" || die "cannot create $BIN_DIR"

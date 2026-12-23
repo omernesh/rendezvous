@@ -73,15 +73,17 @@ section). Where a setup could not be run here, the section says so.</p>
 <h2 id="before-you-start">Before you start<a class="anchor" href="#before-you-start" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <ol>
 <li>
-<p><strong>Install Rendezvous</strong> (Node.js 20+, git and npm; no sudo). Every section
+<p><strong>Install Rendezvous</strong> (needs only Node.js 20+; no sudo). Every section
     below starts from this:</p>
 <div class="codeblock"><pre tabindex="0"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh
 </code></pre></div>
 <!-- -->
 <div class="codeblock"><pre tabindex="0"><code>irm https://rendezvous.nesher.co/install.ps1 | iex
 </code></pre></div>
-<p>It builds into <code>~/.rendezvous/src</code> and puts <code>rdv</code> and <code>rdv-mcp</code> on your PATH.
-Run it again to update.</p>
+<p>It downloads the ready-made program into <code>~/.rendezvous/src</code>, checks it, and
+puts <code>rdv</code> and <code>rdv-mcp</code> on your PATH.
+Run it again to update. To build from source instead (needs git and npm
+too), set <code>RDV_FROM_SOURCE=1</code>; a clone from an earlier install stays one.</p>
 </li>
 <li>
 <p><strong>Register <code>rdv-mcp</code></strong> with your agent (the config in its section), then
@@ -93,7 +95,7 @@ Run it again to update.</p>
     <code>rdv-mcp</code> fails with <code>ENOENT</code> (reproduced here with a no-shell spawn from
     Node 25; <code>cmd /c rdv-mcp</code> and a shell spawn both worked). Whether each client
     spawns through a shell was not tested, so on Windows give every client the
-    built file directly. The path is the same in all sections:</p>
+    server file directly. The path is the same in all sections:</p>
 <div class="codeblock"><pre tabindex="0"><code>C:\Users\&lt;you&gt;\.rendezvous\src\impl\packages\mcp\dist\src\bin.js
 </code></pre></div>
 <p>In JSON write the backslashes doubled (<code>C:\\Users\\&lt;you&gt;\\...</code>). In TOML use

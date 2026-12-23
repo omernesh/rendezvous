@@ -2,14 +2,19 @@
 #
 #   irm https://rendezvous.nesher.co/install.ps1 | iex
 #
-# Clones (or updates) the reference implementation into ~\.rendezvous\src,
-# builds it with npm, and writes `rdv` and `rdv-mcp` shims into npm's global
-# prefix (user-writable, already on PATH with a standard Node install). No
-# administrator rights needed. Safe to run again: it pulls and rebuilds.
+# Downloads the ready-made `rdv` and `rdv-mcp` of one release from GitHub into
+# ~\.rendezvous\src, checks them against the SHA-256 sums below, and writes
+# `rdv` and `rdv-mcp` shims into npm's global prefix (user-writable, already on
+# PATH with a standard Node install). Needs only Node.js 20 or newer. No
+# administrator rights needed. Safe to run again: that is how you update.
+#
+# With RDV_FROM_SOURCE=1 or RDV_REPO, or when ~\.rendezvous\src is already a
+# git clone, it clones (or pulls) the source and builds it with npm instead.
 #
 # Overrides (environment variables):
+#   RDV_FROM_SOURCE  1: build from source (needs git too)
 #   RDV_REPO     git URL or local path to clone   (default: https://github.com/omernesh/rendezvous)
-#   RDV_DIR      where the clone lives            (default: ~\.rendezvous\src)
+#   RDV_DIR      where the files or clone live    (default: ~\.rendezvous\src)
 #   RDV_BIN_DIR  where the shims go               (default: `npm prefix -g`)
 #
 # Note: rdv keeps profiles in ~\.rendezvous\<profile>, so don't name a profile "src".
@@ -18,6 +23,16 @@
   Set-StrictMode -Version 2.0
   $ErrorActionPreference = 'Stop'
   $Marker = 'rendezvous-installer-shim'
+
+  # The release to download and the SHA-256 of its files. Written by impl/scripts/release.mjs, never by hand.
+  # Without a release here, the installer builds from source.
+  $Release = ''
+  $ShaRdv = ''
+  $ShaRdvMcp = ''
+  $ShaLicenses = ''
+  $ReleaseUrl = 'https://github.com/omernesh/rendezvous/releases/download'
+  # A folder holding this file was filled by this installer from a release.
+  $ReadyMarker = 'rendezvous-release.txt'
 
   # Thrown only: PowerShell prints it, so printing it here too would show it twice.
   function Fail([string]$msg) { throw "rendezvous install: error: $msg" }
@@ -77,6 +92,28 @@
     return "#!/bin/sh`n# $Marker`nexec node '$($js.Replace('\', '/').Replace("'", "'\''"))' `"`$@`"`n"
   }
 
+  # Download one file of the release and check it. Nothing is installed before every file has passed.
+  function FetchFile([string]$name, [string]$want) {
+    $url = "$ReleaseUrl/v$Release/$name"
+    # Windows PowerShell 5.1 may not offer TLS 1.2, which GitHub requires.
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $web = New-Object System.Net.WebClient
+    try { [byte[]]$bytes = $web.DownloadData($url) } catch { Fail "could not download $url ($($_.Exception.Message)). Nothing was changed; try again later" } finally { $web.Dispose() }
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $sum = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '').ToLowerInvariant() } finally { $sha.Dispose() }
+    if ($sum -ne $want) {
+      Fail "$name is not the file this installer expects (SHA-256 $sum, expected $want). Nothing was changed. Download the installer again; if it happens again, report it: https://github.com/omernesh/rendezvous/issues"
+    }
+    return ,$bytes
+  }
+  # Put a checked file in its place in one step, so a server starting meanwhile never reads half a file.
+  function Place([byte[]]$bytes, [string]$path) {
+    [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($path)) | Out-Null
+    $tmp = "$path.tmp.$PID"
+    [System.IO.File]::WriteAllBytes($tmp, $bytes)
+    Move-Item -LiteralPath $tmp -Destination $path -Force
+  }
+
   # A repo URL in one spelling: no trailing slash or ".git", lowercase scheme and host (the path keeps its case).
   function NormRepo([string]$u) {
     $u = $u.Trim()
@@ -85,16 +122,28 @@
     return $u
   }
 
+  $Repo = if ($env:RDV_REPO) { $env:RDV_REPO } else { 'https://github.com/omernesh/rendezvous' }
+  $Dir  = if ($env:RDV_DIR)  { $env:RDV_DIR }  else { Join-Path $HOME '.rendezvous\src' }
+  # .NET resolves a relative path from its own folder, not from PowerShell's.
+  $Dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Dir)
+  $Impl = Join-Path $Dir 'impl'
+  $Targets = [ordered]@{
+    'rdv'     = Join-Path $Impl 'packages\cli\dist\src\bin.js'
+    'rdv-mcp' = Join-Path $Impl 'packages\mcp\dist\src\bin.js'
+  }
+  $ReadyFile = Join-Path $Dir $ReadyMarker
+  # A clone from an earlier install stays a clone.
+  $FromSource = -not $Release -or $env:RDV_FROM_SOURCE -or $env:RDV_REPO -or (Test-Path -LiteralPath (Join-Path $Dir '.git'))
+
   # --- prerequisites -------------------------------------------------------
-  Need 'git'; Need 'node'; Need 'npm'
+  if ($FromSource) { Need 'git' }
+  Need 'node'; Need 'npm'
   $Node = Tool 'node'; $Npm = Tool 'npm'; $Git = Tool 'git'
   $nodeVersion = (& $Node -p 'process.versions.node')
   if ($LASTEXITCODE -ne 0 -or -not $nodeVersion) { Fail 'could not read the Node.js version' }
   $nodeMajor = [int]($nodeVersion.Trim().Split('.')[0])
   if ($nodeMajor -lt 20) { Fail "Node.js 20 or newer is required (found v$nodeVersion). Get it from https://nodejs.org" }
 
-  $Repo = if ($env:RDV_REPO) { $env:RDV_REPO } else { 'https://github.com/omernesh/rendezvous' }
-  $Dir  = if ($env:RDV_DIR)  { $env:RDV_DIR }  else { Join-Path $HOME '.rendezvous\src' }
   if ($env:RDV_BIN_DIR) {
     $BinDir = $env:RDV_BIN_DIR
   } else {
@@ -109,9 +158,41 @@
     if ($LASTEXITCODE -ne 0 -or -not $BinDir) { Fail "could not read npm's global prefix (npm prefix -g)" }
     $BinDir = $BinDir.Trim()
   }
-  Step "node v$nodeVersion, $(& $Git --version), npm $(& $Npm --version)"
 
+  if (-not $FromSource) {
+    # --- ready-made files ---------------------------------------------------
+    # They go where a build from source puts them, so everything that names these paths (clients' settings, the
+    # background listener, the Claude Code plugin) works with either.
+    Step "node v$nodeVersion"
+    if ((Test-Path -LiteralPath $Dir) -and -not (Test-Path -LiteralPath $ReadyFile) -and
+        ((Test-Path -LiteralPath $Dir -PathType Leaf) -or (Get-ChildItem -LiteralPath $Dir -Force | Select-Object -First 1))) {
+      Fail "$Dir exists but was not made by this installer. Move it away or set RDV_DIR"
+    }
+    Step "Downloading Rendezvous $Release"
+    $rdvBytes = FetchFile 'rdv.mjs' $ShaRdv
+    $mcpBytes = FetchFile 'rdv-mcp.mjs' $ShaRdvMcp
+    $licenseBytes = FetchFile 'THIRD-PARTY-LICENSES.txt' $ShaLicenses
+    Step 'The files match their SHA-256 sums'
+    [System.IO.Directory]::CreateDirectory($Dir) | Out-Null
+    [System.IO.File]::WriteAllText($ReadyFile, "Rendezvous $Release, downloaded by the installer. Run the installer again to update.`n")
+    [System.IO.File]::WriteAllText((Join-Path $Dir 'package.json'), "{ `"private`": true, `"type`": `"module`" }`n")
+    Place $licenseBytes (Join-Path $Dir 'THIRD-PARTY-LICENSES.txt')
+    Place $rdvBytes $Targets['rdv']
+    Place $mcpBytes $Targets['rdv-mcp']
+  } else {
   # --- clone or update ------------------------------------------------------
+  Step "node v$nodeVersion, $(& $Git --version), npm $(& $Npm --version)"
+  if (Test-Path -LiteralPath $ReadyFile) {
+    # From ready-made files to a clone: git needs an empty folder. Only the files written above are removed.
+    Step "Replacing the ready-made files in $Dir with a clone"
+    foreach ($f in @($Targets.Values) + (Join-Path $Dir 'THIRD-PARTY-LICENSES.txt') + (Join-Path $Dir 'package.json') + $ReadyFile) {
+      if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }
+    }
+    foreach ($d in 'impl\packages\cli\dist\src', 'impl\packages\cli\dist', 'impl\packages\cli', 'impl\packages\mcp\dist\src', 'impl\packages\mcp\dist', 'impl\packages\mcp', 'impl\packages', 'impl', '') {
+      # Directory.Delete refuses a folder that still holds something.
+      try { [System.IO.Directory]::Delete($(if ($d) { Join-Path $Dir $d } else { $Dir })) } catch { }
+    }
+  }
   if (Test-Path -LiteralPath (Join-Path $Dir '.git')) {
     $origin = (& $Git -C $Dir remote get-url origin)
     if ($LASTEXITCODE -ne 0) { Fail "$Dir is a git clone without an 'origin' remote" }
@@ -130,7 +211,6 @@
   }
 
   # --- build ----------------------------------------------------------------
-  $Impl = Join-Path $Dir 'impl'
   if (-not (Test-Path -LiteralPath (Join-Path $Impl 'package.json'))) { Fail "$Impl\package.json not found; is $Repo the Rendezvous repo?" }
   Push-Location $Impl
   try {
@@ -141,11 +221,8 @@
   } finally {
     Pop-Location
   }
-
-  $Targets = [ordered]@{
-    'rdv'     = Join-Path $Impl 'packages\cli\dist\src\bin.js'
-    'rdv-mcp' = Join-Path $Impl 'packages\mcp\dist\src\bin.js'
   }
+
   foreach ($t in $Targets.Values) {
     if (-not (Test-Path -LiteralPath $t)) { Fail "build finished but $t is missing" }
   }

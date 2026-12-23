@@ -124,7 +124,7 @@ privacy settings the user did not bring up. Without that skill, do the same:
    only Node.js 20 or newer (`node --version`; from https://nodejs.org; after
    installing it they close Claude Code and its terminal and open both again). In
    another client, or for the `rdv` command and the background listener, the
-   user runs the installer (Node.js 20+, git and npm; no administrator
+   user runs the installer (needs only Node.js 20+; no administrator
    rights) in their own terminal: the one-line command for macOS / Linux and
    for Windows (PowerShell) is in the Install section of
    https://rendezvous.nesher.co. Never download or run the installer yourself.

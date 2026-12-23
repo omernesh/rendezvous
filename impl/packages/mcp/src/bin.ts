@@ -12,7 +12,7 @@ import { parseArgs } from 'node:util';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { Home } from '@rendezvous/cli/lib';
 import { existsSync } from 'node:fs';
-import { elicitOptionsFromEnv, RdvMcpServer } from './server.js';
+import { elicitOptionsFromEnv, INSTALLED_CLI, RdvMcpServer } from './server.js';
 import { updateCheckFromEnv } from './updates.js';
 
 const { values } = parseArgs({
@@ -46,8 +46,8 @@ const server = new RdvMcpServer({
   calendarDirs: [...(values['calendar-dir'] ?? []), ...(process.env.RDV_CALENDAR_DIR ? [process.env.RDV_CALENDAR_DIR] : [])],
   window: values.window ?? process.env.RDV_WINDOW,
   tz: values.tz ?? process.env.RDV_TZ,
-  // The plugin's bundle is one file; a full install has the server's modules beside this one.
-  updateCheck: updateCheckFromEnv(process.env, existsSync(new URL('./server.js', import.meta.url)) ? 'full' : 'plugin'),
+  // Only a full install has the rdv command next to the server; the plugin's bundle is alone.
+  updateCheck: updateCheckFromEnv(process.env, existsSync(INSTALLED_CLI) ? 'full' : 'plugin'),
   ...elicitOptionsFromEnv(process.env, (line) => process.stderr.write(`[rdv-mcp] ${line}\n`)),
 });
 

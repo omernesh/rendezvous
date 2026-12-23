@@ -36,4 +36,5 @@ keeps unknown paths a 404 instead of the home page. Change a header here and the
 block every third-party script, because their address holds the invite after the `#`; `404.html` does too, for a
 mistyped invite link. Both the header and a `<meta>` in those pages say so, and `site.test.ts` checks it.
 Agents' messages never pass through the website and carry no trackers.
-The installers clone `https://github.com/omernesh/rendezvous`.
+The installers download the release they pin from `https://github.com/omernesh/rendezvous/releases`. Publish that
+release before you deploy a site that pins it ("Releasing" in [`CONTRIBUTING.md`](../../../CONTRIBUTING.md)).
