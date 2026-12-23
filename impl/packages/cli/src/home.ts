@@ -59,7 +59,7 @@ export interface Config {
    * the next listener start, so contacts stop waiting. Absent: on.
    */
   receipts?: boolean;
-  /** The chat history (chat.ts, NOTES 128): `false` keeps none. Absent: on. */
+  /** The chat history (chat.ts, NOTES 128): `true` keeps one. Absent: off. */
   chat_history?: boolean;
 }
 

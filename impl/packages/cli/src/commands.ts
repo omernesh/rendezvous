@@ -1,7 +1,7 @@
 // One function per row of the command table in PLAN.md §4.2. Every command
 // except `listen` and `inbox --follow` loads state under the lock, runs,
 // saves, and exits.
-import { type ChatEntry, chatNames, chatOn, chatStamp, chatText, clearChat, conversations, findConversation, readChat, recordChat } from './chat.js';
+import { type ChatEntry, chatNames, chatOn, chatStamp, chatText, clearChat, conversations, findConversation, readChat, recordChat, setChat } from './chat.js';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import {
@@ -1750,13 +1750,13 @@ export async function chat({ home, out, values }: Ctx): Promise<void> {
   const show = (e: ChatEntry, names: ReturnType<typeof chatNames>) => out.emit({ ...e }, `${chatText(e, names, who === undefined)}\n`);
   let names = chatNames(home);
   let entries = readChat(home);
-  if (!chatOn(home) && !out.json) out.emit({}, 'The chat history is off: new messages are not kept (rdv chat on).');
+  if (!chatOn(home) && !out.json) out.emit({}, 'The chat history is off, so new messages are not kept. To keep them from now on: rdv chat on');
   let key: string | undefined;
   if (who !== undefined) {
     const c = findConversation(conversations(entries, names), who);
     key = c.key;
     entries = c.entries;
-  } else if (entries.length === 0 && !out.json) out.emit({}, 'No messages yet. Messages from before this version are not here; "rdv inbox" shows what you received.');
+  } else if (entries.length === 0 && chatOn(home) && !out.json) out.emit({}, 'No messages yet. Messages from before you turned this on are not here; "rdv inbox" shows what you received.');
   for (const e of entries) show(e, names);
   if (!follow) return;
 
@@ -1789,11 +1789,8 @@ export async function chatClear({ home, out }: Ctx): Promise<void> {
 
 const chatSwitch = (on: boolean) => async ({ home, out }: Ctx): Promise<void> => {
   home.requireInit();
-  await home.locked(async () => {
-    const { chat_history: _was, ...config } = home.readConfig();
-    home.writeConfig(on ? config : { ...config, chat_history: false });
-  });
-  out.emit({ event: 'chat-history', on }, on ? 'The chat history is on.' : 'The chat history is off: nothing new is kept. "rdv chat clear" deletes what is there.');
+  await setChat(home, on);
+  out.emit({ event: 'chat-history', on }, on ? `The chat history is on: from now on, what both sides say is kept in ${home.chatPath}, unencrypted.` : 'The chat history is off: nothing new is kept. "rdv chat clear" deletes what is there.');
 };
 export const chatOnCmd = chatSwitch(true);
 export const chatOffCmd = chatSwitch(false);

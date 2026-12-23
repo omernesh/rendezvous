@@ -1191,6 +1191,18 @@ describe('a pseudo-terminal from another interpreter or ssh (issue #51)', () => 
 });
 
 describe('the chat history is the human’s record (NOTES 128)', () => {
+  it('its file is refused in a home, to every tool; a chat.jsonl elsewhere is anyone\'s', () => {
+    const home = mkdtempSync(join(tmpdir(), 'rdv-chathome-'));
+    try {
+      for (const f of ['config.json', 'agent.json', 'chat.jsonl']) writeFileSync(join(home, f), '{}');
+      const f = join(home, 'chat.jsonl');
+      for (const c of [`rm ${f}`, `: > ${f}`, `cp /dev/null ${f}`, `cat ${f}`, `cd ${home} && rm chat.jsonl`]) expect(checkCommand(c), c).toBeDefined();
+      expect(checkPath(f)).toBeDefined();
+      expect(checkCommand('rm ./chat.jsonl', { cwd: tmpdir() })).toBeUndefined();
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
   it('clearing it or switching it off is refused in every form; reading it is not', () => {
     for (const c of ['rdv chat clear', 'rdv --home ./h chat off', 'rdv chat on', 'npx rdv "chat clear"', 'bash -c "rdv chat clear"'])
       expect(checkCommand(c), c).toMatch(/chat history/);

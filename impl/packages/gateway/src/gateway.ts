@@ -32,7 +32,7 @@ import type { AddressInfo } from 'node:net';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { type ChatEntry, chatNames, chatOn, chatStamp, clearChat, conversations, readChat } from '@rendezvous/cli/lib';
+import { type ChatEntry, chatNames, chatOn, chatStamp, clearChat, conversations, readChat, setChat } from '@rendezvous/cli/lib';
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import type { Home } from '@rendezvous/cli/lib';
 import { RdvMcpServer, type UpdateCheckOptions } from '@rendezvous/mcp';
@@ -995,8 +995,20 @@ export class Gateway {
     return entries;
   }
 
-  /** /approve/chat: every agent's conversations; /approve/chat/<agent>/<conversation>: one of them. Read only, but for the owner's Delete. */
+  /** /approve/chat: every agent's conversations; /approve/chat/<agent>/<conversation>: one of them. Read only, but for the owner's switch and Delete. */
   private async chat(req: IncomingMessage, res: ServerResponse, path: string, url: URL, sid: string, csrf: string): Promise<void> {
+    if (path === '/approve/chat/switch') {
+      if (req.method !== 'POST') return redirect(res, '/approve/chat');
+      const form = await readForm(req, FORM_BODY_MAX);
+      this.checkPost(req, form, `owner:${sid}`);
+      const a = this.agents.find((x) => x.name === form.get('agent'));
+      const to = form.get('to');
+      if (a && (to === 'on' || to === 'off')) {
+        await setChat(a.home, to === 'on');
+        this.log(`chat: the owner turned the chat history of ${a.name} ${to}`);
+      }
+      return redirect(res, '/approve/chat');
+    }
     if (path === '/approve/chat/clear') {
       if (req.method !== 'POST') return redirect(res, '/approve/chat');
       const form = await readForm(req, FORM_BODY_MAX);
@@ -1019,7 +1031,7 @@ export class Gateway {
     const names = a && chatNames(a.home);
     const c = a && names && conversations(this.chatEntries(a), names).find((x) => x.key === key);
     if (!a || !names || !c) return this.html(res, 404, errorPage('No such conversation', 'It may have been deleted. Open /approve/chat for all of them.'));
-    return this.html(res, 200, chatPage({ ...view, agent: this.label(a), conversation: c, names, many: this.agents.length > 1 }));
+    return this.html(res, 200, chatPage({ ...view, agent: this.label(a), conversation: c, names, many: this.agents.length > 1, on: chatOn(a.home), before: url.searchParams.get('before') ?? undefined }));
   }
 
   // --- the owner's settings page (NOTES 110) -------------------------------------------

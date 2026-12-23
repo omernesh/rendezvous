@@ -2277,7 +2277,7 @@ var require_websocket = __commonJS({
     var http = __require("http");
     var net = __require("net");
     var tls = __require("tls");
-    var { randomBytes: randomBytes9, createHash: createHash6 } = __require("crypto");
+    var { randomBytes: randomBytes9, createHash: createHash7 } = __require("crypto");
     var { Duplex, Readable } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -2958,7 +2958,7 @@ var require_websocket = __commonJS({
           abortHandshake(websocket, socket, "Invalid Upgrade header");
           return;
         }
-        const digest = createHash6("sha1").update(key + GUID).digest("base64");
+        const digest = createHash7("sha1").update(key + GUID).digest("base64");
         if (res.headers["sec-websocket-accept"] !== digest) {
           abortHandshake(websocket, socket, "Invalid Sec-WebSocket-Accept header");
           return;
@@ -3327,7 +3327,7 @@ var require_websocket_server = __commonJS({
     var EventEmitter2 = __require("events");
     var http = __require("http");
     var { Duplex } = __require("stream");
-    var { createHash: createHash6 } = __require("crypto");
+    var { createHash: createHash7 } = __require("crypto");
     var extension2 = require_extension();
     var PerMessageDeflate2 = require_permessage_deflate();
     var subprotocol2 = require_subprotocol();
@@ -3634,7 +3634,7 @@ var require_websocket_server = __commonJS({
           );
         }
         if (this._state > RUNNING) return abortHandshake(socket, 503);
-        const digest = createHash6("sha1").update(key + GUID).digest("base64");
+        const digest = createHash7("sha1").update(key + GUID).digest("base64");
         const headers = [
           "HTTP/1.1 101 Switching Protocols",
           "Upgrade: websocket",
@@ -32315,6 +32315,7 @@ var StdioServerTransport = class {
 };
 
 // packages/cli/dist/src/chat.js
+import { createHash as createHash2 } from "node:crypto";
 import { appendFileSync as appendFileSync2, existsSync as existsSync3, readFileSync as readFileSync4, rmSync as rmSync4, statSync as statSync2 } from "node:fs";
 
 // packages/core/dist/version.js
@@ -50118,10 +50119,10 @@ function describePayload(payload) {
       return void 0;
   }
 }
-var entryId = (sig) => String(sig).slice(0, 32);
+var entryId = (sig) => createHash2("sha256").update(String(sig)).digest("hex").slice(0, 32);
 function chatOn(home) {
   try {
-    return home.readConfig().chat_history !== false;
+    return home.readConfig().chat_history === true;
   } catch {
     return false;
   }
@@ -50172,6 +50173,12 @@ function readEntries(raw) {
       return false;
     seen.add(e.id);
     return true;
+  });
+}
+async function setChat(home, on) {
+  await home.locked(async () => {
+    const { chat_history: _was, ...config2 } = home.readConfig();
+    home.writeConfig(on ? { ...config2, chat_history: true } : config2);
   });
 }
 
@@ -50844,7 +50851,7 @@ function allowAlways(home, subject, peer, capability2, now = /* @__PURE__ */ new
 }
 
 // packages/cli/dist/src/consent.js
-import { createHash as createHash2, randomBytes as randomBytes7, randomInt, scryptSync as scryptSync2, timingSafeEqual as timingSafeEqual4 } from "node:crypto";
+import { createHash as createHash3, randomBytes as randomBytes7, randomInt, scryptSync as scryptSync2, timingSafeEqual as timingSafeEqual4 } from "node:crypto";
 var WORDS = [
   "amber",
   "anchor",
@@ -50933,7 +50940,7 @@ function matches(h, action, id, given) {
   const got = phraseHash(Buffer.from(h.salt, "base64url"), action, id, h.digest, given);
   return want.length === got.length && timingSafeEqual4(want, got);
 }
-var sha2565 = (tag, value) => createHash2("sha256").update(`${tag}\0${canonicalize(value)}`).digest("hex");
+var sha2565 = (tag, value) => createHash3("sha256").update(`${tag}\0${canonicalize(value)}`).digest("hex");
 function relaysTarget(change, url2, before) {
   const subject = `relays/v1\0${change}\0${url2}\0${before.join("\0")}`;
   return { action: "relays", id: "listen", subject, digest: sha2565("rdv1/relays-change", { change, url: url2, before: [...before] }) };
@@ -53422,7 +53429,7 @@ async function appendEvents(home, objs, extra = {}) {
 }
 
 // packages/cli/dist/src/negotiate.js
-import { createHash as createHash3 } from "node:crypto";
+import { createHash as createHash4 } from "node:crypto";
 var DEFAULT_LISTEN_WINDOW = "next week evenings";
 function openCalendar(path) {
   return new JsonFileCalendar(path, (p, data2) => writeAtomic(p, data2, 384));
@@ -53457,7 +53464,7 @@ function meetingAuditLine(now, peer, taskId, kind, slot) {
     gate: "meeting",
     by: "auto-approve",
     meeting: kind === "accepted" ? "accept" : "confirm",
-    digest: createHash3("sha256").update(`rdv1/meeting-auto\0${JSON.stringify([taskId, peer, slot?.start ?? null, slot?.end ?? null])}`).digest("hex")
+    digest: createHash4("sha256").update(`rdv1/meeting-auto\0${JSON.stringify([taskId, peer, slot?.start ?? null, slot?.end ?? null])}`).digest("hex")
   };
 }
 function offsetFor(cal, tz, now) {
@@ -53571,7 +53578,7 @@ function dinnerText(e) {
 }
 function meetingDigest(s2) {
   const fields = [s2.taskId, s2.peer, s2.contextId, s2.created, s2.stage, s2.start, s2.end, s2.place];
-  return createHash3("sha256").update(`rdv1/meeting-consent\0${JSON.stringify(fields)}`).digest("hex");
+  return createHash4("sha256").update(`rdv1/meeting-consent\0${JSON.stringify(fields)}`).digest("hex");
 }
 var meetingCode = (s2) => meetingDigest(s2).slice(0, 12);
 
@@ -54253,7 +54260,7 @@ import { existsSync as existsSync8, mkdirSync as mkdirSync3, readFileSync as rea
 import { homedir as homedir3, userInfo } from "node:os";
 import { dirname as dirname4, join as join6, posix, resolve as resolve4, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createHash as createHash4, createHmac as createHmac4, timingSafeEqual as timingSafeEqual5 } from "node:crypto";
+import { createHash as createHash5, createHmac as createHmac4, timingSafeEqual as timingSafeEqual5 } from "node:crypto";
 var GATE_FLAGS = ["--auto-grant", "--auto-grant-any-tier", "--auto-confirm", "--exec", "--negotiate", "--calendar"];
 var serviceRole = (name) => `rdv service ${name}`;
 var RESTART_SECONDS = 30;
@@ -54550,7 +54557,7 @@ ${launcherArgs}`
   for (const a of d.argv)
     if (GATE_FLAGS.some((f) => a === f || a.startsWith(`${f}=`)))
       throw new Error(`the service would run with ${a}`);
-  const digest = createHash4("sha256").update(`rdv1/service\0${JSON.stringify(d)}`).digest("hex");
+  const digest = createHash5("sha256").update(`rdv1/service\0${JSON.stringify(d)}`).digest("hex");
   return { ...d, digest };
 }
 function defaultServiceEnv() {
@@ -54577,7 +54584,7 @@ var spawnRunner = (argv) => {
   const r = spawnSync(argv[0], argv.slice(1), { encoding: "utf8", windowsHide: true, timeout: 3e4 });
   return { code: r.status ?? (r.error ? 127 : 1), stdout: r.stdout ?? "", stderr: r.stderr ?? (r.error ? r.error.message : "") };
 };
-var sha2 = (b) => createHash4("sha256").update(b).digest("hex");
+var sha2 = (b) => createHash5("sha256").update(b).digest("hex");
 var unxml = (s2) => s2.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 function inspect(d, run) {
   if (d.platform === "win32") {
@@ -55351,11 +55358,8 @@ var BACKUP_INTRO = [
 ].join("\n");
 var chatSwitch = (on) => async ({ home, out }) => {
   home.requireInit();
-  await home.locked(async () => {
-    const { chat_history: _was, ...config2 } = home.readConfig();
-    home.writeConfig(on ? config2 : { ...config2, chat_history: false });
-  });
-  out.emit({ event: "chat-history", on }, on ? "The chat history is on." : 'The chat history is off: nothing new is kept. "rdv chat clear" deletes what is there.');
+  await setChat(home, on);
+  out.emit({ event: "chat-history", on }, on ? `The chat history is on: from now on, what both sides say is kept in ${home.chatPath}, unencrypted.` : 'The chat history is off: nothing new is kept. "rdv chat clear" deletes what is there.');
 };
 var chatOnCmd = chatSwitch(true);
 var chatOffCmd = chatSwitch(false);
@@ -55365,7 +55369,7 @@ import { existsSync as existsSync11 } from "node:fs";
 
 // packages/mcp/dist/src/server.js
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createHash as createHash5, randomBytes as randomBytes8, timingSafeEqual as timingSafeEqual6 } from "node:crypto";
+import { createHash as createHash6, randomBytes as randomBytes8, timingSafeEqual as timingSafeEqual6 } from "node:crypto";
 import { existsSync as existsSync10, realpathSync as realpathSync2 } from "node:fs";
 import { dirname as dirname5, isAbsolute, relative, resolve as resolve5 } from "node:path";
 
@@ -64422,9 +64426,9 @@ function stableJson(v) {
   return JSON.stringify(v ?? null);
 }
 function formDigest(tool, args, message, properties, required2, bind) {
-  return createHash5("sha256").update(`rdv1/gateway-form\0${stableJson({ tool, args, message, properties, required: required2, bind })}`).digest("hex");
+  return createHash6("sha256").update(`rdv1/gateway-form\0${stableJson({ tool, args, message, properties, required: required2, bind })}`).digest("hex");
 }
-var bindOf = (v) => createHash5("sha256").update(`rdv1/form-bind\0${stableJson(v)}`).digest("hex");
+var bindOf = (v) => createHash6("sha256").update(`rdv1/form-bind\0${stableJson(v)}`).digest("hex");
 var utcStamp = (ms2) => `${new Date(ms2).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 var SERVICE_QUICK_MS = 3e4;
 var SERVICE_FULL_MS = 5 * 6e4;
@@ -66733,7 +66737,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       ...this.remote?.bootedAt ? { gateway_started_at: new Date(this.remote.bootedAt).toISOString() } : {},
       tasks: this.taskCounts(),
       // The owner reads both sides' messages there (NOTES 128); the assistant gets only the way to it, never the history.
-      chat_view: this.remote?.chatUrl ? { url: this.remote.chatUrl(), note: "When your user wants to read or watch what the agents say to each other, give them this link. Only they can open it, with their PIN; never ask for it." } : { command: `rdv chat --follow --home "${this.home.dir}"`, note: "When your user wants to read or watch what the agents say to each other, tell them to run this in their own terminal." }
+      chat_view: this.remote?.chatUrl ? { url: this.remote.chatUrl(), note: "When your user wants to read or watch what the agents say to each other, give them this link. It needs their PIN; never ask for it. When on is false nothing is kept yet: they turn it on with the switch on that page.", on: chatOn(this.home) } : { command: `rdv chat --follow --home "${this.home.dir}"`, note: 'When your user wants to read or watch what the agents say to each other, tell them to run this in their own terminal. When on is false nothing is kept yet: they run "rdv chat on" there first.', on: chatOn(this.home) }
     };
   }
   /** Our own restore (issue #88): when, and the contacts not told or not confirmed yet. */
@@ -67061,7 +67065,7 @@ ${describeBackup(header, clean4(abs))}
 Check that the fingerprint is your agent's, and restore only a backup you made yourself, never one someone gave you. Restoring makes this computer that agent: if the old computer still runs it, stop it there first (two copies are seen by your contacts as a fork). Your contacts are told it was restored, so your conversations go on. Type the passphrase you chose for this backup; only the Rendezvous server sees it.`, {
       approve: { type: "boolean", title: "Restore this agent here", default: false },
       passphrase: { type: "string", title: "Backup passphrase", description: "Only the Rendezvous server sees it.", minLength: 1, maxLength: BACKUP_PASSPHRASE_MAX }
-    }, ["approve", "passphrase"], createHash5("sha256").update(bytes).digest("hex"));
+    }, ["approve", "passphrase"], createHash6("sha256").update(bytes).digest("hex"));
     if (form?.kind === "no")
       declined(form.why, "Nothing was restored.");
     if (form?.kind !== "accept")

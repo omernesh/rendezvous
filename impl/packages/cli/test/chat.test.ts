@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Listener, rawSend, rdv, until } from '../scenarios/harness.js';
-import { CHAT_KEPT, CHAT_KEPT_EACH, CHAT_TEXT_MAX, type ChatEntry, chatNames, chatText, conversations, describePayload, readChat, recordChat } from '../src/chat.js';
+import { CHAT_KEPT, CHAT_KEPT_EACH, CHAT_TEXT_MAX, type ChatEntry, chatNames, chatText, conversations, describePayload, readChat, recordChat, setChat } from '../src/chat.js';
 import { withAgent } from '../src/commands.js';
 import { Home } from '../src/home.js';
 
@@ -86,6 +86,8 @@ describe('rdv chat', () => {
 
   it('keeps both sides, once each, readable, private; connecting is not talk', { timeout: 60_000 }, async () => {
     expect(await chat(alex)).toEqual([]);
+    await rdv(['send', johnId, '--json', '{"type":"note","text":"before"}'], alex); // off by default: not kept
+    for (const h of [alex, john]) await rdv(['chat', 'on'], h);
     await rdv(['send', johnId, '--json', '{"type":"note","text":"Is John free on Friday?"}'], alex);
     await listeners[1].waitFor((l) => l.event === 'message', 'john gets it', 10_000);
     await rdv(['send', alexId, '--json', '{"type":"note","text":"He is, after six."}'], john);
@@ -115,11 +117,10 @@ describe('rdv chat', () => {
   it('off keeps nothing new; a broken file never stops a message', { timeout: 60_000 }, async () => {
     const home = new Home(alex);
     const before = readChat(home).length;
-    home.writeConfig({ ...home.readConfig(), chat_history: false });
+    await setChat(home, false);
     await rdv(['send', johnId, '--json', '{"type":"note","text":"off the record"}'], alex);
     expect(readFileSync(home.chatPath, 'utf8')).not.toContain('off the record');
-    const { chat_history: _off, ...on } = home.readConfig();
-    home.writeConfig(on);
+    await setChat(home, true);
     expect(readChat(home)).toHaveLength(before);
     // chat.jsonl is a folder: the line is lost, the message is not.
     await withAgent(home, async (agent) => {
@@ -140,13 +141,17 @@ describe('chat.jsonl', () => {
       expect(readChat(home).map((x) => x.id)).toEqual(['quiet']);
       appendFileSync(home.chatPath, '\n' + Array.from({ length: 2 * CHAT_KEPT }, (_, i) => JSON.stringify(e(`n${i}`, 'rdv1:loud')) + '\n').join(''));
       const { EventEmitter } = await import('node:events');
-      home.writeConfig({ profile: 'x' } as never);
+      home.writeConfig({ profile: 'x', chat_history: true } as never);
       const agent = new EventEmitter();
       recordChat(home, agent as never);
       agent.emit('message', 'rdv1:loud', { type: 'note', text: 'newest' }, { sig: 'newest' });
       const kept = conversations(readChat(home), chatNames(home));
       expect(kept.map((c) => [c.key, c.entries.length])).toEqual([['c-rdv1:loud', CHAT_KEPT_EACH], ['c-rdv1:quiet', 1]]);
       expect(kept[0].entries.at(-1)!.words).toEqual(['newest']);
+      // Two signatures that share their nonce part are two messages: a contact cannot hide one behind another.
+      const nonce = 'n'.repeat(43);
+      for (const [s, text] of [['a', 'first'], ['b', 'second']]) agent.emit('message', 'rdv1:sly', { type: 'note', text }, { sig: nonce + s });
+      expect(readChat(home).filter((x) => x.peer === 'rdv1:sly').map((x) => x.words)).toEqual([['first'], ['second']]);
       // A group message is one line however many members got it; one for a single member names them.
       const msg = (sig: string, to: unknown) => ({ type: 'rdv/group-msg', msg: { group: 'g1', sig, to }, body: { type: 'note', text: 'hi all' } });
       for (const m of ['rdv1:a', 'rdv1:b']) agent.emit('sent', m, msg('s1', '*'), { sig: `e${m}` });

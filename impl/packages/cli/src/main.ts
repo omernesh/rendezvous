@@ -615,8 +615,8 @@ const COMMANDS: Record<string, Command> = {
     run: cmd.chat,
   },
   'chat clear': { usage: 'rdv chat clear', summary: 'Delete the chat history on this machine', args: 0, run: cmd.chatClear },
-  'chat off': { usage: 'rdv chat off', summary: 'Stop keeping a chat history', args: 0, run: cmd.chatOffCmd },
-  'chat on': { usage: 'rdv chat on', summary: 'Keep a chat history again (the default)', args: 0, run: cmd.chatOnCmd },
+  'chat off': { usage: 'rdv chat off', summary: 'Stop keeping a chat history (the default)', args: 0, run: cmd.chatOffCmd },
+  'chat on': { usage: 'rdv chat on', summary: 'Keep a chat history on this machine from now on, unencrypted', args: 0, run: cmd.chatOnCmd },
 };
 
 function help(): string {

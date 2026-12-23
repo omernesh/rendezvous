@@ -5580,14 +5580,24 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
     - **Why a new file.** `inbox.jsonl` has only what we received, as raw
       payloads, and nothing kept what we sent. The agent now emits `sent` once an
       envelope is saved and about to leave: one place for every kind of send.
-      History starts with this version.
+      History starts when the owner turns it on.
     - **Words, not payloads.** A file is its name and size. Its key, address and
       bytes are never written there. Cards, grants, receipts and resends are left out.
-    - **It is new plaintext at rest**, so: mode 600, not in backups or webhooks,
+    - **It is new plaintext at rest**, so: off until the owner turns it on (`rdv chat on`,
+      or the switch on the page; `chat_history: true` in `config.json`), mode 600, not in backups or webhooks,
       cleared by `rdv init --force`. At most 4000 characters per entry; compacted
       at 2000 entries to 300 per conversation and 1000 in all, so one talkative
-      contact cannot push out the others. `rdv chat clear` and `rdv chat off` are the
-      human's alone: an assistant must not blank the record of what it said.
+      contact cannot push out the others. `agent migrate` leaves no copy behind.
+    - **Clearing and switching it are the human's.** The commands need a real
+      terminal, and the consent guard refuses them and any direct use of
+      `chat.jsonl` in a home. This is an obstacle, not a proof: an assistant with a
+      shell as the same user can still read or change the files, `config.json`
+      included (SECURITY.md). The page says so.
+    - **An entry's id is a hash of the whole signature.** The first characters of an
+      Ed25519 signature are its nonce part, which a contact can repeat on purpose:
+      used as the id, that would hide later messages from the owner.
+    - **A page holds at most 100 messages** (about 100,000 characters), with a link to
+      older ones, since an open page loads itself again every 5 seconds.
     - **A reading copy only.** No engine or gate reads it, and a failed write
       never stops a message.
     - **The page has no JavaScript.** It loads itself again every 5 seconds with

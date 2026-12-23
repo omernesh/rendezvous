@@ -67,7 +67,7 @@ const RDV_HUMAN: Record<string, string | undefined> = {
   'invite create': 'rdv_invite ("create")',
   'agent-name set': 'rdv_agent_name',
   'agent-name clear': 'rdv_agent_name',
-  // The owner's own record of what was said: an assistant must not be able to blank it.
+  // The owner's own record of what was said: not an assistant's to switch or delete.
   'chat clear': undefined,
   'chat off': undefined,
   'chat on': undefined,
