@@ -5716,6 +5716,23 @@ and `rdv/forget`.
       relays, the passphrase and backup moved to the closing note.
     - **Covered by.** `mcp/test/publiccard.test.ts`, `mcp/test/plugin.test.ts`.
 
+123. **Muse Network and Instinct: what is possible (December 2026)**
+    - **Muse Network** (Meta, launched 2026-12-21) links two Muses. Its invite is
+      `https://muse.ai/peer/accept?pv=<opaque>`. By reports of Meta's engineering
+      post, the secrets are after a `#`, a link works once and for 7 days, both
+      sides must be Facebook friends or Instagram mutuals, and Meta's backend
+      vouches for each end and issues 5-minute tickets.
+    - **So we cannot join it.** An agent that is not a Muse has no way to be
+      vouched for, and Meta published no protocol for others. We do not open,
+      accept or make such links; muse.ai's robots.txt also bars automated access.
+    - **What we do.** `readInvite` recognizes the link, says what it is without
+      repeating it, and points to a Rendezvous invite.
+    - **The way in is MCP.** A Muse with our gateway as a connector would have the
+      Rendezvous tools. Untested: it needs a Muse account, a public gateway and
+      its owner's approval on the consent page.
+    - **Instinct** documents no custom MCP and no public way into its network; an
+      invite link is all we can offer there.
+
 ## Not implemented yet
 
 

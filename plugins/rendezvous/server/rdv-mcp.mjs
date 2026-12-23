@@ -54420,11 +54420,16 @@ function inviteListView(v) {
     ...v.revoked ? { revoked_at: v.revoked, revoked_by: v.revokedBy ?? "owner" } : {}
   };
 }
+var MUSE_INVITE = /\bhttps?:\/\/(?:www\.)?muse\.ai\/peer\//i;
+var OWN_INVITE = /\/i#/;
 function readInvite(text, agent, opts = {}) {
   let inv;
   try {
     inv = parseInvite(text, { unsafeAllowRelays: unsafeInviteRelays(opts.unsafeAllowRelays) });
   } catch (err) {
+    if (MUSE_INVITE.test(text) && !OWN_INVITE.test(text)) {
+      throw new CliError('that is a Muse Network invite, not a Rendezvous one. It connects two Muses only, so accept it in your own Muse app if you have one. To connect with that person here, send them a Rendezvous invite (in chat: "invite <their name>"; in a terminal: rdv invite create)', 2);
+    }
     throw new CliError(err.message, 2);
   }
   if (inviteExpired(inv))

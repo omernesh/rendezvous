@@ -115,6 +115,15 @@ describe('rdv invite', () => {
     // Nothing was made for a bad link.
     expect((await rdv(['whoami'], fresh, { check: false })).code).not.toBe(0);
 
+    // Muse Network's link (made up): said what it is, not repeated, nothing made (NOTES 123).
+    const museLink = 'https://muse.ai/peer/accept?pv=EXAMPLE_not_a_real_invite_0123456789';
+    for (const text of [museLink, `Connect our Muses: ${museLink}#EXAMPLE_fragment_0123456789`]) {
+      const muse = await rdv(['init', '--profile', 'x', '--relay', relay.url, '--invite', text], fresh, { check: false });
+      expect([muse.code, muse.stderr]).toEqual([2, expect.stringMatching(/Muse Network invite, not a Rendezvous one.*accept it in your own Muse app/)]);
+      expect(muse.stderr).not.toContain('EXAMPLE');
+    }
+    expect((await rdv(['whoami'], fresh, { check: false })).code).not.toBe(0);
+
     // A link shortened with "…": the error says to ask for the full link.
     const cut = await rdv(['invite', 'accept', `${made.url.slice(0, 50)}…${made.url.slice(-10)}`], home, { check: false });
     expect([cut.code, cut.stderr]).toEqual([2, expect.stringMatching(/looks cut off.*ask the person who sent it for the full link/)]);
