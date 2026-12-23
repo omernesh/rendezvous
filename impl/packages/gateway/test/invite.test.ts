@@ -105,6 +105,7 @@ describe('rdv_invite through the gateway', () => {
     const mine = await api(g.base, asker, 'rdv_invite', { action: 'link', approval_id: ev.approval_id });
     expect(mine.body.result.url).toBe(link);
     expect(mine.body.result.share_text).toContain(link);
+    expect(mine.body.result.qr_url).toBe(link!.replace('/i#', '/qr#'));
     const again = await api(g.base, asker, 'rdv_invite', { action: 'link', approval_id: ev.approval_id });
     expect(JSON.stringify(again.body)).toMatch(/nothing is held/);
   });

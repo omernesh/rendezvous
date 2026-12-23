@@ -6,6 +6,10 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Added
+- Invite by QR code: every new invite also gives a link that shows it as a QR code, for a friend next to you to scan. The code is drawn in your browser, so our site never sees the invite. Each code connects one person.
+- The invite page can open the Claude app or Claude Code with the sentence filled in, and on a phone it can share the sentence to an assistant app. You still send it yourself.
+
 ### Changed
 - The example person in the demos, docs, spec and tool texts is now called Alex. Nothing in how Rendezvous works changed.
 

@@ -2858,7 +2858,7 @@ export class RdvMcpServer {
 
     this.tool(
       'rdv_invite',
-      'Invite someone by link, WhatsApp style: "create" opens an approval form where your user chooses what the person gets (tier friend or below, meetings, how long the link works: 1 to 30 days); ' +
+      'Invite someone by link or QR code (for a friend next to your user), WhatsApp style: "create" opens an approval form where your user chooses what the person gets (tier friend or below, meetings, how long the link works: 1 to 30 days); ' +
         'whoever opens the link first then becomes a contact without asking again. The result has the link and a message ready to send by WhatsApp, SMS or email: give it to your user to send, ' +
         'exactly as returned, in full (the link on its own line or in a code block; never shortened, abbreviated or with "…", which breaks it); it is shown only once. Only when your user asks to invite someone, or asked to contact someone and rdv_request_contact found no agent for them. If your user approved after the call returned, the "approval" event does not carry the link: "link" (approval_id) hands it to you once. If your user chose "Don\'t ask again" on the form, the link may be shown only on their own approval page and "link" refuses. ' +
         '"list" shows the invites (open, used and by whom, revoked, expired, and via "assistant" for one you made without a form); "revoke" (invite_id) cancels an unused one and needs no approval.',
@@ -4979,11 +4979,12 @@ export class RdvMcpServer {
           ? 'The link is shown only to your user, on the approval page, because they ticked the "Don\'t ask again" box: you do not get it and cannot fetch it. Tell them to send it to that one person themselves. ' +
             'An "invite_redeemed" event arrives in rdv_inbox when it is used: tell your user who used it (fingerprint).'
           : 'Give your user share_text (or url) to send to the person themselves, by WhatsApp, SMS or email, exactly as returned and in full: put the link on its own line or in a code block, and never shorten, abbreviate, summarize or re-type it (a link with "…" in it does not work). ' +
+          'If that person is next to your user (or they asked for a QR code), give them qr_url instead: it opens a page with the link as a QR code for the other person to scan. Never draw a QR code yourself. ' +
           'It is shown only now: do not post it anywhere public, do not send it to anyone else, and do not repeat it later. ' +
           'If this came as an "approval" event, the link is not in it: take it once with rdv_invite action "link" and the approval_id. ' +
           'An "invite_redeemed" event arrives in rdv_inbox when it is used: tell your user who used it (fingerprint).',
       },
-      { url: r.url, share_text: r.share_text },
+      { url: r.url, share_text: r.share_text, qr_url: r.qr_url },
       ownerOnly,
     );
   }
@@ -5100,10 +5101,11 @@ export class RdvMcpServer {
             : { suggested_label: untrusted(label!.trim()), label_note: 'The contact stays unnamed: a label on a link you make could let whoever opens it answer to that name. Your name for them is kept only as a note. Once they accept, offer rdv_label: your user types the name on their approval page.' }),
         next_step:
           'This went without a page because your user allows it: use it only because they themselves asked you to invite someone. Give them url or share_text in this chat, or email it only to the person they named, exactly as returned and in full (the link on its own line or in a code block; never shortened, abbreviated, summarized or re-typed: a link with "…" in it does not work). ' +
+          'If that person is next to your user (or they asked for a QR code), give qr_url: a page with the link as a QR code to scan. Never draw a QR code yourself. ' +
           'It is shown only now: do not post it anywhere public, send it to anyone else, or repeat it later. Whoever opens it first becomes a stranger contact: it may write to your user, and if you can send, you can message it by its agent id (the same as rdv_accept_invite does with no human). ' +
           'An "invite_redeemed" event with via "assistant" arrives in rdv_inbox when it is used: tell your user who accepted (fingerprint).',
       },
-      { url: r.url, share_text: r.share_text },
+      { url: r.url, share_text: r.share_text, qr_url: r.qr_url },
     );
   }
 

@@ -627,7 +627,10 @@ the URL fragment, which browsers never send, so the page that explains it
 (and any CDN in front of it) never sees an invite. A link is handed over
 whole: hosts give it to their owner exactly as made, never shortened or
 abbreviated (an assistant that showed one with "…" broke the first real
-invite; NOTES 105). `<payload>` is base64url without padding of the bytes
+invite; NOTES 105). For someone standing next to the owner, the same link can be
+shown as a QR code; `https://rendezvous.nesher.co/qr#<payload>` is a page that
+draws it in the browser. The code holds the `/i#` link and changes none of the
+rules below. `<payload>` is base64url without padding of the bytes
 of version 2:
 
 | Bytes | Field |

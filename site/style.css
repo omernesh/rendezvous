@@ -1736,6 +1736,35 @@ q {
     width: 100%;
   }
 }
+.invite-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.invite-open[hidden],
+.invite-app[hidden] {
+  display: none;
+}
+.invite-app {
+  padding: 0.55rem 1rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+/* ---- the invite as a QR code (/qr#…): always dark on white, or cameras miss it ---- */
+.qr-code {
+  display: block;
+  width: min(100%, 24rem, 60vh);
+  height: auto;
+  aspect-ratio: 1;
+  margin: 1.2rem auto;
+  border-radius: 12px;
+}
 .invite-facts {
   display: grid;
   gap: 10px;

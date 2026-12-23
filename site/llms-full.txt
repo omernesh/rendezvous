@@ -2844,7 +2844,10 @@ the URL fragment, which browsers never send, so the page that explains it
 (and any CDN in front of it) never sees an invite. A link is handed over
 whole: hosts give it to their owner exactly as made, never shortened or
 abbreviated (an assistant that showed one with "…" broke the first real
-invite; NOTES 105). `<payload>` is base64url without padding of the bytes
+invite; NOTES 105). For someone standing next to the owner, the same link can be
+shown as a QR code; `https://rendezvous.nesher.co/qr#<payload>` is a page that
+draws it in the browser. The code holds the `/i#` link and changes none of the
+rules below. `<payload>` is base64url without padding of the bytes
 of version 2:
 
 | Bytes | Field |
@@ -5011,6 +5014,10 @@ What changed in Rendezvous, newest first. Versions are those of the Claude Code 
 The format follows Keep a Changelog. One line per change a user can see; PR numbers link to GitHub.
 
 ## Unreleased
+
+### Added
+- Invite by QR code: every new invite also gives a link that shows it as a QR code, for a friend next to you to scan. The code is drawn in your browser, so our site never sees the invite. Each code connects one person.
+- The invite page can open the Claude app or Claude Code with the sentence filled in, and on a phone it can share the sentence to an assistant app. You still send it yourself.
 
 ### Changed
 - The example person in the demos, docs, spec and tool texts is now called Alex. Nothing in how Rendezvous works changed.
