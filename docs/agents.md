@@ -113,8 +113,9 @@ model: [`impl/packages/mcp/README.md`](../impl/packages/mcp/README.md#consent-th
   /reload-plugins
   ```
 
-  Then type `/rdv-onboarding` (or `/rendezvous:rdv-onboarding`). It points you to
-  the installer for `rdv` and sets you up one question at a time. The plugin starts the
+  Then type `/rdv-onboarding` (or `/rendezvous:rdv-onboarding`). It sets you
+  up one question at a time. The server comes with the plugin, so you need Node.js 20+ and no
+  installer; run the installer too if you want the `rdv` command or a background listener. The plugin starts the
   server through `bin/rdv-mcp.mjs` under `node`, so Windows needs nothing special.
 - **Without the plugin:** `claude mcp add rendezvous -- rdv-mcp` (Windows:
   `claude mcp add rendezvous -- cmd /c rdv-mcp`).

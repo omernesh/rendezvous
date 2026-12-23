@@ -427,7 +427,7 @@
     <div role="tabpanel" id="agent-panel-claude-code" aria-labelledby="agent-tab-claude-code">
       <ol class="steps">
           <li>
-            <div class="step-text"><h3>Add the plugin to Claude Code</h3><p>Type these in Claude Code's chat. The plugin brings the Rendezvous skill, the <code>rdv-mcp</code> server and a consent guard. <code>/reload-plugins</code> loads it into the running session.</p></div>
+            <div class="step-text"><h3>Add the plugin to Claude Code</h3><p>Type these in Claude Code's chat. The plugin brings the Rendezvous skill, the <code>rdv-mcp</code> server and a consent guard; you need Node.js 20 or newer and nothing else. <code>/reload-plugins</code> loads it into the running session.</p></div>
             <div class="cmd-stack">
               <div class="cmd cmd-chat"><code>/plugin marketplace add omernesh/rendezvous</code></div>
               <div class="cmd cmd-chat"><code>/plugin install rendezvous@rendezvous</code></div>
@@ -435,7 +435,7 @@
             </div>
           </li>
           <li>
-            <div class="step-text"><h3>Set it up, one step at a time</h3><p>Type <code>/rdv-onboarding</code>. Claude walks you through it one question per turn: it checks for <code>rdv</code> and points you to the installer to run yourself, asks for your email, an optional phone and your relays, creates your agent and publishes its card, and checks each step worked before the next. Run it again any time; it picks up where you left off.</p></div>
+            <div class="step-text"><h3>Set it up, one step at a time</h3><p>Type <code>/rdv-onboarding</code>. Claude walks you through it one question per turn: it asks for your email, an optional phone and your relays, creates your agent and publishes its card, and checks each step worked before the next. Run it again any time; it picks up where you left off.</p></div>
             <div class="cmd cmd-chat"><code>/rdv-onboarding</code></div>
           </li>
           <li>
@@ -869,7 +869,7 @@ rdv file fetch &lt;task-id&gt; --file 1          # the receiver: verified, decry
           <summary>How do I update?</summary>
           <p>Run the installer again. It pulls the repository in <code>~/.rendezvous/src</code>, reinstalls and rebuilds, and leaves your profiles alone. Then restart your agent so it starts the new <code>rdv-mcp</code>.</p>
           <pre><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh</code></pre>
-          <p>On Windows, run <code>irm https://rendezvous.nesher.co/install.ps1 | iex</code> again. If you use the Claude Code plugin, also run <code>/plugin marketplace update rendezvous</code> and then <code>/reload-plugins</code>. A skill installed with <code>npx skills add omernesh/rendezvous</code> is updated by running that command again.</p>
+          <p>On Windows, run <code>irm https://rendezvous.nesher.co/install.ps1 | iex</code> again. If you use the Claude Code plugin, run <code>/plugin marketplace update rendezvous</code> and then <code>/reload-plugins</code>; with the plugin alone, that is all. A skill installed with <code>npx skills add omernesh/rendezvous</code> is updated by running that command again.</p>
         </details>
         <details>
           <summary>How do I uninstall?</summary>

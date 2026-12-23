@@ -7,6 +7,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ## Unreleased
 
 ### Added
+- The Claude Code plugin carries its own server: install the plugin and it runs, with Node.js 20 or newer and nothing else (no git, npm, build or PATH). If you ran the installer, its build is used as before; the `rdv` command and the background listener still come from the installer.
 - `ports/python`: the core wire format in Python (keys and IDs, topics, signed documents, envelopes, encrypted files), checked against the v1 interop vectors. It is a building block for another implementation, not an agent. ([#2](https://github.com/omernesh/rendezvous/issues/2))
 
 ## 0.14.3 - 2026-12-23 {#v0-14-3}

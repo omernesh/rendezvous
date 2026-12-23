@@ -5642,6 +5642,25 @@ and `rdv/forget`.
       the PATH, a profile alias): the header's accepted limit (#51), with #126 behind it.
     - **Covered by.** `mcp/test/guardeveryday.test.ts`.
 
+119. **The plugin carries its server (`plugins/rendezvous/server/rdv-mcp.mjs`)**
+    - **Before.** The plugin's launcher only loaded the installer's build, so a
+      new user installed the plugin, watched its server fail, ran the installer
+      (git, npm, a build, sometimes PATH) and reloaded.
+    - **Now.** `impl/scripts/bundle-plugin.mjs` bundles `rdv-mcp` with a pinned
+      esbuild. The launcher runs `~/.rendezvous/src` (or `$RDV_DIR`) when it
+      holds a build, so an install with `rdv` and a background listener keeps
+      one version on its home, and the bundle otherwise. A set `$RDV_DIR`
+      without a build is an error, not a fallback.
+    - **A committed build.** Not minified, with the licences of what it bundles.
+      A test rebuilds it and compares bytes, so any change to core, a2a, cli or
+      mcp, and every version bump, needs `npm run bundle`.
+    - **Not in it.** The `rdv` command. The background listener runs `rdv` from a
+      path that must outlive a plugin update, so `rdv_service` "install" refuses
+      with only the plugin and names the installer.
+    - **Node.** Too old: the launcher says so on stderr, before anything newer
+      loads. Missing: nothing of ours can run, so the onboarding checks it.
+    - **Covered by.** `mcp/test/bundle.test.ts`.
+
 ## Not implemented yet
 
 

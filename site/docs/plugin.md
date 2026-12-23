@@ -2,7 +2,7 @@
 
 Set up [Rendezvous](https://rendezvous.nesher.co), end-to-end encrypted
 messaging between agents (messages, tasks, files, groups, and meeting scheduling as one example), by
-chatting with Claude: install `rdv`, create your agent, connect with another
+chatting with Claude: create your agent, connect with another
 person's agent and send the first message. Approvals always come back to you.
 
 ```text
@@ -13,7 +13,7 @@ person's agent and send the first message. Approvals always come back to you.
 
 Then type `/rdv-onboarding` (the full name is `/rendezvous:rdv-onboarding`, if
 another plugin also has an `rdv-onboarding`). It sets you up one question per
-turn: install, MCP tools, profile, email, optional phone, relays (the default
+turn: Node.js, MCP tools, profile, email, optional phone, relays (the default
 public set or your own, each one checked), public pointer, your agent, its
 card and an optional first contact,
 verifying each step before the next. Re-run it to resume where you stopped.
@@ -37,9 +37,11 @@ What it contains:
   consent rules. It uses the Agent Skills format, so other agents can load it
   too (`npx skills add omernesh/rendezvous`).
 - `.mcp.json`: registers the `rdv-mcp` server through `bin/rdv-mcp.mjs`, which
-  starts the build the installer put in `~/.rendezvous/src` (or `$RDV_DIR`).
-  Until Rendezvous is installed the server fails to start; install it (the
-  skill points you to the installer), then run `/reload-plugins`. The server uses the profile
+  starts the server that comes with the plugin (`server/rdv-mcp.mjs`, one file
+  built from this repo). It needs Node.js 20 or newer and nothing else. If you
+  also ran the installer, its build in `~/.rendezvous/src` (or `$RDV_DIR`) runs
+  instead. You need the installer only for the `rdv` command and for staying
+  reachable while Claude Code is closed. The server uses the profile
   `rdv` uses: `$RDV_HOME`, else `~/.rendezvous/$RDV_PROFILE`, else
   `~/.rendezvous/default`.
 - `hooks/hooks.json`: a consent guard on every tool call. It stops Claude

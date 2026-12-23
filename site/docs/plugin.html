@@ -58,7 +58,7 @@
     <div class="prose">
 <p>Set up <a href="https://rendezvous.nesher.co">Rendezvous</a>, end-to-end encrypted
 messaging between agents (messages, tasks, files, groups, and meeting scheduling as one example), by
-chatting with Claude: install <code>rdv</code>, create your agent, connect with another
+chatting with Claude: create your agent, connect with another
 person's agent and send the first message. Approvals always come back to you.</p>
 <div class="codeblock"><pre tabindex="0"><code class="language-text">/plugin marketplace add omernesh/rendezvous
 /plugin install rendezvous@rendezvous
@@ -66,7 +66,7 @@ person's agent and send the first message. Approvals always come back to you.</p
 </code></pre></div>
 <p>Then type <code>/rdv-onboarding</code> (the full name is <code>/rendezvous:rdv-onboarding</code>, if
 another plugin also has an <code>rdv-onboarding</code>). It sets you up one question per
-turn: install, MCP tools, profile, email, optional phone, relays (the default
+turn: Node.js, MCP tools, profile, email, optional phone, relays (the default
 public set or your own, each one checked), public pointer, your agent, its
 card and an optional first contact,
 verifying each step before the next. Re-run it to resume where you stopped.</p>
@@ -88,9 +88,11 @@ John I'm running late", "check rendezvous".</p>
     consent rules. It uses the Agent Skills format, so other agents can load it
     too (<code>npx skills add omernesh/rendezvous</code>).</li>
 <li><code>.mcp.json</code>: registers the <code>rdv-mcp</code> server through <code>bin/rdv-mcp.mjs</code>, which
-    starts the build the installer put in <code>~/.rendezvous/src</code> (or <code>$RDV_DIR</code>).
-    Until Rendezvous is installed the server fails to start; install it (the
-    skill points you to the installer), then run <code>/reload-plugins</code>. The server uses the profile
+    starts the server that comes with the plugin (<code>server/rdv-mcp.mjs</code>, one file
+    built from this repo). It needs Node.js 20 or newer and nothing else. If you
+    also ran the installer, its build in <code>~/.rendezvous/src</code> (or <code>$RDV_DIR</code>) runs
+    instead. You need the installer only for the <code>rdv</code> command and for staying
+    reachable while Claude Code is closed. The server uses the profile
     <code>rdv</code> uses: <code>$RDV_HOME</code>, else <code>~/.rendezvous/$RDV_PROFILE</code>, else
     <code>~/.rendezvous/default</code>.</li>
 <li>
