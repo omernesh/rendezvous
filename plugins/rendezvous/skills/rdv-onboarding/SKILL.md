@@ -40,8 +40,8 @@ then a first contact (step 3, if `contacts` is empty).
 
 **If `rdv_status` is not available**, the server did not start. Run
 `node --version`: Node.js must be 20 or newer. If it is missing or older, the
-user gets it from https://nodejs.org. Then they run `/reload-plugins` (or
-restart Claude Code). Nothing else is needed: the server comes with the
+user gets it from https://nodejs.org, then closes Claude Code and its terminal
+and opens both again. Nothing else is needed: the server comes with the
 plugin.
 
 ## Shortcut: set up from an invite link

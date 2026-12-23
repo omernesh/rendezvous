@@ -5605,6 +5605,19 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       the owner being there, so the 15-minute lock still works. Newest first, so
       a reload that keeps the reader's place shows what is new on top.
 
+129. **The Windows installer and paths outside ASCII** (issue #174). cmd reads a
+    `.cmd` file in the console's code page, so a UTF-8 path in it named another
+    folder for every user whose name is not plain English. `install.ps1`
+    writes such a path as `%USERPROFILE%\...`, and a folder elsewhere gets a
+    file that switches to code page 65001 for its run and back. npm's answer
+    to `npm prefix -g` is read as UTF-8 for the same reason.
+    - A profile without an agent names the ones that have one: chat setup
+      always uses `default`, whatever the owner is called, and `rdv init`
+      under the person's name made a second identity.
+    - The consent guard still runs on every tool call. Leaving out tools by
+      name would save little (the frequent ones are those it must see), and a
+      mistake in that pattern would switch the guard off without a sign.
+
 ## Not implemented yet
 
 

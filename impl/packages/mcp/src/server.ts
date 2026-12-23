@@ -231,6 +231,7 @@ import {
   initHome,
   changeAgentName,
   AgentNameChanged,
+  acceptGreeting,
   defaultGreeting,
   type LoggedEvent,
   isJunk,
@@ -5203,7 +5204,7 @@ export class RdvMcpServer {
   private async acceptInvite(text: string, greeting?: string) {
     const r = await this.withAgent(async (agent, config) => {
       const inv = readInvite(text, agent, { unsafeAllowRelays: this.unsafeInviteRelays });
-      return acceptInviteIn(agent, inv, greeting ?? `${config.profile}'s agent accepts your invite.`, { unsafeAllowRelays: this.unsafeInviteRelays });
+      return acceptInviteIn(agent, inv, greeting ?? acceptGreeting(config.profile), { unsafeAllowRelays: this.unsafeInviteRelays });
     });
     return {
       request_id: r.request_id,

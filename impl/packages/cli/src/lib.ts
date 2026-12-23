@@ -9,6 +9,7 @@ export {
   changeAddress,
   changeAgentName,
   AgentNameChanged,
+  acceptGreeting,
   defaultGreeting,
   agentNameOf,
   changeRelays,

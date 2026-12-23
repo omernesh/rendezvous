@@ -46195,9 +46195,9 @@ function tryLongLock(path, role, opts = {}) {
 }
 
 // packages/cli/dist/src/home.js
-import { appendFileSync, existsSync as existsSync2, mkdirSync, readFileSync as readFileSync3, rmSync as rmSync3 } from "node:fs";
+import { appendFileSync, existsSync as existsSync2, mkdirSync, readdirSync, readFileSync as readFileSync3, rmSync as rmSync3 } from "node:fs";
 import { homedir } from "node:os";
-import { join as join4, resolve } from "node:path";
+import { basename as basename3, dirname as dirname3, join as join4, resolve } from "node:path";
 
 // packages/a2a/dist/time.js
 var MINUTE = 6e4;
@@ -49635,8 +49635,24 @@ var Home = class _Home {
     return existsSync2(this.agentPath);
   }
   requireInit() {
-    if (!this.initialized())
+    if (this.initialized())
+      return;
+    const others = this.otherProfiles();
+    if (others.length === 0)
       throw new CliError(`no agent at ${this.dir} (run "rdv init" first, or pass --home/--profile)`);
+    const how = others.includes("default") && !process.env.RDV_PROFILE ? "leave out --profile" : `use --profile ${others.includes("default") ? "default" : others[0]}`;
+    throw new CliError(`no agent at ${this.dir}, but you already have one in ${others.length === 1 ? "the profile" : "the profiles"} ${others.map((p) => `"${p}"`).join(", ")}: ${how}. Only "rdv init" here if you want a second, separate agent.`);
+  }
+  /** The profiles beside this one that hold an agent. None for a home outside ~/.rendezvous. */
+  otherProfiles() {
+    const root = join4(homedir(), ".rendezvous");
+    if (dirname3(this.dir) !== root)
+      return [];
+    try {
+      return readdirSync(root).filter((p) => PROFILE_RE.test(p) && p !== basename3(this.dir) && existsSync2(join4(root, p, "agent.json"))).sort().slice(0, 5);
+    } catch {
+      return [];
+    }
   }
   ensureDir() {
     mkdirSync(this.dir, { recursive: true, mode: 448 });
@@ -51364,9 +51380,9 @@ function confirmedText(c, label) {
 }
 
 // packages/cli/dist/src/files.js
-import { closeSync as closeSync3, constants as fsConstants, existsSync as existsSync5, fstatSync, mkdirSync as mkdirSync2, openSync as openSync3, readdirSync, readFileSync as readFileSync6, readSync, realpathSync, renameSync as renameSync3, rmSync as rmSync5, statSync as statSync3, writeFileSync as writeFileSync2, writeSync as writeSync2 } from "node:fs";
+import { closeSync as closeSync3, constants as fsConstants, existsSync as existsSync5, fstatSync, mkdirSync as mkdirSync2, openSync as openSync3, readdirSync as readdirSync2, readFileSync as readFileSync6, readSync, realpathSync, renameSync as renameSync3, rmSync as rmSync5, statSync as statSync3, writeFileSync as writeFileSync2, writeSync as writeSync2 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
-import { basename as basename3, dirname as dirname3, join as join5, resolve as resolve2, sep } from "node:path";
+import { basename as basename4, dirname as dirname4, join as join5, resolve as resolve2, sep } from "node:path";
 var MAX_OUTGOING_FILES = 256;
 var MAX_TRANSFERS = 64;
 var MAX_RECEIVED_PER_TASK = 64;
@@ -51451,7 +51467,7 @@ function describeFile(f) {
 }
 var describeNote = (n) => describeFile({ ...n, inline: n.inline === true });
 function writeBinary(path, bytes) {
-  mkdirSync2(dirname3(path), { recursive: true, mode: 448 });
+  mkdirSync2(dirname4(path), { recursive: true, mode: 448 });
   const tmp = `${path}.${process.pid}.tmp`;
   const fd = openSync3(tmp, "w", 384);
   try {
@@ -51477,15 +51493,15 @@ function isSecretFileName(name) {
   return SECRET_FILE_NAMES.includes(n) || NOTIFY_SECRET_FILE.test(n);
 }
 function isSecretFile(p) {
-  if (isSecretFileName(basename3(p)))
+  if (isSecretFileName(basename4(p)))
     return true;
   try {
-    if (existsSync5(p) && isSecretFileName(basename3(realpathSync.native(p))))
+    if (existsSync5(p) && isSecretFileName(basename4(realpathSync.native(p))))
       return true;
   } catch {
   }
-  if (process.platform === "win32" && /~\d/.test(basename3(p))) {
-    const d = dirname3(p);
+  if (process.platform === "win32" && /~\d/.test(basename4(p))) {
+    const d = dirname4(p);
     if (looksLikeAgentHome(d) || looksLikeGatewayRoot(d))
       return true;
   }
@@ -51496,7 +51512,7 @@ function looksLikeGatewayRoot(d) {
   if (["gateway.json", "gateway-oauth.json", "gateway-notify.json"].some((f) => existsSync5(join5(d, f))))
     return true;
   try {
-    return readdirSync(join5(d, "agents"), { withFileTypes: true }).slice(0, 64).some((e) => e.isDirectory() && looksLikeAgentHome(join5(d, "agents", e.name)));
+    return readdirSync2(join5(d, "agents"), { withFileTypes: true }).slice(0, 64).some((e) => e.isDirectory() && looksLikeAgentHome(join5(d, "agents", e.name)));
   } catch {
     return false;
   }
@@ -51505,7 +51521,7 @@ function knownHomes(home) {
   const out = [home.dir, ...process.env.RDV_HOME ? [process.env.RDV_HOME] : []];
   const base = join5(homedir2(), ".rendezvous");
   try {
-    for (const d of readdirSync(base))
+    for (const d of readdirSync2(base))
       if (d !== "src")
         out.push(join5(base, d));
   } catch {
@@ -51517,7 +51533,7 @@ function secretIdentities(home) {
   for (const h of knownHomes(home)) {
     let names = [...SECRET_FILE_NAMES];
     try {
-      names = [...names, ...readdirSync(h).filter((f) => NOTIFY_SECRET_FILE.test(f))];
+      names = [...names, ...readdirSync2(h).filter((f) => NOTIFY_SECRET_FILE.test(f))];
     } catch {
     }
     for (const f of names) {
@@ -51546,12 +51562,12 @@ function inAnyHome(home, p) {
   if (at >= 0 && comps[at + 1] !== "src")
     return true;
   const homes = [home.dir, process.env.RDV_HOME].filter((x) => !!x).flatMap((h) => [resolve2(h), realOr(h)]);
-  for (let d = dirname3(p); ; d = dirname3(d)) {
+  for (let d = dirname4(p); ; d = dirname4(d)) {
     if (homes.some((h) => samePath(d, h)))
       return true;
     if (looksLikeAgentHome(d) || looksLikeGatewayRoot(d))
       return true;
-    if (dirname3(d) === d)
+    if (dirname4(d) === d)
       return false;
   }
 }
@@ -51603,7 +51619,7 @@ function outgoingView(f) {
 function prepareFile(home, path, opts = {}) {
   const { abs, bytes } = readOwnerFile(home, path, DEFAULT_MAX_FILE_BYTES, "a file sent by reference is");
   const mimeType2 = checkMime(opts.mimeType);
-  const name = sanitizeFileName(opts.name ?? basename3(abs));
+  const name = sanitizeFileName(opts.name ?? basename4(abs));
   const { upload, meta: meta3 } = opts.plain ? { upload: bytes, meta: plainFileRef(bytes) } : (({ ciphertext, ref }) => ({ upload: ciphertext, meta: ref }))(encryptFile(bytes));
   const s2 = home.readFiles();
   const uploadPath = join5(home.filesDir, "outgoing", `${meta3.sha256}.bin`);
@@ -51652,7 +51668,7 @@ function attachFiles(home, refs, inline) {
   }
   for (const path of inline) {
     const { abs, bytes } = readOwnerFile(home, path, MAX_INLINE_FILE_BYTES, "an inline file is");
-    const name = sanitizeFileName(basename3(abs));
+    const name = sanitizeFileName(basename4(abs));
     parts.push(inlineFilePart(bytes, name ? { name } : {}));
     notes.push({ sha256: sha256Hex(bytes), size: bytes.length, ...name ? { name } : {}, source: abs, encrypted: false, inline: true });
   }
@@ -54258,7 +54274,7 @@ function hasExpiring(home, opts = {}) {
 import { spawnSync } from "node:child_process";
 import { existsSync as existsSync8, mkdirSync as mkdirSync3, readFileSync as readFileSync9, rmSync as rmSync7, writeFileSync as writeFileSync3 } from "node:fs";
 import { homedir as homedir3, userInfo } from "node:os";
-import { dirname as dirname4, join as join6, posix, resolve as resolve4, win32 } from "node:path";
+import { dirname as dirname5, join as join6, posix, resolve as resolve4, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash as createHash5, createHmac as createHmac4, timingSafeEqual as timingSafeEqual5 } from "node:crypto";
 var GATE_FLAGS = ["--auto-grant", "--auto-grant-any-tier", "--auto-confirm", "--exec", "--negotiate", "--calendar"];
@@ -54649,7 +54665,7 @@ function fileBytes(f) {
   return f.encoding === "utf16le" ? Buffer.from(`\uFEFF${f.content}`, "utf16le") : Buffer.from(f.content, "utf8");
 }
 function writeText(f) {
-  mkdirSync3(dirname4(f.path), { recursive: true });
+  mkdirSync3(dirname5(f.path), { recursive: true });
   writeFileSync3(f.path, fileBytes(f), { mode: 420 });
 }
 var recordPath = (home, name) => join6(home.dir, "service", `${name}.json`);
@@ -55012,7 +55028,12 @@ async function withAgent(home, fn, opts = {}) {
   });
 }
 function defaultGreeting(profile, agentName) {
+  if (profile === "default")
+    return agentName ? `${agentName} would like to get in touch.` : "Hello, I would like to get in touch.";
   return agentName ? `${agentName}, ${profile}'s agent, would like to get in touch.` : `${profile}'s agent would like to get in touch.`;
+}
+function acceptGreeting(profile) {
+  return profile === "default" ? "Hello, I accept your invite." : `${profile}'s agent accepts your invite.`;
 }
 function agentNameOf(v) {
   const n = str(v);
@@ -55371,7 +55392,7 @@ import { existsSync as existsSync11 } from "node:fs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash as createHash6, randomBytes as randomBytes8, timingSafeEqual as timingSafeEqual6 } from "node:crypto";
 import { existsSync as existsSync10, realpathSync as realpathSync2 } from "node:fs";
-import { dirname as dirname5, isAbsolute, relative, resolve as resolve5 } from "node:path";
+import { dirname as dirname6, isAbsolute, relative, resolve as resolve5 } from "node:path";
 
 // node_modules/zod/v3/helpers/util.js
 var util;
@@ -64933,7 +64954,7 @@ var RdvMcpServer = class {
     this.fileFetch = opts.fileFetch ?? {};
     this.registry = hostRegistry(opts.capabilities ?? []);
     this.unsafeInviteRelays = opts.unsafeInviteRelays ?? [];
-    this.calendarDirs = [opts.home.dir, ...opts.calendar ? [dirname5(resolve5(opts.calendar))] : [], ...opts.calendarDirs ?? []].map((d) => resolve5(d));
+    this.calendarDirs = [opts.home.dir, ...opts.calendar ? [dirname6(resolve5(opts.calendar))] : [], ...opts.calendarDirs ?? []].map((d) => resolve5(d));
     this.settings = {
       calendar: opts.calendar ? resolve5(opts.calendar) : void 0,
       window: opts.window,
@@ -68080,7 +68101,7 @@ Anyone who gets the link first can use it, so send it only to the person you mea
   async acceptInvite(text2, greeting) {
     const r = await this.withAgent(async (agent, config2) => {
       const inv = readInvite(text2, agent, { unsafeAllowRelays: this.unsafeInviteRelays });
-      return acceptInviteIn(agent, inv, greeting ?? `${config2.profile}'s agent accepts your invite.`, { unsafeAllowRelays: this.unsafeInviteRelays });
+      return acceptInviteIn(agent, inv, greeting ?? acceptGreeting(config2.profile), { unsafeAllowRelays: this.unsafeInviteRelays });
     });
     return {
       request_id: r.request_id,

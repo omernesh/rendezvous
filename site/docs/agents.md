@@ -54,7 +54,7 @@ section). Where a setup could not be run here, the section says so.
 4. **Verify** by asking the agent: **"What's my rendezvous status?"** It should
    call `rdv_status` and show your agent ID, your addresses and your relays. If
    it says there is no agent yet, create one (ask it, with the skill installed, or
-   run `rdv init --profile alex --email alex@example.com` yourself) and ask
+   run `rdv init --email alex@example.com` yourself) and ask
    again. Without `--relay` the agent uses the default public relays
    (`wss://nos.lol`, `wss://relay.primal.net`, `wss://relay.nostr.net`,
    `wss://nostr.oxtr.dev`); add `--relay wss://…` once per relay to use your
@@ -105,7 +105,13 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
 ## Claude Code
 
 - **MCP + skill, one step:** the plugin registers `rdv-mcp` and adds the skill.
-  In Claude Code's chat:
+  In a terminal (bash, zsh or PowerShell, not cmd):
+
+  ```bash
+  claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Set up Rendezvous"
+  ```
+
+  Or in Claude Code's chat:
 
   ```text
   /plugin marketplace add omernesh/rendezvous
@@ -115,7 +121,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
 
   Then type `/rdv-onboarding` (or `/rendezvous:rdv-onboarding`). It asks
   one question, your first name and email, and publishes a card with the email so people can
-  find you ("no email": invite links only). The server comes with the plugin, so you need Node.js 20+ and no
+  find you ("no email": invite links only). The server comes with the plugin, so you need Node.js 20+ and git (Claude Code fetches the plugin with it), and no
   installer; run the installer too if you want the `rdv` command or a background listener. The plugin starts the
   server through `bin/rdv-mcp.mjs` under `node`, so Windows needs nothing special.
 - **Without the plugin:** `claude mcp add rendezvous -- rdv-mcp` (Windows:

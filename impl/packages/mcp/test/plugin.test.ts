@@ -798,6 +798,25 @@ describe('docs/agents.md and the agent packaging', () => {
     }
   });
 
+  const file = (...p: string[]) => readFileSync(join(REPO, ...p), 'utf8');
+  it('install.ps1 never writes a path the console cannot read, and is itself plain ASCII (issue #174)', () => {
+    const s = file('site', 'install.ps1');
+    expect(/[^\x00-\x7f]/.test(s)).toBe(false); // Windows PowerShell 5.1 guesses the encoding of a script without a BOM
+    expect(s).toContain("$path = '%USERPROFILE%' + $rest.Replace('%', '%%')");
+    expect(s).toContain('chcp 65001 >nul');
+    expect(s).toMatch(/OutputEncoding = New-Object System\.Text\.UTF8Encoding[^]*prefix -g/);
+    expect(s).toContain("'DoNotExpandEnvironmentNames'");
+  });
+
+  it('says that the plugin needs git too, wherever it says what it needs', () => {
+    for (const f of [['README.md'], ['plugins', 'rendezvous', 'README.md'], ['site', 'index.html']]) {
+      const s = file(...f);
+      expect(s, f.join('/')).toContain('winget install --id Git.Git -e');
+      expect(s, f.join('/')).not.toMatch(/newer(,| and) nothing else/);
+      expect(s, f.join('/')).toContain('claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Set up Rendezvous"');
+    }
+  });
+
   it('the site has a tab and a copyable config for every agent, and a Works with row', () => {
     const html = readFileSync(join(REPO, 'site', 'index.html'), 'utf8');
     for (const name of ['Claude Code', ...AGENTS]) {

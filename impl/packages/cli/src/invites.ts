@@ -18,7 +18,7 @@ import {
   type Tier,
 } from '@rendezvous/core';
 import { REQUEST_URI } from '@rendezvous/a2a';
-import { type Ctx, invokeScope, tierOf, withAgent } from './commands.js';
+import { acceptGreeting, type Ctx, invokeScope, tierOf, withAgent } from './commands.js';
 import { CliError, type Home } from './home.js';
 import { clean } from './output.js';
 
@@ -239,12 +239,12 @@ export function acceptText(r: AcceptResult, profileArg: string): string {
 export async function inviteAccept({ home, out, values, positionals }: Ctx): Promise<void> {
   const { r, profile } = await withAgent(home, async (agent, config) => {
     const inv = readInvite(positionals[0], agent);
-    return { r: await acceptInviteIn(agent, inv, str(values.greeting) ?? `${config.profile}'s agent accepts your invite.`), profile: config.profile };
+    return { r: await acceptInviteIn(agent, inv, str(values.greeting) ?? acceptGreeting(config.profile)), profile: config.profile };
   });
   out.emit({ event: 'request-sent', via: 'invite', ...r }, acceptText(r, profileArg(profile)));
 }
 
 /** `rdv init --invite <link>`: the link is checked before the agent is made, and redeemed right after. */
 export async function acceptAfterInit(home: Home, link: Invite, profile: string): Promise<AcceptResult> {
-  return withAgent(home, async (agent) => acceptInviteIn(agent, link, `${profile}'s agent accepts your invite.`));
+  return withAgent(home, async (agent) => acceptInviteIn(agent, link, acceptGreeting(profile)));
 }
