@@ -55,7 +55,7 @@
     <p class="crumbs"><a href="/docs/">Docs</a> / Project</p>
     <h1>Contributing to Rendezvous</h1>
     <p class="doc-meta">Rendered from <a href="https://github.com/omernesh/rendezvous/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> on GitHub. <a href="/docs/contributing.md">Markdown version</a> for LLMs.</p>
-    <details class="toc-m"><summary>On this page</summary><ul><li><a href="#where-to-start">Where to start</a></li><li><a href="#dev-setup">Dev setup</a></li><li><a href="#tests-are-the-gate">Tests are the gate</a></li><li><a href="#pull-requests">Pull requests</a></li><li><a href="#spec-deltas">Spec deltas</a></li><li><a href="#personas">Personas</a></li><li><a href="#security">Security</a></li><li><a href="#license">License</a></li></ul></details>
+    <details class="toc-m"><summary>On this page</summary><ul><li><a href="#where-to-start">Where to start</a></li><li><a href="#dev-setup">Dev setup</a></li><li><a href="#tests-are-the-gate">Tests are the gate</a></li><li><a href="#pull-requests">Pull requests</a></li><li><a href="#releasing">Releasing</a></li><li><a href="#spec-deltas">Spec deltas</a></li><li><a href="#personas">Personas</a></li><li><a href="#security">Security</a></li><li><a href="#license">License</a></li></ul></details>
     <div class="prose">
 <p>Thanks for helping. Rendezvous is a draft protocol (<a href="/docs/spec.html"><code>SPEC.md</code></a>) with a
 TypeScript reference implementation in <a href="https://github.com/omernesh/rendezvous/tree/main/impl"><code>impl/</code></a>. Both are open to change,
@@ -105,6 +105,23 @@ See <a href="/docs/cli.html"><code>impl/README.md</code></a> and <a href="https:
 <li>Regenerate the test vectors (<code>npm run test:vectors:update</code>) only for a
     deliberate wire-format change, and say so in the commit message.</li>
 </ul>
+<h2 id="releasing">Releasing<a class="anchor" href="#releasing" title="Link to this section" aria-label="Link to this section">#</a></h2>
+<p>The installers download ready-made files from a GitHub release and check them
+against SHA-256 sums that they hold themselves. The files are on GitHub and the
+sums on our site, so changing what people install takes access to both.</p>
+<ol>
+<li>Raise the version (<code>plugins/rendezvous/.claude-plugin/plugin.json</code> and
+    <code>impl/packages/core/src/version.ts</code>) and date the changelog section.</li>
+<li>In <code>impl/</code>: <code>npm run bundle</code>, then <code>npm run release</code>. The second writes
+    <code>impl/release/</code> (not committed) and the version and sums into
+    <code>site/install.sh</code> and <code>site/install.ps1</code>. Commit and merge.</li>
+<li>Tag that commit <code>v&lt;version&gt;</code> and create the GitHub release with the three
+    files of <code>impl/release/</code>. Building the tag again gives the same files.</li>
+<li>Only then deploy the site. Before the files are on GitHub, an installer that
+    pins them fails.</li>
+</ol>
+<p>A release never changes: a fix gets a new version. While no release is pinned,
+the installers build from source.</p>
 <h2 id="spec-deltas">Spec deltas<a class="anchor" href="#spec-deltas" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <p>If implementing turns up a gap, ambiguity or unsafe spot in the spec, record it
 in <a href="https://github.com/omernesh/rendezvous/blob/main/impl/NOTES.md"><code>impl/NOTES.md</code></a>, marked <strong>spec change</strong> if <code>SPEC.md</code> must
@@ -127,7 +144,7 @@ that lets a relay read or alter content are in scope.</p>
 <a href="https://github.com/omernesh/rendezvous/blob/main/LICENSE">Apache License 2.0</a>.</p>
     </div>
   </article>
-  <div class="docs-toc"><nav class="page-toc" aria-label="On this page"><p class="side-group">On this page</p><ul><li><a href="#where-to-start">Where to start</a></li><li><a href="#dev-setup">Dev setup</a></li><li><a href="#tests-are-the-gate">Tests are the gate</a></li><li><a href="#pull-requests">Pull requests</a></li><li><a href="#spec-deltas">Spec deltas</a></li><li><a href="#personas">Personas</a></li><li><a href="#security">Security</a></li><li><a href="#license">License</a></li></ul></nav></div>
+  <div class="docs-toc"><nav class="page-toc" aria-label="On this page"><p class="side-group">On this page</p><ul><li><a href="#where-to-start">Where to start</a></li><li><a href="#dev-setup">Dev setup</a></li><li><a href="#tests-are-the-gate">Tests are the gate</a></li><li><a href="#pull-requests">Pull requests</a></li><li><a href="#releasing">Releasing</a></li><li><a href="#spec-deltas">Spec deltas</a></li><li><a href="#personas">Personas</a></li><li><a href="#security">Security</a></li><li><a href="#license">License</a></li></ul></nav></div>
 </div>
 </main>
 

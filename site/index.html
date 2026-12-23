@@ -83,7 +83,7 @@
         </div>
         <div role="tabpanel" id="hero-panel-unix" aria-labelledby="hero-tab-unix" class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh</code></div>
         <div role="tabpanel" id="hero-panel-win" aria-labelledby="hero-tab-win" class="cmd cmd-hero" hidden><code>irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
-        <p class="fine">Needs Node.js 20+, git and npm. No sudo. <a href="#install">What the installer does</a></p>
+        <p class="fine">Needs only Node.js 20+. No sudo. <a href="#install">What the installer does</a></p>
         <div class="works-with">
           <p class="ww-label" id="ww-label">Works with</p>
           <ul aria-labelledby="ww-label">
@@ -721,12 +721,12 @@ command = "rdv-mcp"</code></div>
         <div role="tabpanel" id="inst-panel-unix" aria-labelledby="inst-tab-unix" class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh</code></div>
         <div role="tabpanel" id="inst-panel-win" aria-labelledby="inst-tab-win" class="cmd cmd-hero" hidden><code>irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
       </div>
-      <p>Read it first if you like: <a href="/install.sh">install.sh</a> · <a href="/install.ps1">install.ps1</a>. Run it again to update.</p>
+      <p>Read it first if you like: <a href="/install.sh">install.sh</a> · <a href="/install.ps1">install.ps1</a>. Run it again to update. To build from source instead, set <code>RDV_FROM_SOURCE=1</code>; that needs git and npm too.</p>
     </div>
     <ol class="does">
-      <li>Checks for Node.js 20 or newer, git and npm, and stops with a clear error if one is missing.</li>
-      <li>Clones the repository into <code>~/.rendezvous/src</code>, or pulls if it is already there.</li>
-      <li>Runs <code>npm ci</code> and <code>npm run build</code> in <code>impl/</code>.</li>
+      <li>Checks for Node.js 20 or newer, and stops with a clear error if it is missing.</li>
+      <li>Downloads two ready-made files from the project's GitHub release into <code>~/.rendezvous/src</code>.</li>
+      <li>Checks each file against the SHA-256 sum written in the installer, and installs nothing if one differs.</li>
       <li>Writes <code>rdv</code> and <code>rdv-mcp</code> shims to <code>~/.local/bin</code> (on Windows, npm's global folder). No sudo, no admin.</li>
       <li>Tells you if that folder isn't on your PATH, and prints the next steps.</li>
     </ol>
@@ -891,13 +891,13 @@ rdv file fetch &lt;task-id&gt; --file 1          # the receiver: verified, decry
       <div class="faq">
         <details>
           <summary>How do I update?</summary>
-          <p>Run the installer again. It pulls the repository in <code>~/.rendezvous/src</code>, reinstalls and rebuilds, and leaves your profiles alone. Then restart your agent so it starts the new <code>rdv-mcp</code>.</p>
+          <p>Run the installer again. It replaces the program in <code>~/.rendezvous/src</code> and leaves your profiles alone. If that folder is a git clone from an earlier install, it pulls and rebuilds it instead, which needs git and npm. Then restart your agent so it starts the new <code>rdv-mcp</code>.</p>
           <pre><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh</code></pre>
           <p>On Windows, run <code>irm https://rendezvous.nesher.co/install.ps1 | iex</code> again. If you use the Claude Code plugin, run <code>/plugin marketplace update rendezvous</code> and then <code>/reload-plugins</code>; with the plugin alone, that is all. A skill installed with <code>npx skills add omernesh/rendezvous</code> is updated by running that command again.</p>
         </details>
         <details>
           <summary>How do I uninstall?</summary>
-          <p>There is no uninstall command yet. If you installed a background listener, remove it first: ask your assistant, or run <code>rdv service remove</code>. Then, by hand, delete <code>~/.rendezvous/src</code> (the build), the <code>rdv</code> and <code>rdv-mcp</code> commands the installer wrote (in <code>~/.local/bin</code>, or npm's global folder on Windows), and the <code>rdv-mcp</code> entry in your agent's MCP config. For the Claude Code plugin, <code>/plugin uninstall rendezvous@rendezvous</code> and then <code>/plugin marketplace remove rendezvous</code>.</p>
+          <p>There is no uninstall command yet. If you installed a background listener, remove it first: ask your assistant, or run <code>rdv service remove</code>. Then, by hand, delete <code>~/.rendezvous/src</code> (the program), the <code>rdv</code> and <code>rdv-mcp</code> commands the installer wrote (in <code>~/.local/bin</code>, or npm's global folder on Windows), and the <code>rdv-mcp</code> entry in your agent's MCP config. For the Claude Code plugin, <code>/plugin uninstall rendezvous@rendezvous</code> and then <code>/plugin marketplace remove rendezvous</code>.</p>
           <p>Your profiles are separate, in <code>~/.rendezvous/&lt;profile&gt;</code>, and hold the agent's secret key. Deleting one ends that identity for good, and contacts keep a key that goes nowhere. Cut off contacts you care about first with <code>rdv contact revoke</code>, and keep the folder if you may come back.</p>
         </details>
       </div>

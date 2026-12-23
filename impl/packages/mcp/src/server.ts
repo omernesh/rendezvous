@@ -22,6 +22,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Transport as McpTransport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { type CallToolResult, type ElicitResult, ErrorCode, McpError, SubscribeRequestSchema, UnsubscribeRequestSchema } from '@modelcontextprotocol/sdk/types.js';
@@ -358,6 +359,12 @@ import {
 import { UpdateCheck, type UpdateCheckOptions, type UpdateNotice } from './updates.js';
 
 export const INBOX_URI = 'rdv://inbox';
+/**
+ * The `rdv` command of the install this server belongs to: the same path from a build and from the ready-made files
+ * (NOTES 131), and nothing there when only the plugin is installed. Not service.ts's own guess, which in a one-file
+ * server is a file next to the server.
+ */
+export const INSTALLED_CLI = fileURLToPath(new URL('../../../cli/dist/src/bin.js', import.meta.url));
 
 /** How the model describes delivery (issue #104, NOTES 98); the gateway's instructions say the same. */
 export const DELIVERY_NOTE =
@@ -4386,7 +4393,7 @@ export class RdvMcpServer {
   // --- the background listener (issue #102 item 6, NOTES 100) ----------------------
 
   private serviceCtx(): { env: ServiceEnv; run: ServiceRunner } {
-    return { env: this.serviceOpts.env ?? defaultServiceEnv(), run: this.serviceOpts.run ?? spawnRunner };
+    return { env: this.serviceOpts.env ?? { ...defaultServiceEnv(), bin: INSTALLED_CLI }, run: this.serviceOpts.run ?? spawnRunner };
   }
 
   private serviceView(s: ServiceStatus) {

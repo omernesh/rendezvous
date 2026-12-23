@@ -516,7 +516,7 @@ def llms_txt(docs: list[Doc], missing_roadmap: bool) -> str:
         link(by["plugin"]),
         link(by["tasks"]),
         link(by["gateway-deploy"]),
-        f"- [install.sh]({BASE}/install.sh): installer for macOS and Linux; clones into ~/.rendezvous/src and writes the rdv and rdv-mcp commands. Run it again to update.",
+        f"- [install.sh]({BASE}/install.sh): installer for macOS and Linux; needs only Node.js 20+, downloads into ~/.rendezvous/src and writes the rdv and rdv-mcp commands. Run it again to update.",
         f"- [install.ps1]({BASE}/install.ps1): the same installer for Windows PowerShell.",
         f"- [install-gateway.sh]({BASE}/install-gateway.sh): installer for rdv-gateway on Linux, macOS or a NAS (Docker or Node.js, behind a Cloudflare Tunnel, your own proxy or Tailscale Funnel); one question at a time, or every non-secret answer as a flag. Run it again to update.",
         "",

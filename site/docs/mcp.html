@@ -92,7 +92,7 @@ Client config examples: <a href="https://github.com/omernesh/rendezvous/blob/mai
 </code></pre></div>
 <p>The plugin (<a href="https://github.com/omernesh/rendezvous/tree/main/plugins/rendezvous"><code>plugins/rendezvous</code></a>) registers this
 server through a small launcher (<code>bin/rdv-mcp.mjs</code>, run with <code>node</code>, so it
-works on Windows too). It loads the build the installer made in
+works on Windows too). It loads the server the installer put in
 <code>~/.rendezvous/src</code> (or <code>$RDV_DIR</code>) if there is one, and otherwise the bundled
 server in the plugin (<code>server/rdv-mcp.mjs</code>; after a source change, rebuild it
 with <code>npm run bundle</code> in <code>impl/</code>). It adds the Rendezvous skill (install,

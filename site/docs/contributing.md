@@ -62,6 +62,25 @@ Please don't add CI workflows. Add a regression test with every bug fix.
 - Regenerate the test vectors (`npm run test:vectors:update`) only for a
   deliberate wire-format change, and say so in the commit message.
 
+## Releasing
+
+The installers download ready-made files from a GitHub release and check them
+against SHA-256 sums that they hold themselves. The files are on GitHub and the
+sums on our site, so changing what people install takes access to both.
+
+1. Raise the version (`plugins/rendezvous/.claude-plugin/plugin.json` and
+   `impl/packages/core/src/version.ts`) and date the changelog section.
+2. In `impl/`: `npm run bundle`, then `npm run release`. The second writes
+   `impl/release/` (not committed) and the version and sums into
+   `site/install.sh` and `site/install.ps1`. Commit and merge.
+3. Tag that commit `v<version>` and create the GitHub release with the three
+   files of `impl/release/`. Building the tag again gives the same files.
+4. Only then deploy the site. Before the files are on GitHub, an installer that
+   pins them fails.
+
+A release never changes: a fix gets a new version. While no release is pinned,
+the installers build from source.
+
 ## Spec deltas
 
 If implementing turns up a gap, ambiguity or unsafe spot in the spec, record it

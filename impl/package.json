@@ -17,6 +17,7 @@
   "scripts": {
     "build": "tsc -b packages/core packages/a2a packages/cli packages/mcp packages/gateway",
     "bundle": "npm run build && node scripts/bundle-plugin.mjs",
+    "release": "npm run build && node scripts/release.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
     "test:live": "npm run test:live --workspaces --if-present",

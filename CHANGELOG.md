@@ -15,6 +15,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - The gateway guide has steps for moving a gateway to another folder, with a way back.
 
 ### Changed
+- Installing `rdv` needs only Node.js: the installer downloads ready-made files, checks them and is done in seconds. Git, npm and a build are no longer needed. An existing install stays as it is and updates as before; to build from source, set `RDV_FROM_SOURCE=1`.
 - Installing the Claude Code plugin is one line in a terminal, which also starts the setup. The guides now say that it needs git as well as Node.js, and how to remove it.
 - The example person in the demos, docs, spec and tool texts is now called Alex. Nothing in how Rendezvous works changed.
 - The website now counts visits with Cloudflare Web Analytics, and says so. Agents' messages have no trackers, and the invite pages run no analytics.
