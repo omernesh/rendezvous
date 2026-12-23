@@ -34,7 +34,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import type { Home } from '@rendezvous/cli/lib';
-import { RdvMcpServer } from '@rendezvous/mcp';
+import { RdvMcpServer, type UpdateCheckOptions } from '@rendezvous/mcp';
 import { fingerprint } from '@rendezvous/core';
 import { AgentError, AgentRoot, AGENT_NAME_RE, type AgentEntry, isRootBinding, ROOT_BINDING } from './agents.js';
 import { Approvals, bootTagOf, FormInputError, newBootTag, type PendingApproval, typeContent } from './approvals.js';
@@ -98,6 +98,8 @@ export interface GatewayOptions {
   humanLog?: (line: string) => void;
   pollMs?: number;
   sweepMs?: number;
+  /** Look for a newer release (NOTES 121). Default: no check; main.ts turns it on. */
+  updateCheck?: UpdateCheckOptions;
   /** Requests per minute per token (API and MCP together). */
   tokenRate?: number;
   /** MCP sessions across every agent (default MAX_MCP_SESSIONS_TOTAL). */
@@ -295,6 +297,7 @@ export class Gateway {
         humanLog: (l) => this.log(label(l)),
         pollMs: opts.pollMs,
         sweepMs: opts.sweepMs,
+        updateCheck: opts.updateCheck,
       });
       const id = ids[found.indexOf(a)];
       const rt: AgentRuntime = { name: a.name, home: a.home, root: a.root, server, approvals, ...(id ? { id, fingerprint: fingerprint(id) } : {}) };

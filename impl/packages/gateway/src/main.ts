@@ -23,6 +23,7 @@
 // First: stdout carries the command's output, never a dependency's console text (review of PR #120).
 import '@rendezvous/core/safe-console';
 import { describeBackup, Home, initHome, processIsInteractive, readBackupFile, readEvents, restoreBackup, terminalRefusal, tryLongLock } from '@rendezvous/cli/lib';
+import { updateCheckFromEnv } from '@rendezvous/mcp';
 import { AgentError, AgentRoot, checkAgentName, isRootBinding, ROOT_BINDING } from './agents.js';
 import { checkInsecureHost, checkNotifyUrl, DEFAULT_NOTIFY_EVENTS, NOTIFY_EVENTS, type NotifyEvent, NotifyError, NotifyStore, readSecretFile, receiverName, secretFileName } from './notify.js';
 import { DEFAULT_PORT, Gateway } from './gateway.js';
@@ -232,6 +233,7 @@ async function main(): Promise<void> {
       calendarDirs: [...(values['calendar-dir'] ?? []), ...(process.env.RDV_CALENDAR_DIR ? [process.env.RDV_CALENDAR_DIR] : [])],
       window: values.window ?? process.env.RDV_WINDOW,
       tz: values.tz ?? process.env.RDV_TZ,
+      updateCheck: updateCheckFromEnv(process.env, 'gateway'),
     });
     await gw.start();
     if (store.listTokens().length === 0 && !values['public-url'] && !process.env.RDV_GATEWAY_PUBLIC_URL) {

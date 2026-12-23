@@ -19,6 +19,7 @@ export {
   type ToolDef,
   ToolError,
 } from './server.js';
+export { type UpdateCheckOptions, updateCheckFromEnv } from './updates.js';
 export {
   candidateLabel,
   candidateTarget,

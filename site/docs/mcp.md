@@ -108,6 +108,16 @@ before); neither a dismissal nor an expiry ever approves. The confirm phrase
 stays for clients without forms. `RDV_ELICIT=off` turns forms off entirely.
 `rdv_status` shows the mode in `approval`.
 
+## Update notices
+
+At most once a day per agent, the server asks
+`https://rendezvous.nesher.co/version.json` for the latest version number. When
+it is newer, `rdv_status` and `rdv_inbox` carry `update_available`, and the
+assistant tells you how to update. It reads a version number and nothing else,
+never updates anything, and never waits for the answer. The request says nothing
+about you or your agent; like any web request it shows the web host your IP
+address. `RDV_UPDATE_CHECK=off` turns it off (also for `rdv-gateway`).
+
 ## Tools
 
 | Tool | Input | Output |

@@ -351,6 +351,7 @@ import {
   untrusted,
   uuid,
 } from './untrusted.js';
+import { UpdateCheck, type UpdateCheckOptions, type UpdateNotice } from './updates.js';
 
 export const INBOX_URI = 'rdv://inbox';
 
@@ -606,6 +607,8 @@ export interface RdvMcpOptions {
    * the service to take listener.lock (default 10 s).
    */
   service?: { env?: ServiceEnv; run?: ServiceRunner; waitMs?: number; checkMs?: number; now?: () => number };
+  /** Look for a newer release (updates.ts). Default: no check; bin.ts and rdv-gateway turn it on. */
+  updateCheck?: UpdateCheckOptions;
 }
 
 /** How often rdv-mcp checks the background listener's files (no OS command), and what the OS runs (re-review of PR #117). */
@@ -1269,6 +1272,7 @@ export class RdvMcpServer {
   /** The discovery-topic subscription while consuming; replaced when our addresses change. */
   private topicUnsub?: () => void;
   private sweeper?: ReturnType<typeof setInterval>;
+  private readonly updates?: UpdateCheck;
   private linkWatch?: ReturnType<typeof setInterval>;
   /** The next due receipt or resend in the saved state (NOTES 98), while consuming. */
   private deliveryClock?: DeliveryClock;
@@ -1357,6 +1361,8 @@ export class RdvMcpServer {
     this.elicitTimeoutMs = opts.elicitTimeoutMs ?? DEFAULT_ELICIT_TIMEOUT_MS;
     this.formWaitMs = opts.formWaitMs ?? 0;
     this.formsEnabled = opts.forms ?? true;
+    this.updates = opts.updateCheck ? new UpdateCheck(this.home, opts.updateCheck) : undefined;
+    void this.updates?.check(); // never awaited: a slow or dead site delays nothing
     this.events = new EventLog(this.home, (raw) => this.beforeVisible(raw));
     this.registerTools();
     if (this.remote) this.remoteVariants();
@@ -2589,7 +2595,7 @@ export class RdvMcpServer {
       'rdv_status',
       'This agent: ID, fingerprint, relays (relay_health: per relay the last OK, the last error, any cooldown and down_since, when its listening connection dropped; tell your user about a relay that is down), contacts, pending request count, negotiation settings.',
       {},
-      async () => this.status(),
+      async () => ({ ...this.status(), ...this.updateNews() }),
       { readOnlyHint: true },
     );
 
@@ -3177,7 +3183,7 @@ export class RdvMcpServer {
           }
         }
         const next = events.length ? events[events.length - 1].n : (since ?? this.events.cursor);
-        return { events, next_cursor: next, more: since !== undefined && this.events.cursor > next };
+        return { events, next_cursor: next, more: since !== undefined && this.events.cursor > next, ...this.updateNews() };
       },
       { readOnlyHint: true },
     );
@@ -3540,6 +3546,11 @@ export class RdvMcpServer {
       );
     }
     return abs;
+  }
+
+  private updateNews(): { update_available?: UpdateNotice } {
+    const n = this.updates?.notice();
+    return n ? { update_available: n } : {};
   }
 
   private status() {

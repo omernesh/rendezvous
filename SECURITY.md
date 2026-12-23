@@ -29,6 +29,7 @@ In scope:
 - the protocol specification (`SPEC.md`)
 - the reference implementation in `impl/` (core, a2a, CLI, MCP server)
 - the Claude Code plugin in `plugins/`
+- the update check (`impl/packages/mcp/src/updates.ts`), which may read a version number from our site and nothing more
 - the installer scripts (`site/install.sh`, `site/install.ps1`)
 
 Out of scope:

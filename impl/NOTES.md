@@ -5676,6 +5676,24 @@ and `rdv/forget`.
       page (NOTES 113).
     - **Covered by.** `mcp/test/invitenext.test.ts`, `cli/test/invite.test.ts`.
 
+121. **Update notices (`mcp/src/updates.ts`)**
+    - `build_docs.py` writes `site/version.json` from the plugin's version.
+      `rdv-mcp` and `rdv-gateway` ask for it, and `rdv_status` and `rdv_inbox`
+      carry `update_available` when it is newer, with how this install is
+      updated (plugin, full install, gateway).
+    - **Why the site and not the relays.** A relay is trusted for nothing, and a
+      notice from one would be anyone's.
+    - **Only a number.** The answer is at most 1 KB, from that one URL, no
+      redirects; only a strict `x.y.z` is taken from it. A hijacked file can
+      cause a false notice, not put words before the assistant.
+    - **Once a day per home.** `update-check.json` keeps the time, written before
+      asking, so several servers, a hanging site and failures cause no second
+      request that day. Nothing waits for it, start included. No agent yet: no
+      check.
+    - **Off:** `RDV_UPDATE_CHECK=off`. Library users get no check unless they
+      pass `updateCheck`.
+    - **Covered by.** `mcp/test/updates.test.ts`.
+
 ## Not implemented yet
 
 
