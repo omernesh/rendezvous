@@ -656,15 +656,113 @@ const WRAPPERS = new Set(['script', 'expect', 'unbuffer', 'winpty', 'stdbuf', 't
 const mentionsRdv = (s) => /(^|[^\w-])rdv(\.cmd|\.ps1|\.exe)?($|[^\w-])|bin\.js|@rendezvous\/cli/i.test(s);
 /** Programs that run a command in a pseudo-terminal: refused outright (issue #47). */
 const PTY_WRAPPERS = new Set(['script', 'expect', 'unbuffer', 'winpty', 'empty', 'ptyrun', 'conpty', 'socat', 'tmux', 'screen', 'dtach', 'abduco']);
-/** A pseudo-terminal opened from a script: node-pty, Python's pty module, Ruby's PTY, Perl's IO::Pty, IO::Tty and Expect, Go's creack/pty, a ConPTY or winpty binding. */
-const PTY_CODE = /node-pty|\bIO::(Pty|Tty)\b|-MExpect\b|\buse\s+Expect\b|\bExpect\s*->|creack\/pty|\bPTY\s*\.\s*(getpty|open)\b|\bpty\s*\.\s*(spawn|fork|openpty)|\b(openpty|forkpty|ptyprocess|pexpect|conpty|winpty)\b/i;
+/** A pseudo-terminal opened from a script: node-pty, Python's pty module, a ConPTY or winpty binding. */
+const PTY_CODE = /node-pty|\bpty\s*\.\s*(spawn|fork|openpty)|\b(openpty|forkpty|ptyprocess|pexpect|conpty|winpty)\b/i;
+/**
+ * The same in Perl (IO::Pty, IO::Tty, Expect) and Ruby (PTY). These names are also plain words ("Expect"), so they are
+ * looked for only in what that interpreter is given: its options, its `-e` code, or its standard input.
+ */
+const PTY_LANGS = [
+  [/^perl[\d.]*$/, /\bIO::(Pty|Tty)\b|^-\w*[mM]-?(IO::(Pty|Tty)|Expect)\b|\b(use|require|new|spawn)\s+Expect\b|\bExpect\s*(->|::)/],
+  [/^(j?ruby|irb)[\d.]*$/, /\bPTY\b|^-\w*r\s*pty\b|['"]pty['"]/],
+];
+/** Is word `k` a program this command runs: its first word, or after prefixes and wrappers (`timeout 9 perl …`)? */
+const runsAt = (words, k) => k === words.findIndex((w) => !/^[A-Za-z_]\w*=/.test(w)) || k === programAt(words) || words.slice(0, k).some((w) => WRAPPERS.has(progName(w)) || progName(w) === 'xargs');
 
-/** `ssh -t`, `-tt`, `-qt`, `-o RequestTTY=force`: ssh asked for a terminal, which a command of ours never needs. */
-const SSH_TTY = /^-[46AaCfGgKkMNnqsTVvXxYy]*t[A-Za-z]*$|^(-o)?\s*[Rr]equest[Tt][Tt][Yy]\s*[= ]\s*(force|yes|auto)$/;
-const sshTtyRdv = (words) => {
-  const at = words.findIndex((w) => progName(w) === 'ssh');
-  return at >= 0 && words.slice(at + 1).some((w) => SSH_TTY.test(w)) && words.slice(at + 1).some(mentionsRdv);
-};
+/** A command's words without a heredoc's tag, which the parser leaves among them (`perl <<'E'` reads as `perl E`). */
+const HEREDOC_TAG = /<<-?[ \t]*\\?['"]?([A-Za-z_]\w*)/g;
+function withoutTags(words, src) {
+  const tags = new Set([...src.matchAll(HEREDOC_TAG)].map((m) => m[1]));
+  return tags.size ? words.filter((w) => !tags.has(w)) : words;
+}
+
+/** Does this command have Perl or Ruby open a pseudo-terminal? `src` is the whole text, which holds what is piped or fed to it. */
+function ptyFromInterpreter(all, src) {
+  const words = withoutTags(all, src);
+  return words.some((w, k) => {
+    const pty = PTY_LANGS.find(([name]) => name.test(progName(w)))?.[1];
+    if (!pty || !runsAt(words, k)) return false;
+    let inline = false;
+    for (let i = k + 1; i < words.length; i++) {
+      const o = words[i];
+      if (o === '-') return !inline && pty.test(src);
+      if (!o.startsWith('-')) return false; // a script file (its text is not here), or arguments
+      if (pty.test(o)) return true;
+      if (/^-[A-Za-z]*[eE]$/.test(o)) {
+        inline = true;
+        if (pty.test(words[++i] ?? '')) return true;
+      } else if (/^-[rIC]$/.test(o) && pty.test(o + (words[++i] ?? ''))) return true;
+    }
+    return !inline && pty.test(src); // no script named: it reads its standard input
+  });
+}
+
+/** ssh's options that take a value. */
+const SSH_VALUE = 'BbcDEeFIiJLlmOoPpQRSWw';
+const SSH_REQUEST_TTY = /^\s*requesttty\s*[=\s]\s*"?(force|yes|true|auto)\b/i;
+/**
+ * An ssh command that asks for a terminal, which nothing of ours needs: `-t`, `-tt`, `-qt`, `-o RequestTTY=force`.
+ * Returns the command it runs there ('' for none), or undefined. ssh reads options before the host and right after it,
+ * and nothing past the first word of the remote command (`ssh host ls -t`).
+ */
+function sshTtyCommand(words) {
+  const at = words.findIndex((w, k) => progName(w) === 'ssh' && runsAt(words, k));
+  if (at < 0) return undefined;
+  let tty = false;
+  let host = false;
+  let i = at + 1;
+  for (; i < words.length; i++) {
+    const w = words[i];
+    if (w === '--') continue;
+    if (!/^-./.test(w)) {
+      if (host) break;
+      host = true;
+      continue;
+    }
+    for (let c = 1; c < w.length; c++) {
+      if (w[c] === 't') tty = true;
+      if (!SSH_VALUE.includes(w[c])) continue;
+      const value = w.slice(c + 1) || (words[++i] ?? '');
+      if (w[c] === 'o' && SSH_REQUEST_TTY.test(value)) tty = true;
+      break;
+    }
+  }
+  return tty ? words.slice(i).join(' ') : undefined;
+}
+const RDV_RUNNERS = new Set(['npx', 'npm', 'pnpm', 'yarn', 'bunx', 'bun', 'node', 'exec', 'command', 'xargs', 'time', 'run', 'dlx', 'x', 'new', 'new-session']);
+const SHELL_PROGRAMS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish', 'busybox', 'eval']);
+/** Is word `k` the program, after nothing but prefixes, runners and their options (`sudo -u me npx rdv`, `docker exec -it box rdv`)? */
+const isRun = (words, k) =>
+  words.slice(0, k).every((w, i) => {
+    const p = progName(w);
+    return w.startsWith('-') || /^[A-Za-z_]\w*=|^\d/.test(w) || WRAPPERS.has(p) || PTY_WRAPPERS.has(p) || RDV_RUNNERS.has(p) || PROGRAM_PREFIXES.has(p) || SHELL_PROGRAMS.has(p) || (i > 0 && words[i - 1].startsWith('-'));
+  }) || (['docker', 'podman', 'docker-compose'].includes(progName(words[0])) && words.slice(1, k).some((w) => w === 'exec' || w === 'run'));
+/** Does this text run rdv as a program (not only name it, as in `cd ~/projects/rdv`)? */
+function runsRdv(text, depth) {
+  if (depth > MAX_DEPTH) return true;
+  return parseCommands(text, 'sh', depth).some((words) =>
+    words.some((w, k) => {
+      if (isRdv(w)) return isRun(words, k);
+      // `bash -lc "rdv …"`, and what `echo "rdv …" | ssh` sends.
+      return /\s/.test(w) && w !== text && words.slice(0, k).some((x) => SHELL_PROGRAMS.has(progName(x)) || ['echo', 'printf'].includes(progName(x)) || WRAPPERS.has(progName(x)) || PTY_WRAPPERS.has(progName(x))) && runsRdv(w, depth + 1);
+    }) || (['echo', 'printf'].includes(progName(words[0] ?? '')) && words.length > 1 && runsRdv(words.slice(1).join(' '), depth + 1)),
+  );
+}
+function checkSshTty(words, src, ctx, depth) {
+  const remote = sshTtyCommand(withoutTags(words, src));
+  if (remote === undefined) return;
+  if (remote !== '') {
+    if (runsRdv(remote, depth + 1)) throw new Refusal(PTY_RDV);
+    try {
+      check(remote, { cwd: ctx.cwd }, depth + 1);
+    } catch (err) {
+      if (!(err instanceof Refusal) || err.message !== PTY_RDV) throw err; // tmux or screen over there, without rdv, is anyone's
+    }
+  }
+  // No command there, or a bare shell: it runs what it is fed.
+  const bare = remote === '' || (SHELL_PROGRAMS.has(progName(remote.split(/\s/)[0])) && !/\s-\w*c\b/.test(remote));
+  if (bare && /<|\|/.test(src) && runsRdv(src, depth + 1)) throw new Refusal(PTY_RDV);
+}
 
 // --- paths ----------------------------------------------------------------------
 
@@ -953,8 +1051,6 @@ function checkWords(words, ctx, depth) {
   if (words.some((w, k) => PTY_WRAPPERS.has(progName(w)) && (k === firstProg || words.slice(0, k).some((x) => WRAPPERS.has(progName(x)))))) {
     throw new Refusal(PTY_RDV);
   }
-  // The same through ssh, to this machine or another: whatever rdv is asked to do there (issue #51).
-  if (sshTtyRdv(words)) throw new Refusal(PTY_RDV);
   const wrapAt = words.findIndex((w) => WRAPPERS.has(progName(w)));
   if (wrapAt >= 0) {
     for (const w of words.slice(wrapAt + 1)) {
@@ -1317,7 +1413,12 @@ function check(src, ctx, depth) {
   const others = (depth === 0 || ctx.others === true) && runsOtherPrograms(commands, depth);
   for (const mode of ['sh', 'ps']) {
     const c = { cwd: ctx.cwd, mode, others };
-    for (const words of parseCommands(commands, mode, depth)) checkWords(words, c, depth);
+    for (const words of parseCommands(commands, mode, depth)) {
+      // A pseudo-terminal from Perl or Ruby, or through ssh, to this machine or another (issue #51).
+      if (ptyFromInterpreter(words, src)) throw new Refusal(PTY_RDV);
+      checkSshTty(words, src, c, depth);
+      checkWords(words, c, depth);
+    }
   }
 }
 
