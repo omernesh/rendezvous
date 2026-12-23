@@ -143,7 +143,7 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 </tr>
 <tr>
 <td><code>chat.jsonl</code></td>
-<td>what both sides said, in words, for <code>rdv chat</code> and the gateway's chat page (mode 600, bounded; never file keys; NOTES 128)</td>
+<td>once you turn it on: what both sides said, in words, for <code>rdv chat</code> and the gateway's chat page (mode 600, bounded; never file keys; NOTES 128)</td>
 </tr>
 <tr>
 <td><code>cards.json</code></td>
@@ -347,8 +347,8 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 <td>Read what your agent and your contacts' agents said to each other, both ways, in words; <code>--follow</code> shows new messages as they come (NOTES 128)</td>
 </tr>
 <tr>
-<td><code>rdv chat clear</code> / <code>rdv chat off</code> / <code>rdv chat on</code></td>
-<td>Delete the chat history on this machine, stop keeping one, keep one again. Yours alone</td>
+<td><code>rdv chat on</code> / <code>rdv chat off</code> / <code>rdv chat clear</code></td>
+<td>Keep a chat history from now on (off by default; unencrypted on this machine), stop keeping one, delete it. Yours alone</td>
 </tr>
 <tr>
 <td><code>rdv listen [--auto-grant &lt;tier&gt; [--auto-grant-any-tier]] [--exec &lt;script&gt;] [--service &lt;name&gt;]</code></td>

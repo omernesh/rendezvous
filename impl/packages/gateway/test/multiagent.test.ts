@@ -474,6 +474,7 @@ describe('a gateway from before multi-agent, and its migration', () => {
     gws = [];
 
     const keyBefore = readFileSync(join(root, 'agent.json'));
+    writeFileSync(join(root, 'chat.jsonl'), 'words\n');
     const m = await bin(['agent', 'migrate', '--home', root]);
     expect(m.code, m.stderr).toBe(0);
     expect(m.stderr).toContain('Moved the root agent');
@@ -482,6 +483,9 @@ describe('a gateway from before multi-agent, and its migration', () => {
     // The originals are kept, the key among them; the gateway's own files stay in the root.
     const kept = readdirSync(root).find((f) => f.startsWith('.premigrate-'))!;
     expect(readFileSync(join(root, kept, 'agent.json')).equals(keyBefore)).toBe(true);
+    // The chat history only moves: a copy left here would outlive the owner's Delete (NOTES 128).
+    expect(readFileSync(join(root, 'agents', 'alex', 'chat.jsonl'), 'utf8')).toBe('words\n');
+    expect(existsSync(join(root, kept, 'chat.jsonl'))).toBe(false);
     expect(existsSync(join(root, 'gateway.json'))).toBe(true);
     expect(new GatewayStore(new Home(root)).listTokens()[0].agent).toBe('alex');
     // A second migrate finds nothing to move.

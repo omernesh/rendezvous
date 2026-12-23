@@ -7,11 +7,13 @@
 // result reads it. What goes in is the words only: a file is its name and
 // size, never its key, address or bytes; protocol traffic (cards, grants,
 // receipts, resends) is left out. It stays on this machine: no backup, webhook
-// or relay carries it, and the owner can clear it or turn it off.
+// or relay carries it. It is off until the owner turns it on, since it is new
+// plaintext on disk, and the owner can clear it.
 //
 // A contact's side is peer text. It is recorded as it arrived, before any
 // engine judged it, so nothing here assumes a valid payload; `says` is always
 // a sentence of ours, and every piece of peer text sits in `words`.
+import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { type Agent, type AgentState, type Envelope, fingerprint, GROUP_MSG_TYPE, type GroupDelivery, type Payload, TRANSFER_TYPE } from '@rendezvous/core';
 import { writeAtomic } from './fsutil.js';
@@ -29,7 +31,7 @@ const PIECES_MAX = 8;
 export type ChatTopic = 'message' | 'meeting' | 'task' | 'file';
 
 export interface ChatEntry {
-  /** The signature's start: the same message seen twice (a crash between two writes, a group's fan-out) shows once. */
+  /** A hash of the whole signature (its start alone is the nonce, which a peer can repeat): the same message seen twice (a crash between two writes, a group's fan-out) shows once. */
   id: string;
   ts: string;
   /** `out`: our agent said it. */
@@ -181,12 +183,12 @@ export function describePayload(payload: unknown): Pick<ChatEntry, 'topic' | 'sa
   }
 }
 
-const entryId = (sig: unknown) => String(sig).slice(0, 32);
+const entryId = (sig: unknown) => createHash('sha256').update(String(sig)).digest('hex').slice(0, 32);
 
-/** Is the history on? It is, until the owner turns it off (`rdv chat off`). */
+/** Is the history on? Only once the owner turned it on (`rdv chat on`, or the switch on the gateway's page). */
 export function chatOn(home: Home): boolean {
   try {
-    return home.readConfig().chat_history !== false;
+    return home.readConfig().chat_history === true;
   } catch {
     return false;
   }
@@ -266,6 +268,14 @@ export function chatStamp(home: Home): string {
 /** Delete the history (the messages already sent, and the contacts' copies, are not touched). */
 export async function clearChat(home: Home): Promise<void> {
   await home.locked(async () => rmSync(home.chatPath, { force: true }));
+}
+
+/** The owner's switch. Turning it off deletes nothing. */
+export async function setChat(home: Home, on: boolean): Promise<void> {
+  await home.locked(async () => {
+    const { chat_history: _was, ...config } = home.readConfig();
+    home.writeConfig(on ? { ...config, chat_history: true } : config);
+  });
 }
 
 export interface Conversation {

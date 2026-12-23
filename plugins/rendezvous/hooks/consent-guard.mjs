@@ -54,10 +54,10 @@ export const SECRET_FILES = ['agent.json', 'agent.json.bak', 'consent.json', 'au
 /**
  * Files in a home that hold file keys and drafts (files.json, tasks.json), or the gateway's PIN, token and OAuth
  * grant hashes (gateway.json, gateway-oauth.json: writing one by hand mints a principal without the owner's consent),
- * or its outbound webhooks (gateway-notify.json: writing it would send the agent's events elsewhere): refused by path
+ * or the owner's record of what the agents said (chat.jsonl), or its outbound webhooks (gateway-notify.json: writing it would send the agent's events elsewhere): refused by path
  * when they are in a home.
  */
-export const OWNER_FILES = ['files.json', 'tasks.json', 'gateway.json', 'gateway-oauth.json', 'gateway-notify.json', 'listener.yield'];
+export const OWNER_FILES = ['files.json', 'tasks.json', 'gateway.json', 'gateway-oauth.json', 'gateway-notify.json', 'listener.yield', 'chat.jsonl'];
 /** Names distinctive enough to refuse in any folder, not only in a home: writing either one by hand is setting auto-approve. */
 const ANYWHERE_FILES = ['autoapprove.json', 'owner-secret.json', 'owner-secret.marker', 'cloudflared.token', 'cloudflared.env'];
 // The gateway installer's Cloudflare tunnel token (cloudflared.token; cloudflared.env in early builds): whoever holds
@@ -113,7 +113,7 @@ const MAX_DEPTH = 6;
 const SECRET_REFUSAL =
   'That names the Rendezvous secret key, consent, auto-approve, owner-settings or owner passphrase file, or the gateway\'s tunnel token (agent.json, agent.json.bak, consent.json, autoapprove.json, owner.json, owner-secret.json, cloudflared.token). Never read, write, copy or print it; use rdv_status for the agent ID, fingerprint and auto-approve status, and ask your user to change a setting in their own terminal.';
 const OWNER_REFUSAL =
-  'That names a Rendezvous file that holds file keys and drafts (files.json, tasks.json) or the gateway\'s PIN and token hashes or its webhooks and their secrets (gateway.json, gateway-oauth.json, gateway-notify.json, notify-<agent>.secret). Never read or write it; use rdv_file and rdv_task, and leave the gateway\'s tokens and connections to your user.';
+  'That names a Rendezvous file that holds file keys and drafts (files.json, tasks.json) or the owner\'s chat history (chat.jsonl), or the gateway\'s PIN and token hashes or its webhooks and their secrets (gateway.json, gateway-oauth.json, gateway-notify.json, notify-<agent>.secret). Never read or write it; use rdv_file and rdv_task, and leave the gateway\'s tokens and connections to your user.';
 const HOME_REFUSAL =
   'That reaches into a Rendezvous home, which holds the secret key and consent state. Do not search, glob, copy or read it as a whole; use rdv_status, rdv_pending_requests and rdv_inbox.';
 const CHAT_HISTORY =

@@ -354,6 +354,12 @@ export class AgentRoot {
           }
           bound = true;
           await rebind(from, to);
+          // The chat history moved with the agent: the owner's Delete there must not leave a copy here (NOTES 128).
+          try {
+            rmSync(join(kept, 'chat.jsonl'), { force: true });
+          } catch {
+            // the kept folder is private like the home
+          }
           return { name: to, id, dir: target.dir, kept, files };
         } catch (err) {
           const left = await undo();

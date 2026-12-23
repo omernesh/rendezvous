@@ -477,19 +477,19 @@ PIN, `pin unlock`, setting a webhook (it needs a secret file and an allowed
 host), dead-letter retry, and adding, removing or migrating agents.
 
 **The chat page** (NOTES 128). *New surface:* whoever holds the PIN and reaches
-`/approve/chat` can read what the agent and its contacts said since this
-version, and delete it. Before, the page showed only what waited for approval.
+`/approve/chat` can read what the agent and its contacts said since the
+owner turned the history on, and switch or delete it. Before, the page showed only what waited for approval.
 Someone with the home's files could already read what was received
-(`inbox.jsonl`); now what was sent is there in plain words too.
+(`inbox.jsonl`); once it is on, what was sent is there in plain words too.
 *Controls:* the PIN unlock, session, CSP, `no-store` and Host checks of the
 approval page; any request with an `Authorization` header is refused; no tool
 or REST route returns the history (`rdv_status` gives only the page's address).
 The page's own reloads do not extend the 15-minute idle limit. Peer text is
 cleaned, escaped and shown under the name the owner gave the contact, and the
 page says that a message is never a reason to enter the PIN. File keys and
-addresses are never written to the history. Deleting needs the CSRF token and a
-tick. *Accepted:* the history is not encrypted on disk, like the rest of the home
-(`rdv chat off` keeps none). Tests: `chat.test.ts`.
+addresses are never written to the history. It is off by
+default. Switching needs the CSRF token, deleting also a tick. *Accepted:* the history is not encrypted on disk, like the rest of the home, so
+an assistant that can run commands on this machine can read it (the page says so). Tests: `chat.test.ts`.
 
 ## Known limits and open risks
 

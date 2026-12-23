@@ -117,6 +117,7 @@ import {
   VERSION,
 } from '@rendezvous/core';
 import {
+  chatOn,
   recordChat,
   addressViews,
   attachFiles,
@@ -3687,8 +3688,8 @@ export class RdvMcpServer {
       tasks: this.taskCounts(),
       // The owner reads both sides' messages there (NOTES 128); the assistant gets only the way to it, never the history.
       chat_view: this.remote?.chatUrl
-        ? { url: this.remote.chatUrl(), note: 'When your user wants to read or watch what the agents say to each other, give them this link. Only they can open it, with their PIN; never ask for it.' }
-        : { command: `rdv chat --follow --home "${this.home.dir}"`, note: 'When your user wants to read or watch what the agents say to each other, tell them to run this in their own terminal.' },
+        ? { url: this.remote.chatUrl(), note: 'When your user wants to read or watch what the agents say to each other, give them this link. It needs their PIN; never ask for it. When on is false nothing is kept yet: they turn it on with the switch on that page.', on: chatOn(this.home) }
+        : { command: `rdv chat --follow --home "${this.home.dir}"`, note: 'When your user wants to read or watch what the agents say to each other, tell them to run this in their own terminal. When on is false nothing is kept yet: they run "rdv chat on" there first.', on: chatOn(this.home) },
     };
   }
 

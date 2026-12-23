@@ -147,11 +147,15 @@ privacy settings the user did not bring up. Without that skill, do the same:
    card (`served: true`). `rdv_discover` never lists the user's own card;
    for their own address it reports `own_card_on_relays` instead.
 
-## When an update is out
+## Read along with the agents
 
 When the user wants to see or watch what the agents say to each other, give them
 `chat_view` from `rdv_status`: a link to their gateway's PIN-locked page, or the
-command for their own terminal. Never ask for the PIN.
+command for their own terminal. When its `on` is false nothing is kept yet, and
+only they can turn it on, as its `note` says. Never ask for the PIN, and never
+read, change or delete the history yourself.
+
+## When an update is out
 
 `rdv_status` and `rdv_inbox` carry `update_available` when a newer version is
 out. Tell the user once, in one line, with the steps from its `note`, when it
