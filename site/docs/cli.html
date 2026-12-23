@@ -240,6 +240,10 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 <td>Remove one: probes on it are refused at once and its topic is dropped; with the public pointer on, the new card is also published on the removed topic, replacing the old one there. Contacts are kept (NOTES 63)</td>
 </tr>
 <tr>
+<td><code>rdv address private &lt;email\|+phone&gt;</code></td>
+<td>Take a public address off the card in one step and keep it private; the new card replaces the old one on the relays, contacts are kept (NOTES 122)</td>
+</tr>
+<tr>
 <td><code>rdv relays list</code></td>
 <td>The relays the agent listens on (envelopes and the card go there; keep it small), with their health, and its discovery mirrors (the card only)</td>
 </tr>

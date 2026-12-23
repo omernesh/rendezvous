@@ -1,0 +1,70 @@
+// The card is public by default when an address is given (the owner's decision, NOTES 122).
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PUBLIC_CARD_BY_DEFAULT } from '../src/server.js';
+import { makeSide, ok, type Side } from './flow.js';
+
+let root: string;
+let relay: TestRelay;
+const sides: Side[] = [];
+beforeAll(async () => {
+  root = mkdtempSync(join(tmpdir(), 'rdv-public-'));
+  relay = await startTestRelay();
+});
+afterAll(async () => {
+  for (const s of sides) await s.close();
+  await relay.close();
+  rmSync(root, { recursive: true, force: true });
+});
+async function init(name: string, args: Record<string, unknown>) {
+  const s = await makeSide(name, join(root, name));
+  sides.push(s);
+  return { s, r: await ok(s, 'rdv_init', { profile: 'omer', relays: [relay.url], ...args }) };
+}
+
+describe('public card by default', () => {
+  it('is on', () => expect(PUBLIC_CARD_BY_DEFAULT).toBe(true));
+
+  it('an agent with an email or phone can publish its card and be found', async () => {
+    const { s, r } = await init('mail', { emails: ['omer@example.com'] });
+    expect(r.public_pointer).toBe(true);
+    await ok(s, 'rdv_publish_card');
+    expect(await ok(s, 'rdv_discover', { address: 'omer@example.com' })).toMatchObject({ own_card_on_relays: true });
+    expect((await init('phone', { phone: '+14155550123' })).r.public_pointer).toBe(true);
+  });
+
+  it('public_pointer: false keeps it off the relays', async () => {
+    const { s, r } = await init('private', { emails: ['omer.private@example.com'], public_pointer: false });
+    expect(r.public_pointer).toBe(false);
+    expect((await s.call('rdv_publish_card')).isError).toBe(true);
+  });
+
+  it('one step takes the email off the card: others no longer find it', async () => {
+    const at = 'omer.undo@example.com';
+    const { s } = await init('undo', { emails: [at] });
+    const { s: other } = await init('looker', {});
+    await ok(s, 'rdv_publish_card');
+    expect((await ok(other, 'rdv_discover', { address: at })).found).toBe(1);
+    const r = await ok(s, 'rdv_addresses', { action: 'make_private', address: at });
+    expect(r).toMatchObject({ made_private: { address: at, public: false }, card_republished: true });
+    expect((await ok(other, 'rdv_discover', { address: at })).found).toBe(0);
+  });
+
+  it('an agent that exists keeps its setting when setup runs again', async () => {
+    const { s } = await init('kept', { emails: ['omer.kept@example.com'], public_pointer: false });
+    expect(await ok(s, 'rdv_init', { profile: 'omer', emails: ['omer.kept@example.com'] })).toMatchObject({ created: false, public_pointer: false });
+  });
+
+  it('with no address there is nothing to publish', async () => {
+    expect((await init('none', {})).r.public_pointer).toBe(false);
+  });
+
+  it('the tool tells the assistant to say so first', async () => {
+    const { s } = await init('desc', {});
+    const tool = (await s.client.listTools()).tools.find((t) => t.name === 'rdv_init');
+    expect(JSON.stringify(tool?.inputSchema)).toContain('Tell your user before you call this that their address will be on a public card');
+  });
+});

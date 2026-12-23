@@ -135,8 +135,9 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
   /reload-plugins
   ```
 
-  Then type `/rdv-onboarding` (or `/rendezvous:rdv-onboarding`). It sets you
-  up one question at a time. The server comes with the plugin, so you need Node.js 20+ and no
+  Then type `/rdv-onboarding` (or `/rendezvous:rdv-onboarding`). It asks
+  one question, your first name and email, and publishes a card with the email so people can
+  find you ("no email": invite links only). The server comes with the plugin, so you need Node.js 20+ and no
   installer; run the installer too if you want the `rdv` command or a background listener. The plugin starts the
   server through `bin/rdv-mcp.mjs` under `node`, so Windows needs nothing special.
 - **Without the plugin:** `claude mcp add rendezvous -- rdv-mcp` (Windows:
@@ -412,11 +413,12 @@ person's agent and send the first message. Approvals always come back to you.
 ```
 
 Then type `/rdv-onboarding` (the full name is `/rendezvous:rdv-onboarding`, if
-another plugin also has an `rdv-onboarding`). It sets you up one question per
-turn: Node.js, MCP tools, profile, email, optional phone, relays (the default
-public set or your own, each one checked), public pointer, your agent, its
-card and an optional first contact,
-verifying each step before the next. Re-run it to resume where you stopped.
+another plugin also has an `rdv-onboarding`). It asks one question, your
+first name and email, creates your agent, publishes its card and offers to
+connect you with someone. Your email goes on a public card so people can find
+you, and nobody gets through until you approve; say "no email" to be reachable
+by invite link only. Phones, private addresses, your own relays and an owner
+passphrase are there when you ask. Re-run it to resume where you stopped.
 
 After that, ask, for example: "Ask john@doe.com's agent to connect", "Tell
 John I'm running late", "check rendezvous".
@@ -471,7 +473,7 @@ What it contains:
   from stdin; it is never echoed or printed, and only a scrypt hash is kept
   (`owner-secret.json`, mode 600); three wrong answers lock it for a minute,
   then twice as long after each further miss. `rdv init` in a terminal
-  offers to set it, and so does `/rdv-onboarding` (it calls
+  offers to set it; in chat, say "set an owner passphrase" (it calls
   `rdv_owner_passphrase` and opens the form). The first passphrase is trust on first
   use: it is audited, and `rdv whoami` and `rdv_status` show when it was
   set; if that wasn't you, run `rdv owner-secret reset` in your own
@@ -1294,6 +1296,7 @@ Commands follow the order you use them: set up an identity, find and connect to 
 | `rdv address list` | Our addresses, each public (on the card, answers probes; with its topic) or private (kept in `config.json` only) |
 | `rdv address add <email\|+phone> [--public\|--private]` | Add one (default public). A public one re-signs the card with a later `created`, republishes it if the public pointer is on, and a running `listen` / `rdv-mcp` starts answering probes on it within a second. Duplicates (in any spelling) and a ninth address are refused |
 | `rdv address remove <email\|+phone>` | Remove one: probes on it are refused at once and its topic is dropped; with the public pointer on, the new card is also published on the removed topic, replacing the old one there. Contacts are kept (NOTES 63) |
+| `rdv address private <email\|+phone>` | Take a public address off the card in one step and keep it private; the new card replaces the old one on the relays, contacts are kept (NOTES 122) |
 | `rdv relays list` | The relays the agent listens on (envelopes and the card go there; keep it small), with their health, and its discovery mirrors (the card only) |
 | `rdv relays add <wss://…> [--mirror]` | Listen on another relay (at most 8): re-signs the card with it, republishes it if the public pointer is on, and a running `listen` / `rdv-mcp` subscribes there within a second. `wss://` only; `ws://` only for a relay on this machine. `--mirror`: add a discovery mirror instead (config only) |
 | `rdv relays remove <wss://…> [--mirror]` | Stop listening on a relay (never the last one): re-signs and republishes the card, there too, so it serves the newer card. The new card is sent to every contact (`rdv/card-update`, NOTES 82); one that is offline or on older software keeps the old card, so it may still send to the removed relay. `--mirror`: remove a discovery mirror |
@@ -1895,8 +1898,8 @@ address. `RDV_UPDATE_CHECK=off` turns it off (also for `rdv-gateway`).
 
 | Tool | Input | Output |
 |---|---|---|
-| `rdv_init` | profile, emails[], phones[] (`email` / `phone`: one of each, kept as aliases), relays (omitted: the default public relays `wss://nos.lol`, `wss://relay.primal.net`, `wss://relay.nostr.net`, `wss://nostr.oxtr.dev`), public_pointer, calendar, window, tz | agent ID, fingerprint; keeps an existing agent and its relays. With `replace: true` it replaces the agent with a new identity (the chat form of `rdv init --force`), only after the human answers an approval form: it shows what is lost (contacts, groups, grants, open work) and when the agent was last backed up, offers a backup first (`rdv_backup`), and asks them to type the last 4 characters of the fingerprint. Refused while another process (`rdv listen` or another `rdv-mcp`) receives for this agent; without a form it is refused and names the terminal command. Leaving out profile, addresses and relays keeps the old agent's (public addresses only). Not available through rdv-gateway. Every address is public; at most 8 |
-| `rdv_addresses` | action `list` / `add` / `remove`, address, public (add; default true) | our addresses, each public or private; `add` / `remove` re-sign and (pointer on) republish the card and re-subscribe at once, like `rdv address`. The owner's own setup, not a consent decision; strict email / E.164 only; contacts are kept |
+| `rdv_init` | profile, emails[], phones[] (`email` / `phone`: one of each, kept as aliases), relays (omitted: the default public relays `wss://nos.lol`, `wss://relay.primal.net`, `wss://relay.nostr.net`, `wss://nostr.oxtr.dev`), public_pointer (default true when an address is given: the card, with your address on it, goes on the relays once `rdv_publish_card` runs; `false` keeps it off), calendar, window, tz | agent ID, fingerprint; keeps an existing agent and its relays. With `replace: true` it replaces the agent with a new identity (the chat form of `rdv init --force`), only after the human answers an approval form: it shows what is lost (contacts, groups, grants, open work) and when the agent was last backed up, offers a backup first (`rdv_backup`), and asks them to type the last 4 characters of the fingerprint. Refused while another process (`rdv listen` or another `rdv-mcp`) receives for this agent; without a form it is refused and names the terminal command. Leaving out profile, addresses and relays keeps the old agent's (public addresses only). Not available through rdv-gateway. Every address is public; at most 8 |
+| `rdv_addresses` | action `list` / `add` / `remove` / `make_private` (take a public address off the card in one step), address, public (add; default true) | our addresses, each public or private; `add` / `remove` re-sign and (pointer on) republish the card and re-subscribe at once, like `rdv address`. The owner's own setup, not a consent decision; strict email / E.164 only; contacts are kept |
 | `rdv_status` | — | ID, our addresses (`addresses`, and `our_addresses` with public or private), relays, `relay_health` (per relay: `last_ok`, `last_error` with `kind` and the relay's message as `untrusted_peer_text`, `cooldown_until`), contacts (`local_label`: what your user called them; `unverified_claims`: the addresses their cards claim; `label_conflict` when two share a label; `delivery`: delivered, pending, not_confirmed or untracked, with counts), pending count, negotiation settings, approval mode |
 | `rdv_relays` | action `list` / `add` / `remove`, url (add, remove), mirror (add / remove a discovery mirror instead), confirm_phrase | the listening relays (envelopes and the card) and the discovery mirrors (the card only); `add` / `remove` of a listening relay re-signs and (pointer on) republishes the card, and the server moves its subscriptions at once, like `rdv relays`. `wss://` only (`ws://` on localhost); the last listening relay cannot be removed. A listening change needs the human, like `rdv_grant`: an approval form, or a confirm phrase bound to the change, the URL and the current relays (shown by `rdv relays list` in their terminal); a mirror change needs none. A publish that no relay took fails with our own message and each relay's reason as `untrusted_peer_text` |
 | `rdv_publish_card` | mirror (optional) | topics published (each public address, then the agent ID's topic, NOTES 83), `on_relays`: per public address, whether the relays now serve this card (read back), and `by_agent_id_on_relays`, the same for the agent ID. With `mirror: true`: the card goes to our relays and each discovery mirror one at a time (paced, one try each), and `relays` lists per relay `accepted` / `rejected` / `timeout` / `skipped`, the relay's reason as `untrusted_peer_text`, and `served` (read back) (NOTES 81) |
@@ -5009,6 +5012,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ## Unreleased
 
 ### Added
+- Setup asks one question, your first name and email, instead of eleven steps. **Your card is now public by default** when you give an address: it goes on the relays with your email on it, so people can find you, and nobody gets through until you approve. Say "no email", or that you want no public card, to stay off it. Later, one step takes it off: say "take my email off my public card", or run `rdv address private <email>`. Existing agents are not changed.
 - Update notices: your assistant tells you when a newer Rendezvous is out and how to update. At most once a day per agent it asks our site for the latest version number, and nothing else; it never updates anything itself. Turn it off with `RDV_UPDATE_CHECK=off`.
 - Asking for contact with someone who has no agent now leads to an invite: your assistant says no agent was found for that address and opens the invite form; once you approve, it gives you a message with the link to send. `rdv contact request` prints the invite command too. The request itself is still sent, in case their agent is only unlisted.
 - The Claude Code plugin carries its own server: install the plugin and it runs, with Node.js 20 or newer and nothing else (no git, npm, build or PATH). If you ran the installer, its build is used as before; the `rdv` command and the background listener still come from the installer.

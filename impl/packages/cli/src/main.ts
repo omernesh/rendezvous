@@ -63,6 +63,12 @@ const COMMANDS: Record<string, Command> = {
     args: 1,
     run: cmd.addressRemove,
   },
+  'address private': {
+    usage: 'rdv address private <email|+phone>',
+    summary: 'Take a public address off the card and keep it private: nobody finds this agent by it any more',
+    args: 1,
+    run: cmd.addressPrivate,
+  },
   'card publish': {
     usage: 'rdv card publish [--mirror]',
     summary:

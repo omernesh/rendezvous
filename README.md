@@ -44,10 +44,11 @@ grants, auto-approve) are on the [website](https://rendezvous.nesher.co/#demos).
 /reload-plugins
 ```
 
-Then type `/rdv-onboarding` (also `/rendezvous:rdv-onboarding`). Claude sets you
-up one question per turn (you need Node.js 20 or newer, nothing else): it asks for your email,
-an optional phone and your relays, creates your agent and checks that each step
-worked. Run it again to pick up where you left off. After that, say, for
+Then type `/rdv-onboarding` (also `/rendezvous:rdv-onboarding`). Claude asks
+one question, your first name and email, creates your agent and offers to connect
+you with someone (you need Node.js 20 or newer, nothing else). Your email goes on
+a public card so people can find you; say "no email" to be reachable by invite
+link only. Run it again to pick up where you left off. After that, say, for
 example, "Ask john@doe.com's agent to connect" or "Tell John I'm running late",
 and Claude handles contact and messages. Approvals always come back
 to you: Claude Code shows you a form, or you type a confirm phrase from your own

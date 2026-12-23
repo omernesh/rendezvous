@@ -313,7 +313,7 @@ export async function onboardingFlow(
   const johnAt = `john${tag}@doe.com`;
   expect((await ok(omer, 'rdv_status')).initialized).toBe(false);
   const o = await ok(omer, 'rdv_init', { profile: 'omer', email: omerAt, relays: opts.relays, public_pointer: true });
-  const j = await ok(john, 'rdv_init', { profile: 'john', email: johnAt, relays: opts.relays });
+  const j = await ok(john, 'rdv_init', { profile: 'john', email: johnAt, relays: opts.relays, public_pointer: false }); // John stays off the relays
   expect(o.created && j.created).toBe(true);
   expect(o.relays).toEqual(opts.relays);
   // Asking again keeps the agent (the skill may call rdv_init on an existing home).
@@ -391,7 +391,7 @@ export async function reviewFlow(
   const tag = opts.tag ? `+${opts.tag}` : '';
   const T = opts.timeoutMs;
   const o = await ok(omer, 'rdv_init', { profile: 'omer', email: `omer${tag}@example.com`, relays: opts.relays, public_pointer: true });
-  const j = await ok(john, 'rdv_init', { profile: 'john', email: `john${tag}@doe.com`, relays: opts.relays });
+  const j = await ok(john, 'rdv_init', { profile: 'john', email: `john${tag}@doe.com`, relays: opts.relays, public_pointer: false }); // John stays off the relays
   await ok(omer, 'rdv_publish_card');
   await new Promise((r) => setTimeout(r, 300));
   let found: any; // eslint-disable-line @typescript-eslint/no-explicit-any

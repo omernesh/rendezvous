@@ -255,6 +255,15 @@ describe('rdv commands', () => {
     const full = await rdv(['address', 'add', 'omer@c.example.com'], home, { check: false });
     expect([full.code, full.stderr]).toEqual([1, expect.stringContaining('the most it may hold')]);
 
+    // Private in one step (NOTES 122): off the card, still ours; doing it again changes nothing.
+    const hid = await rdv(['address', 'private', 'omer@a.example.com'], home);
+    expect(hid.lines[0]).toMatchObject({ event: 'address-made-private', address: { value: 'omer@a.example.com', public: false } });
+    expect(state().card.discovery.addresses.map((a: { value: string }) => a.value)).not.toContain('omer@a.example.com');
+    const once = state().card;
+    await rdv(['address', 'private', 'omer@a.example.com'], home);
+    expect(state().card).toEqual(once);
+    expect((await rdv(['address', 'private', 'nobody@example.com'], home, { check: false })).code).toBe(1);
+
     // Remove: off the card and the config; the private one goes from the config only.
     const rm = await rdv(['address', 'remove', 'OMER@work.example.com'], home);
     expect(rm.lines[0]).toMatchObject({ event: 'address-removed', address: { value: 'omer@work.example.com', public: true } });

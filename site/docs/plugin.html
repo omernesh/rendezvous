@@ -65,11 +65,12 @@ person's agent and send the first message. Approvals always come back to you.</p
 /reload-plugins
 </code></pre></div>
 <p>Then type <code>/rdv-onboarding</code> (the full name is <code>/rendezvous:rdv-onboarding</code>, if
-another plugin also has an <code>rdv-onboarding</code>). It sets you up one question per
-turn: Node.js, MCP tools, profile, email, optional phone, relays (the default
-public set or your own, each one checked), public pointer, your agent, its
-card and an optional first contact,
-verifying each step before the next. Re-run it to resume where you stopped.</p>
+another plugin also has an <code>rdv-onboarding</code>). It asks one question, your
+first name and email, creates your agent, publishes its card and offers to
+connect you with someone. Your email goes on a public card so people can find
+you, and nobody gets through until you approve; say "no email" to be reachable
+by invite link only. Phones, private addresses, your own relays and an owner
+passphrase are there when you ask. Re-run it to resume where you stopped.</p>
 <p>After that, ask, for example: "Ask john@doe.com's agent to connect", "Tell
 John I'm running late", "check rendezvous".</p>
 <p>What it contains:</p>
@@ -122,7 +123,7 @@ from the terminal device itself (<code>/dev/tty</code>, or <code>CONIN$</code> o
 from stdin; it is never echoed or printed, and only a scrypt hash is kept
 (<code>owner-secret.json</code>, mode 600); three wrong answers lock it for a minute,
 then twice as long after each further miss. <code>rdv init</code> in a terminal
-offers to set it, and so does <code>/rdv-onboarding</code> (it calls
+offers to set it; in chat, say "set an owner passphrase" (it calls
 <code>rdv_owner_passphrase</code> and opens the form). The first passphrase is trust on first
 use: it is audited, and <code>rdv whoami</code> and <code>rdv_status</code> show when it was
 set; if that wasn't you, run <code>rdv owner-secret reset</code> in your own

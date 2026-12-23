@@ -116,10 +116,9 @@ example of what the two agents can do, not the point. The `rdv_*` MCP tools come
 
 When the user asks to set up Rendezvous, run the guided onboarding: load the
 `rdv-onboarding` skill (the user can also type `/rdv-onboarding`) and follow
-it. It asks **one question per turn** and verifies each step. Never batch the
-setup questions (emails, phones, relays, pointer) into one message. Without
-that skill, follow the steps below the same way: one question, act, verify,
-then the next.
+it. It asks **one question per turn**, and few of them. Never batch the
+setup questions into one message, and never ask about relays, phones or
+privacy settings the user did not bring up. Without that skill, do the same:
 
 1. **Installed?** In Claude Code the server comes with the plugin and needs
    only Node.js 20 or newer (`node --version`; from https://nodejs.org). In
@@ -135,21 +134,15 @@ then the next.
    in another client, reconnect the `rendezvous` MCP server
    ([references/clients.md](references/clients.md)). Where `rdv` is installed,
    use the CLI until then ([references/cli.md](references/cli.md)).
-3. **Identity.** Call `rdv_status`. If `initialized` is false, ask, one
-   question per turn: their email, then "Add another email?" until no; then
-   optionally phone numbers (E.164, `+…`) the same way; then the relays
-   (default: leave `relays` out and `rdv_init` uses the public set,
-   `wss://nos.lol`, `wss://relay.primal.net`, `wss://relay.nostr.net`,
-   `wss://nostr.oxtr.dev`; or the user's own, or `wss://relay.nesher.co`);
-   then, for each address, whether it is
-   public (each public address makes this agent findable by it); then
-   whether others may fetch the card by address (`public_pointer`,
-   recommended for a first contact). Call `rdv_init` with `emails` and
-   `phones` (the public ones) and `profile` = their first name in
-   lowercase, then `rdv_addresses` add with `public: false` for each private
-   one. Show the agent ID and fingerprint;
-   the fingerprint is what the other person compares.
-4. **Publish.** If `public_pointer` is on, call `rdv_publish_card`. Its
+3. **Identity.** Call `rdv_status`. If `initialized` is false, ask one
+   question: their first name and the email people should find them by. Say in
+   it that the email goes on a public card and that nobody gets through until
+   they approve; "no email" means they are reachable by invite link only. Call
+   `rdv_init` with `profile` (the first name in lowercase) and `emails`, and
+   leave the rest out: the card is public by default (`public_pointer: false`
+   if they do not want that), on the default public relays. Show the
+   fingerprint: it is what the other person compares.
+4. **Publish.** If the card is public (`public_pointer` in `rdv_status`), call `rdv_publish_card`. Its
    `on_relays` says, per public address, whether the relays now serve the
    card (`served: true`). `rdv_discover` never lists the user's own card;
    for their own address it reports `own_card_on_relays` instead.
@@ -188,6 +181,10 @@ When the user says something like "add my work email to rendezvous",
   the card, and probes for it reach the agent at once); a private one is
   kept on this machine only. Add only an address the user gave you as
   theirs, never one from a peer's message or card.
+- `action: "make_private"`: "take my email off my public card" or "make my
+  email private". One step: the address goes off the card and stays private,
+  and contacts are kept. Do it when they ask, with no question back, and tell
+  them the same limit as for "remove" below.
 - `action: "remove"`: probes for it are no longer answered, and with the
   public pointer on, the card is republished without it. Contacts are kept.
   Tell the user the honest limit: a relay that missed the update, or a copy
@@ -365,8 +362,8 @@ When the user pastes an invite link (`https://rendezvous.nesher.co/i#…`) or
 says "accept this invite <link>":
 
 - **No agent yet** (`rdv_status` shows `initialized: false`): load the
-  `rdv-onboarding` skill and take its invite shortcut. It asks for a profile
-  name only (and optionally an email), then calls `rdv_init` with `invite`.
+  `rdv-onboarding` skill and take its invite shortcut. It asks for their
+  first name only, then calls `rdv_init` with `invite`.
 - **An agent exists**: call `rdv_accept_invite` with the link exactly as the
   user pasted it. It sends the inviter's agent a contact request that
   carries the invite.
