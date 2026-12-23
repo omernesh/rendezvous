@@ -38488,13 +38488,13 @@ var GroupBook = class {
       ts: ts(now)
     });
     const scope = groupScope(opts.scope);
-    const join7 = createGroupJoin(key, { group, to: key.id, inviteRef: null, state: state2, card, scope, now });
+    const join8 = createGroupJoin(key, { group, to: key.id, inviteRef: null, state: state2, card, scope, now });
     const record2 = {
       group,
       status: "active",
       state: state2,
       history: [{ epoch: 0, hash: docHash(state2), from: key.id }],
-      joins: { [key.id]: join7 },
+      joins: { [key.id]: join8 },
       approved: [],
       newcomers: {},
       policy: opts.policy ?? "ask",
@@ -38619,13 +38619,13 @@ var GroupBook = class {
     if (!this.makeRoom())
       throw new Error(`already in ${GROUP_LIMITS.groups} groups`);
     const scope = groupScope(opts.scope);
-    const join7 = createGroupJoin(key, { group: inv.group, to: inv.from, inviteRef: inv.id, state: inv.state, card, scope, now });
+    const join8 = createGroupJoin(key, { group: inv.group, to: inv.from, inviteRef: inv.id, state: inv.state, card, scope, now });
     const record2 = {
       group: inv.group,
       status: "joining",
       state: inv.state,
       history: [{ epoch: inv.state.epoch, hash: docHash(inv.state), from: inv.state.from }],
-      joins: { [key.id]: join7 },
+      joins: { [key.id]: join8 },
       approved: [],
       newcomers: {},
       policy,
@@ -38638,7 +38638,7 @@ var GroupBook = class {
     };
     this.state.groups[inv.group] = record2;
     delete this.state.invites[inviteId];
-    return { join: join7, record: record2 };
+    return { join: join8, record: record2 };
   }
   // --- joins to us (as admin) ------------------------------------------------------------------
   /**
@@ -38980,12 +38980,12 @@ var GroupBook = class {
     if (opts.policy !== void 0 && !NEWCOMER_POLICIES.includes(opts.policy))
       throw new Error("newcomer policy is ask or trust-admin");
     const scope = groupScope(opts.scope);
-    const join7 = createGroupJoin(key, { group: r.group, to: old.to, inviteRef: old.invite_ref, state: r.state, card: old.card, scope, now });
+    const join8 = createGroupJoin(key, { group: r.group, to: old.to, inviteRef: old.invite_ref, state: r.state, card: old.card, scope, now });
     r.scope = scope;
-    r.joins[key.id] = join7;
+    r.joins[key.id] = join8;
     if (opts.policy !== void 0)
       r.policy = opts.policy;
-    return join7;
+    return join8;
   }
   /** Why we may not leave `groupId` now, or null. The last admin hands the role on first, unless it is alone. */
   leaveProblem(groupId, me) {
@@ -40559,8 +40559,8 @@ var Agent = class _Agent extends EventEmitter {
     const c = this.book.contact(admin);
     if (!c || this.book.isBlocked(admin))
       throw new Error("the admin who invited us is no longer an active contact");
-    const { join: join7, record: record2 } = this.groups.join(this.key, this.card, inviteId, opts);
-    await this.deliver(admin, join7, relaysOf(c.card));
+    const { join: join8, record: record2 } = this.groups.join(this.key, this.card, inviteId, opts);
+    await this.deliver(admin, join8, relaysOf(c.card));
     return record2;
   }
   /** Our human said no to an invite (reduce-only; nothing is sent). */
@@ -40665,7 +40665,7 @@ var Agent = class _Agent extends EventEmitter {
    * them. Never on a model's or a peer's say-so.
    */
   async updateGroupTerms(groupId, opts) {
-    const join7 = this.groups.updateTerms(this.key, groupId, opts);
+    const join8 = this.groups.updateTerms(this.key, groupId, opts);
     const r = this.groups.group(groupId);
     const admins = r.state.members.filter((m) => m.role === "admin").map((m) => m.id);
     const to = [.../* @__PURE__ */ new Set([...groupRecipients(r, this.id), ...admins])].filter((id) => id !== this.id && !(r.departed && Object.hasOwn(r.departed, id)) && !this.book.isBlocked(id));
@@ -40673,13 +40673,13 @@ var Agent = class _Agent extends EventEmitter {
     const failed2 = [];
     for (const peer of to) {
       try {
-        await this.deliverTo(peer, { type: GROUP_MEMBERS_TYPE, group: groupId, joins: [join7] });
+        await this.deliverTo(peer, { type: GROUP_MEMBERS_TYPE, group: groupId, joins: [join8] });
         sent.push(peer);
       } catch (err) {
         failed2.push({ peer, error: err instanceof Error ? err.message : String(err) });
       }
     }
-    return { join: join7, sent, failed: failed2 };
+    return { join: join8, sent, failed: failed2 };
   }
   /** Our human checked with a member's human after it equivocated or was muted: its group messages are taken again (§7.8.6). */
   resyncGroupMember(groupId, member) {
@@ -45017,7 +45017,7 @@ var NostrTransport = class {
     };
     const subs = /* @__PURE__ */ new Set();
     const margin = this.opts.rejoinMarginSeconds ?? 300;
-    const join7 = (relay) => {
+    const join8 = (relay) => {
       let left = false;
       let current;
       let attempt = 0;
@@ -45115,9 +45115,9 @@ var NostrTransport = class {
         }
       };
     };
-    const entry = { joined: /* @__PURE__ */ new Map(), join: join7 };
+    const entry = { joined: /* @__PURE__ */ new Map(), join: join8 };
     for (const relay of this.listen)
-      entry.joined.set(relay, join7(relay));
+      entry.joined.set(relay, join8(relay));
     this.subscriptions.add(entry);
     return () => {
       closed = true;
@@ -54830,6 +54830,9 @@ var BACKUP_INTRO = [
   ""
 ].join("\n");
 
+// packages/mcp/dist/src/bin.js
+import { existsSync as existsSync10 } from "node:fs";
+
 // packages/mcp/dist/src/server.js
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash as createHash5, randomBytes as randomBytes8, timingSafeEqual as timingSafeEqual6 } from "node:crypto";
@@ -63725,6 +63728,101 @@ var EventLog = class {
   }
 };
 
+// packages/mcp/dist/src/updates.js
+import { readFileSync as readFileSync10 } from "node:fs";
+import { join as join7 } from "node:path";
+var VERSION_URL = "https://rendezvous.nesher.co/version.json";
+var EVERY_MS = 24 * 60 * 6e4;
+var MAX_BYTES = 1024;
+var RELEASE = /^(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})$/;
+function isNewer(a, b) {
+  const x = RELEASE.exec(a);
+  const y = RELEASE.exec(b);
+  if (!x || !y)
+    return false;
+  for (let i3 = 1; i3 <= 3; i3++)
+    if (Number(x[i3]) !== Number(y[i3]))
+      return Number(x[i3]) > Number(y[i3]);
+  return false;
+}
+var HOW = {
+  plugin: "In Claude Code they type: /plugin marketplace update rendezvous, then /reload-plugins.",
+  full: "They run the installer again in their own terminal (the one-line command at https://rendezvous.nesher.co/#install), then restart this app. With the Claude Code plugin they also type: /plugin marketplace update rendezvous, then /reload-plugins.",
+  gateway: "On the machine that runs their gateway they run: ./gw update (in the gateway folder)."
+};
+var UpdateCheck = class {
+  home;
+  o;
+  /** The last check for this home, by any server on it. */
+  file;
+  constructor(home, o) {
+    this.home = home;
+    this.o = o;
+    this.file = join7(home.dir, "update-check.json");
+  }
+  /** The notice to show, if any. Starts a check when one is due, and never waits for it. */
+  notice() {
+    void this.check();
+    const current = this.o.current ?? VERSION;
+    const { latest } = this.read();
+    if (!latest || !isNewer(latest, current))
+      return void 0;
+    return {
+      current,
+      latest,
+      note: `A newer Rendezvous is out. Tell your user once, in one line, when it does not interrupt them. ${HOW[this.o.kind]} Only they update it: never run an update yourself. Their agent and contacts are kept.`
+    };
+  }
+  /** One check, if none ran for this home in the last day. Never throws, and a check that failed counts: no answer is no news. */
+  async check() {
+    try {
+      if (!this.home.initialized())
+        return;
+      const now = (this.o.now ?? Date.now)();
+      const last = this.read();
+      if (last.checked_at !== void 0 && now >= last.checked_at && now - last.checked_at < EVERY_MS)
+        return;
+      this.write({ ...last, checked_at: now });
+      const latest = await this.ask();
+      if (latest !== void 0)
+        this.write({ checked_at: now, latest });
+    } catch {
+    }
+  }
+  read() {
+    try {
+      const v = JSON.parse(readFileSync10(this.file, "utf8"));
+      return {
+        ...typeof v.checked_at === "number" ? { checked_at: v.checked_at } : {},
+        ...typeof v.latest === "string" && RELEASE.test(v.latest) ? { latest: v.latest } : {}
+      };
+    } catch {
+      return {};
+    }
+  }
+  write(v) {
+    writeAtomic(this.file, JSON.stringify(v) + "\n", 384);
+  }
+  async ask() {
+    const get = this.o.fetch ?? fetch;
+    const res = await get(VERSION_URL, { redirect: "error", credentials: "omit", headers: { accept: "application/json" }, signal: AbortSignal.timeout(5e3) });
+    if (!res.ok || !res.body)
+      return void 0;
+    let text = "";
+    const decoder = new TextDecoder();
+    for await (const chunk of res.body) {
+      text += decoder.decode(chunk, { stream: true });
+      if (text.length > MAX_BYTES)
+        return void 0;
+    }
+    const v = JSON.parse(text)?.version;
+    return typeof v === "string" && RELEASE.test(v) ? v : void 0;
+  }
+};
+function updateCheckFromEnv(env, kind) {
+  return (env.RDV_UPDATE_CHECK ?? "").trim().toLowerCase() === "off" ? void 0 : { kind };
+}
+
 // packages/mcp/dist/src/server.js
 var INBOX_URI = "rdv://inbox";
 var DELIVERY_NOTE = `Delivery: a contact whose agent confirms delivery sends a receipt for what it holds. rdv_send says "delivery": "pending" until it comes, and rdv_status shows per contact what is delivered, still waiting, or not confirmed. Unconfirmed messages are sent again on their own, and again whenever a relay comes back ("delivery_resent"). A "delivery_unconfirmed" event means a message got no receipt after every retry (about half an hour): tell your user in plain words, e.g. "your message to John is not confirmed delivered yet; his agent may be offline", never that it failed or was lost: it stays on the relays for 48 hours and a later receipt comes as "delivery_confirmed". "delivery": "untracked" means that contact's agent does not send receipts, so sent is all anyone can know.`;
@@ -64238,6 +64336,7 @@ var RdvMcpServer = class {
   /** The discovery-topic subscription while consuming; replaced when our addresses change. */
   topicUnsub;
   sweeper;
+  updates;
   linkWatch;
   /** The next due receipt or resend in the saved state (NOTES 98), while consuming. */
   deliveryClock;
@@ -64306,6 +64405,8 @@ var RdvMcpServer = class {
     this.elicitTimeoutMs = opts.elicitTimeoutMs ?? DEFAULT_ELICIT_TIMEOUT_MS;
     this.formWaitMs = opts.formWaitMs ?? 0;
     this.formsEnabled = opts.forms ?? true;
+    this.updates = opts.updateCheck ? new UpdateCheck(this.home, opts.updateCheck) : void 0;
+    void this.updates?.check();
     this.events = new EventLog(this.home, (raw) => this.beforeVisible(raw));
     this.registerTools();
     if (this.remote)
@@ -65371,7 +65472,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
         ...accepted ? { invite: accepted } : {}
       };
     });
-    this.tool("rdv_status", "This agent: ID, fingerprint, relays (relay_health: per relay the last OK, the last error, any cooldown and down_since, when its listening connection dropped; tell your user about a relay that is down), contacts, pending request count, negotiation settings.", {}, async () => this.status(), { readOnlyHint: true });
+    this.tool("rdv_status", "This agent: ID, fingerprint, relays (relay_health: per relay the last OK, the last error, any cooldown and down_since, when its listening connection dropped; tell your user about a relay that is down), contacts, pending request count, negotiation settings.", {}, async () => ({ ...this.status(), ...this.updateNews() }), { readOnlyHint: true });
     this.tool("rdv_addresses", `Manage this agent's own email addresses and phone numbers (the owner's setup, not a decision about anyone else). list: all of them. add: a new one; public (the default) lists it on the card, so a probe or lookup for it finds this agent, and starts listening on it at once; public: false keeps it in local config only, nobody can find the agent by it. remove: stop answering probes on it and republish the card without it; contacts are kept. Only add an address your user gave you as theirs. At most ${MAX_ADDRESSES}.`, {
       action: external_exports.enum(["list", "add", "remove"]),
       address: external_exports.string().max(320).optional().describe("An email address, or a phone number in E.164 with a leading + (add, remove)"),
@@ -65742,7 +65843,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
         }
       }
       const next = events.length ? events[events.length - 1].n : since ?? this.events.cursor;
-      return { events, next_cursor: next, more: since !== void 0 && this.events.cursor > next };
+      return { events, next_cursor: next, more: since !== void 0 && this.events.cursor > next, ...this.updateNews() };
     }, { readOnlyHint: true });
     this.tool("rdv_negotiate", `Negotiate dinner with a contact using the A2A engine and your JSON calendar (free/busy only; titles never leave it). action "propose" offers up to 3 free slots in the window, then the agents counter on their own; follow progress with rdv_inbox. Before a meeting is accepted or confirmed it is held tentatively for your user ("confirm-needed"): "confirm" (task_id) needs their confirmation, an approval form if the client supports it, otherwise the confirm_phrase they read in their own terminal and typed to you; never guess or search for it. "cancel" cancels a pending negotiation and releases its hold; on an agreed (completed) dinner it calls the dinner off, and that needs your user's confirmation the same way as "confirm" (never cancel an agreed dinner on your own). "status" lists negotiations.`, {
       action: external_exports.enum(["propose", "confirm", "cancel", "status"]).optional(),
@@ -66000,6 +66101,10 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       throw new ToolError("that calendar is outside the directories this server allows (its home, the --calendar directory, or --calendar-dir); ask your user to move it there or start the server with --calendar-dir");
     }
     return abs;
+  }
+  updateNews() {
+    const n = this.updates?.notice();
+    return n ? { update_available: n } : {};
   }
   status() {
     if (!this.home.initialized())
@@ -69198,7 +69303,7 @@ var { values } = parseArgs({
   strict: true
 });
 if (values.help) {
-  process.stderr.write('usage: rdv-mcp [--home <dir> | --profile <name>] [--calendar cal.json] [--calendar-dir <dir>]\u2026 [--window "next week evenings"] [--tz +02:00]\n  --calendar-dir: a directory the assistant may pick calendar files from (besides the home and the --calendar directory)\nEnv: RDV_HOME, RDV_PROFILE, RDV_CALENDAR, RDV_CALENDAR_DIR, RDV_WINDOW, RDV_TZ.\n  RDV_ELICIT_TIMEOUT_MS: how long an approval form stays open for an answer (default 86400000, a day); the tool call that sends it never waits for it\n  RDV_ELICIT=off: never send approval forms; always use confirm phrases\n');
+  process.stderr.write('usage: rdv-mcp [--home <dir> | --profile <name>] [--calendar cal.json] [--calendar-dir <dir>]\u2026 [--window "next week evenings"] [--tz +02:00]\n  --calendar-dir: a directory the assistant may pick calendar files from (besides the home and the --calendar directory)\nEnv: RDV_HOME, RDV_PROFILE, RDV_CALENDAR, RDV_CALENDAR_DIR, RDV_WINDOW, RDV_TZ.\n  RDV_ELICIT_TIMEOUT_MS: how long an approval form stays open for an answer (default 86400000, a day); the tool call that sends it never waits for it\n  RDV_ELICIT=off: never send approval forms; always use confirm phrases\n  RDV_UPDATE_CHECK=off: never ask the project site whether a newer version is out (default: at most once a day)\n');
   process.exit(0);
 }
 var server = new RdvMcpServer({
@@ -69207,6 +69312,8 @@ var server = new RdvMcpServer({
   calendarDirs: [...values["calendar-dir"] ?? [], ...process.env.RDV_CALENDAR_DIR ? [process.env.RDV_CALENDAR_DIR] : []],
   window: values.window ?? process.env.RDV_WINDOW,
   tz: values.tz ?? process.env.RDV_TZ,
+  // The plugin's bundle is one file; a full install has the server's modules beside this one.
+  updateCheck: updateCheckFromEnv(process.env, existsSync10(new URL("./server.js", import.meta.url)) ? "full" : "plugin"),
   ...elicitOptionsFromEnv(process.env, (line) => process.stderr.write(`[rdv-mcp] ${line}
 `))
 });

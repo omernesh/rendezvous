@@ -30,7 +30,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 /** The test's environment as a new user's: their own empty home folder and no Rendezvous variables. */
 function env(extra: Record<string, string> = {}): Record<string, string> {
   const e = Object.fromEntries(Object.entries(process.env).filter(([k, v]) => v !== undefined && !k.startsWith('RDV_'))) as Record<string, string>;
-  return { ...e, HOME: user, USERPROFILE: user, ...extra };
+  return { ...e, HOME: user, USERPROFILE: user, RDV_UPDATE_CHECK: 'off', ...extra };
 }
 const launcher = () => join(plugin, 'bin', 'rdv-mcp.mjs');
 

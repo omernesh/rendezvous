@@ -571,6 +571,9 @@ def build() -> dict[Path, str]:
     out[DOCS_OUT / "index.html"] = render_index(docs, missing_roadmap)
     out[SITE / "llms.txt"] = llms_txt(docs, missing_roadmap)
     out[SITE / "llms-full.txt"] = llms_full(docs, mds)
+    # What a running rdv-mcp or rdv-gateway asks for to know a newer release is out (NOTES 121): the version, nothing else.
+    plugin = json.loads((ROOT / "plugins" / "rendezvous" / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    out[SITE / "version.json"] = json.dumps({"version": plugin["version"]}) + "\n"
     return out
 
 

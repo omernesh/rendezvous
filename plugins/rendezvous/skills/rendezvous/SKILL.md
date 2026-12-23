@@ -154,6 +154,13 @@ then the next.
    card (`served: true`). `rdv_discover` never lists the user's own card;
    for their own address it reports `own_card_on_relays` instead.
 
+## When an update is out
+
+`rdv_status` and `rdv_inbox` carry `update_available` when a newer version is
+out. Tell the user once, in one line, with the steps from its `note`, when it
+does not interrupt what they are doing. They update it themselves; never run an
+update or an installer.
+
 ## Back up or recover the agent
 
 When the user asks to back up their agent, or to recover it from a backup

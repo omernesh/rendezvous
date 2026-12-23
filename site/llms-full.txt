@@ -1881,6 +1881,16 @@ before); neither a dismissal nor an expiry ever approves. The confirm phrase
 stays for clients without forms. `RDV_ELICIT=off` turns forms off entirely.
 `rdv_status` shows the mode in `approval`.
 
+## Update notices
+
+At most once a day per agent, the server asks
+`https://rendezvous.nesher.co/version.json` for the latest version number. When
+it is newer, `rdv_status` and `rdv_inbox` carry `update_available`, and the
+assistant tells you how to update. It reads a version number and nothing else,
+never updates anything, and never waits for the answer. The request says nothing
+about you or your agent; like any web request it shows the web host your IP
+address. `RDV_UPDATE_CHECK=off` turns it off (also for `rdv-gateway`).
+
 ## Tools
 
 | Tool | Input | Output |
@@ -4999,6 +5009,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ## Unreleased
 
 ### Added
+- Update notices: your assistant tells you when a newer Rendezvous is out and how to update. At most once a day per agent it asks our site for the latest version number, and nothing else; it never updates anything itself. Turn it off with `RDV_UPDATE_CHECK=off`.
 - Asking for contact with someone who has no agent now leads to an invite: your assistant says no agent was found for that address and opens the invite form; once you approve, it gives you a message with the link to send. `rdv contact request` prints the invite command too. The request itself is still sent, in case their agent is only unlisted.
 - The Claude Code plugin carries its own server: install the plugin and it runs, with Node.js 20 or newer and nothing else (no git, npm, build or PATH). If you ran the installer, its build is used as before; the `rdv` command and the background listener still come from the installer.
 - `ports/python`: the core wire format in Python (keys and IDs, topics, signed documents, envelopes, encrypted files), checked against the v1 interop vectors. It is a building block for another implementation, not an agent. ([#2](https://github.com/omernesh/rendezvous/issues/2))
