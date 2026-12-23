@@ -933,6 +933,7 @@ describe('rdv-mcp over stdio', () => {
           'rdv_addresses',
           'rdv_agent_name',
           'rdv_auto_approve',
+          'rdv_contact_link',
           'rdv_backup',
           'rdv_relays',
           'rdv_discover',

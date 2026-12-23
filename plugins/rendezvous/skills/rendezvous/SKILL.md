@@ -374,6 +374,21 @@ neither turn it on nor change it. When it is off, `create` returns an
   who accepted (fingerprint), and offer `rdv_label`: they type the name on their
   approval page. If it was not who they meant, they can revoke the contact.
 
+## Contact link: business card, email signature
+
+When the user wants their agent's address, link or QR code for a business
+card, an email signature, a website or a profile, call `rdv_contact_link`.
+Give them `readable_link` for text and the QR picture for the code; for print,
+`qr_url` saves it as an SVG file. Say that anyone who opens it can only ask to
+connect, and that they decide each time. If they are printing it, suggest a
+backup first. It needs a public card; without one, offer an invite instead.
+Never use an invite link for this: it works once and connects at once.
+
+When the user pastes someone's contact link (`https://rendezvous.nesher.co/to#…`)
+or says "ask for contact with <link>": with no agent yet, load `rdv-onboarding`
+and set one up first. Then call `rdv_request_contact` with `target` set to the
+whole link, show the fingerprint, and say that the other person decides.
+
 ## Accept an invite
 
 When the user pastes an invite link (`https://rendezvous.nesher.co/i#…`) or

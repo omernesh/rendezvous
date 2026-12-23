@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createCard, generateKey, idtopic, NostrTransport, signDoc } from '@rendezvous/core';
+import { contactLink, createCard, generateKey, idtopic, NostrTransport, signDoc } from '@rendezvous/core';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { makeSide, ok, phraseFromHumanLog, type Side, waitEvent } from './flow.js';
@@ -64,6 +64,41 @@ describe('contact by agent ID alone (issue #62)', () => {
     const msg = await waitEvent(john, (e) => e.type === 'message' && e.from === alexId, 'the message', 10_000);
     expect(msg.payload.untrusted_peer_text).toContain('found you by ID');
   }, 60_000);
+
+  it('contact link (NOTES 130): John gives his link, Alex asks with it, John decides', async () => {
+    const { alex, john, johnId } = await two();
+    await ok(john, 'rdv_publish_card');
+    const r = await john.call('rdv_contact_link', {});
+    expect(r.isError, r.text).toBeFalsy();
+    const l = JSON.parse(r.text) as Record<string, string>;
+    expect(l.link).toBe(contactLink(johnId));
+    expect(l.readable_link).toMatch(/\/to#john\+[0-9a-f]+@doe\.com$/);
+    expect(l.signature).toContain(l.readable_link);
+    const sent = await ok(alex, 'rdv_request_contact', { target: `Message my AI agent: ${l.link}` });
+    expect(sent).toMatchObject({ to: johnId, via: 'direct to card' });
+    const req = await waitEvent(john, (e) => e.type === 'contact_request', 'the request', 10_000);
+    expect((await ok(john, 'rdv_status')).contacts).toEqual([]); // asking is all a link does
+    await ok(john, 'rdv_grant', { request_id: req.request_id, confirm_phrase: phraseFromHumanLog(john, req.request_id) });
+    await waitEvent(alex, (e) => e.type === 'contact' && e.peer === johnId, 'the grant', 10_000);
+    // The readable one is a probe to the address.
+    expect(await ok(alex, 'rdv_request_contact', { target: l.readable_link })).toMatchObject({ via: 'discovery probe' });
+    expect((await ok(alex, 'rdv_discover', { address: l.link })).found).toBe(1);
+    for (const [tool, args] of [['rdv_request_contact', { target: l.link.slice(0, -3) }], ['rdv_accept_invite', { invite: l.link }]] as const) {
+      const bad = await alex.call(tool, args);
+      expect(bad.isError).toBe(true);
+      expect(bad.text).toMatch(/cut off|not an invite/);
+    }
+  }, 60_000);
+
+  it('no contact link without a public card', async () => {
+    root = mkdtempSync(join(tmpdir(), 'rdv-byid-'));
+    const alex = await makeSide('alex', join(root, 'alex'));
+    sides.push(alex);
+    await ok(alex, 'rdv_init', { profile: 'alex', relays: [relay.url] });
+    const r = await alex.call('rdv_contact_link', {});
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain('invite link');
+  });
 
   it('a label is still refused for a request by ID', async () => {
     const { alex, john, johnId } = await two();

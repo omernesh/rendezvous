@@ -10,6 +10,8 @@ export {
   changeAgentName,
   AgentNameChanged,
   acceptGreeting,
+  contactLinksOf,
+  contactTarget,
   defaultGreeting,
   agentNameOf,
   changeRelays,

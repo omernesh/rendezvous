@@ -6,6 +6,7 @@
 import { isIP } from 'node:net';
 import { sha256 } from '@noble/hashes/sha256';
 import { base64urlnopad } from '@scure/base';
+import { hasContactLink } from './contactlink.js';
 import { canonicalize, parseTimestamp, utf8ToBytes } from './encoding.js';
 import { isBlockedAddress } from './filefetch.js';
 import { agentIdFromPublicKey, isAgentId, publicKeyFromAgentId } from './identity.js';
@@ -314,7 +315,10 @@ export function parseInvite(text: string, opts: { unsafeAllowRelays?: readonly s
     checkInviteRelays(inv, opts.unsafeAllowRelays);
     found.push(inv);
   }
-  if (found.length === 0) throw new Error('not an invite link');
+  if (found.length === 0) {
+    if (hasContactLink(text)) throw new Error('this is a contact link, not an invite: ask for contact with it instead (rdv_request_contact, or "rdv contact request <link>"), once your own agent exists');
+    throw new Error('not an invite link');
+  }
   const inv = found[0];
   if (found.some((f) => f.agentId !== inv.agentId || f.secret !== inv.secret)) {
     throw new Error('this text holds more than one invite link: paste just the one link you mean');

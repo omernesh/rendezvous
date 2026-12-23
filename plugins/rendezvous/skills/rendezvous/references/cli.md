@@ -14,6 +14,8 @@ machine-readable output.
 | Publish the card | `rdv_publish_card` (`mirror: true` for the discovery mirrors) | `rdv card publish [--mirror]` |
 | Find a card | `rdv_discover` | `rdv lookup john@doe.com` (or `rdv lookup rdv1:…`) |
 | Ask for contact | `rdv_request_contact` | `rdv contact request john@doe.com --greeting "…"` (or the agent ID the user picked or pasted, without `--label`; a card not known yet is fetched by ID) |
+| The user's own link for a card or signature | `rdv_contact_link` | `rdv contact link` (`--qr card.svg`) |
+| Ask for contact with a contact link | `rdv_request_contact` | `rdv contact request <link>` |
 | Accept an invite link | `rdv_accept_invite` (or `rdv_init` with `invite`) | `rdv invite accept <link>` (or `rdv init --invite <link>`) |
 | Invite someone | `rdv_invite` `create` (an approval form) | human only, below; `rdv invite list`, `rdv invite revoke <invite-id>` are fine |
 | Pending requests | `rdv_pending_requests` | none for you: reload the MCP tools first |

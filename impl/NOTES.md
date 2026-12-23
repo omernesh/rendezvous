@@ -5638,6 +5638,20 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
     - **One-file server.** `INSTALLED_CLI` in `mcp/src/server.ts` finds the
       `rdv` beside it for the background listener, and tells a full install
       from the plugin alone.
+130. **Contact links** (**spec change**, §5.2.4). A permanent link to an agent
+    for a business card or a signature, asked for by the owner. It is not an
+    invite that never expires: an invite connects whoever holds it, and a
+    printed one would let anybody in.
+    - Two forms. The email one is short and survives a new key. The key one,
+      which the QR code holds, can be answered by one agent only. Neither
+      carries relays: a contact link needs a public card, and that is found by
+      address or ID.
+    - No short-link service: a table from names to agents would be a
+      directory we run, with squatting, takeovers and a log of who opens
+      what. The email is already on the card.
+    - `/qr#to.<payload>` tells the owner's contact code from an invite's: an
+      invite payload has no dot. It also saves SVG and PNG files, made in the
+      browser.
 
 ## Not implemented yet
 

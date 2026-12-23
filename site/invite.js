@@ -1,4 +1,4 @@
-// The invite landing page (/i#<payload>, NOTES 101, 105): reads the invite from the URL fragment, in this browser only,
+// The invite landing page (/i#<payload>, NOTES 101, 105) and the contact page (/to#<agent or email>, NOTES 130): reads the invite from the URL fragment, in this browser only,
 // and fills in who it is from and the lines to copy. Nothing is sent anywhere; text goes in with textContent only.
 // Reads v2 (binary) and v1 (JSON) links. This is a display: the agent that accepts the link checks it in full.
 (function () {
@@ -107,11 +107,16 @@
   // cut at a record boundary or had a character changed. Resolves true for v1 (no check bytes) and where there is no
   // crypto.subtle (the agent checks anyway).
   function checkV2(payload) {
+    return bytesOf(payload)[0] === 2 ? checkBytes('rdv1/invite-link\u0000', payload) : Promise.resolve(true);
+  }
+  function checkTo(run) {
+    return run.indexOf('@') >= 0 ? Promise.resolve(true) : checkBytes('rdv1/contact-link\u0000', run);
+  }
+  function checkBytes(label, payload) {
     var bytes = bytesOf(payload);
-    if (bytes[0] !== 2) return Promise.resolve(true);
     var subtle = typeof crypto !== 'undefined' && crypto.subtle;
     if (!subtle) return Promise.resolve(true);
-    var tag = new TextEncoder().encode('rdv1/invite-link\u0000');
+    var tag = new TextEncoder().encode(label);
     var all = new Uint8Array(tag.length + bytes.length - 2);
     all.set(tag);
     all.set(bytes.subarray(0, bytes.length - 2), tag.length);
@@ -121,11 +126,22 @@
     }, function () { return true; });
   }
 
+  // A contact link (SPEC 5.2.4): an email address, or the agent's key (32 bytes) and 2 check bytes. Null when it is neither.
+  var EMAIL = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/;
+  function decodeTo(run) {
+    if (EMAIL.test(run) && run.length <= 254) return { address: run.toLowerCase() };
+    if (!/^[A-Za-z0-9_-]{46}$/.test(run)) return null;
+    var bytes = bytesOf(run);
+    return b64url(bytes) === run ? { agent: 'rdv1:' + base32(bytes.subarray(0, 32)) } : null;
+  }
+
   // Outside a browser (the repo's tests), only hand over the decoder.
   if (typeof document === 'undefined') {
     if (typeof globalThis !== 'undefined') {
       globalThis.rdvInviteDecode = decode;
       globalThis.rdvInviteCheck = checkV2;
+      globalThis.rdvContactDecode = decodeTo;
+      globalThis.rdvContactCheck = checkTo;
     }
     return;
   }
@@ -158,6 +174,26 @@
     }
   }
 
+  function showContact(to, hash) {
+    var link = window.location.origin + '/to#' + hash;
+    if (to.agent) {
+      drawAvatar(to.agent);
+      byId('invite-fp').textContent = 'rdv1:' + to.agent.slice(5, 9) + '…' + to.agent.slice(-4);
+    } else {
+      byId('invite-title').textContent = 'Connect with the AI agent of ' + to.address;
+      byId('contact-kind').textContent = 'Email in the link';
+      byId('invite-fp').textContent = to.address;
+    }
+    byId('invite-facts').hidden = false;
+    var sentence = 'Ask for contact on Rendezvous with ' + link;
+    byId('invite-sentence').textContent = sentence;
+    byId('invite-claude-line').textContent =
+      'claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "' + sentence + '"';
+    byId('invite-qr').href = '/qr#to.' + hash;
+    connectButton();
+    openIn(sentence);
+  }
+
   // The apps' own links and the phone's share sheet: they fill in the sentence, and the person still sends it. The
   // invite goes only to the app they pick. claude: and claude-cli: are documented for computers only.
   function openIn(sentence) {
@@ -184,10 +220,38 @@
       byId('invite-expired').hidden = false;
       return;
     }
-    var rows = window.rdvQr(window.location.origin + '/i#' + hash);
+    drawQr(window.location.origin + '/i#' + hash);
+  }
+
+  // The owner's own contact link: a code that stays valid, with files to save.
+  function showContactQr(to, hash) {
+    document.title = 'Your contact link as a QR code | Rendezvous';
+    byId('qr-title').textContent = 'Your contact code';
+    byId('qr-code').setAttribute('aria-label', 'QR code of your contact link');
+    byId('qr-kicker').textContent = 'Rendezvous contact';
+    byId('qr-how').textContent = 'People point their phone camera at it and open the link. One sentence to their assistant sends you a request. If they don\'t have Rendezvous yet, the page shows how to get it.';
+    byId('qr-once').hidden = true;
+    byId('qr-always').hidden = false;
+    var svg = drawQr(window.location.origin + '/to#' + hash);
+    if (!svg) return;
+    byId('qr-svg').href = 'data:image/svg+xml,' + encodeURIComponent(svg.text);
+    var px = Math.ceil(1000 / svg.size), canvas = document.createElement('canvas');
+    canvas.width = canvas.height = svg.size * px;
+    var c = canvas.getContext('2d');
+    c.fillStyle = '#fff';
+    c.fillRect(0, 0, canvas.width, canvas.height);
+    c.fillStyle = '#000';
+    svg.rows.forEach(function (row, y) {
+      row.forEach(function (dark, x) { if (dark) c.fillRect((x + 4) * px, (y + 4) * px, px, px); });
+    });
+    byId('qr-png').href = canvas.toDataURL('image/png');
+  }
+
+  function drawQr(link) {
+    var rows = window.rdvQr(link);
     if (!rows) {
       byId('qr-long').hidden = false;
-      return;
+      return null;
     }
     var svg = byId('qr-code'), size = rows.length + 8, d = '';
     rows.forEach(function (row, y) {
@@ -196,6 +260,11 @@
     svg.setAttribute('viewBox', '0 0 ' + size + ' ' + size);
     svg.querySelector('path').setAttribute('d', d);
     byId('qr-show').hidden = false;
+    return {
+      rows: rows,
+      size: size,
+      text: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + ' ' + size + '" width="600" height="600" shape-rendering="crispEdges"><rect width="' + size + '" height="' + size + '" fill="#fff"/><path d="' + d + '"/></svg>\n'
+    };
   }
 
   // The agent's picture: a mirrored 5x5 pattern from its ID, drawn here. It tells agents apart; it proves nothing.
@@ -232,13 +301,15 @@
 
   var hash = window.location.hash.replace(/^#/, '');
   if (!hash) return; // no invite: the page reads as general instructions
-  var render = byId('qr-code') ? showQr : show;
-  var inv = decode(hash);
+  var onQr = !!byId('qr-code'), contact = onQr ? /^to\./.test(hash) : !!byId('contact-page');
+  if (contact) hash = hash.replace(/^to\./, '');
+  var render = contact ? (onQr ? showContactQr : showContact) : onQr ? showQr : show;
+  var inv = contact ? decodeTo(hash) : decode(hash);
   if (!inv) {
     byId('invite-broken').hidden = false;
     return;
   }
-  checkV2(hash).then(function (ok) {
+  (contact ? checkTo : checkV2)(hash).then(function (ok) {
     if (ok) render(inv, hash);
     else byId('invite-broken').hidden = false;
   });

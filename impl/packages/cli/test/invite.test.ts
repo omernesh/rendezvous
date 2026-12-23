@@ -36,6 +36,20 @@ describe('rdv invite', () => {
     expect((await rdv(['contact', 'request', 'john.listed@doe.com'], home)).lines[0]).toMatchObject({ via: 'topic', agent_found: true });
   });
 
+  it('contact link: printed by its owner, with a file for print, and used to ask for contact (NOTES 130)', async () => {
+    const john = join(root, 'card-john');
+    await rdv(['init', '--profile', 'john', '--email', 'john.card@doe.com', '--relay', relay.url, '--public-pointer'], john);
+    await rdv(['card', 'publish'], john);
+    const file = join(root, 'card.svg');
+    const l = (await rdv(['contact', 'link', '--qr', file], john)).lines[0] as unknown as { link: string; readable_link: string };
+    expect(l.readable_link).toBe('https://rendezvous.nesher.co/to#john.card@doe.com');
+    expect(readFileSync(file, 'utf8')).toMatch(/^<svg /);
+    const alex = join(root, 'card-alex');
+    await rdv(['init', '--profile', 'alex', '--relay', relay.url], alex);
+    expect((await rdv(['contact', 'request', l.link], alex)).lines[0]).toMatchObject({ event: 'request-sent', via: 'card' });
+    expect((await rdv(['contact', 'request', l.readable_link], alex)).lines[0]).toMatchObject({ event: 'request-sent', via: 'topic', to: 'john.card@doe.com' });
+  });
+
   it('create -> init --invite -> contacts at once; reuse waits for the human; list and revoke', async () => {
     const alexHome = join(root, 'alex');
     await rdv(['init', '--profile', 'alex', '--email', 'alex@example.com', '--relay', relay.url], alexHome);

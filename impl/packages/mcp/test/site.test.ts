@@ -152,16 +152,16 @@ describe('site CSP', () => {
     }
   });
 
-  it('no third-party script or connection where the address can hold an invite: /i, /qr and the 404 page', () => {
+  it('no third-party script or connection where the address can hold an invite: /i, /qr, /to and the 404 page', () => {
     const csp = headers.match(/Content-Security-Policy "([^"]+)"/)?.[1];
     const rules = text(join(SITE, '_headers')).split(/\n(?=\/)/);
-    for (const path of ['/i', '/i.html', '/qr', '/qr.html']) {
+    for (const path of ['/i', '/i.html', '/qr', '/qr.html', '/to', '/to.html']) {
       const rule = rules.find((r) => r.split('\n')[0] === path);
       expect(rule, path).toContain(`  ! Content-Security-Policy\n  Content-Security-Policy: ${csp}\n`);
     }
     // Every page that reads the fragment for an invite, and the page a mistyped link lands on.
     const reads = PAGES.filter((p) => /src="\/invite\.js/.test(text(join(SITE, p))));
-    expect(reads.sort()).toEqual(['i.html', 'qr.html']);
+    expect(reads.sort()).toEqual(['i.html', 'qr.html', 'to.html']);
     for (const page of [...reads, '404.html']) {
       const html = text(join(SITE, page));
       const meta = html.indexOf(`<meta http-equiv="Content-Security-Policy" content="script-src 'self'; connect-src 'none'">`);

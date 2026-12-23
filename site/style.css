@@ -1689,6 +1689,10 @@ q {
 }
 
 /* ---- invite landing page (/i#…, NOTES 101) ------------------------------- */
+.invite-card {
+  margin-top: 2.5rem;
+}
+
 .docs-layout.invite-layout {
   grid-template-columns: minmax(0, 1fr);
   max-width: 46rem;
