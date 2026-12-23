@@ -2776,7 +2776,8 @@ export class RdvMcpServer {
               (cards.length > 1 ? 'There is more than one card: ask your user which fingerprint is theirs. ' : 'Show your user the fingerprint. ') +
               'Then either rdv_request_contact with the address (a probe: the answer comes back for your user to confirm, labeled with that address), ' +
               'or with the agent_id they picked. A contact made by agent_id gets no local_label: send to it by agent_id, or name it with rdv_label once your user wants (they approve the name).'
-            : 'No public card. rdv_request_contact with the address still works if their agent is listening.',
+            : 'No public card: this person may not have Rendezvous yet. If your user wants to reach them, call rdv_request_contact with the address: ' +
+              'it still works if their agent is listening, and its result says how to invite them if they have none.',
         };
       },
       { readOnlyHint: true },
@@ -2786,7 +2787,8 @@ export class RdvMcpServer {
       'rdv_request_contact',
       'Ask another agent for contact: by email/phone (a discovery probe their agent hears if it listens) or by agent ID (rdv1:…), ' +
         'from rdv_discover or pasted by your user; a card not known yet is fetched by that ID from the relays. ' +
-        'Show your user the fingerprint first. Their human decides; a "contact" event appears in rdv_inbox when they approve.',
+        'Show your user the fingerprint first. Their human decides; a "contact" event appears in rdv_inbox when they approve. ' +
+        'If the result says no agent was found for the address ("agent_found": false), follow its next_step: the person gets an invite link to install Rendezvous and connect.',
       {
         target: z.string().max(320).describe('Email, +phone, or agent ID (rdv1:…), from rdv_discover or pasted by your user'),
         greeting: z.string().max(280).optional().describe('Short note shown to the other human'),
@@ -2808,9 +2810,10 @@ export class RdvMcpServer {
               'A contact requested by agent_id gets no local_label: send to it by agent_id after showing your user its fingerprint, or name it with rdv_label (your user approves the name).',
           );
         }
-        const r = await this.withAgent((agent, config) =>
-          requestContactTo(home, agent, target, greeting ?? defaultGreeting(config.profile, cardAgentName(agent.card)), { label: given }),
-        );
+        const { r, invite } = await this.withAgent(async (agent, config) => {
+          const r = await requestContactTo(home, agent, target, greeting ?? defaultGreeting(config.profile, cardAgentName(agent.card)), { label: given });
+          return { r, invite: await this.inviteNext(agent, r) };
+        });
         return {
           request_id: r.id,
           to: safe(r.to),
@@ -2819,6 +2822,7 @@ export class RdvMcpServer {
           ...(r.fetched ? { card_source: 'fetched by agent ID from the relays' } : {}),
           binding: r.binding,
           local_label: r.label === undefined ? null : safe(r.label),
+          ...(invite ?? {}),
         };
       },
     );
@@ -2841,7 +2845,7 @@ export class RdvMcpServer {
       'rdv_invite',
       'Invite someone by link, WhatsApp style: "create" opens an approval form where your user chooses what the person gets (tier friend or below, meetings, how long the link works: 1 to 30 days); ' +
         'whoever opens the link first then becomes a contact without asking again. The result has the link and a message ready to send by WhatsApp, SMS or email: give it to your user to send, ' +
-        'exactly as returned, in full (the link on its own line or in a code block; never shortened, abbreviated or with "…", which breaks it); it is shown only once. Only when your user asks to invite someone. If your user approved after the call returned, the "approval" event does not carry the link: "link" (approval_id) hands it to you once. If your user chose "Don\'t ask again" on the form, the link may be shown only on their own approval page and "link" refuses. ' +
+        'exactly as returned, in full (the link on its own line or in a code block; never shortened, abbreviated or with "…", which breaks it); it is shown only once. Only when your user asks to invite someone, or asked to contact someone and rdv_request_contact found no agent for them. If your user approved after the call returned, the "approval" event does not carry the link: "link" (approval_id) hands it to you once. If your user chose "Don\'t ask again" on the form, the link may be shown only on their own approval page and "link" refuses. ' +
         '"list" shows the invites (open, used and by whom, revoked, expired, and via "assistant" for one you made without a form); "revoke" (invite_id) cancels an unused one and needs no approval.',
       {
         action: z.enum(['create', 'list', 'revoke', 'link']),
@@ -4283,6 +4287,41 @@ export class RdvMcpServer {
         `Your user ${action} their owner passphrase in the approval form (audited). ` +
         (autoApproveOff.length ? 'Auto-approve is now off for the contacts listed; tell them, and that they can turn it back on (rdv_auto_approve "on", only when they ask). ' : '') +
         'Never ask them for the passphrase.',
+    };
+  }
+
+  /**
+   * After a probe for an address: when no relay has a card for it, the person
+   * probably has no agent, so the result leads to an invite link (NOTES 120).
+   * Absence proves nothing (their card may be private), so the probe is sent
+   * either way. The invite keeps its own gate: this only says what to call.
+   */
+  private async inviteNext(agent: Agent, r: { to: string; via: 'topic' | 'card'; label?: string }) {
+    if (r.via !== 'topic') return undefined;
+    // The request went out already: a failed lookup must not turn it into an error.
+    const cards = await agent.lookup(r.to).catch(() => undefined);
+    if (!cards) return undefined;
+    if (cards.length) return { agent_found: true };
+    const label = r.label ?? r.to;
+    const open = agent.book.listInvites().find((v) => v.status === 'open' && v.label === label);
+    if (open) {
+      return {
+        agent_found: false,
+        open_invite: open.id,
+        next_step:
+          `No agent was found for this address, and an invite your user made for them (${open.id}) is still open. Tell your user to send that link, if they have not. ` +
+          'If they no longer have it, ask whether to revoke it (rdv_invite "revoke") and make a new one.',
+      };
+    }
+    return {
+      agent_found: false,
+      next_step:
+        'No agent was found for this address: they probably do not have Rendezvous yet. The request was sent anyway and works if their agent is listening. ' +
+        (this.remote
+          ? 'Ask your user: "They do not seem to have Rendezvous yet. Shall I make an invite link you can send them?" On yes, call '
+          : 'Tell your user so in one line, and in the same turn call ') +
+        `rdv_invite with action "create" and label ${JSON.stringify(safe(label))}${this.remote ? '. ' : ': its form is where they decide. '}` +
+        'Then give your user the share_text to send: the person opens the link, installs Rendezvous with one line and is connected.',
     };
   }
 

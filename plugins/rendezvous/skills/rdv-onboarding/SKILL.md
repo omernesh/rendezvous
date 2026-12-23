@@ -252,7 +252,8 @@ line or in a code block (never shortened or with "…": a cut link does not
 work); the contact appears when the person accepts. Otherwise
 ask (as the next question) for the other person's email or phone. Then follow "Connect
 with someone" in the `rendezvous` skill: `rdv_request_contact` with that
-address, tell the user what the other human sees, then wait with
+address (if the result says `agent_found: false`, follow its `next_step`: the
+user gets an invite link to send), tell the user what the other human sees, then wait with
 `rdv_inbox` (`wait_seconds: 60`, `next_cursor` as `since`). A
 `contact_candidate` is resolved only through the human consent gate of
 `rdv_grant`: show the fingerprint and ask the user if that is the person.

@@ -4999,6 +4999,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ## Unreleased
 
 ### Added
+- Asking for contact with someone who has no agent now leads to an invite: your assistant says no agent was found for that address and opens the invite form; once you approve, it gives you a message with the link to send. `rdv contact request` prints the invite command too. The request itself is still sent, in case their agent is only unlisted.
 - The Claude Code plugin carries its own server: install the plugin and it runs, with Node.js 20 or newer and nothing else (no git, npm, build or PATH). If you ran the installer, its build is used as before; the `rdv` command and the background listener still come from the installer.
 - `ports/python`: the core wire format in Python (keys and IDs, topics, signed documents, envelopes, encrypted files), checked against the v1 interop vectors. It is a building block for another implementation, not an agent. ([#2](https://github.com/omernesh/rendezvous/issues/2))
 
