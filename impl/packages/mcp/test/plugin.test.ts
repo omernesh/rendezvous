@@ -719,7 +719,7 @@ describe('plugin launcher', () => {
     }
   });
 
-  it('explains how to install when Rendezvous is missing', () => {
+  it('explains how to install when RDV_DIR names a folder without Rendezvous', () => {
     const missing = join(tmpdir(), `rdv-missing-${process.pid}`);
     const r = spawnSync(process.execPath, [LAUNCHER], { env: { ...process.env, RDV_DIR: missing }, encoding: 'utf8', input: '' });
     expect(r.status).toBe(1);

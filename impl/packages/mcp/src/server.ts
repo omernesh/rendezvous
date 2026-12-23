@@ -4391,6 +4391,13 @@ export class RdvMcpServer {
     const home = this.home;
     if (!home.initialized()) throw new ToolError(`no agent at ${home.dir} yet: call rdv_init first`);
     const { env, run } = this.serviceCtx();
+    // The plugin's own server is one file, in a folder that goes away with the next plugin update: no `rdv` for a service to run (NOTES 119).
+    if (!this.serviceOpts.env && !existsSync(env.bin)) {
+      throw new ToolError(
+        'the background listener needs the full Rendezvous install (the rdv command), and only the plugin is installed here. Nothing was changed. ' +
+          'Your user can add it in their own terminal with the one-line installer from https://rendezvous.nesher.co/#install, restart this app, and ask again. The agent and its contacts stay as they are.',
+      );
+    }
     const profile = home.readConfig().profile;
     const d = serviceDefinition(home.dir, profile, env);
     const before = serviceStatus(home, profile, env, run);

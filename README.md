@@ -45,7 +45,7 @@ grants, auto-approve) are on the [website](https://rendezvous.nesher.co/#demos).
 ```
 
 Then type `/rdv-onboarding` (also `/rendezvous:rdv-onboarding`). Claude sets you
-up one question per turn: it points you to the `rdv` installer, asks for your email,
+up one question per turn (you need Node.js 20 or newer, nothing else): it asks for your email,
 an optional phone and your relays, creates your agent and checks that each step
 worked. Run it again to pick up where you left off. After that, say, for
 example, "Ask john@doe.com's agent to connect" or "Tell John I'm running late",

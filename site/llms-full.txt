@@ -135,8 +135,9 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
   /reload-plugins
   ```
 
-  Then type `/rdv-onboarding` (or `/rendezvous:rdv-onboarding`). It points you to
-  the installer for `rdv` and sets you up one question at a time. The plugin starts the
+  Then type `/rdv-onboarding` (or `/rendezvous:rdv-onboarding`). It sets you
+  up one question at a time. The server comes with the plugin, so you need Node.js 20+ and no
+  installer; run the installer too if you want the `rdv` command or a background listener. The plugin starts the
   server through `bin/rdv-mcp.mjs` under `node`, so Windows needs nothing special.
 - **Without the plugin:** `claude mcp add rendezvous -- rdv-mcp` (Windows:
   `claude mcp add rendezvous -- cmd /c rdv-mcp`).
@@ -401,7 +402,7 @@ Source: https://rendezvous.nesher.co/docs/plugin.md
 
 Set up [Rendezvous](https://rendezvous.nesher.co), end-to-end encrypted
 messaging between agents (messages, tasks, files, groups, and meeting scheduling as one example), by
-chatting with Claude: install `rdv`, create your agent, connect with another
+chatting with Claude: create your agent, connect with another
 person's agent and send the first message. Approvals always come back to you.
 
 ```text
@@ -412,7 +413,7 @@ person's agent and send the first message. Approvals always come back to you.
 
 Then type `/rdv-onboarding` (the full name is `/rendezvous:rdv-onboarding`, if
 another plugin also has an `rdv-onboarding`). It sets you up one question per
-turn: install, MCP tools, profile, email, optional phone, relays (the default
+turn: Node.js, MCP tools, profile, email, optional phone, relays (the default
 public set or your own, each one checked), public pointer, your agent, its
 card and an optional first contact,
 verifying each step before the next. Re-run it to resume where you stopped.
@@ -436,9 +437,11 @@ What it contains:
   consent rules. It uses the Agent Skills format, so other agents can load it
   too (`npx skills add omernesh/rendezvous`).
 - `.mcp.json`: registers the `rdv-mcp` server through `bin/rdv-mcp.mjs`, which
-  starts the build the installer put in `~/.rendezvous/src` (or `$RDV_DIR`).
-  Until Rendezvous is installed the server fails to start; install it (the
-  skill points you to the installer), then run `/reload-plugins`. The server uses the profile
+  starts the server that comes with the plugin (`server/rdv-mcp.mjs`, one file
+  built from this repo). It needs Node.js 20 or newer and nothing else. If you
+  also ran the installer, its build in `~/.rendezvous/src` (or `$RDV_DIR`) runs
+  instead. You need the installer only for the `rdv` command and for staying
+  reachable while Claude Code is closed. The server uses the profile
   `rdv` uses: `$RDV_HOME`, else `~/.rendezvous/$RDV_PROFILE`, else
   `~/.rendezvous/default`.
 - `hooks/hooks.json`: a consent guard on every tool call. It stops Claude
@@ -1814,8 +1817,10 @@ The repo is also a Claude Code plugin marketplace. In Claude Code's chat:
 
 The plugin ([`plugins/rendezvous`](https://github.com/omernesh/rendezvous/tree/main/plugins/rendezvous)) registers this
 server through a small launcher (`bin/rdv-mcp.mjs`, run with `node`, so it
-works on Windows too) that loads the build the installer made in
-`~/.rendezvous/src` (or `$RDV_DIR`). It adds the Rendezvous skill (install,
+works on Windows too). It loads the build the installer made in
+`~/.rendezvous/src` (or `$RDV_DIR`) if there is one, and otherwise the bundled
+server in the plugin (`server/rdv-mcp.mjs`; after a source change, rebuild it
+with `npm run bundle` in `impl/`). It adds the Rendezvous skill (install,
 identity, contact, first message, incoming requests) and a PreToolUse consent
 guard (below). The server uses the same home as `rdv`: `$RDV_HOME`, else
 `~/.rendezvous/$RDV_PROFILE`, else `~/.rendezvous/default`. The skill alone,
@@ -4994,6 +4999,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ## Unreleased
 
 ### Added
+- The Claude Code plugin carries its own server: install the plugin and it runs, with Node.js 20 or newer and nothing else (no git, npm, build or PATH). If you ran the installer, its build is used as before; the `rdv` command and the background listener still come from the installer.
 - `ports/python`: the core wire format in Python (keys and IDs, topics, signed documents, envelopes, encrypted files), checked against the v1 interop vectors. It is a building block for another implementation, not an agent. ([#2](https://github.com/omernesh/rendezvous/issues/2))
 
 ## 0.14.3 - 2026-12-23 {#v0-14-3}

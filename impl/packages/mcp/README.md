@@ -44,8 +44,10 @@ The repo is also a Claude Code plugin marketplace. In Claude Code's chat:
 
 The plugin ([`plugins/rendezvous`](../../../plugins/rendezvous)) registers this
 server through a small launcher (`bin/rdv-mcp.mjs`, run with `node`, so it
-works on Windows too) that loads the build the installer made in
-`~/.rendezvous/src` (or `$RDV_DIR`). It adds the Rendezvous skill (install,
+works on Windows too). It loads the build the installer made in
+`~/.rendezvous/src` (or `$RDV_DIR`) if there is one, and otherwise the bundled
+server in the plugin (`server/rdv-mcp.mjs`; after a source change, rebuild it
+with `npm run bundle` in `impl/`). It adds the Rendezvous skill (install,
 identity, contact, first message, incoming requests) and a PreToolUse consent
 guard (below). The server uses the same home as `rdv`: `$RDV_HOME`, else
 `~/.rendezvous/$RDV_PROFILE`, else `~/.rendezvous/default`. The skill alone,
