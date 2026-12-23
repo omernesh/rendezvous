@@ -59,6 +59,11 @@ export interface AssistantInvitesSetting {
   /** The identity (rdv1:…) it was turned on for: another agent that later takes the binding starts with it off. */
   agentId: string;
   since: string;
+  /**
+   * The second switch (NOTES 127): when the owner also let these links give requests of any kind. Missing (as in
+   * every setting made before it existed) means they do not.
+   */
+  requestsSince?: string;
 }
 
 const empty = (): StoreData => ({ v: 1, lockout: { failures: 0 }, tokens: {} });
@@ -352,7 +357,39 @@ export class GatewayStore {
     });
   }
 
-  /** The owner turned it off. Whether it was on. */
+  /** When the owner also let these links give requests of any kind (NOTES 127), if they did and the first switch is on for this identity. */
+  assistantInviteRequestsSince(binding: string, agentId: string): string | undefined {
+    try {
+      const all = this.read().assistantInvites;
+      const s = all && Object.hasOwn(all, binding) ? all[binding] : undefined;
+      return s?.agentId === agentId && typeof s.requestsSince === 'string' ? s.requestsSince : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Turn that second switch on, after the PIN, like the first. False: the first one is off for this agent. */
+  async enableAssistantInviteRequests(binding: string, agentId: string, expectedPinSetAt: string): Promise<boolean> {
+    return this.update((d) => {
+      if (d.owner?.created !== expectedPinSetAt) throw new PinChangedError('the PIN changed meanwhile');
+      const s = d.assistantInvites && Object.hasOwn(d.assistantInvites, binding) ? d.assistantInvites[binding] : undefined;
+      if (s?.agentId !== agentId) return false;
+      s.requestsSince = new Date().toISOString();
+      return true;
+    });
+  }
+
+  /** Turn it off; the first switch stays. Whether it was on. */
+  async disableAssistantInviteRequests(binding: string): Promise<boolean> {
+    return this.update((d) => {
+      const s = d.assistantInvites && Object.hasOwn(d.assistantInvites, binding) ? d.assistantInvites[binding] : undefined;
+      if (!s?.requestsSince) return false;
+      delete s.requestsSince;
+      return true;
+    });
+  }
+
+  /** The owner turned it off, and the second switch with it. Whether it was on. */
   async disableAssistantInvites(binding: string): Promise<boolean> {
     return this.update((d) => {
       if (!d.assistantInvites || !Object.hasOwn(d.assistantInvites, binding)) return false;

@@ -284,6 +284,10 @@ describe('the box on rdv_invite "create"', () => {
     expect(box.description).toContain('if someone else gets the link first it applies to them');
     expect(box.description).toContain(REQUEST_URI);
     expect(box.description).toContain('Anything you untick above is not covered');
+    // Both places say that the box skips the two approvals.
+    const unless = 'each answer before it leaves, unless you tick "Don\'t ask again" below';
+    expect((h.asked[0] as { message: string }).message).toContain(unless);
+    expect(h.asked[0].properties.may_send_requests.description).toContain(unless);
     // Locally the assistant must carry the link, so the box says it sees it.
     expect(box.description).toContain('Your assistant sees this link too');
     expect(made.url).toMatch(/^https:/);
@@ -356,6 +360,7 @@ describe('the box on rdv_invite "create"', () => {
     const alex = await side('alex', h.handler);
     const a = await ok(alex, 'rdv_invite', { action: 'create' });
     expect(h.asked[0].properties[BOX].description).not.toContain(REQUEST_URI);
+    expect(h.asked[0].properties.may_send_requests.description).not.toContain('unless');
     expect(a.may_send_requests).toBe(true);
     expect(a.auto_approve_when_used.covers).toEqual([MEETINGS_CAPABILITY]);
   }, 60_000);

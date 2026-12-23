@@ -9,7 +9,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ### Added
 - Invite by QR code: every new invite also gives a link that shows it as a QR code, for a friend next to you to scan. The code is drawn in your browser, so our site never sees the invite. Each code connects one person.
 - The QR code also comes as a picture, so your assistant can show it in the chat or send it by WhatsApp, Telegram or email. The gateway's approval page shows it too.
-- People you invite can ask your assistant for anything, not only meetings: questions, files, forms, tasks. You approve each request before it starts and each answer before it leaves. You can leave this out on the invite form, or with `rdv invite create --no-requests`. Existing contacts and invites are not changed.
+- People you invite can ask your assistant for anything, not only meetings: questions, files, forms, tasks. You approve each request before it starts and each answer before it leaves. You can leave this out on the invite form, or with `rdv invite create --no-requests`. Existing contacts and invites are not changed. Links your assistant makes without asking still allow messages only. On the gateway's settings page a separate switch, off by default, lets them allow requests too.
 - The invite page can open the Claude app or Claude Code with the sentence filled in, and on a phone it can share the sentence to an assistant app. You still send it yourself.
 - The gateway guide has steps for moving a gateway to another folder, with a way back.
 

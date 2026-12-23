@@ -287,6 +287,7 @@ export class Gateway {
           // The owner's standing choice for this agent (NOTES 113), read at each use, bound to the identity like a token.
           // The identity is the one the server reads from the home at that moment, not the one read at startup.
           assistantInvites: (liveId: string) => this.store.assistantInvitesOn(a.root ? ROOT_BINDING : a.name, liveId),
+          assistantInviteRequests: (liveId: string) => this.store.assistantInviteRequestsSince(a.root ? ROOT_BINDING : a.name, liveId) !== undefined,
           // When this process started (issue #140): shown by rdv_status and awaiting_human results, named in a lost held link's error.
           bootedAt: this.bootedAt,
         },
@@ -1117,6 +1118,32 @@ export class Gateway {
       return show(200, { text: `Every new invite for ${rt.name} asks you again. Links already made keep working until you revoke them.` });
     }
 
+    if (action === 'assistant-invites/requests-on') {
+      const rt = this.byName.get(agentName);
+      if (!rt) return bad(400, 'No such agent; nothing changed.');
+      const check = await this.ownerPin(who, form.get('pin') ?? '', 'gateway settings page (assistant invites, requests)');
+      if (!check.ok) return bad(check.status, `${check.text} Nothing changed.`);
+      if (!rt.id) return bad(409, `Agent ${rt.name}'s identity cannot be read; nothing changed.`);
+      let on: boolean;
+      try {
+        on = await this.store.enableAssistantInviteRequests(rt.root ? ROOT_BINDING : rt.name, rt.id, check.pinSetAt);
+      } catch (err) {
+        if (err instanceof PinChangedError) return bad(409, 'The PIN changed meanwhile; nothing changed. Unlock again.');
+        throw err;
+      }
+      if (!on) return bad(409, `Your assistant may not create invites without asking for ${rt.name}; turn that on first. Nothing changed.`);
+      this.log(`admin: invites the assistant of agent ${rt.name} makes without asking now also allow requests of any kind, turned on on the gateway settings page`);
+      return show(200, { text: `New links your assistant makes without asking for ${rt.name} also let that person ask your assistant for things. You approve each request and each answer. Turn it off here any time.` });
+    }
+
+    if (action === 'assistant-invites/requests-off') {
+      const rt = this.byName.get(agentName);
+      if (!rt) return bad(400, 'No such agent; nothing changed.');
+      if (!(await this.store.disableAssistantInviteRequests(rt.root ? ROOT_BINDING : rt.name))) return show(200, { text: `It was already off for ${rt.name}.` });
+      this.log(`admin: invites the assistant of agent ${rt.name} makes without asking no longer allow requests, turned off on the gateway settings page`);
+      return show(200, { text: `New links your assistant makes without asking for ${rt.name} no longer allow requests. Links and contacts already made keep what they have until you revoke them.` });
+    }
+
     if (action === 'invite/revoke') {
       const rt = this.byName.get(agentName);
       if (!rt) return bad(400, 'No such agent; nothing changed.');
@@ -1206,7 +1233,8 @@ export class Gateway {
           const since = rt.id ? this.store.assistantInvitesSince(binding, rt.id) : undefined;
           if (!since) return {};
           const cmd = cfg && !cfg.events.includes('invite_created_by_assistant') ? inviteEventCommand(rt.name, [...cfg.events], cfg.insecureHosts) : undefined;
-          return { assistantInvitesSince: since, ...(cmd ? { inviteEventCommand: cmd } : {}) };
+          const requestsSince = this.store.assistantInviteRequestsSince(binding, rt.id!);
+          return { assistantInvitesSince: since, ...(requestsSince ? { assistantInviteRequestsSince: requestsSince } : {}), ...(cmd ? { inviteEventCommand: cmd } : {}) };
         })(),
         assistantInvites: rt.server.assistantMadeInvites().map(({ suggestedLabel, ...i }) => ({ ...i, ...(suggestedLabel !== undefined ? { note: suggestedLabel } : {}) })),
         ...(cfg

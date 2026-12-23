@@ -113,6 +113,29 @@ describe('rdv_invite through the gateway', () => {
     expect(JSON.stringify(again.body)).toMatch(/nothing is held/);
   });
 
+  it('an assistant naming request/v1 never gets requests under "Don\'t ask again"; the page says it suggested them', { timeout: 60_000 }, async () => {
+    const REQ = 'https://rendezvous.nesher.co/ext/request/v1';
+    root = mkdtempSync(join(tmpdir(), 'rdv-gw-invite-'));
+    const g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: `alex.${process.pid}.${Date.now()}@example.com` });
+    gws.push(g);
+    const token = await g.token(['read', 'contact:request'], 'asker');
+    const asked = await api(g.base, token, 'rdv_invite', { action: 'create', invoke: [REQ] });
+    const url = asked.body.result.approve_url as string;
+    const b = new Browser(g.base);
+    const path = new URL(url).pathname;
+    await b.unlock(path);
+    const page = await b.get(url);
+    expect(page.text).toContain(`Your assistant suggests they may ask it for other things: ${REQ}`);
+    expect(page.text).toMatch(/Your assistant suggests[^<]*may_send_requests/);
+    expect(page.text).not.toContain(`tasks that ask ${REQ}`); // what the box says it covers
+    // The owner leaves the form as it is and ticks only the box.
+    const done = await b.post(path, { csrf: hidden(page.text, 'csrf'), digest: hidden(page.text, 'digest'), decision: 'approve', f_tier: 'friend', f_expires_days: '7', f_name: '', f_label: 'Dana', f_may_propose_meetings: '1', f_may_send_requests: '1', f_always_allow: '1' });
+    expect(done.status).toBe(200);
+    const inv = Object.values(g.home.readAgentState().book.invites!)[0];
+    expect(Object.keys(inv.scope.invoke!)).toContain(REQ);
+    expect(inv.standing!.covers).toEqual(['https://rendezvous.nesher.co/ext/meetings/v1']);
+  });
+
   it('another token asking the same call gets its own approval and never takes the first one\'s link; a blank days field is the default', { timeout: 60_000 }, async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-gw-invite-'));
     const g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: `alex.${process.pid}.${Date.now()}@example.com` });

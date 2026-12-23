@@ -5557,14 +5557,19 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       (questions, files, forms, tasks: `request/v1`) needed a second approval that
       few would find. The owner wants a general channel between agents.
     - The invite form now has "May ask your assistant for other things", ticked
-      to start. `rdv invite create` has `--no-requests`. A link the assistant
-      makes without a page (NOTES 113) includes it too, still without meetings:
-      a meeting proposal is answered from the calendar, a request never is.
+      to start. `rdv invite create` has `--no-requests`. Links the
+      assistant makes without a page (NOTES 113) do not include it. A second
+      switch on the settings page (PIN, off by default) adds it. Owners who
+      turned the first switch on agreed to "cannot invoke anything", and that
+      stays true until they turn on the second. Never meetings: a proposal is
+      answered from the calendar, a request never is.
     - What protects the owner is unchanged: each request waits for them before it
       starts and each answer before it leaves; at most 4 wait per contact.
-    - "Don't ask again" on an invite does not cover these requests when they are
-      there only by default. It does, and says so, when the call names
-      `request/v1` in `invoke`, as before.
+    - "Don't ask again" on an invite made through the gateway never covers these
+      requests: naming `request/v1` in the call would let the assistant widen what
+      one tick skips. The owner can turn auto-approve on for the contact later.
+      On a local form it covers them only when the call names them, and the form
+      says so in both places.
     - Contacts approved from a request (`rdv_grant`, `rdv contact grant`) are
       unchanged: they still get meetings, and more only when asked for.
 
