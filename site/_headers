@@ -39,16 +39,13 @@
   Content-Type: text/markdown; charset=utf-8
   Cache-Control: public, max-age=3600
 
-# Assets are not fingerprinted, so keep caching short.
-/*.css
-  ! Cache-Control
-  Cache-Control: public, max-age=3600
-
+# Scripts and styles keep the no-cache above (always revalidated): they are not fingerprinted, and a cached one beside
+# a new page breaks it (the QR page got an old invite.js after its first deploy).
 /*.js
   ! Content-Type
-  ! Cache-Control
   Content-Type: application/javascript; charset=utf-8
-  Cache-Control: public, max-age=3600
+
+# Other assets are not fingerprinted either, so keep caching short.
 
 /*.woff2
   ! Cache-Control

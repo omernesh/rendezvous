@@ -5022,6 +5022,9 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ### Changed
 - The example person in the demos, docs, spec and tool texts is now called Alex. Nothing in how Rendezvous works changed.
 
+### Fixed
+- After an update of the site, a page could load an old script for up to an hour, which left the QR page without its code.
+
 ## 0.15.0 - 2026-12-23 {#v0-15-0}
 
 ### Added
