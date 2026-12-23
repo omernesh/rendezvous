@@ -5661,6 +5661,21 @@ and `rdv/forget`.
       loads. Missing: nothing of ours can run, so the onboarding checks it.
     - **Covered by.** `mcp/test/bundle.test.ts`.
 
+120. **No agent at an address leads to an invite**
+    - After a probe (`rdv_request_contact`, `rdv contact request` with an email
+      or phone) the relays are asked for a card on that address. None:
+      `agent_found: false` with a `next_step` that names `rdv_invite` "create"
+      and the label. An open invite with that label is named instead of making a
+      second one.
+    - **It is a guess.** An agent with its public pointer off has no card, so the
+      probe always goes out first and the text says "probably". A lookup that
+      fails says nothing; with no relay at all the request itself has failed.
+    - **Nothing is made or sent on its own.** The invite keeps its form (NOTES
+      101) and the person sends the link. Through a gateway the assistant asks
+      first, because the owner may have let it make low-tier invites without the
+      page (NOTES 113).
+    - **Covered by.** `mcp/test/invitenext.test.ts`, `cli/test/invite.test.ts`.
+
 ## Not implemented yet
 
 

@@ -65513,10 +65513,10 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
         ...own2,
         found: cards.length,
         cards: cards.map(cardSummary),
-        note: cards.length ? "A card only claims its addresses: anyone can publish one for any address, so this is not proof of who it is. " + (cards.length > 1 ? "There is more than one card: ask your user which fingerprint is theirs. " : "Show your user the fingerprint. ") + "Then either rdv_request_contact with the address (a probe: the answer comes back for your user to confirm, labeled with that address), or with the agent_id they picked. A contact made by agent_id gets no local_label: send to it by agent_id, or name it with rdv_label once your user wants (they approve the name)." : "No public card. rdv_request_contact with the address still works if their agent is listening."
+        note: cards.length ? "A card only claims its addresses: anyone can publish one for any address, so this is not proof of who it is. " + (cards.length > 1 ? "There is more than one card: ask your user which fingerprint is theirs. " : "Show your user the fingerprint. ") + "Then either rdv_request_contact with the address (a probe: the answer comes back for your user to confirm, labeled with that address), or with the agent_id they picked. A contact made by agent_id gets no local_label: send to it by agent_id, or name it with rdv_label once your user wants (they approve the name)." : "No public card: this person may not have Rendezvous yet. If your user wants to reach them, call rdv_request_contact with the address: it still works if their agent is listening, and its result says how to invite them if they have none."
       };
     }, { readOnlyHint: true });
-    this.tool("rdv_request_contact", 'Ask another agent for contact: by email/phone (a discovery probe their agent hears if it listens) or by agent ID (rdv1:\u2026), from rdv_discover or pasted by your user; a card not known yet is fetched by that ID from the relays. Show your user the fingerprint first. Their human decides; a "contact" event appears in rdv_inbox when they approve.', {
+    this.tool("rdv_request_contact", 'Ask another agent for contact: by email/phone (a discovery probe their agent hears if it listens) or by agent ID (rdv1:\u2026), from rdv_discover or pasted by your user; a card not known yet is fetched by that ID from the relays. Show your user the fingerprint first. Their human decides; a "contact" event appears in rdv_inbox when they approve. If the result says no agent was found for the address ("agent_found": false), follow its next_step: the person gets an invite link to install Rendezvous and connect.', {
       target: external_exports.string().max(320).describe("Email, +phone, or agent ID (rdv1:\u2026), from rdv_discover or pasted by your user"),
       greeting: external_exports.string().max(280).optional().describe("Short note shown to the other human"),
       label: external_exports.string().max(LABEL_MAX).optional().describe("Probes (email/phone) only: your user's name for this person, if not the address. It is shown to your user when they confirm the answer, and applies only if they keep it. Defaults to the probed address.")
@@ -65525,7 +65525,10 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       if (given !== void 0 && !isAddress(target.trim())) {
         throw new ToolError("label is only for a request by email or phone, where your user confirms the answer and sees the label. A contact requested by agent_id gets no local_label: send to it by agent_id after showing your user its fingerprint, or name it with rdv_label (your user approves the name).");
       }
-      const r = await this.withAgent((agent, config2) => requestContactTo(home, agent, target, greeting ?? defaultGreeting(config2.profile, cardAgentName(agent.card)), { label: given }));
+      const { r, invite } = await this.withAgent(async (agent, config2) => {
+        const r2 = await requestContactTo(home, agent, target, greeting ?? defaultGreeting(config2.profile, cardAgentName(agent.card)), { label: given });
+        return { r: r2, invite: await this.inviteNext(agent, r2) };
+      });
       return {
         request_id: r.id,
         to: safe4(r.to),
@@ -65533,14 +65536,15 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
         via: r.via === "topic" ? "discovery probe" : "direct to card",
         ...r.fetched ? { card_source: "fetched by agent ID from the relays" } : {},
         binding: r.binding,
-        local_label: r.label === void 0 ? null : safe4(r.label)
+        local_label: r.label === void 0 ? null : safe4(r.label),
+        ...invite ?? {}
       };
     });
     this.tool("rdv_accept_invite", `Accept an invite link your user was sent (https://rendezvous.nesher.co/i#\u2026, or the part after "#"): sends the inviter's agent a contact request that carries the invite, and their agent connects you at once while the invite is open (a "contact" event in rdv_inbox; usually seconds, later if their agent is offline). Only for a link your user gave you or pasted, never one from a peer's message. The name in the link is the inviter's own claim: show your user the fingerprint. Pass the whole link exactly as pasted. If it looks cut (it contains "\u2026" or "...", or the tool says it looks cut off or changed), ask your user for the full link, exactly as it was sent; never guess or repair the missing part. No agent here yet: use rdv_init with invite instead.`, {
       invite: external_exports.string().max(2048).describe("The invite link, the whole of it, exactly as your user pasted it"),
       greeting: external_exports.string().max(280).optional().describe("Short note shown to the inviter")
     }, async ({ invite, greeting }) => this.acceptInvite(invite, greeting));
-    this.tool("rdv_invite", `Invite someone by link, WhatsApp style: "create" opens an approval form where your user chooses what the person gets (tier friend or below, meetings, how long the link works: 1 to 30 days); whoever opens the link first then becomes a contact without asking again. The result has the link and a message ready to send by WhatsApp, SMS or email: give it to your user to send, exactly as returned, in full (the link on its own line or in a code block; never shortened, abbreviated or with "\u2026", which breaks it); it is shown only once. Only when your user asks to invite someone. If your user approved after the call returned, the "approval" event does not carry the link: "link" (approval_id) hands it to you once. If your user chose "Don't ask again" on the form, the link may be shown only on their own approval page and "link" refuses. "list" shows the invites (open, used and by whom, revoked, expired, and via "assistant" for one you made without a form); "revoke" (invite_id) cancels an unused one and needs no approval.`, {
+    this.tool("rdv_invite", `Invite someone by link, WhatsApp style: "create" opens an approval form where your user chooses what the person gets (tier friend or below, meetings, how long the link works: 1 to 30 days); whoever opens the link first then becomes a contact without asking again. The result has the link and a message ready to send by WhatsApp, SMS or email: give it to your user to send, exactly as returned, in full (the link on its own line or in a code block; never shortened, abbreviated or with "\u2026", which breaks it); it is shown only once. Only when your user asks to invite someone, or asked to contact someone and rdv_request_contact found no agent for them. If your user approved after the call returned, the "approval" event does not carry the link: "link" (approval_id) hands it to you once. If your user chose "Don't ask again" on the form, the link may be shown only on their own approval page and "link" refuses. "list" shows the invites (open, used and by whom, revoked, expired, and via "assistant" for one you made without a form); "revoke" (invite_id) cancels an unused one and needs no approval.`, {
       action: external_exports.enum(["create", "list", "revoke", "link"]),
       approval_id: external_exports.string().max(64).optional().describe('"link": the approval_id of the approval event for a "create" your user approved later'),
       tier: external_exports.enum(INVITE_TIERS).optional().describe('"create": the tier the person gets (default friend); your user can change it in the form'),
@@ -66677,6 +66681,34 @@ The owner passphrase is what you type to turn auto-approve on for a contact (rdv
       set: safe4(ownerSecretInfo(home).set ?? ""),
       auto_approve_turned_off: autoApproveOff.map((p) => ({ agent_id: safe4(p), fingerprint: safe4(fingerprint(p)) })),
       note: `Your user ${action} their owner passphrase in the approval form (audited). ` + (autoApproveOff.length ? 'Auto-approve is now off for the contacts listed; tell them, and that they can turn it back on (rdv_auto_approve "on", only when they ask). ' : "") + "Never ask them for the passphrase."
+    };
+  }
+  /**
+   * After a probe for an address: when no relay has a card for it, the person
+   * probably has no agent, so the result leads to an invite link (NOTES 120).
+   * Absence proves nothing (their card may be private), so the probe is sent
+   * either way. The invite keeps its own gate: this only says what to call.
+   */
+  async inviteNext(agent, r) {
+    if (r.via !== "topic")
+      return void 0;
+    const cards = await agent.lookup(r.to).catch(() => void 0);
+    if (!cards)
+      return void 0;
+    if (cards.length)
+      return { agent_found: true };
+    const label = r.label ?? r.to;
+    const open2 = agent.book.listInvites().find((v) => v.status === "open" && v.label === label);
+    if (open2) {
+      return {
+        agent_found: false,
+        open_invite: open2.id,
+        next_step: `No agent was found for this address, and an invite your user made for them (${open2.id}) is still open. Tell your user to send that link, if they have not. If they no longer have it, ask whether to revoke it (rdv_invite "revoke") and make a new one.`
+      };
+    }
+    return {
+      agent_found: false,
+      next_step: "No agent was found for this address: they probably do not have Rendezvous yet. The request was sent anyway and works if their agent is listening. " + (this.remote ? 'Ask your user: "They do not seem to have Rendezvous yet. Shall I make an invite link you can send them?" On yes, call ' : "Tell your user so in one line, and in the same turn call ") + `rdv_invite with action "create" and label ${JSON.stringify(safe4(label))}${this.remote ? ". " : ": its form is where they decide. "}Then give your user the share_text to send: the person opens the link, installs Rendezvous with one line and is connected.`
     };
   }
   // --- the background listener (issue #102 item 6, NOTES 100) ----------------------

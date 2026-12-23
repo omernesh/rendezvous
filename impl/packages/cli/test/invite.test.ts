@@ -25,6 +25,17 @@ describe('rdv invite', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  it('contact request to an address with no agent is sent and names the invite command (NOTES 120)', async () => {
+    const home = join(root, 'asker');
+    await rdv(['init', '--profile', 'asker', '--email', 'omer.asks@example.com', '--relay', relay.url], home);
+    const sent = (await rdv(['contact', 'request', 'nobody.here@example.com'], home)).lines[0];
+    expect(sent).toMatchObject({ event: 'request-sent', via: 'topic', agent_found: false });
+    const johnHome = join(root, 'listed');
+    await rdv(['init', '--profile', 'john', '--email', 'john.listed@doe.com', '--relay', relay.url, '--public-pointer'], johnHome);
+    await rdv(['card', 'publish'], johnHome);
+    expect((await rdv(['contact', 'request', 'john.listed@doe.com'], home)).lines[0]).toMatchObject({ via: 'topic', agent_found: true });
+  });
+
   it('create -> init --invite -> contacts at once; reuse waits for the human; list and revoke', async () => {
     const omerHome = join(root, 'omer');
     await rdv(['init', '--profile', 'omer', '--email', 'omer@example.com', '--relay', relay.url], omerHome);

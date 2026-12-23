@@ -955,15 +955,22 @@ export async function requestContactTo(
 export async function contactRequest({ home, out, values, positionals }: Ctx): Promise<void> {
   const res = await withAgent(home, async (agent, config) => {
     const greeting = str(values.greeting) ?? defaultGreeting(config.profile, cardAgentName(agent.card));
-    return requestContactTo(home, agent, positionals[0], greeting, {
+    const sent = await requestContactTo(home, agent, positionals[0], greeting, {
       inPerson: values['in-person'] === true,
       allowFile: true,
       label: str(values.label),
     });
+    if (sent.via !== 'topic') return sent;
+    // No card for the address: they may have no agent yet, so say how to invite them (NOTES 120). A failed lookup says nothing.
+    const cards = await agent.lookup(sent.to).catch(() => undefined);
+    return cards ? { ...sent, agent_found: cards.length > 0 } : sent;
   });
   out.emit(
     { event: 'request-sent', ...res },
-    `request ${res.id} sent to ${res.to} (${res.via === 'topic' ? 'topic probe' : res.fetched ? 'direct to the card fetched by agent ID' : 'direct to card'}, binding ${res.binding})`,
+    `request ${res.id} sent to ${res.to} (${res.via === 'topic' ? 'topic probe' : res.fetched ? 'direct to the card fetched by agent ID' : 'direct to card'}, binding ${res.binding})` +
+      ('agent_found' in res && !res.agent_found
+        ? `\nNo agent was found for ${res.to}: they may not have Rendezvous yet. Make an invite link to send them: rdv invite create --label "${res.label ?? res.to}"`
+        : ''),
   );
 }
 
