@@ -1121,6 +1121,27 @@ describe('installing the background listener is the human’s (issue #102)', () 
   });
 });
 
+describe('a pseudo-terminal, however the command in it is built (issue #51)', () => {
+  it('is refused from Perl, Ruby and Go, and through ssh when rdv is named', () => {
+    for (const c of [
+      `perl -MIO::Pty -e '$p=IO::Pty->new; exec("rdv","contact","gr"."ant","x")'`,
+      `perl -e 'use IO::Tty; exec("rdv","contact","gr"."ant","x")'`,
+      `perl -MExpect -e 'Expect->spawn("rdv","contact","gr"."ant","x")'`,
+      `perl -e 'use Expect; $e->spawn("rdv","contact","gr"."ant","x")'`,
+      `ruby -rpty -e 'PTY.getpty("rdv","contact","gr"+"ant","x")'`,
+      `ssh -tt localhost 'rdv contact gr""ant x'`,
+      `ssh -t localhost "rdv $(echo contact) list"`,
+      'ssh -qt me@host rdv whoami',
+      'ssh -o RequestTTY=force localhost "rdv whoami"',
+      'timeout 9 ssh -tt localhost "rdv whoami"',
+    ])
+      expect(checkCommand(c), c).toBeTruthy();
+  });
+  it('ssh without a terminal, or without rdv, and plain Perl stay open', () => {
+    for (const c of ['ssh -t me@host htop', 'ssh me@host "rdv whoami"', 'ssh -T me@host "rdv whoami"', 'ssh -i ~/.ssh/test me@host uptime', `perl -e 'print 1'`, 'grep -rn "Expected" src']) expect(checkCommand(c), c).toBeUndefined();
+  });
+});
+
 describe('the direct-transfer setting is the human’s (issue #26)', () => {
   const denied = [
     'rdv file direct-transfer on',

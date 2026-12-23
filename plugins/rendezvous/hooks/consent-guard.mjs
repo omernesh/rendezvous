@@ -36,7 +36,7 @@
 // refused when it runs those commands, but another interpreter calling the library
 // directly (e.g. node -e importing dist/src/main.js) or a launcher that opens a new console (Windows
 // Start-Process, cmd /c start) or a pseudo-terminal (tmux, screen, pty) passes
-// isTTY, an accepted limit under #51. Naming those launchers here is what
+// isTTY, an accepted limit under #51 (what is left of it: SECURITY.md, "How far the local checks go"). Naming those launchers here is what
 // keeps the check from being faked, and an assistant running its shell in a
 // real terminal is not stopped by it at all.
 //
@@ -656,8 +656,15 @@ const WRAPPERS = new Set(['script', 'expect', 'unbuffer', 'winpty', 'stdbuf', 't
 const mentionsRdv = (s) => /(^|[^\w-])rdv(\.cmd|\.ps1|\.exe)?($|[^\w-])|bin\.js|@rendezvous\/cli/i.test(s);
 /** Programs that run a command in a pseudo-terminal: refused outright (issue #47). */
 const PTY_WRAPPERS = new Set(['script', 'expect', 'unbuffer', 'winpty', 'empty', 'ptyrun', 'conpty', 'socat', 'tmux', 'screen', 'dtach', 'abduco']);
-/** A pseudo-terminal opened from a script: node-pty, Python's pty module, a ConPTY or winpty binding. */
-const PTY_CODE = /node-pty|\bpty\s*\.\s*(spawn|fork|openpty)|\b(openpty|forkpty|ptyprocess|pexpect|conpty|winpty)\b/i;
+/** A pseudo-terminal opened from a script: node-pty, Python's pty module, Ruby's PTY, Perl's IO::Pty, IO::Tty and Expect, Go's creack/pty, a ConPTY or winpty binding. */
+const PTY_CODE = /node-pty|\bIO::(Pty|Tty)\b|-MExpect\b|\buse\s+Expect\b|\bExpect\s*->|creack\/pty|\bPTY\s*\.\s*(getpty|open)\b|\bpty\s*\.\s*(spawn|fork|openpty)|\b(openpty|forkpty|ptyprocess|pexpect|conpty|winpty)\b/i;
+
+/** `ssh -t`, `-tt`, `-qt`, `-o RequestTTY=force`: ssh asked for a terminal, which a command of ours never needs. */
+const SSH_TTY = /^-[46AaCfGgKkMNnqsTVvXxYy]*t[A-Za-z]*$|^(-o)?\s*[Rr]equest[Tt][Tt][Yy]\s*[= ]\s*(force|yes|auto)$/;
+const sshTtyRdv = (words) => {
+  const at = words.findIndex((w) => progName(w) === 'ssh');
+  return at >= 0 && words.slice(at + 1).some((w) => SSH_TTY.test(w)) && words.slice(at + 1).some(mentionsRdv);
+};
 
 // --- paths ----------------------------------------------------------------------
 
@@ -946,6 +953,8 @@ function checkWords(words, ctx, depth) {
   if (words.some((w, k) => PTY_WRAPPERS.has(progName(w)) && (k === firstProg || words.slice(0, k).some((x) => WRAPPERS.has(progName(x)))))) {
     throw new Refusal(PTY_RDV);
   }
+  // The same through ssh, to this machine or another: whatever rdv is asked to do there (issue #51).
+  if (sshTtyRdv(words)) throw new Refusal(PTY_RDV);
   const wrapAt = words.findIndex((w) => WRAPPERS.has(progName(w)));
   if (wrapAt >= 0) {
     for (const w of words.slice(wrapAt + 1)) {

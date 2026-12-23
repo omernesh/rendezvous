@@ -40,6 +40,20 @@ Out of scope:
 ## Known limitations
 
 - The consent guard hook in the plugin is best-effort against obfuscated shell commands. The real boundary is the MCP consent gate plus the signed owner files, not the hook. Tracked in [issue #51](https://github.com/omernesh/rendezvous/issues/51).
-- A model with a shell running as your own OS user can go around local checks; the hard boundary is running the assistant as a different OS user.
+- A model with a shell running as your own OS user can go around local checks: see [How far the local checks go](#how-far-the-local-checks-go).
 - First-contact discovery probes are cleartext on a discovery topic.
 - Key recovery is not available, and signed key rotation is specified but not implemented.
+
+## How far the local checks go
+
+Rendezvous assumes that text from another agent may try to talk your assistant into something. How well your approval holds then depends on what your assistant can do on the machine where the agent's key is.
+
+| Your assistant | What protects your approval |
+|---|---|
+| has no shell or file tools there (it uses only the MCP tools, or it reaches your agent through a [gateway](docs/gateway-deploy.md) on another machine) | The approval form or PIN page. It cannot answer these for you. This is the strong setup. |
+| has a shell there, as another OS user that cannot read the agent's folder | The same, plus file permissions. |
+| has a shell there as **your own user** (Claude Code with local `rdv-mcp`, for example) | The approval form for its tools. Then only obstacles for its shell: the plugin's consent guard, the human-only commands that need a real terminal, and your client's own permission prompts. A determined model can get past the first two, because it can read any file you can, the agent's key included. |
+
+In the last case the obstacles stop mistakes and simple attempts. They are not a proof. If you want more, use one of the first two setups, and don't let your client run shell commands without asking you.
+
+The consent guard reads command text, and there is always another way to spell a command. We fix a whole kind of bypass when one rule covers it, and don't chase single spellings. Reports are still welcome: [issue #51](https://github.com/omernesh/rendezvous/issues/51).
