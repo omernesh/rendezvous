@@ -618,6 +618,12 @@ const SERVICE_FULL_MS = 5 * 60_000;
 const FULL_ONLY_PREFIXES = ['what the OS runs', 'it runs with', 'the task has', 'the unit runs', 'a drop-in'];
 export const quickReason = (r: string): boolean => !FULL_ONLY_PREFIXES.some((p) => r.startsWith(p));
 
+/**
+ * Whether an agent made by rdv_init with an address publishes its card when the call does not say (the owner's decision,
+ * NOTES 122). The one place to change it. `rdv init` keeps its explicit --public-pointer: scripts call it.
+ */
+export const PUBLIC_CARD_BY_DEFAULT = true;
+
 /** How long this server leaves listener.lock free after installing the service, for the service to take it. */
 const SERVICE_YIELD_MS = 60_000;
 
@@ -2549,7 +2555,7 @@ export class RdvMcpServer {
           .max(8)
           .optional()
           .describe(`Nostr relay URLs (ws:// or wss://). Omit for the default public relays: ${this.defaultRelays.join(', ')}`),
-        public_pointer: z.boolean().optional().describe('Also publish the card under the address so others can find it with rdv_discover'),
+        public_pointer: z.boolean().optional().describe('Publish the card on the relays, where anyone who knows the address can read it and ask for contact (default true when an address is given). Tell your user before you call this that their address will be on a public card; false if they do not want that'),
         calendar: z.string().optional().describe('Path to a JSON calendar file'),
         window: z.string().optional().describe('When you are willing to meet, e.g. "next week evenings"'),
         tz: z.string().optional().describe('Fixed UTC offset like +02:00'),
@@ -2575,7 +2581,7 @@ export class RdvMcpServer {
             // The singular forms are aliases; repeats collapse (initHome dedupes canonical forms).
             emails: [...(a.email ? [a.email] : []), ...(a.emails ?? [])],
             phones: [...(a.phone ? [a.phone] : []), ...(a.phones ?? [])],
-            publicPointer: a.public_pointer,
+            publicPointer: a.public_pointer ?? (PUBLIC_CARD_BY_DEFAULT && [a.email, a.phone, ...(a.emails ?? []), ...(a.phones ?? [])].some((x) => x !== undefined)),
             capabilities: hostCardCapabilities(this.registry),
           });
           created = true;
@@ -2604,25 +2610,28 @@ export class RdvMcpServer {
       "Manage this agent's own email addresses and phone numbers (the owner's setup, not a decision about anyone else). " +
         'list: all of them. add: a new one; public (the default) lists it on the card, so a probe or lookup for it finds this agent, and starts listening on it at once; ' +
         'public: false keeps it in local config only, nobody can find the agent by it. remove: stop answering probes on it and republish the card without it; contacts are kept. ' +
+        'make_private: in one step, take a public address off the card and keep it private ("take my email off my public card"); contacts are kept. ' +
         `Only add an address your user gave you as theirs. At most ${MAX_ADDRESSES}.`,
       {
-        action: z.enum(['list', 'add', 'remove']),
-        address: z.string().max(320).optional().describe('An email address, or a phone number in E.164 with a leading + (add, remove)'),
+        action: z.enum(['list', 'add', 'remove', 'make_private']),
+        address: z.string().max(320).optional().describe('An email address, or a phone number in E.164 with a leading + (add, remove, make_private)'),
         public: z.boolean().optional().describe('add: list it on the card so the agent is findable by it (default true)'),
       },
       async (a) => {
         if (!home.initialized()) throw new ToolError(`no agent at ${home.dir} yet: call rdv_init first`);
         if (a.action === 'list') return { addresses: addressViews(home.readConfig()).map(addressOut) };
         if (!a.address) throw new ToolError(`address is required to ${a.action}`);
-        if (a.action === 'remove' && a.public !== undefined) throw new ToolError('public applies to add only');
+        if (a.action !== 'add' && a.public !== undefined) throw new ToolError('public applies to add only');
         if (a.action === 'add') strictAddress(a.address);
-        const r = await changeAddress(home, a.action === 'add' ? { add: a.address, public: a.public } : { remove: a.address });
+        const r = await changeAddress(home, a.action === 'add' ? { add: a.address, public: a.public } : a.action === 'remove' ? { remove: a.address } : { makePrivate: a.address });
         this.resubscribe();
         return {
           [r.change]: addressOut(r.address),
           addresses: r.addresses.map(addressOut),
           card_republished: r.published.length > 0,
-          note: !r.address.public
+          note: r.change === 'made_private'
+            ? `Private now: off the card, and probes for it are no longer answered. Contacts are kept.${r.published.length ? ' The new card replaced the old one on the relays; a relay that missed it, or someone who saved a copy, may still have the old one.' : ''}`
+            : !r.address.public
             ? 'Private: kept in local config only. It is not on the card and opens no probe topic.'
             : r.change === 'added'
               ? 'Listed on the card, and this agent now answers probes for it (approvals still go to your user).' +
@@ -2689,7 +2698,7 @@ export class RdvMcpServer {
 
     this.tool(
       'rdv_publish_card',
-      'Publish this agent\'s card on the discovery topics of its addresses and of its agent ID (only if public_pointer was set at init), so others find it by address or by the agent ID alone. ' +
+      'Publish this agent\'s card on the discovery topics of its addresses and of its agent ID (not if public_pointer was false at init), so others find it by address or by the agent ID alone. ' +
         'Then reads it back from the relays: on_relays says, per public address, whether the relays now serve this card (rdv_discover never lists your own card); by_agent_id_on_relays says the same for the agent ID. ' +
         'mirror: true also sends it to the discovery mirrors (rdv_relays), one relay at a time with a pause between them (this takes a while), ' +
         'and returns per relay accepted / rejected (with the relay\'s reason) / timeout / skipped, and whether it serves the card back.',
@@ -2719,7 +2728,7 @@ export class RdvMcpServer {
         const { topics, addresses, sent } = await this.withAgent(async (agent) => {
           const addrs = agent.card.discovery?.addresses ?? [];
           if (!agent.card.discovery?.public_pointer || !agent.card.policy.public || addrs.length === 0) {
-            throw new ToolError('public pointer is off for this agent (it was created without public_pointer)');
+            throw new ToolError('public pointer is off for this agent (it was created with public_pointer: false, or with no address)');
           }
           const topics = await agent.publishPointers();
           // Contacts that do not hold this card yet get it too (issue #45).

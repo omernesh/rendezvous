@@ -464,7 +464,7 @@ export function addressViews(config: Config): AddressView[] {
 }
 
 export interface AddressChange {
-  change: 'added' | 'removed';
+  change: 'added' | 'removed' | 'made_private';
   address: AddressView;
   addresses: AddressView[];
   /** The card's new `created`, when the change re-signed it (a public address). */
@@ -476,7 +476,8 @@ export interface AddressChange {
 }
 
 /**
- * Add or remove one of our addresses, under the lock. A public address is
+ * Add or remove one of our addresses, or make a public one private in one
+ * step (NOTES 122), under the lock. A public address is
  * listed on the card: the card is re-signed (later `created`), and with the
  * public pointer on, published on our topics and on a removed one first, so
  * a relay failure changes nothing (try again). A private address changes
@@ -485,11 +486,11 @@ export interface AddressChange {
  */
 export async function changeAddress(
   home: Home,
-  op: { add: string; public?: boolean } | { remove: string },
+  op: { add: string; public?: boolean } | { remove: string } | { makePrivate: string },
 ): Promise<AddressChange> {
   let addr: DiscoveryAddress;
   try {
-    addr = parseAddress('add' in op ? op.add : op.remove);
+    addr = parseAddress('add' in op ? op.add : 'remove' in op ? op.remove : op.makePrivate);
   } catch (err) {
     throw new CliError((err as Error).message, 2);
   }
@@ -499,18 +500,18 @@ export async function changeAddress(
     let next: ConfigAddress[];
     let entry: ConfigAddress;
     if ('add' in op) {
-      if (had) throw new CliError(`${addr.value} is already one of this agent's addresses (${had.private ? 'private' : 'public'}); to change that, remove it and add it again`);
+      if (had) throw new CliError(`${addr.value} is already one of this agent's addresses (${had.private ? 'private' : 'public'}); ${had.private ? 'to make it public, remove it and add it again' : 'to take it off the card, make it private'}`);
       if (config.addresses.length >= MAX_ADDRESSES) throw new CliError(`this agent already has ${config.addresses.length} addresses, the most it may hold; remove one first`);
       entry = op.public === false ? { ...addr, private: true } : { ...addr };
       next = [...config.addresses, entry];
     } else {
       if (!had) throw new CliError(`${addr.value} is not one of this agent's addresses`);
       entry = had;
-      next = config.addresses.filter((a) => !same(a));
+      next = 'remove' in op ? config.addresses.filter((a) => !same(a)) : config.addresses.map((a) => (same(a) ? { ...a, private: true } : a));
     }
     const result: AddressChange = {
-      change: 'add' in op ? 'added' : 'removed',
-      address: addressViews({ ...config, addresses: [entry] })[0],
+      change: 'add' in op ? 'added' : 'remove' in op ? 'removed' : 'made_private',
+      address: addressViews({ ...config, addresses: ['makePrivate' in op ? { ...entry, private: true } : entry] })[0],
       addresses: addressViews({ ...config, addresses: next }),
       published: [],
     };
@@ -564,6 +565,15 @@ export async function addressRemove({ home, out, positionals }: Ctx): Promise<vo
     `removed ${r.address.value}${r.address.public ? ': probes on it are no longer answered' : ''}` +
       (r.published.length ? `
 published the new card on ${r.published.length} topic(s), replacing the old one there` : ''),
+  );
+}
+
+export async function addressPrivate({ home, out, positionals }: Ctx): Promise<void> {
+  const r = await changeAddress(home, { makePrivate: positionals[0] });
+  out.emit(
+    { event: 'address-made-private', ...r },
+    `${r.address.value} is private: off the card, and probes on it are not answered` +
+      (r.published.length ? `\npublished the new card on ${r.published.length} topic(s), replacing the old one there (a relay that missed it may keep the old card for a while)` : ''),
   );
 }
 

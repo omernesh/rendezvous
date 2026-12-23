@@ -5694,6 +5694,28 @@ and `rdv/forget`.
       pass `updateCheck`.
     - **Covered by.** `mcp/test/updates.test.ts`.
 
+122. **Setup in one question; the card is public by default**
+    - The owner decided it: an agent nobody can find spreads nothing. `rdv_init`
+      with an address and no `public_pointer` turns it on. The one switch is
+      `PUBLIC_CARD_BY_DEFAULT` in `mcp/src/server.ts`.
+    - **The person is told first.** The onboarding question itself says the email
+      goes on a public card and how to say no, and the tool's own text tells
+      other assistants to say so. An address is never taken from the session
+      without a yes.
+    - **One step to undo it.** `rdv_addresses` `make_private` (`rdv address
+      private`) moves the address off the card and publishes the new card over
+      the old one, also on the address's old topic. Before, that took a remove
+      and an add.
+    - **What a public card shows.** The address, agent ID, relays and
+      capabilities, to anyone who asks the relays. Relays may keep a copy after
+      it is replaced. Contact still needs the human's approval.
+    - **Not changed.** Existing agents, agents with no address, replacing an
+      agent (it keeps the old choice), and `rdv init` in a terminal, which keeps
+      its explicit `--public-pointer` because scripts call it.
+    - `/rdv-onboarding` went from 11 steps to 3. Phones, private addresses,
+      relays, the passphrase and backup moved to the closing note.
+    - **Covered by.** `mcp/test/publiccard.test.ts`, `mcp/test/plugin.test.ts`.
+
 ## Not implemented yet
 
 

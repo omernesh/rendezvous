@@ -387,26 +387,30 @@ describe('the /rdv-onboarding command', () => {
     expect(fm).not.toMatch(/^disable-model-invocation:\s*true/m);
   });
 
-  it('asks one question per turn and verifies every step', () => {
-    expect(md).toMatch(/\*\*Ask ONE question per turn\.\*\*/);
-    expect(md).toMatch(/Never put two questions in one message/);
+  it('is three steps, one question at a time, each verified', () => {
+    expect(md).toMatch(/\*\*Ask ONE question per turn\*\*/);
+    expect(md).toMatch(/Never put\s+two questions in one message/);
     expect(md).toContain('AskUserQuestion');
     const steps = [...md.matchAll(/^## Step (\d+) of (\d+):/gm)];
-    expect(steps.map((m) => Number(m[1]))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-    for (const m of steps) expect(m[2]).toBe('11');
-    expect(md).toMatch(/A verification, with its visible result/);
+    expect(steps.map((m) => `${m[1]}/${m[2]}`)).toEqual(['1/3', '2/3', '3/3']);
+    expect(md).toMatch(/\*\*Verify every step\*\*/);
     expect(md).toMatch(/\*\*Resume\.\*\*/);
   });
 
-  it('asks for more emails and phones, and whether each address is public, one question at a time', () => {
-    expect(md).toMatch(/"Add another\s+email\?" is a question of its own/);
-    expect(md).toMatch(/ask "Add another email\?" again\. Repeat until the\s+answer is no/);
-    expect(md).toMatch(/ask "Add another\s+phone\?" as a question of its own, and repeat until the answer is no/);
-    expect(md).toMatch(/Ask about each address in turn, one per question/);
-    expect(md).toMatch(/each \*\*public\*\* address makes this agent findable by it/);
-    // Private addresses go through rdv_addresses after rdv_init, which takes only the public ones.
-    expect(md).toMatch(/`emails` and `phones` \(the \*\*public\*\*\s+addresses only\)/);
-    expect(md).toMatch(/`rdv_addresses` \(`action: "add"`,\s+`public: false`\)/);
+  it('says the email goes on a public card in the question itself, with a way out (NOTES 122)', () => {
+    const question = md.slice(md.indexOf('## Step 1 of 3'), md.indexOf('## Step 2 of 3')).replace(/\n> ?/g, ' ').replace(/\s+/g, ' ');
+    expect(question).toContain('Your email goes on a public card');
+    expect(question).toContain('nobody gets through until you approve them');
+    expect(question).toContain('Say "no email" to be reachable by invite link only');
+    expect(question).toContain('Never use an email they have not said yes to here');
+    expect(md).toContain('take my email off my public card');
+    expect(md).toMatch(/do not want a public card, pass\s+`public_pointer: false`/);
+  });
+
+  it('leaves the rest to a closing note: more addresses, relays, passphrase, backup', () => {
+    const close = md.slice(md.indexOf('Close with a few lines'));
+    for (const s of ['add my work email to rendezvous', 'relays', 'rdv_owner_passphrase', 'back up my agent', 'rdv_service']) expect(close).toContain(s);
+    expect(close).toMatch(/never ask for it or\s+accept it in chat/);
     const skill = readFileSync(join(SKILL_DIR, 'SKILL.md'), 'utf8');
     expect(skill).toContain('add my work email to rendezvous');
     expect(skill).toMatch(/## Manage the user's own addresses/);
@@ -1645,12 +1649,10 @@ describe('the skill covers general tasks, files and auto-approve (issue #29)', (
     for (const m of tasksRef.matchAll(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g)) expect(m[0]).toMatch(/@(example\.com|doe\.com)$/);
   });
 
-  it('the onboarding offers "ask them for something" in step 10 and still asks one question per turn', () => {
+  it('the onboarding ends in a first contact, with an invite link when they have no agent', () => {
     const md = readFileSync(ONBOARDING, 'utf8').replace(/\s+/g, ' ');
-    expect(md).toContain('Ask them for something');
-    expect(md).toContain('Ask a contact\'s agent for something');
-    expect(md).toContain('as a question of its own');
-    expect(md).toContain('Step 10 of 11');
+    expect(md).toContain('Invite someone by link (Recommended)');
+    expect(md).toContain('agent_found: false');
     expect(md).not.toMatch(/auto[-_ ]?approve|dangerous mode/i);
   });
 });

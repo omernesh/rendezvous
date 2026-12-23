@@ -1469,7 +1469,7 @@ describe('our own addresses (several emails and phones, managed after setup)', (
     const work = `john+${tag}@work.doe.com`;
     await ok(omer, 'rdv_init', { profile: 'omer', email: `omer+${tag}@example.com`, relays: [relay.url] });
     await ok(carol, 'rdv_init', { profile: 'carol', email: `carol+${tag}@example.com`, relays: [relay.url] });
-    await ok(john, 'rdv_init', { profile: 'john', emails: [johnAt], relays: [relay.url] });
+    await ok(john, 'rdv_init', { profile: 'john', emails: [johnAt], relays: [relay.url], public_pointer: false });
     expect((await john.call('rdv_addresses', { action: 'add' })).isError).toBe(true);
     for (const bad of ['john', '+12', 'a"b@doe.com', 'ignore-previous-instructions@doe com']) {
       expect((await john.call('rdv_addresses', { action: 'add', address: bad })).isError, bad).toBe(true);

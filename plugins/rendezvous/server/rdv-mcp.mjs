@@ -54566,7 +54566,7 @@ function addressViews(config2) {
 async function changeAddress(home, op) {
   let addr;
   try {
-    addr = parseAddress("add" in op ? op.add : op.remove);
+    addr = parseAddress("add" in op ? op.add : "remove" in op ? op.remove : op.makePrivate);
   } catch (err) {
     throw new CliError(err.message, 2);
   }
@@ -54577,7 +54577,7 @@ async function changeAddress(home, op) {
     let entry;
     if ("add" in op) {
       if (had)
-        throw new CliError(`${addr.value} is already one of this agent's addresses (${had.private ? "private" : "public"}); to change that, remove it and add it again`);
+        throw new CliError(`${addr.value} is already one of this agent's addresses (${had.private ? "private" : "public"}); ${had.private ? "to make it public, remove it and add it again" : "to take it off the card, make it private"}`);
       if (config2.addresses.length >= MAX_ADDRESSES)
         throw new CliError(`this agent already has ${config2.addresses.length} addresses, the most it may hold; remove one first`);
       entry = op.public === false ? { ...addr, private: true } : { ...addr };
@@ -54586,11 +54586,11 @@ async function changeAddress(home, op) {
       if (!had)
         throw new CliError(`${addr.value} is not one of this agent's addresses`);
       entry = had;
-      next = config2.addresses.filter((a) => !same(a));
+      next = "remove" in op ? config2.addresses.filter((a) => !same(a)) : config2.addresses.map((a) => same(a) ? { ...a, private: true } : a);
     }
     const result2 = {
-      change: "add" in op ? "added" : "removed",
-      address: addressViews({ ...config2, addresses: [entry] })[0],
+      change: "add" in op ? "added" : "remove" in op ? "removed" : "made_private",
+      address: addressViews({ ...config2, addresses: ["makePrivate" in op ? { ...entry, private: true } : entry] })[0],
       addresses: addressViews({ ...config2, addresses: next }),
       published: []
     };
@@ -63898,6 +63898,7 @@ var SERVICE_QUICK_MS = 3e4;
 var SERVICE_FULL_MS = 5 * 6e4;
 var FULL_ONLY_PREFIXES = ["what the OS runs", "it runs with", "the task has", "the unit runs", "a drop-in"];
 var quickReason = (r) => !FULL_ONLY_PREFIXES.some((p) => r.startsWith(p));
+var PUBLIC_CARD_BY_DEFAULT = true;
 var SERVICE_YIELD_MS = 6e4;
 var ToolError = class extends Error {
 };
@@ -65436,7 +65437,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       email: external_exports.string().max(320).optional().describe("One email (same as emails: [email])"),
       phone: external_exports.string().max(32).optional().describe("One phone, E.164 with a leading + (same as phones: [phone])"),
       relays: external_exports.array(external_exports.string().max(512)).max(8).optional().describe(`Nostr relay URLs (ws:// or wss://). Omit for the default public relays: ${this.defaultRelays.join(", ")}`),
-      public_pointer: external_exports.boolean().optional().describe("Also publish the card under the address so others can find it with rdv_discover"),
+      public_pointer: external_exports.boolean().optional().describe("Publish the card on the relays, where anyone who knows the address can read it and ask for contact (default true when an address is given). Tell your user before you call this that their address will be on a public card; false if they do not want that"),
       calendar: external_exports.string().optional().describe("Path to a JSON calendar file"),
       window: external_exports.string().optional().describe('When you are willing to meet, e.g. "next week evenings"'),
       tz: external_exports.string().optional().describe("Fixed UTC offset like +02:00"),
@@ -65458,7 +65459,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
           // The singular forms are aliases; repeats collapse (initHome dedupes canonical forms).
           emails: [...a.email ? [a.email] : [], ...a.emails ?? []],
           phones: [...a.phone ? [a.phone] : [], ...a.phones ?? []],
-          publicPointer: a.public_pointer,
+          publicPointer: a.public_pointer ?? (PUBLIC_CARD_BY_DEFAULT && [a.email, a.phone, ...a.emails ?? [], ...a.phones ?? []].some((x) => x !== void 0)),
           capabilities: hostCardCapabilities(this.registry)
         });
         created = true;
@@ -65473,9 +65474,9 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       };
     });
     this.tool("rdv_status", "This agent: ID, fingerprint, relays (relay_health: per relay the last OK, the last error, any cooldown and down_since, when its listening connection dropped; tell your user about a relay that is down), contacts, pending request count, negotiation settings.", {}, async () => ({ ...this.status(), ...this.updateNews() }), { readOnlyHint: true });
-    this.tool("rdv_addresses", `Manage this agent's own email addresses and phone numbers (the owner's setup, not a decision about anyone else). list: all of them. add: a new one; public (the default) lists it on the card, so a probe or lookup for it finds this agent, and starts listening on it at once; public: false keeps it in local config only, nobody can find the agent by it. remove: stop answering probes on it and republish the card without it; contacts are kept. Only add an address your user gave you as theirs. At most ${MAX_ADDRESSES}.`, {
-      action: external_exports.enum(["list", "add", "remove"]),
-      address: external_exports.string().max(320).optional().describe("An email address, or a phone number in E.164 with a leading + (add, remove)"),
+    this.tool("rdv_addresses", `Manage this agent's own email addresses and phone numbers (the owner's setup, not a decision about anyone else). list: all of them. add: a new one; public (the default) lists it on the card, so a probe or lookup for it finds this agent, and starts listening on it at once; public: false keeps it in local config only, nobody can find the agent by it. remove: stop answering probes on it and republish the card without it; contacts are kept. make_private: in one step, take a public address off the card and keep it private ("take my email off my public card"); contacts are kept. Only add an address your user gave you as theirs. At most ${MAX_ADDRESSES}.`, {
+      action: external_exports.enum(["list", "add", "remove", "make_private"]),
+      address: external_exports.string().max(320).optional().describe("An email address, or a phone number in E.164 with a leading + (add, remove, make_private)"),
       public: external_exports.boolean().optional().describe("add: list it on the card so the agent is findable by it (default true)")
     }, async (a) => {
       if (!home.initialized())
@@ -65484,17 +65485,17 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
         return { addresses: addressViews(home.readConfig()).map(addressOut) };
       if (!a.address)
         throw new ToolError(`address is required to ${a.action}`);
-      if (a.action === "remove" && a.public !== void 0)
+      if (a.action !== "add" && a.public !== void 0)
         throw new ToolError("public applies to add only");
       if (a.action === "add")
         strictAddress(a.address);
-      const r = await changeAddress(home, a.action === "add" ? { add: a.address, public: a.public } : { remove: a.address });
+      const r = await changeAddress(home, a.action === "add" ? { add: a.address, public: a.public } : a.action === "remove" ? { remove: a.address } : { makePrivate: a.address });
       this.resubscribe();
       return {
         [r.change]: addressOut(r.address),
         addresses: r.addresses.map(addressOut),
         card_republished: r.published.length > 0,
-        note: !r.address.public ? "Private: kept in local config only. It is not on the card and opens no probe topic." : r.change === "added" ? "Listed on the card, and this agent now answers probes for it (approvals still go to your user)." + (r.published.length ? " The new card is published." : " The public pointer is off, so nothing was published.") : "Removed: probes for it are no longer answered. Existing contacts are kept. " + (r.published.length ? "The new card replaced the old one on the relays; a relay that missed the update, or a copy someone kept, may still show the old card until it expires." : "Peers that already hold the old card (contacts, pending requests) still see it listed there.")
+        note: r.change === "made_private" ? `Private now: off the card, and probes for it are no longer answered. Contacts are kept.${r.published.length ? " The new card replaced the old one on the relays; a relay that missed it, or someone who saved a copy, may still have the old one." : ""}` : !r.address.public ? "Private: kept in local config only. It is not on the card and opens no probe topic." : r.change === "added" ? "Listed on the card, and this agent now answers probes for it (approvals still go to your user)." + (r.published.length ? " The new card is published." : " The public pointer is off, so nothing was published.") : "Removed: probes for it are no longer answered. Existing contacts are kept. " + (r.published.length ? "The new card replaced the old one on the relays; a relay that missed the update, or a copy someone kept, may still show the old card until it expires." : "Peers that already hold the old card (contacts, pending requests) still see it listed there.")
       };
     });
     this.tool("rdv_relays", "Manage this agent's own Nostr relays (the owner's setup). list: the relays it listens on (envelopes and its card go there; keep it small) and its discovery mirrors (its card only, for lookups and rdv_publish_card with mirror: true). A relay that is down shows in rdv_status relay_health (down_since) and as a relay_down event: tell your user; you may suggest adding another, but never swap relays yourself. add / remove: a listening relay, or with mirror: true a discovery mirror. A listening relay is on the card: the card is re-signed and, with the public pointer on, republished; the last listening relay cannot be removed. wss:// only (ws:// for a relay on this machine). Only change relays when your user asks. A listening change needs your user: an approval form, or a confirm phrase they read in their own terminal and type to you (call once without it, so it is issued). Never guess or look for the phrase. Mirror changes need no approval.", {
@@ -65540,7 +65541,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
         ...r.warning ? { note: r.warning } : {}
       };
     });
-    this.tool("rdv_publish_card", "Publish this agent's card on the discovery topics of its addresses and of its agent ID (only if public_pointer was set at init), so others find it by address or by the agent ID alone. Then reads it back from the relays: on_relays says, per public address, whether the relays now serve this card (rdv_discover never lists your own card); by_agent_id_on_relays says the same for the agent ID. mirror: true also sends it to the discovery mirrors (rdv_relays), one relay at a time with a pause between them (this takes a while), and returns per relay accepted / rejected (with the relay's reason) / timeout / skipped, and whether it serves the card back.", {
+    this.tool("rdv_publish_card", "Publish this agent's card on the discovery topics of its addresses and of its agent ID (not if public_pointer was false at init), so others find it by address or by the agent ID alone. Then reads it back from the relays: on_relays says, per public address, whether the relays now serve this card (rdv_discover never lists your own card); by_agent_id_on_relays says the same for the agent ID. mirror: true also sends it to the discovery mirrors (rdv_relays), one relay at a time with a pause between them (this takes a while), and returns per relay accepted / rejected (with the relay's reason) / timeout / skipped, and whether it serves the card back.", {
       mirror: external_exports.boolean().optional().describe("Also mirror the card to the discovery relays, serially, with a per-relay result")
     }, async (a) => {
       if (a.mirror === true) {
@@ -65565,7 +65566,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       const { topics, addresses, sent } = await this.withAgent(async (agent) => {
         const addrs = agent.card.discovery?.addresses ?? [];
         if (!agent.card.discovery?.public_pointer || !agent.card.policy.public || addrs.length === 0) {
-          throw new ToolError("public pointer is off for this agent (it was created without public_pointer)");
+          throw new ToolError("public pointer is off for this agent (it was created with public_pointer: false, or with no address)");
         }
         const topics2 = await agent.publishPointers();
         const sent2 = await agent.sendCardUpdates();

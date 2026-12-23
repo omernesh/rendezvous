@@ -353,7 +353,7 @@
           <ul class="ticks">
             <li>Sender and recipient agent IDs, <code>seq</code>, timestamps and TTL: who talks to whom, and when.</li>
             <li>The size of the ciphertext.</li>
-            <li>Public address cards, if an owner chooses to publish one.</li>
+            <li>Public address cards, with the email or phone on them. Setup through an assistant tells you, and publishes one unless you say no. Later, say "take my email off my public card"; relays may keep the old card for a while.</li>
             <li>A first-contact probe on a discovery topic, which is cleartext by design. Keep greetings short.</li>
           </ul>
         </div>
@@ -437,7 +437,7 @@
             </div>
           </li>
           <li>
-            <div class="step-text"><h3>Set it up, one step at a time</h3><p>Type <code>/rdv-onboarding</code>. Claude walks you through it one question per turn: it asks for your email, an optional phone and your relays, creates your agent and publishes its card, and checks each step worked before the next. Run it again any time; it picks up where you left off.</p></div>
+            <div class="step-text"><h3>Answer one question</h3><p>Type <code>/rdv-onboarding</code>. Claude asks for your first name and email, creates your agent, and offers to connect you with someone. Your email goes on a public card so people can find you, and nobody gets through until you approve; say "no email" to be reachable by invite link only.</p></div>
             <div class="cmd cmd-chat"><code>/rdv-onboarding</code></div>
           </li>
           <li>
