@@ -14,7 +14,7 @@ import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { makeSide, ok, type Side } from '../../mcp/test/flow.js';
 import { DEFAULT_NOTIFY_EVENTS, eventData, Gateway, GatewayStore, ROOT_BINDING, SCOPES } from '../src/index.js';
-import { api, Browser, callJson, gatewayArgv, hidden, mcpClient, PIN, startGateway, type TestGateway, waitApi, mcpClient } from './helpers.js';
+import { api, Browser, callJson, gatewayArgv, hidden, mcpClient, PIN, startGateway, type TestGateway, waitApi } from './helpers.js';
 
 let relay: TestRelay;
 let root: string;
@@ -89,7 +89,7 @@ describe('off by default', () => {
     expect(page.text).toContain('My assistant may create invites without asking');
     expect(page.text).toContain('Off: every invite asks you');
     // It says what it allows and the risk, in plain words.
-    expect(page.text).toContain('each request waits for your approval, and so does each answer), but cannot propose meetings, cannot use anything else and get no standing approval');
+    expect(page.text).toContain('cannot propose meetings, cannot invoke anything (unless you also turn on requests, below) and get no standing approval');
     expect(page.text).toContain('prompt injection');
     expect(JSON.parse(readFileSync(join(g.home.dir, 'gateway.json'), 'utf8')).assistantInvites).toBeUndefined();
 
@@ -129,7 +129,7 @@ describe('on: a link at once, on forced terms', () => {
     // Stored as the server forced it, and marked.
     const rec = g.home.readAgentState().book.invites![r.invite_id];
     expect(rec).toMatchObject({ tier: 'stranger', via: 'assistant', scope: { may_propose_meetings: false } });
-    expect(Object.keys(rec.scope.invoke!)).toEqual(['https://rendezvous.nesher.co/ext/request/v1']);
+    expect(Object.keys(rec.scope.invoke!)).toEqual([]);
     expect(rec.standing).toBeUndefined();
     expect(rec.label).toBeUndefined();
 
@@ -181,7 +181,7 @@ describe('on: a link at once, on forced terms', () => {
     expect(contacts[0].local_label ?? null).toBeNull();
     const contact = Object.values(g.home.readAgentState().book.contacts)[0];
     expect(contact.inboundScope?.may_propose_meetings).toBe(false);
-    expect(Object.keys(contact.inboundScope?.invoke ?? {})).toEqual(['https://rendezvous.nesher.co/ext/request/v1']);
+    expect(Object.keys(contact.inboundScope?.invoke ?? {})).toEqual([]);
     expect(contact.label).toBeUndefined();
     expect(JSON.stringify(g.home.readAutoApprove())).not.toContain(contact.peer); // no standing approval
   });
@@ -201,6 +201,44 @@ describe('the QR code picture over MCP (NOTES 126)', () => {
     } finally {
       await client.close();
     }
+  });
+});
+
+describe('requests of any kind on these links: a second switch (NOTES 127)', () => {
+  const REQ = 'https://rendezvous.nesher.co/ext/request/v1';
+  const invokeOf = (g: TestGateway, id: string) => Object.keys(g.home.readAgentState().book.invites![id].scope.invoke ?? {});
+  it('off for a setting made before it existed; on only with the PIN; off again; gone with the first switch', { timeout: 60_000 }, async () => {
+    const { g, token, b } = await gateway();
+    const post = async (path: string, extra: Record<string, string> = {}) => b.post(`/approve/admin/assistant-invites/${path}`, { csrf: hidden((await b.get('/approve/admin')).text, 'csrf'), agent: 'alex', ...extra });
+    expect((await b.get('/approve/admin')).text).not.toContain('These links may also allow requests');
+    expect((await post('requests-on', { pin: PIN })).status).toBe(409); // not without the first
+    await turnOn(b);
+    // What an earlier version stored: an identity and a date, nothing else.
+    const stored = () => JSON.parse(readFileSync(join(g.home.dir, 'gateway.json'), 'utf8')).assistantInvites[ROOT_BINDING];
+    expect(Object.keys(stored()).sort()).toEqual(['agentId', 'since']);
+    expect((await b.get('/approve/admin')).text).toContain('Off: they can only message your agent.');
+    const plain = direct(await create(g, token));
+    expect(plain.may_send_requests).toBe(false);
+    expect(plain.next_step).not.toContain('send requests');
+    expect(invokeOf(g, plain.invite_id)).toEqual([]);
+    // Asking for them goes to the page, never lowered.
+    for (const args of [{ may_send_requests: true }, { invoke: [REQ] }]) expect((await create(g, token, args)).body.result.status).toBe('awaiting_human');
+
+    expect((await post('requests-on', { pin: 'wrong-pin-1' })).status).not.toBe(200);
+    expect(stored().requestsSince).toBeUndefined();
+    expect((await post('requests-on', { pin: PIN })).status).toBe(200);
+    const more = direct(await create(g, token));
+    expect(more).toMatchObject({ tier: 'stranger', may_propose_meetings: false, may_send_requests: true });
+    expect(invokeOf(g, more.invite_id)).toEqual([REQ]);
+    expect(g.home.readAgentState().book.invites![more.invite_id].standing).toBeUndefined();
+    expect(direct(await create(g, token, { may_send_requests: false })).may_send_requests).toBe(false);
+
+    expect((await post('requests-off')).status).toBe(200);
+    expect(invokeOf(g, direct(await create(g, token)).invite_id)).toEqual([]);
+    await post('requests-on', { pin: PIN });
+    await post('off');
+    await turnOn(b);
+    expect(stored().requestsSince).toBeUndefined();
   });
 });
 

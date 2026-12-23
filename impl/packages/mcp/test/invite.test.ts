@@ -107,7 +107,8 @@ describe('invite links from the chat', () => {
     const r = await alex.call('rdv_invite', { action: 'create' });
     const url = (r.json as { url: string }).url;
     expect(r.images).toEqual([{ mimeType: 'image/png', data: Buffer.from(qrPng(url)!).toString('base64') }]);
-    expect((r.json as { next_step: string }).next_step).toContain('QR code image');
+    expect((r.json as { qr_image: string }).qr_image).toContain('QR code image');
+    expect((r.json as { next_step: string }).next_step).toContain('give them qr_url');
     expect((await alex.call('rdv_invite', { action: 'list' })).images).toEqual([]);
     expect((await alex.call('rdv_status')).images).toEqual([]);
     expect(readFileSync(join(alex.home.dir, 'events.jsonl'), { encoding: 'utf8', flag: 'a+' })).not.toContain('image/png');

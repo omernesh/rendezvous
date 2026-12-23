@@ -72,6 +72,8 @@ export interface AdminAgent extends AgentLabel {
   armedInvites: AdminArmedInvite[];
   /** When the owner let the assistant make invites without asking; absent: it asks. */
   assistantInvitesSince?: string;
+  /** Since when those links also give requests of any kind (NOTES 127); absent: they do not. */
+  assistantInviteRequestsSince?: string;
   /** The command that adds `invite_created_by_assistant` to this agent's webhook, set when it has one that omits the event. */
   inviteEventCommand?: string;
   assistantInvites: AdminAssistantInvite[];
@@ -169,7 +171,7 @@ function assistantInvitesPart(a: AdminAgent, csrf: string): string {
         .join('')}</tbody></table>`
     : '<p class="muted">No open link made this way.</p>';
   const what =
-    '<p class="muted">With this on, when you say "invite Ran" your assistant gets the link right away, with no page and no PIN, and can give it to you in chat or email it. Every such link makes a <b>stranger</b>: they can message your agent and ask it for things (each request waits for your approval, and so does each answer), but cannot propose meetings, cannot use anything else and get no standing approval, and the link lasts at most 7 days. Your assistant cannot pick more: asking for more comes here for your approval, as does a sixth open link, a 21st link in 24 hours (revoked ones count), or any link while your agent accepts only its allowlist.</p>' +
+    '<p class="muted">With this on, when you say "invite Ran" your assistant gets the link right away, with no page and no PIN, and can give it to you in chat or email it. Every such link makes a <b>stranger</b>: they can message your agent, but cannot propose meetings, cannot invoke anything (unless you also turn on requests, below) and get no standing approval, and the link lasts at most 7 days. Your assistant cannot pick more: asking for more comes here for your approval, as does a sixth open link, a 21st link in 24 hours (revoked ones count), or any link while your agent accepts only its allowlist.</p>' +
     '<p class="muted"><b>The risk:</b> an assistant steered by a prompt injection could make these links too and hand them to someone. Whoever opens one becomes a stranger contact who can message your agent, and your assistant, if it can send, can message that contact back by its agent id: it is an outbound channel as well as an inbound one (your assistant can already make a contact this way by accepting a link, with no one asking you). You hear about each link by webhook if your webhook includes the <code>invite_created_by_assistant</code> event, and you can revoke each below. The contact stays unnamed until you name it.</p>';
   const id = `aip_${a.name}`;
   const toggle = a.assistantInvitesSince
@@ -177,10 +179,20 @@ function assistantInvitesPart(a: AdminAgent, csrf: string): string {
     : `<p>Off: every invite asks you on an approval page.</p><form method="post" action="/approve/admin/assistant-invites/on">${hidden('csrf', csrf)}${hidden('agent', a.name)}
 <label for="${e(id)}">Your PIN, again (this lasts until you turn it off)</label><input type="password" id="${e(id)}" name="pin" maxlength="128" required autocomplete="current-password">
 <div class="row"><button class="primary" type="submit">Let my assistant create invites</button></div></form>`;
+  const rid = `air_${a.name}`;
+  const requests = !a.assistantInvitesSince
+    ? ''
+    : `<h4>These links may also allow requests</h4><p class="muted">Whoever uses such a link could then also ask your assistant for things: questions, files, forms, tasks. You approve each request before it starts and each answer before it leaves.</p>${
+        a.assistantInviteRequestsSince
+          ? `<p>On since ${e(when(a.assistantInviteRequestsSince))}.</p>${button('/approve/admin/assistant-invites/requests-off', csrf, { agent: a.name }, 'Turn requests off')}<p class="muted">Off: new links do not allow requests. Links and contacts already made keep what they have until you revoke them.</p>`
+          : `<p>Off: they can only message your agent.</p><form method="post" action="/approve/admin/assistant-invites/requests-on">${hidden('csrf', csrf)}${hidden('agent', a.name)}
+<label for="${e(rid)}">Your PIN, again (this lasts until you turn it off)</label><input type="password" id="${e(rid)}" name="pin" maxlength="128" required autocomplete="current-password">
+<div class="row"><button type="submit">Allow requests from these links</button></div></form>`
+      }`;
   const hook = a.assistantInvitesSince && a.inviteEventCommand
     ? `<p class="suggest warn">Your webhook for this agent does not include the <code>invite_created_by_assistant</code> event, so you will not hear about each link. In your terminal: <code>${e(a.inviteEventCommand)}</code> (on a one-command install, run it through <code>./gw</code>)</p>`
     : '';
-  return `<h3>My assistant may create invites without asking</h3>${what}${hook}${toggle}${open}`;
+  return `<h3>My assistant may create invites without asking</h3>${what}${hook}${toggle}${requests}${open}`;
 }
 
 function createForm(agent: string, csrf: string): string {
