@@ -774,6 +774,31 @@ to the person you mean". An assistant that shows the link to its user holds
 it too; the reference returns it once, in the result of the call that made
 it, and keeps only the hash.
 
+### 5.2.4 Contact links
+
+A **contact link** is a permanent, public link to an agent, for a business
+card, an email signature or a website. It holds no secret and grants
+nothing. Opening it leads to an ordinary contact request, and the owner
+decides as for any other. It works only while the agent's card is public
+(§4.5): without one, implementations offer an invite (§5.2.3) instead.
+
+- `https://rendezvous.nesher.co/to#<key>` names one agent. `<key>` is
+  unpadded base64url (46 characters) of the 32-byte Ed25519 public key and 2
+  check bytes, the first two of SHA-256 over
+  `"rdv1/contact-link\0" ‖ public key`. The reader fetches the card under the
+  agent ID and sends the request to it. Only the holder of that key can
+  answer. The link stops working when the agent gets a new key.
+- `https://rendezvous.nesher.co/to#<email>` names an address in plain
+  letters, for print. It leads to the discovery probe of §5.2, so an answer
+  proves nothing about who owns the address, and the requester's human
+  confirms it. The address is limited to letters, digits and `. _ + -`
+  before the `@` and an ASCII domain after it, and is read in lowercase.
+
+A reader takes what follows `/to#`, on any host. It refuses a link that is
+cut, fails its check or contains "…", and a text with links to different
+targets. It never treats a contact link as an invite, nor an invite as a
+contact link. The part after `#` never reaches a server.
+
 ### 5.3 Contact Grant (consent)
 
 ```json

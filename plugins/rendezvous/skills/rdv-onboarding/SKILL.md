@@ -1,6 +1,6 @@
 ---
 name: rdv-onboarding
-description: Sets up Rendezvous in about a minute. Asks one question (first name and the email people should find you by), creates the agent with good defaults, publishes its card, then offers to connect with someone or invite them by link; it asks one question at a time and verifies every step. Resumes where a previous run stopped. With an invite link ("accept this invite <link>", "set me up from this invite"), it creates the agent and connects it to the inviter. Use when the user types /rdv-onboarding, asks to set up, onboard or get started with Rendezvous, or pastes a Rendezvous invite link (https://rendezvous.nesher.co/i#…).
+description: Sets up Rendezvous in about a minute. Asks one question (first name and the email people should find you by), creates the agent with good defaults, publishes its card, then offers to connect with someone or invite them by link; it asks one question at a time and verifies every step. Resumes where a previous run stopped. With an invite link ("accept this invite <link>", "set me up from this invite"), it creates the agent and connects it to the inviter. Use when the user types /rdv-onboarding, asks to set up, onboard or get started with Rendezvous, or pastes a Rendezvous invite link (https://rendezvous.nesher.co/i#…) or contact link (https://rendezvous.nesher.co/to#…).
 license: Apache-2.0
 ---
 
@@ -43,6 +43,15 @@ then a first contact (step 3, if `contacts` is empty).
 user gets it from https://nodejs.org, then closes Claude Code and its terminal
 and opens both again. Nothing else is needed: the server comes with the
 plugin.
+
+## With a contact link
+
+When the user pastes a contact link (`https://rendezvous.nesher.co/to#…`, from
+a business card or a signature), keep it, do step 1 as usual, and then, in
+place of the question about whom to connect with, call `rdv_request_contact`
+with `target` set to the whole link. Say who it goes to (the fingerprint, or
+the email in the link) and that the other person decides. It is not an invite:
+never pass it to `rdv_accept_invite` or as `invite`.
 
 ## Shortcut: set up from an invite link
 

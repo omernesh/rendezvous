@@ -7,6 +7,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ## Unreleased
 
 ### Added
+- A permanent link and QR code for your agent, for a business card, an email signature or a website: ask your assistant for your contact link, or run `rdv contact link`. The short form reads `rendezvous.nesher.co/to#alex@example.com`. People who open it can only ask to connect; you decide each time. It needs a public card.
 - Invite by QR code: every new invite also gives a link that shows it as a QR code, for a friend next to you to scan. The code is drawn in your browser, so our site never sees the invite. Each code connects one person.
 - The QR code also comes as a picture, so your assistant can show it in the chat or send it by WhatsApp, Telegram or email. The gateway's approval page shows it too.
 - People you invite can ask your assistant for anything, not only meetings: questions, files, forms, tasks. You approve each request before it starts and each answer before it leaves. You can leave this out on the invite form, or with `rdv invite create --no-requests`. Existing contacts and invites are not changed. Links your assistant makes without asking still allow messages only. On the gateway's settings page a separate switch, off by default, lets them allow requests too.

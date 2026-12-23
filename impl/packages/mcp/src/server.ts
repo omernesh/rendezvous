@@ -233,6 +233,8 @@ import {
   changeAgentName,
   AgentNameChanged,
   acceptGreeting,
+  contactLinksOf,
+  contactTarget,
   defaultGreeting,
   type LoggedEvent,
   isJunk,
@@ -502,6 +504,8 @@ export const ASSISTANT_INVITES_OPEN_MAX = 5;
 const INVITE_QR_NOTE =
   'This result also has the link as a QR code image. When your user asks for a QR code, or that person is next to them, show or send them that image in this chat as a picture file, with url under it as text ' +
   '(whoever gets the picture on their own phone cannot scan it, but can tap the link).';
+const CONTACT_QR_NOTE =
+  'This result also has the exact link as a QR code image: show or send it to your user as a picture file. For print, qr_url has a page that saves it as an SVG file. Never draw a QR code yourself.';
 /** In every result with a link: what to do when there is no picture to show. */
 const INVITE_QR_URL_NOTE =
   'If your user asks for a QR code, or that person is next to them, and there is no QR code image here or you cannot show images, give them qr_url: a page that shows the code. Never draw a QR code yourself. ';
@@ -937,10 +941,11 @@ function result(obj: unknown): CallToolResult {
  * result already holds, so a chat app can show it or pass it on. Nothing when the result has no link in it.
  */
 function withInviteQr(v: unknown): CallToolResult {
-  const url = (v as { url?: unknown } | null | undefined)?.url;
+  const o = v as { url?: unknown; link?: unknown; qr_image?: unknown } | null | undefined;
+  const url = o?.url ?? (o?.qr_image === CONTACT_QR_NOTE ? o.link : undefined);
   const png = typeof url === 'string' ? qrPng(url) : null;
   if (!png) return result(v);
-  const r = result({ ...(v as Record<string, unknown>), qr_image: INVITE_QR_NOTE });
+  const r = result({ ...(v as Record<string, unknown>), qr_image: o?.qr_image ?? INVITE_QR_NOTE });
   return { ...r, content: [...r.content, { type: 'image', data: Buffer.from(png).toString('base64'), mimeType: 'image/png' }] };
 }
 
@@ -2553,7 +2558,7 @@ export class RdvMcpServer {
   ): Promise<CallToolResult> {
     try {
       const v = await this.calls.run({ ...ctx, tool: d.name, args, principal }, () => this.runDef(d, args));
-      return d.name === 'rdv_invite' ? withInviteQr(v) : result(v);
+      return d.name === 'rdv_invite' || d.name === 'rdv_contact_link' ? withInviteQr(v) : result(v);
     } catch (err) {
       if (err instanceof Declined) return result(this.remoteSafe(err.body));
       if (err instanceof AwaitingHuman) {
@@ -2789,8 +2794,9 @@ export class RdvMcpServer {
     this.tool(
       'rdv_discover',
       'Look up public cards for an email address or phone number, or the public card of an agent ID (rdv1:…). A card only *claims* its addresses; the owner must still approve contact.',
-      { address: z.string().max(320).describe('Email, +phone, or agent ID (rdv1:…)') },
-      async ({ address }) => {
+      { address: z.string().max(600).describe('Email, +phone, agent ID (rdv1:…), or a contact link (https://rendezvous.nesher.co/to#…)') },
+      async ({ address: asked }) => {
+        const address = contactTarget(asked);
         if (looksLikeAgentId(address)) {
           const id = agentIdArg(address);
           const card = await this.withAgent((agent) => {
@@ -2840,12 +2846,12 @@ export class RdvMcpServer {
 
     this.tool(
       'rdv_request_contact',
-      'Ask another agent for contact: by email/phone (a discovery probe their agent hears if it listens) or by agent ID (rdv1:…), ' +
+      'Ask another agent for contact: by email/phone (a discovery probe their agent hears if it listens), by agent ID (rdv1:…) or by a contact link your user gives you (https://rendezvous.nesher.co/to#…, from a business card, a signature or a QR code), ' +
         'from rdv_discover or pasted by your user; a card not known yet is fetched by that ID from the relays. ' +
         'Show your user the fingerprint first. Their human decides; a "contact" event appears in rdv_inbox when they approve. ' +
         'If the result says no agent was found for the address ("agent_found": false), follow its next_step: the person gets an invite link to install Rendezvous and connect.',
       {
-        target: z.string().max(320).describe('Email, +phone, or agent ID (rdv1:…), from rdv_discover or pasted by your user'),
+        target: z.string().max(600).describe('Email, +phone, agent ID (rdv1:…), or a contact link (https://rendezvous.nesher.co/to#…), from rdv_discover or pasted by your user'),
         greeting: z.string().max(280).optional().describe('Short note shown to the other human'),
         label: z
           .string()
@@ -2855,7 +2861,8 @@ export class RdvMcpServer {
             "Probes (email/phone) only: your user's name for this person, if not the address. It is shown to your user when they confirm the answer, and applies only if they keep it. Defaults to the probed address.",
           ),
       },
-      async ({ target, greeting, label }) => {
+      async ({ target: asked, greeting, label }) => {
+        const target = contactTarget(asked);
         const given = checkLabel(label);
         // A request by card becomes a contact as soon as the peer grants it, with no step where our human sees the label,
         // so a label from the model (or from rdv_discover) would never be approved by them (NOTES 62).
@@ -2880,6 +2887,26 @@ export class RdvMcpServer {
           ...(invite ?? {}),
         };
       },
+    );
+
+    this.tool(
+      'rdv_contact_link',
+      "Your user's own permanent contact link and its QR code, for a business card, an email signature, a website or a profile. " +
+        'It does not expire, anyone may see it, and it grants nothing: whoever opens it can only ask for contact, and your user decides each time. ' +
+        'For one person they already trust, rdv_invite is better: that link connects at once. Needs a public card.',
+      {},
+      async () => {
+        const r = await this.withAgent(async (agent) => contactLinksOf(agent));
+        return {
+          ...r,
+          qr_image: CONTACT_QR_NOTE,
+          note:
+            'Give your user the links exactly as returned. readable_link (when there is one) is for print and signatures: short, and it keeps working if they ever make a new agent with the same address. ' +
+            'link, which the QR code holds, names this exact agent by its key, so only it can answer; if they print it, suggest a backup first (rdv_backup), since a new agent has a new key. ' +
+            'signature is a line ready for an email signature.',
+        };
+      },
+      { readOnlyHint: true },
     );
 
     this.tool(

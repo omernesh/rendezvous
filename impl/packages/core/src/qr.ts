@@ -273,3 +273,13 @@ export function qrPng(text: string): Uint8Array | null {
   head[8] = 8; // bits per pixel; the rest is 0: grayscale, not interlaced
   return Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
+
+/** The same code as an SVG file, sharp at any size: for print. Null when the text is too long. */
+export function qrSvg(text: string): string | null {
+  const rows = qrModules(text);
+  if (!rows) return null;
+  const n = rows.length + 8;
+  let d = '';
+  rows.forEach((row, y) => row.forEach((dark, x) => dark && (d += `M${x + 4} ${y + 4}h1v1h-1z`)));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" width="600" height="600" shape-rendering="crispEdges"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}"/></svg>\n`;
+}

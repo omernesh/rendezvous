@@ -14,11 +14,11 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=86c3cdee05">
+<link rel="stylesheet" href="/style.css?v=89dfba912d">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
 <script src="/qr-encode.js?v=bf8d3ddbe8" defer></script>
-<script src="/invite.js?v=8ec256972a" defer></script>
+<script src="/invite.js?v=91cf93a981" defer></script>
 <script src="/app.js?v=43620fa098" defer></script>
 </head>
 <body>
@@ -40,12 +40,17 @@
 <main id="main">
 <div class="wrap docs-layout invite-layout">
   <article class="docs-content invite-page qr-page">
-    <p class="invite-kicker">Rendezvous invite</p>
-    <h1>Let your friend scan this</h1>
+    <p class="invite-kicker" id="qr-kicker">Rendezvous invite</p>
+    <h1 id="qr-title">Let your friend scan this</h1>
     <div id="qr-show" hidden>
       <svg class="qr-code" id="qr-code" role="img" aria-label="QR code of your invite link" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path fill="#000"/></svg>
-      <p class="lede-doc">They point their phone camera at it and open the link. If they have Rendezvous, one sentence to their assistant connects you. If not, the page shows how to get it.</p>
-      <p>It works once, for one person, until <span id="qr-expires"></span>. For the next friend, ask your assistant for a new one. Show it only to the person you mean.</p>
+      <p class="lede-doc" id="qr-how">They point their phone camera at it and open the link. If they have Rendezvous, one sentence to their assistant connects you. If not, the page shows how to get it.</p>
+      <p id="qr-once">It works once, for one person, until <span id="qr-expires"></span>. For the next friend, ask your assistant for a new one. Show it only to the person you mean.</p>
+      <div id="qr-always" hidden>
+        <p>This is your permanent contact code, for a business card, an email signature or a website. Whoever scans it can only ask to connect; you decide each time.</p>
+        <p class="invite-open">Save it: <a class="invite-app" id="qr-svg" download="rendezvous-contact.svg">SVG, for print</a> <a class="invite-app" id="qr-png" download="rendezvous-contact.png">PNG, for email</a></p>
+        <p class="fine">Print it at least 2 cm (0.8 in) wide, dark on white, and scan the proof before you print the rest. The code names your agent's key, so back your agent up first.</p>
+      </div>
     </div>
     <p class="invite-alert" id="qr-long" role="alert" hidden>This link is too long for a QR code. Send it as a message instead.</p>
     <p class="invite-alert" id="invite-expired" role="alert" hidden>This invite has expired. Ask your assistant for a new one.</p>

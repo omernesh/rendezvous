@@ -13,7 +13,7 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=86c3cdee05">
+<link rel="stylesheet" href="/style.css?v=89dfba912d">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
 <script src="/app.js?v=43620fa098" defer></script>
@@ -192,8 +192,13 @@ address. <code>RDV_UPDATE_CHECK=off</code> turns it off (also for <code>rdv-gate
 <td>cards found (agent ID, fingerprint, claimed addresses, relays), from our relays and the discovery mirrors; never a label (anyone can publish a card for any address), never our own card (for our own address: <code>own_card_on_relays</code>). With an agent ID: the one card signed by that ID, fetched from its ID topic (NOTES 83); its claimed addresses still prove nothing</td>
 </tr>
 <tr>
+<td><code>rdv_contact_link</code></td>
+<td>none</td>
+<td>the user's own permanent contact link for a business card or signature (NOTES 130): <code>link</code> (names the key; also as a QR code image), <code>readable_link</code> (names a public email), <code>qr_url</code> (a page that saves it for print), <code>signature</code>. It grants nothing; refused without a public card</td>
+</tr>
+<tr>
 <td><code>rdv_request_contact</code></td>
-<td>target (email, +phone, or agent ID), greeting, label (probes only)</td>
+<td>target (email, +phone, agent ID, or a contact link), greeting, label (probes only)</td>
 <td>request ID, fingerprint (by agent ID), local_label (a probe: the address probed, applied only when the human confirms the answer; by agent ID: none, and a <code>label</code> is refused). An agent ID whose card is not known yet (no contact, pending request or earlier <code>rdv_discover</code>) is fetched by ID from the relays and mirrors, and <code>card_source</code> says so; a malformed ID, or one with no card on the relays, is a clear error (NOTES 83)</td>
 </tr>
 <tr>

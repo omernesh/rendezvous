@@ -2,8 +2,9 @@
 // except `listen` and `inbox --follow` loads state under the lock, runs,
 // saves, and exits.
 import { type ChatEntry, chatNames, chatOn, chatStamp, chatText, clearChat, conversations, findConversation, readChat, recordChat, setChat } from './chat.js';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
+import { contactLink, contactLinkQrUrl, hasContactLink, parseContactLink, qrPng, qrSvg, readableContactLink } from '@rendezvous/core';
 import {
   type CardUpdateReport,
   type AddressCard,
@@ -844,7 +845,7 @@ export async function relaysRemove({ home, out, values, positionals }: Ctx): Pro
 }
 
 export async function lookup({ home, out, positionals }: Ctx): Promise<void> {
-  const target = positionals[0];
+  const target = contactTarget(positionals[0]);
   if (looksLikeAgentId(target)) {
     const id = agentIdArg(target);
     const card = await withAgent(home, (agent) => fetchCardById(home, agent, id), { save: false });
@@ -878,6 +879,58 @@ export async function lookup({ home, out, positionals }: Ctx): Promise<void> {
 function calledItself(card: AddressCard): { calls_itself?: { untrusted_peer_text: string } } {
   const n = cardAgentName(card);
   return n === null ? {} : { calls_itself: { untrusted_peer_text: n } };
+}
+
+/** A pasted contact link (NOTES 130) as the agent ID or address it names; anything else as it is. */
+export function contactTarget(target: string): string {
+  if (!hasContactLink(target)) return target;
+  try {
+    const t = parseContactLink(target);
+    return 'agentId' in t ? t.agentId : t.address;
+  } catch (err) {
+    throw new CliError((err as Error).message, 2);
+  }
+}
+
+/** This agent's own contact links (NOTES 130). They work only while its card is public, so there are none before that. */
+export function contactLinksOf(agent: Agent): { link: string; readable_link?: string; qr_url: string; signature: string } {
+  const addrs = agent.card.discovery?.addresses ?? [];
+  if (!agent.card.discovery?.public_pointer || !agent.card.policy.public || addrs.length === 0) {
+    throw new CliError(
+      'this agent has no public card, so nobody can reach it by a link. A contact link needs an email or phone number on a public card. ' +
+        'To be reachable only by people you choose, make an invite link for each of them instead',
+    );
+  }
+  const link = contactLink(agent.id);
+  const readable = addrs.map((a) => readableContactLink(a.value)).find((x) => x !== null) ?? undefined;
+  return { link, ...(readable ? { readable_link: readable } : {}), qr_url: contactLinkQrUrl(link), signature: `Message my AI agent: ${readable ?? link}` };
+}
+
+export async function contactLinkCmd({ home, out, values }: Ctx): Promise<void> {
+  const r = await withAgent(home, async (agent) => contactLinksOf(agent), { save: false });
+  const file = str(values.qr);
+  if (file !== undefined) {
+    const data = /\.svg$/i.test(file) ? qrSvg(r.link) : /\.png$/i.test(file) ? qrPng(r.link) : null;
+    if (!data) throw new CliError('--qr takes a file name ending in .svg (for print) or .png', 2);
+    try {
+      writeFileSync(file, data, { flag: 'wx' }); // never over an existing file
+    } catch (err) {
+      throw new CliError(`cannot write ${file}: ${(err as NodeJS.ErrnoException).code === 'EEXIST' ? 'it exists already' : (err as Error).message}`);
+    }
+  }
+  out.emit(
+    { event: 'contact-link', ...r, ...(file !== undefined ? { qr_file: file } : {}) },
+    [
+      'Your contact link, for a business card, an email signature or a website. It does not expire. People who open it can only ask to connect; you decide each time.',
+      '',
+      ...(r.readable_link ? [`Short, to print or type: ${r.readable_link}`] : []),
+      `Exact, for the QR code:  ${r.link}`,
+      '',
+      file !== undefined ? `QR code written to ${file}` : `QR code to save or print: ${r.qr_url}`,
+      '',
+      'The exact link names this agent\'s key. Back the agent up ("rdv backup") before you print it: a new agent has a new key.',
+    ].join('\n'),
+  );
 }
 
 /** Whether a target is meant as an agent ID (it may still be malformed: then `agentIdArg` says so). */
@@ -932,6 +985,7 @@ export async function requestContactTo(
   greeting: string,
   opts: { inPerson?: boolean; allowFile?: boolean; label?: string } = {},
 ): Promise<{ id: string; to: string; via: 'topic' | 'card'; binding: 'in-person' | 'claimed'; label?: string; fetched?: boolean }> {
+  target = contactTarget(target);
   let to: AddressCard | string;
   let via: 'topic' | 'card';
   let fetched = false;

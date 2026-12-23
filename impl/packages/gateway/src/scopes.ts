@@ -22,6 +22,8 @@ const TABLE: Record<string, Record<string, Scope>> = {
   rdv_inbox: { '*': 'read' },
   rdv_pending_requests: { '*': 'read' },
   rdv_discover: { '*': 'read' },
+  // The owner's own link for a card or signature (NOTES 130): it grants nothing.
+  rdv_contact_link: { '*': 'read' },
   rdv_addresses: { '*': 'read' },
   rdv_relays: { '*': 'read' },
   rdv_publish_card: { '*': 'contact:request' },

@@ -2064,7 +2064,8 @@ address. `RDV_UPDATE_CHECK=off` turns it off (also for `rdv-gateway`).
 | `rdv_relays` | action `list` / `add` / `remove`, url (add, remove), mirror (add / remove a discovery mirror instead), confirm_phrase | the listening relays (envelopes and the card) and the discovery mirrors (the card only); `add` / `remove` of a listening relay re-signs and (pointer on) republishes the card, and the server moves its subscriptions at once, like `rdv relays`. `wss://` only (`ws://` on localhost); the last listening relay cannot be removed. A listening change needs the human, like `rdv_grant`: an approval form, or a confirm phrase bound to the change, the URL and the current relays (shown by `rdv relays list` in their terminal); a mirror change needs none. A publish that no relay took fails with our own message and each relay's reason as `untrusted_peer_text` |
 | `rdv_publish_card` | mirror (optional) | topics published (each public address, then the agent ID's topic, NOTES 83), `on_relays`: per public address, whether the relays now serve this card (read back), and `by_agent_id_on_relays`, the same for the agent ID. With `mirror: true`: the card goes to our relays and each discovery mirror one at a time (paced, one try each), and `relays` lists per relay `accepted` / `rejected` / `timeout` / `skipped`, the relay's reason as `untrusted_peer_text`, and `served` (read back) (NOTES 81) |
 | `rdv_discover` | address (email, +phone, or agent ID) | cards found (agent ID, fingerprint, claimed addresses, relays), from our relays and the discovery mirrors; never a label (anyone can publish a card for any address), never our own card (for our own address: `own_card_on_relays`). With an agent ID: the one card signed by that ID, fetched from its ID topic (NOTES 83); its claimed addresses still prove nothing |
-| `rdv_request_contact` | target (email, +phone, or agent ID), greeting, label (probes only) | request ID, fingerprint (by agent ID), local_label (a probe: the address probed, applied only when the human confirms the answer; by agent ID: none, and a `label` is refused). An agent ID whose card is not known yet (no contact, pending request or earlier `rdv_discover`) is fetched by ID from the relays and mirrors, and `card_source` says so; a malformed ID, or one with no card on the relays, is a clear error (NOTES 83) |
+| `rdv_contact_link` | none | the user's own permanent contact link for a business card or signature (NOTES 130): `link` (names the key; also as a QR code image), `readable_link` (names a public email), `qr_url` (a page that saves it for print), `signature`. It grants nothing; refused without a public card |
+| `rdv_request_contact` | target (email, +phone, agent ID, or a contact link), greeting, label (probes only) | request ID, fingerprint (by agent ID), local_label (a probe: the address probed, applied only when the human confirms the answer; by agent ID: none, and a `label` is refused). An agent ID whose card is not known yet (no contact, pending request or earlier `rdv_discover`) is fetched by ID from the relays and mirrors, and `card_source` says so; a malformed ID, or one with no card on the relays, is a clear error (NOTES 83) |
 | `rdv_pending_requests` | — | requests with fingerprint, binding, how they arrived, untrusted greeting |
 | `rdv_grant` | request_id, tier, may_propose_meetings, invoke, limits, confirm_phrase, label; or grant_id (+ confirm_phrase, label) to confirm a probe answer; or agent_id (+ tier, may_propose_meetings, invoke, limits, confirm_phrase) to grant an existing contact more, which also sends it a reverse grant | contact (needs the human, below) |
 | `rdv_revoke` | agent_id, or request_id / grant_id (+ block) to decline | revoked / declined / rejected |
@@ -3149,6 +3150,31 @@ single use, the redemption notice, and hosts that say plainly "send it only
 to the person you mean". An assistant that shows the link to its user holds
 it too; the reference returns it once, in the result of the call that made
 it, and keeps only the hash.
+
+### 5.2.4 Contact links
+
+A **contact link** is a permanent, public link to an agent, for a business
+card, an email signature or a website. It holds no secret and grants
+nothing. Opening it leads to an ordinary contact request, and the owner
+decides as for any other. It works only while the agent's card is public
+(§4.5): without one, implementations offer an invite (§5.2.3) instead.
+
+- `https://rendezvous.nesher.co/to#<key>` names one agent. `<key>` is
+  unpadded base64url (46 characters) of the 32-byte Ed25519 public key and 2
+  check bytes, the first two of SHA-256 over
+  `"rdv1/contact-link\0" ‖ public key`. The reader fetches the card under the
+  agent ID and sends the request to it. Only the holder of that key can
+  answer. The link stops working when the agent gets a new key.
+- `https://rendezvous.nesher.co/to#<email>` names an address in plain
+  letters, for print. It leads to the discovery probe of §5.2, so an answer
+  proves nothing about who owns the address, and the requester's human
+  confirms it. The address is limited to letters, digits and `. _ + -`
+  before the `@` and an ASCII domain after it, and is read in lowercase.
+
+A reader takes what follows `/to#`, on any host. It refuses a link that is
+cut, fails its check or contains "…", and a text with links to different
+targets. It never treats a contact link as an invite, nor an invite as a
+contact link. The part after `#` never reaches a server.
 
 ### 5.3 Contact Grant (consent)
 
@@ -5181,6 +5207,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ## Unreleased
 
 ### Added
+- A permanent link and QR code for your agent, for a business card, an email signature or a website: ask your assistant for your contact link, or run `rdv contact link`. The short form reads `rendezvous.nesher.co/to#alex@example.com`. People who open it can only ask to connect; you decide each time. It needs a public card.
 - Invite by QR code: every new invite also gives a link that shows it as a QR code, for a friend next to you to scan. The code is drawn in your browser, so our site never sees the invite. Each code connects one person.
 - The QR code also comes as a picture, so your assistant can show it in the chat or send it by WhatsApp, Telegram or email. The gateway's approval page shows it too.
 - People you invite can ask your assistant for anything, not only meetings: questions, files, forms, tasks. You approve each request before it starts and each answer before it leaves. You can leave this out on the invite form, or with `rdv invite create --no-requests`. Existing contacts and invites are not changed. Links your assistant makes without asking still allow messages only. On the gateway's settings page a separate switch, off by default, lets them allow requests too.

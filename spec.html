@@ -870,6 +870,29 @@ single use, the redemption notice, and hosts that say plainly "send it only
 to the person you mean". An assistant that shows the link to its user holds
 it too; the reference returns it once, in the result of the call that made
 it, and keeps only the hash.</p>
+<h3 id="524-contact-links">5.2.4 Contact links</h3>
+<p>A <strong>contact link</strong> is a permanent, public link to an agent, for a business
+card, an email signature or a website. It holds no secret and grants
+nothing. Opening it leads to an ordinary contact request, and the owner
+decides as for any other. It works only while the agent's card is public
+(§4.5): without one, implementations offer an invite (§5.2.3) instead.</p>
+<ul>
+<li><code>https://rendezvous.nesher.co/to#&lt;key&gt;</code> names one agent. <code>&lt;key&gt;</code> is
+  unpadded base64url (46 characters) of the 32-byte Ed25519 public key and 2
+  check bytes, the first two of SHA-256 over
+  <code>"rdv1/contact-link\0" ‖ public key</code>. The reader fetches the card under the
+  agent ID and sends the request to it. Only the holder of that key can
+  answer. The link stops working when the agent gets a new key.</li>
+<li><code>https://rendezvous.nesher.co/to#&lt;email&gt;</code> names an address in plain
+  letters, for print. It leads to the discovery probe of §5.2, so an answer
+  proves nothing about who owns the address, and the requester's human
+  confirms it. The address is limited to letters, digits and <code>. _ + -</code>
+  before the <code>@</code> and an ASCII domain after it, and is read in lowercase.</li>
+</ul>
+<p>A reader takes what follows <code>/to#</code>, on any host. It refuses a link that is
+cut, fails its check or contains "…", and a text with links to different
+targets. It never treats a contact link as an invite, nor an invite as a
+contact link. The part after <code>#</code> never reaches a server.</p>
 <h3 id="53-contact-grant-consent">5.3 Contact Grant (consent)</h3>
 <pre><code class="language-json">{
   &quot;v&quot;: 1,
