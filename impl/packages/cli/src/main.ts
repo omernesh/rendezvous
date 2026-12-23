@@ -152,8 +152,8 @@ const COMMANDS: Record<string, Command> = {
   },
   'contact list': { usage: 'rdv contact list', summary: 'List contacts', args: 0, run: cmd.contactList },
   'invite create': {
-    usage: 'rdv invite create [--tier friend|colleague|business|stranger] [--expires 7d] [--name Alex] [--label "Dana"] [--no-meetings] [--invoke <capability-uri>]...',
-    summary: 'Make a one-time invite link: whoever opens it first becomes your contact on these terms (default: tier friend, meetings, 7 days, no name in the link)',
+    usage: 'rdv invite create [--tier friend|colleague|business|stranger] [--expires 7d] [--name Alex] [--label "Dana"] [--no-meetings] [--no-requests] [--invoke <capability-uri>]...',
+    summary: 'Make a one-time invite link: whoever opens it first becomes your contact on these terms (default: tier friend, meetings, other requests you approve one by one, 7 days, no name in the link)',
     args: 0,
     options: {
       tier: { type: 'string' },
@@ -161,6 +161,7 @@ const COMMANDS: Record<string, Command> = {
       name: { type: 'string' },
       label: { type: 'string' },
       'no-meetings': { type: 'boolean' },
+      'no-requests': { type: 'boolean' },
       invoke: { type: 'string', multiple: true },
     },
     run: inv.inviteCreate,

@@ -705,7 +705,7 @@ whole: hosts give it to their owner exactly as made, never shortened or
 abbreviated (an assistant that showed one with "…" broke the first real
 invite; NOTES 105). For someone standing next to the owner, the same link can be
 shown as a QR code; <code>https://rendezvous.nesher.co/qr#&lt;payload&gt;</code> is a page that
-draws it in the browser. The code holds the <code>/i#</code> link and changes none of the
+draws it in the browser, and a host MAY hand its owner the code as a picture. The code holds the <code>/i#</code> link and changes none of the
 rules below. <code>&lt;payload&gt;</code> is base64url without padding of the bytes
 of version 2:</p>
 <div class="tablewrap"><table>
@@ -2095,8 +2095,10 @@ lets one agent ask another for anything, in words. Its definition:</p>
   never interpreted. Text, data and files are all untrusted peer content
   (§5.6): the executor's model treats them as a description of the work,
   drafts an answer, and does nothing else the request asks.</li>
-<li><strong>Never granted by default.</strong> No default scope lists it in <code>invoke</code>
-  (§5.3); each contact that may send requests is a separate human decision.</li>
+<li><strong>A separate human decision.</strong> No default scope lists it in <code>invoke</code>
+  (§5.3). A host MAY offer it, already ticked, on the form where its owner makes an
+  invite (§5.2.3), named in plain words with a way to leave it out (<strong>spec
+  change</strong>, NOTES 127). Both gates still apply to every request.</li>
 </ul>
 <p>This replaces "no <code>input</code>" in design A.2: structured data beside the text
 (a list to check, fields to fill) would otherwise have to be smuggled into

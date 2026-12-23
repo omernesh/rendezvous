@@ -49,6 +49,12 @@ describe('rdv invite', () => {
     expect(made.url).toMatch(/^https:\/\/rendezvous\.nesher\.co\/i#[A-Za-z0-9_-]+$/);
     expect(made.share_text).toContain(made.url);
     expect(made.qr_url).toBe(made.url.replace('/i#', '/qr#'));
+    // Requests of any kind come with it (NOTES 127), unless --no-requests.
+    expect(Object.keys(made.scope.invoke)).toContain('https://rendezvous.nesher.co/ext/request/v1');
+    const less = (await rdv(['invite', 'create', '--no-requests'], alexHome)).lines[0];
+    expect(Object.keys(less.scope.invoke)).not.toContain('https://rendezvous.nesher.co/ext/request/v1');
+    expect(Object.keys(less.scope.invoke)).toContain('https://rendezvous.nesher.co/ext/meetings/v1');
+    await rdv(['invite', 'revoke', less.invite_id], alexHome);
     const link = parseInvite(made.url, { unsafeAllowRelays: [relay.url] });
     expect(link).toMatchObject({ agentId: alexId, relays: [relay.url] });
     expect(link.name).toBeUndefined();
@@ -84,7 +90,7 @@ describe('rdv invite', () => {
       expect(alexL.lines.filter((l) => l.event === 'invite-redeemed')).toHaveLength(1);
 
       const list = (await rdv(['invite', 'list'], alexHome)).lines;
-      expect(list).toEqual([expect.objectContaining({ invite_id: made.invite_id, status: 'used', redeemed_by: johnId })]);
+      expect(list.filter((v) => v.invite_id !== less.invite_id)).toEqual([expect.objectContaining({ invite_id: made.invite_id, status: 'used', redeemed_by: johnId })]);
       expect(JSON.stringify(list)).not.toMatch(/hash|secret/);
       const revoked = (await rdv(['invite', 'revoke', made.invite_id], alexHome)).lines[0];
       expect(revoked).toMatchObject({ status: 'used' }); // already used: revoke the contact instead

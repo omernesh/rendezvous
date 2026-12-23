@@ -6,6 +6,7 @@
 // is only ever shown inside the escaped form message, labeled untrusted.
 import { createHash } from 'node:crypto';
 import { TIERS } from '@rendezvous/cli/lib';
+import { qrPng } from '@rendezvous/core';
 import type { PendingApproval } from './approvals.js';
 import type { PendingConsent } from './oauth.js';
 import { SCOPE_TEXT } from './scopes.js';
@@ -26,8 +27,8 @@ export const COPY_SCRIPT =
   "setTimeout(()=>{b.textContent='Copy';st.textContent=''},2000)}catch(x){const r=document.createRange();r.selectNodeContents(box);" +
   "const g=getSelection();g.removeAllRanges();g.addRange(r);st.textContent='Press Ctrl+C'}})}";
 
-/** The CSP of the done page that shows held values: PAGE_CSP plus a script allowed only by the hash of COPY_SCRIPT. */
-export const COPY_PAGE_CSP = PAGE_CSP.replace("img-src 'self';", `img-src 'self'; script-src 'sha256-${createHash('sha256').update(COPY_SCRIPT, 'utf8').digest('base64')}';`);
+/** The CSP of the done page that shows held values: PAGE_CSP plus the QR picture (a data: image we draw) and a script allowed only by the hash of COPY_SCRIPT. */
+export const COPY_PAGE_CSP = PAGE_CSP.replace("img-src 'self';", `img-src 'self' data:; script-src 'sha256-${createHash('sha256').update(COPY_SCRIPT, 'utf8').digest('base64')}';`);
 
 export const CSS = `:root{color-scheme:light dark;--bg:#fafaf9;--fg:#1c1917;--muted:#57534e;--card:#fff;--line:#e7e5e4;--accent:#0f766e;--warn:#b45309;--bad:#b91c1c}
 @media (prefers-color-scheme:dark){:root{--bg:#1c1917;--fg:#f5f5f4;--muted:#a8a29e;--card:#292524;--line:#44403c;--accent:#2dd4bf;--warn:#fbbf24;--bad:#f87171}}
@@ -43,7 +44,7 @@ a{color:var(--accent)}ul.list{padding-left:18px}footer{margin-top:40px;font-size
 .agent{display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:.9rem;overflow-wrap:anywhere}p.for{margin:8px 0}
 h3{font-size:1rem;margin:20px 0 6px}form.inline{display:inline;margin:0}code{font:13px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}details{margin:10px 0}summary{cursor:pointer;color:var(--accent)}
 table.admin{width:100%;border-collapse:collapse;font-size:.92rem;display:block;overflow-x:auto}table.admin th,table.admin td{text-align:left;vertical-align:top;padding:6px 8px;border-top:1px solid var(--line);overflow-wrap:anywhere}table.admin th{font-weight:600;color:var(--muted)}
-.held{margin-bottom:12px}.held pre.msg{user-select:all;margin-bottom:6px}.held button[hidden]{display:none}.held .copystatus{margin-left:8px;font-size:.9rem;color:var(--muted)}button.copy:focus-visible{outline:2px solid var(--accent);outline-offset:2px}`;
+.qr{display:block;border-radius:8px;max-width:100%;height:auto}.held{margin-bottom:12px}.held pre.msg{user-select:all;margin-bottom:6px}.held button[hidden]{display:none}.held .copystatus{margin-left:8px;font-size:.9rem;color:var(--muted)}button.copy:focus-visible{outline:2px solid var(--accent);outline-offset:2px}`;
 
 export interface Flash {
   text: string;
@@ -188,11 +189,17 @@ ${flash(opts.message)}${p.changed ? flash({ text: 'This changed since your assis
 }
 
 /** Labels for what a step made for its asker alone (PrivateResult), shown to the owner once on the page that approved it. */
-const HELD_LABELS: Record<string, string> = { url: 'Invite link', share_text: 'Message ready to send', qr_url: 'Next to you? Show a QR code' };
+const HELD_LABELS: Record<string, string> = { url: 'Invite link', share_text: 'Message ready to send', qr_url: 'Next to you? Let them scan this' };
+
+/** The invite as a picture (NOTES 126), so the owner can show it, or save it and send it. */
+const qrImg = (qrUrl: string): string => {
+  const png = qrPng(qrUrl.replace('/qr#', '/i#'));
+  return png ? `<p><img class="qr" alt="QR code of the invite link" width="300" height="300" src="data:image/png;base64,${Buffer.from(png).toString('base64')}"></p>` : '';
+};
 
 const heldBox = (k: string, v: string): string =>
   k === 'qr_url'
-    ? `<p><a href="${e(v)}" target="_blank" rel="noopener noreferrer">Open the QR code</a> <span class="muted">They scan it with their phone camera.</span></p>`
+    ? `${qrImg(v)}<p><a href="${e(v)}" target="_blank" rel="noopener noreferrer">Open the QR code full screen</a> <span class="muted">They scan it with their phone camera.</span></p>`
     : `<div class="held"><pre class="msg">${e(v)}</pre><button type="button" class="copy" hidden>Copy</button><span class="copystatus" role="status" aria-live="polite"></span></div>`;
 
 export function donePage(opts: { title: string; text: string; csrf: string; bad?: boolean; held?: Record<string, string>; agent?: AgentLabel }): string {

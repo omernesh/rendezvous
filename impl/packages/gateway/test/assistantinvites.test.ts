@@ -9,12 +9,12 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Home, initHome } from '@rendezvous/cli/lib';
-import { parseInvite } from '@rendezvous/core';
+import { parseInvite, qrPng } from '@rendezvous/core';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { makeSide, ok, type Side } from '../../mcp/test/flow.js';
 import { DEFAULT_NOTIFY_EVENTS, eventData, Gateway, GatewayStore, ROOT_BINDING, SCOPES } from '../src/index.js';
-import { api, Browser, callJson, gatewayArgv, hidden, mcpClient, PIN, startGateway, type TestGateway, waitApi } from './helpers.js';
+import { api, Browser, callJson, gatewayArgv, hidden, mcpClient, PIN, startGateway, type TestGateway, waitApi, mcpClient } from './helpers.js';
 
 let relay: TestRelay;
 let root: string;
@@ -89,7 +89,7 @@ describe('off by default', () => {
     expect(page.text).toContain('My assistant may create invites without asking');
     expect(page.text).toContain('Off: every invite asks you');
     // It says what it allows and the risk, in plain words.
-    expect(page.text).toContain('cannot propose meetings, cannot invoke anything and get no standing approval');
+    expect(page.text).toContain('each request waits for your approval, and so does each answer), but cannot propose meetings, cannot use anything else and get no standing approval');
     expect(page.text).toContain('prompt injection');
     expect(JSON.parse(readFileSync(join(g.home.dir, 'gateway.json'), 'utf8')).assistantInvites).toBeUndefined();
 
@@ -128,7 +128,8 @@ describe('on: a link at once, on forced terms', () => {
     expect(Object.keys(parseInvite(r.url, { unsafeAllowRelays: [relay.url] })).sort()).toEqual(['agentId', 'expires', 'relays', 'secret']);
     // Stored as the server forced it, and marked.
     const rec = g.home.readAgentState().book.invites![r.invite_id];
-    expect(rec).toMatchObject({ tier: 'stranger', via: 'assistant', scope: { may_propose_meetings: false, invoke: {} } });
+    expect(rec).toMatchObject({ tier: 'stranger', via: 'assistant', scope: { may_propose_meetings: false } });
+    expect(Object.keys(rec.scope.invoke!)).toEqual(['https://rendezvous.nesher.co/ext/request/v1']);
     expect(rec.standing).toBeUndefined();
     expect(rec.label).toBeUndefined();
 
@@ -180,9 +181,26 @@ describe('on: a link at once, on forced terms', () => {
     expect(contacts[0].local_label ?? null).toBeNull();
     const contact = Object.values(g.home.readAgentState().book.contacts)[0];
     expect(contact.inboundScope?.may_propose_meetings).toBe(false);
-    expect(Object.keys(contact.inboundScope?.invoke ?? {})).toEqual([]);
+    expect(Object.keys(contact.inboundScope?.invoke ?? {})).toEqual(['https://rendezvous.nesher.co/ext/request/v1']);
     expect(contact.label).toBeUndefined();
     expect(JSON.stringify(g.home.readAutoApprove())).not.toContain(contact.peer); // no standing approval
+  });
+});
+
+describe('the QR code picture over MCP (NOTES 126)', () => {
+  it('comes with a link made at once, for the client that asked', { timeout: 60_000 }, async () => {
+    const { g, token, b } = await gateway();
+    await turnOn(b);
+    const client = await mcpClient(g.base, token);
+    try {
+      const r = await client.callTool({ name: 'rdv_invite', arguments: { action: 'create', label: 'Dana' } });
+      const parts = r.content as Array<{ type: string; text?: string; data?: string; mimeType?: string }>;
+      const text = parts.find((c) => c.type === 'text')!.text!;
+      const { url } = JSON.parse(text.slice(text.indexOf('{'))) as { url: string };
+      expect(parts.filter((c) => c.type === 'image')).toEqual([{ type: 'image', mimeType: 'image/png', data: Buffer.from(qrPng(url)!).toString('base64') }]);
+    } finally {
+      await client.close();
+    }
   });
 });
 

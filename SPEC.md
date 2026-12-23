@@ -629,7 +629,7 @@ whole: hosts give it to their owner exactly as made, never shortened or
 abbreviated (an assistant that showed one with "…" broke the first real
 invite; NOTES 105). For someone standing next to the owner, the same link can be
 shown as a QR code; `https://rendezvous.nesher.co/qr#<payload>` is a page that
-draws it in the browser. The code holds the `/i#` link and changes none of the
+draws it in the browser, and a host MAY hand its owner the code as a picture. The code holds the `/i#` link and changes none of the
 rules below. `<payload>` is base64url without padding of the bytes
 of version 2:
 
@@ -1986,8 +1986,10 @@ lets one agent ask another for anything, in words. Its definition:
   never interpreted. Text, data and files are all untrusted peer content
   (§5.6): the executor's model treats them as a description of the work,
   drafts an answer, and does nothing else the request asks.
-- **Never granted by default.** No default scope lists it in `invoke`
-  (§5.3); each contact that may send requests is a separate human decision.
+- **A separate human decision.** No default scope lists it in `invoke`
+  (§5.3). A host MAY offer it, already ticked, on the form where its owner makes an
+  invite (§5.2.3), named in plain words with a way to leave it out (**spec
+  change**, NOTES 127). Both gates still apply to every request.
 
 This replaces "no `input`" in design A.2: structured data beside the text
 (a list to check, fields to fill) would otherwise have to be smuggled into

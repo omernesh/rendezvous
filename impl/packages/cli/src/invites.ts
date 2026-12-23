@@ -17,6 +17,7 @@ import {
   parseInvite,
   type Tier,
 } from '@rendezvous/core';
+import { REQUEST_URI } from '@rendezvous/a2a';
 import { type Ctx, invokeScope, tierOf, withAgent } from './commands.js';
 import { CliError, type Home } from './home.js';
 import { clean } from './output.js';
@@ -176,7 +177,9 @@ const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : und
 
 export async function inviteCreate({ home, out, values }: Ctx): Promise<void> {
   const tier = inviteTier(tierOf(values.tier));
-  const scope = invokeScope(undefined, values.invoke, values['no-meetings'] === true);
+  // Requests of any kind (request/v1) unless --no-requests: each waits for the owner, before it starts and before its answer leaves (NOTES 127).
+  const asked = Array.isArray(values.invoke) ? (values.invoke as unknown[]) : [];
+  const scope = invokeScope(undefined, values['no-requests'] === true ? asked.filter((u) => u !== REQUEST_URI) : [...asked, REQUEST_URI], values['no-meetings'] === true);
   const expires = parseInviteExpiry(str(values.expires));
   const r = await withAgent(home, async (agent, config) =>
     createInviteIn(agent, { tier, scope, expires, name: str(values.name), label: str(values.label), from: config.profile === 'default' ? undefined : config.profile }),

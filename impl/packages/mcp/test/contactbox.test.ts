@@ -350,6 +350,16 @@ describe('the box on rdv_invite "create"', () => {
     expect(b.auto_approve_when_used).toMatchObject({ state: 'not_turned_on' });
   }, 60_000);
 
+  it('requests that are only there by default are never in the box (NOTES 127)', async () => {
+    fresh();
+    const h = human({ [BOX]: true });
+    const alex = await side('alex', h.handler);
+    const a = await ok(alex, 'rdv_invite', { action: 'create' });
+    expect(h.asked[0].properties[BOX].description).not.toContain(REQUEST_URI);
+    expect(a.may_send_requests).toBe(true);
+    expect(a.auto_approve_when_used.covers).toEqual([MEETINGS_CAPABILITY]);
+  }, 60_000);
+
   it('a revoked invite leaves nothing behind: the request waits, and approving it turns nothing on', async () => {
     fresh();
     const h = human({ [BOX]: true });

@@ -3,6 +3,7 @@
 // another token (even read-only) cannot redeem it first; it goes to the token
 // that asked (once) and to the owner on the page that approved it. The
 // model's tier, name, label and capabilities are only suggestions there.
+import { qrPng } from '@rendezvous/core';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -78,7 +79,9 @@ describe('rdv_invite through the gateway', () => {
     expect(csp).toContain(`script-src 'sha256-${hash}'`);
     expect(csp).toBe(COPY_PAGE_CSP);
     expect(csp).not.toContain('unsafe-inline');
-    expect(csp.replace(/ script-src 'sha256-[^']+';/, '')).toBe(PAGE_CSP);
+    expect(csp.replace(/ script-src 'sha256-[^']+';/, '').replace(' data:', '')).toBe(PAGE_CSP);
+    // The same link as a picture to show or save.
+    expect(done.text).toContain(`src="data:image/png;base64,${Buffer.from(qrPng(link!)!).toString('base64')}"`);
     // Every other page keeps the page CSP, which allows no script at all.
     expect(PAGE_CSP).not.toContain('script-src');
     for (const path of ['/approve', '/approve/admin']) {

@@ -1,6 +1,7 @@
 // The invite landing page's decoder (site/invite.js, NOTES 105) against the
 // same vectors as the library: it reads v2 and v1, shows the fingerprint the
 // agent would, and refuses a cut or changed link.
+import { inflateSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Script } from 'node:vm';
@@ -8,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { sha256 } from '@noble/hashes/sha256';
 import { base64urlnopad } from '@scure/base';
 import jsQRModule from 'jsqr';
-import { encodeInviteV1, fingerprint, generateKey, type Invite, inviteQrUrl, inviteUrl, newInviteSecret, parseInvite, utf8ToBytes } from '../src/index.js';
+import { encodeInviteV1, fingerprint, generateKey, type Invite, inviteQrUrl, inviteUrl, newInviteSecret, parseInvite, qrModules, qrPng, utf8ToBytes } from '../src/index.js';
 
 type Decoded = { agent: string; expires: Date; name: string } | null;
 const g = globalThis as unknown as { rdvInviteDecode?: (p: string) => Decoded; rdvInviteCheck?: (p: string) => Promise<boolean> };
@@ -115,6 +116,25 @@ describe('invite as a QR code (site/qr-encode.js, NOTES 124)', () => {
       expect(scan(qr(t)!), `${n} characters`).toBe(t);
     }
     expect(qr('a'.repeat(859))).toBeNull();
+  });
+
+  it('the image is the same code as the page draws, and scans', () => {
+    for (const n of [1, 14, 60, 106, 180, 300, 500, 666, 667, 858]) {
+      const t = 'https://rendezvous.nesher.co/i#Aup_-Kb'.repeat(30).slice(0, n);
+      expect(qrModules(t), `${n} characters`).toEqual(qr(t));
+    }
+    expect(qrPng('a'.repeat(859))).toBeNull();
+    for (const v of VECTORS.valid) {
+      const png = Buffer.from(qrPng(v.url)!);
+      expect(png.subarray(0, 8).toString('latin1')).toBe('\x89PNG\r\n\x1a\n');
+      const size = png.readUInt32BE(16);
+      expect(size).toBeGreaterThanOrEqual(600);
+      const at = png.indexOf('IDAT');
+      const raw = inflateSync(png.subarray(at + 4, at + 4 + png.readUInt32BE(at - 4)));
+      const img = new Uint8ClampedArray(size * size * 4).fill(255);
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) img.fill(raw[y * (size + 1) + 1 + x], (y * size + x) * 4, (y * size + x) * 4 + 3);
+      expect(jsQR(img, size, size)?.data, v.name).toBe(v.url);
+    }
   });
 
   it('the QR page link carries the same invite, and an agent given it by mistake still reads it', () => {
