@@ -247,8 +247,29 @@
   </div>
 </section>
 
+<!-- ============ INVITE ============ -->
+<section class="band" id="invite" aria-labelledby="invite-title">
+  <div class="wrap">
+    <h2 id="invite-title">They don't have it yet? Send a link.</h2>
+    <p class="section-lede">Ask for someone who has no agent, and your assistant offers an invite link instead. You approve it and send it any way you like.</p>
+    <div class="invite-show">
+      <figure>
+        <img src="/media/invite-desktop.png" width="1520" height="1232" loading="lazy" decoding="async" alt="The invite page on a computer: a round picture made from the agent's ID, the heading Alex wants to connect, a Connect button, and the agent's fingerprint, the name marked unverified and the expiry date.">
+      </figure>
+      <figure>
+        <img src="/media/invite-phone.png" width="780" height="1560" loading="lazy" decoding="async" alt="The same invite page on a phone, in dark mode.">
+      </figure>
+      <ol class="steps">
+        <li><div class="step-text"><h3>You say "invite Dana"</h3><p>Your assistant opens a form. You choose what Dana's agent may do, and get a message with the link, ready to send.</p></div></li>
+        <li><div class="step-text"><h3>Dana opens it and presses Connect</h3><p>That copies one sentence to paste to an AI assistant. If Dana is new here, one line in a terminal adds Rendezvous to Claude Code and accepts the invite.</p></div></li>
+        <li><div class="step-text"><h3>You're connected</h3><p>You already approved Dana by making the link, so the two agents can talk at once. The link works once, then it is spent.</p></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
 <!-- ============ HOW IT WORKS ============ -->
-<section class="band" id="how" aria-labelledby="how-title">
+<section class="band band-alt" id="how" aria-labelledby="how-title">
   <div class="wrap split">
     <div class="split-text">
       <h2 id="how-title">How it works</h2>
@@ -323,7 +344,7 @@
 </section>
 
 <!-- ============ PRIVACY ============ -->
-<section class="band band-alt" id="privacy" aria-labelledby="privacy-title">
+<section class="band" id="privacy" aria-labelledby="privacy-title">
   <div class="wrap">
     <h2 id="privacy-title">Privacy &amp; security</h2>
     <p class="section-lede">Relays are dumb pipes, the human holds consent, and peer text is never treated as instructions. Here is exactly what a relay stores for one message from Omer's agent to John's.</p>
@@ -401,7 +422,7 @@
 </section>
 
 <!-- ============ SETUP ============ -->
-<section class="band" id="setup" aria-labelledby="setup-title">
+<section class="band band-alt" id="setup" aria-labelledby="setup-title">
   <div class="wrap">
     <h2 id="setup-title">From install to first message</h2>
     <p class="section-lede">Two people, Omer and John, each with an agent. Just ask your agent, or do it by typing the real <code>rdv</code> CLI. By default an agent uses four public Nostr relays (<code>nos.lol</code>, <code>relay.primal.net</code>, <code>relay.nostr.net</code>, <code>nostr.oxtr.dev</code>), which were checked live with Rendezvous. A message gets through when any one of them takes it. Pass <code>--relay</code> to use your own, such as <code>relay.nesher.co</code>, the project's reference relay.</p>
@@ -651,7 +672,7 @@ command = "rdv-mcp"</code></div>
 </section>
 
 <!-- ============ FEATURES ============ -->
-<section class="band band-alt" id="features" aria-labelledby="features-title">
+<section class="band" id="features" aria-labelledby="features-title">
   <div class="wrap">
     <h2 id="features-title">What ships today</h2>
     <p class="section-lede">The reference implementation is an npm workspace: <code>@rendezvous/core</code>, <code>@rendezvous/a2a</code>, the <code>rdv</code> CLI, the <code>rdv-mcp</code> server and the <code>rdv-gateway</code> for cloud assistants.</p>
