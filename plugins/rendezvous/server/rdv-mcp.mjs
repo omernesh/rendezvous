@@ -67,13 +67,13 @@ var require_buffer_util = __commonJS({
     "use strict";
     var { EMPTY_BUFFER: EMPTY_BUFFER2 } = require_constants();
     var FastBuffer = Buffer[Symbol.species];
-    function concat(list, totalLength) {
-      if (list.length === 0) return EMPTY_BUFFER2;
-      if (list.length === 1) return list[0];
+    function concat(list2, totalLength) {
+      if (list2.length === 0) return EMPTY_BUFFER2;
+      if (list2.length === 1) return list2[0];
       const target = Buffer.allocUnsafe(totalLength);
       let offset = 0;
-      for (let i3 = 0; i3 < list.length; i3++) {
-        const buf = list[i3];
+      for (let i3 = 0; i3 < list2.length; i3++) {
+        const buf = list2[i3];
         target.set(buf, offset);
         offset += buf.length;
       }
@@ -1859,14 +1859,14 @@ var require_sender = __commonJS({
        * @param {Function} [cb] Callback
        * @private
        */
-      sendFrame(list, cb) {
-        if (list.length === 2) {
+      sendFrame(list2, cb) {
+        if (list2.length === 2) {
           this._socket.cork();
-          this._socket.write(list[0]);
-          this._socket.write(list[1], cb);
+          this._socket.write(list2[0]);
+          this._socket.write(list2[1], cb);
           this._socket.uncork();
         } else {
-          this._socket.write(list[0], cb);
+          this._socket.write(list2[0], cb);
         }
       }
     };
@@ -8369,7 +8369,7 @@ var require_core = __commonJS({
       errorsText(errors = this.errors, { separator = ", ", dataVar = "data" } = {}) {
         if (!errors || errors.length === 0)
           return "No errors";
-        return errors.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text, msg) => text + separator + msg);
+        return errors.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text2, msg) => text2 + separator + msg);
       }
       $dataMetaSchema(metaSchema, keywordsJsonPointers) {
         const rules = this.RULES.all;
@@ -10702,7 +10702,7 @@ var require_formats = __commonJS({
       return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
     }
     var DATE = /^(\d\d\d\d)-(\d\d)-(\d\d)$/;
-    var DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    var DAYS2 = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     function date5(str2) {
       const matches2 = DATE.exec(str2);
       if (!matches2)
@@ -10710,7 +10710,7 @@ var require_formats = __commonJS({
       const year = +matches2[1];
       const month = +matches2[2];
       const day = +matches2[3];
-      return month >= 1 && month <= 12 && day >= 1 && day <= (month === 2 && isLeapYear(year) ? 29 : DAYS[month]);
+      return month >= 1 && month <= 12 && day >= 1 && day <= (month === 2 && isLeapYear(year) ? 29 : DAYS2[month]);
     }
     function compareDate(d1, d2) {
       if (!(d1 && d2))
@@ -10917,8 +10917,8 @@ var require_dist = __commonJS({
         return ajv;
       }
       const [formats, exportName] = opts.mode === "fast" ? [formats_1.fastFormats, fastName] : [formats_1.fullFormats, fullName];
-      const list = opts.formats || formats_1.formatNames;
-      addFormats(ajv, list, formats, exportName);
+      const list2 = opts.formats || formats_1.formatNames;
+      addFormats(ajv, list2, formats, exportName);
       if (opts.keywords)
         (0, limit_1.default)(ajv);
       return ajv;
@@ -10930,11 +10930,11 @@ var require_dist = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f;
     };
-    function addFormats(ajv, list, fs, exportName) {
+    function addFormats(ajv, list2, fs, exportName) {
       var _a3;
       var _b;
       (_a3 = (_b = ajv.opts.code).formats) !== null && _a3 !== void 0 ? _a3 : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
-      for (const f of list)
+      for (const f of list2)
         ajv.addFormat(f, fs[f]);
     }
     module.exports = exports = formatsPlugin;
@@ -10948,8 +10948,8 @@ import { format } from "node:util";
 var SAFE_CONSOLE_MAX = 500;
 var UNSAFE = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g;
 function safeConsoleLine(args) {
-  const text = format(...args).replace(UNSAFE, " ");
-  return text.length > SAFE_CONSOLE_MAX ? `${text.slice(0, SAFE_CONSOLE_MAX - 1)}\u2026` : text;
+  const text2 = format(...args).replace(UNSAFE, " ");
+  return text2.length > SAFE_CONSOLE_MAX ? `${text2.slice(0, SAFE_CONSOLE_MAX - 1)}\u2026` : text2;
 }
 function installSafeConsole(write2 = (l) => void process.stderr.write(l)) {
   process.stderr.on("error", () => {
@@ -20321,8 +20321,8 @@ function ko_default() {
 }
 
 // node_modules/zod/v4/locales/lt.js
-var capitalizeFirstCharacter = (text) => {
-  return text.charAt(0).toUpperCase() + text.slice(1);
+var capitalizeFirstCharacter = (text2) => {
+  return text2.charAt(0).toUpperCase() + text2.slice(1);
 };
 function getUnitTypeFromNumber(number4) {
   const abs = Math.abs(number4);
@@ -27171,8 +27171,8 @@ var contributors = {
 function aggregateChecks(schema) {
   const agg = {};
   const def = schema._zod.def;
-  const list = schema._zod.traits.has("$ZodCheck") ? [schema, ...def.checks ?? []] : def.checks ?? [];
-  for (const ch of list)
+  const list2 = schema._zod.traits.has("$ZodCheck") ? [schema, ...def.checks ?? []] : def.checks ?? [];
+  for (const ch of list2)
     contributors[ch._zod.def.check]?.(agg, ch._zod.def);
   const bag = schema._zod.bag;
   if (bag.minimum !== void 0)
@@ -32314,9 +32314,8 @@ var StdioServerTransport = class {
   }
 };
 
-// packages/cli/dist/src/commands.js
-import { existsSync as existsSync8, readFileSync as readFileSync9, statSync as statSync5 } from "node:fs";
-import { createInterface } from "node:readline/promises";
+// packages/cli/dist/src/chat.js
+import { appendFileSync as appendFileSync2, existsSync as existsSync3, readFileSync as readFileSync4, rmSync as rmSync4, statSync as statSync2 } from "node:fs";
 
 // packages/core/dist/version.js
 var VERSION = "0.15.0";
@@ -34796,14 +34795,14 @@ var base64urlnopad = /* @__PURE__ */ chain(/* @__PURE__ */ radix2(6), /* @__PURE
 function b32encode(bytes) {
   return base32nopad.encode(bytes).toLowerCase();
 }
-function b32decode(text) {
-  return base32nopad.decode(text.toUpperCase());
+function b32decode(text2) {
+  return base32nopad.decode(text2.toUpperCase());
 }
 function b64encode(bytes) {
   return base643.encode(bytes);
 }
-function b64decode(text) {
-  return base643.decode(text);
+function b64decode(text2) {
+  return base643.decode(text2);
 }
 function canonicalize(value) {
   if (value === null || typeof value === "boolean" || typeof value === "string") {
@@ -35093,11 +35092,11 @@ function canonAddress(addr) {
   throw new Error(`unsupported address type: ${addr.type}`);
 }
 var MAX_ADDRESSES = 8;
-function parseAddress(text) {
-  const t = text.trim();
+function parseAddress(text2) {
+  const t = text2.trim();
   const type = t.includes("@") ? "email" : t.startsWith("+") ? "phone" : null;
   if (!type)
-    throw new Error(`not an email address or +phone number: ${text}`);
+    throw new Error(`not an email address or +phone number: ${text2}`);
   return { type, value: canonAddress({ type, value: t }) };
 }
 function normalizeAddresses(addrs, max = MAX_ADDRESSES) {
@@ -35114,8 +35113,8 @@ function normalizeAddresses(addrs, max = MAX_ADDRESSES) {
 function dtopic(addr) {
   return b32encode(sha2562(utf8ToBytes("rdv1/disc:" + canonAddress(addr)))).slice(0, 26);
 }
-function canonAgentId(text) {
-  const t = typeof text === "string" ? text.trim() : "";
+function canonAgentId(text2) {
+  const t = typeof text2 === "string" ? text2.trim() : "";
   if (!t.startsWith(ID_PREFIX))
     throw new Error("not an agent ID: it must start with rdv1:");
   let pk;
@@ -36439,11 +36438,11 @@ function inviteUrl(inv, base = INVITE_BASE_URL) {
   return `${base}#${encodeInvite(inv)}`;
 }
 var PAYLOAD_KEYS = /* @__PURE__ */ new Set(["v", "a", "r", "s", "e", "n"]);
-function parseInvite(text, opts = {}) {
-  if (typeof text !== "string")
+function parseInvite(text2, opts = {}) {
+  if (typeof text2 !== "string")
     throw new Error("not an invite link");
   const found = [];
-  for (const c of inviteCandidates(text)) {
+  for (const c of inviteCandidates(text2)) {
     if (!c.strong && !(c.run.length >= 8 && CUT_AFTER.test(c.rest)) && !looksLikePayload(c.run))
       continue;
     const inv2 = parsePayload(c);
@@ -36470,25 +36469,25 @@ function looksLikePayload(run) {
 }
 var CUT_AFTER = /^(…|\.\.\.|%E2%80%A6)/iu;
 var B64_RUN = /[A-Za-z0-9_-]*/y;
-function inviteCandidates(text) {
+function inviteCandidates(text2) {
   const at = (i3, strong) => {
     B64_RUN.lastIndex = i3;
-    const run = B64_RUN.exec(text)[0];
-    return { run, rest: text.slice(i3 + run.length, i3 + run.length + 9), strong };
+    const run = B64_RUN.exec(text2)[0];
+    return { run, rest: text2.slice(i3 + run.length, i3 + run.length + 9), strong };
   };
   const out = [];
-  for (let i3 = text.indexOf("#"); i3 >= 0; i3 = text.indexOf("#", i3 + 1))
-    out.push(at(i3 + 1, i3 >= 2 && text[i3 - 2] === "/" && text[i3 - 1] === "i"));
-  const tag = text.toLowerCase().indexOf("rdv-invite:");
+  for (let i3 = text2.indexOf("#"); i3 >= 0; i3 = text2.indexOf("#", i3 + 1))
+    out.push(at(i3 + 1, i3 >= 2 && text2[i3 - 2] === "/" && text2[i3 - 1] === "i"));
+  const tag = text2.toLowerCase().indexOf("rdv-invite:");
   if (tag >= 0) {
     let i3 = tag + "rdv-invite:".length;
-    while (i3 < text.length && /\s/u.test(text[i3]))
+    while (i3 < text2.length && /\s/u.test(text2[i3]))
       i3++;
     out.push(at(i3, true));
   }
   if (out.length === 0) {
-    const word = text.trim().split(/\s/u)[0] ?? "";
-    const c = at(text.indexOf(word), true);
+    const word = text2.trim().split(/\s/u)[0] ?? "";
+    const c = at(text2.indexOf(word), true);
     if (word.replace(/[.,;:!?)\]}"'>’”]+$/u, "") !== c.run && !CUT_AFTER.test(c.rest))
       throw new Error("not an invite link");
     out.push(c);
@@ -36736,8 +36735,8 @@ function labelKey(label) {
   const n = normalizeName(label);
   return topicForHint(n) ?? n.toLowerCase();
 }
-function possessiveName(text) {
-  const n = normalizeName(text);
+function possessiveName(text2) {
+  const n = normalizeName(text2);
   const m = /^(?:the )?agent of (.+)$/iu.exec(n) ?? /^(.+?)['\u2019]s(?: agent)?$/iu.exec(n) ?? /^(.+s)['\u2019](?: agent)?$/iu.exec(n);
   const inner = m?.[1]?.trim();
   return inner ? inner : null;
@@ -36895,10 +36894,10 @@ var TASK_RATE = Object.freeze({
   /** Rejection timestamps kept per capability: one past the daily threshold, which fires first beyond it. */
   rejectedKept: 51
 });
-function within(list, windowMs, now) {
-  if (!Array.isArray(list))
+function within(list2, windowMs, now) {
+  if (!Array.isArray(list2))
     return [];
-  return list.map((t) => typeof t === "number" && Number.isFinite(t) && t <= now ? t : now).filter((t) => t > now - windowMs).sort((a, b) => a - b);
+  return list2.map((t) => typeof t === "number" && Number.isFinite(t) && t <= now ? t : now).filter((t) => t > now - windowMs).sort((a, b) => a - b);
 }
 function pendingRank(p) {
   return [BINDING_STRENGTH[p.binding] ?? 0, p.direct === true ? 1 : 0, p.received];
@@ -37600,7 +37599,7 @@ var ContactBook = class {
       if (n > threshold)
         return { peer, capability: capability2, trigger: "capability", rejected: n, threshold, windowMs: freq.windowMs };
     }
-    const daily = Object.values(r.rejected).reduce((sum, list) => sum + within(list, TASK_RATE.dayMs, t).length, 0);
+    const daily = Object.values(r.rejected).reduce((sum, list2) => sum + within(list2, TASK_RATE.dayMs, t).length, 0);
     if (daily > TASK_RATE.dailyRejections) {
       return { peer, capability: capability2, trigger: "daily", rejected: daily, threshold: TASK_RATE.dailyRejections, windowMs: TASK_RATE.dayMs };
     }
@@ -41059,6 +41058,7 @@ var Agent = class _Agent extends EventEmitter {
     if (this.tracksDelivery(peer))
       this.trackPending(peer, env);
     await this.beforeSend?.(this);
+    this.emit("sent", peer, payload, env);
     if (send)
       await send(env);
     else
@@ -41635,11 +41635,11 @@ function b64Bytes(v, len) {
 function parseBackup(input2) {
   let doc = input2;
   if (typeof input2 === "string" || input2 instanceof Uint8Array) {
-    const text = typeof input2 === "string" ? input2 : new TextDecoder("utf-8", { fatal: true }).decode(input2);
-    if (text.length > MAX_BACKUP_BYTES)
+    const text2 = typeof input2 === "string" ? input2 : new TextDecoder("utf-8", { fatal: true }).decode(input2);
+    if (text2.length > MAX_BACKUP_BYTES)
       throw new BackupError("the backup file is too large", "malformed");
     try {
-      doc = JSON.parse(text);
+      doc = JSON.parse(text2);
     } catch {
       throw new BackupError("not a Rendezvous backup file (not JSON)", "malformed");
     }
@@ -45660,11 +45660,11 @@ var NostrTransport = class {
     this.pool.destroy();
   }
 };
-function safeParse3(text) {
-  if (typeof text !== "string" || text.length > MAX_EVENT_CONTENT)
+function safeParse3(text2) {
+  if (typeof text2 !== "string" || text2.length > MAX_EVENT_CONTENT)
     return void 0;
   try {
-    return JSON.parse(text);
+    return JSON.parse(text2);
   } catch {
     return void 0;
   }
@@ -45926,8 +45926,8 @@ function penalty(m, size2) {
   }
   return score + Math.floor(Math.abs(dark * 20 / (size2 * size2) - 10)) * 10;
 }
-function qrModules(text) {
-  const bytes = new TextEncoder().encode(text);
+function qrModules(text2) {
+  const bytes = new TextEncoder().encode(text2);
   for (const level of ["M", "L"]) {
     for (let v = 1; v <= 20; v++) {
       if (4 + (v < 10 ? 8 : 16) + bytes.length * 8 <= dataBytes(v, level) * 8)
@@ -45953,8 +45953,8 @@ function chunk(type, data2) {
   out.writeUInt32BE(crc32(body), body.length + 4);
   return out;
 }
-function qrPng(text) {
-  const rows = qrModules(text);
+function qrPng(text2) {
+  const rows = qrModules(text2);
   if (!rows)
     return null;
   const n = rows.length + 8;
@@ -45974,6 +45974,229 @@ function qrPng(text) {
   head[8] = 8;
   return Buffer.concat([Buffer.from("\x89PNG\r\n\n", "latin1"), chunk("IHDR", head), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
+
+// packages/cli/dist/src/fsutil.js
+import { randomBytes as randomBytes4 } from "node:crypto";
+import { chmodSync, closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, utimesSync, writeSync } from "node:fs";
+import { hostname as hostname3 } from "node:os";
+import { basename, dirname, join as join2 } from "node:path";
+function sleepSync(ms2) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms2);
+}
+var sleep = (ms2) => new Promise((r) => setTimeout(r, ms2));
+function writeAtomic(path, data2, mode = 420) {
+  const tmp = join2(dirname(path), `.${basename(path)}.${process.pid}.${randomBytes4(4).toString("hex")}.tmp`);
+  const fd = openSync(tmp, "w", mode);
+  try {
+    writeSync(fd, data2);
+    fsyncSync(fd);
+  } catch (err) {
+    closeSync(fd);
+    rmSync(tmp, { force: true });
+    throw err;
+  }
+  closeSync(fd);
+  try {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        renameSync(tmp, path);
+        break;
+      } catch (err) {
+        const code = err.code;
+        if (attempt >= 40 || !["EPERM", "EBUSY", "EACCES"].includes(code ?? ""))
+          throw err;
+        sleepSync(25);
+      }
+    }
+  } catch (err) {
+    rmSync(tmp, { force: true });
+    throw err;
+  }
+  syncDir(dirname(path));
+  try {
+    chmodSync(path, mode);
+  } catch {
+  }
+}
+function syncDir(dir) {
+  if (process.platform === "win32")
+    return;
+  try {
+    const fd = openSync(dir, "r");
+    try {
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+  }
+}
+var LockTimeoutError = class extends Error {
+};
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === "EPERM";
+  }
+}
+function staleContent(path, staleMs) {
+  let raw;
+  let age;
+  try {
+    raw = readFileSync(path, "utf8");
+    age = Date.now() - statSync(path).mtimeMs;
+  } catch {
+    return null;
+  }
+  let info;
+  try {
+    info = JSON.parse(raw);
+  } catch {
+    return age > 5e3 ? raw : null;
+  }
+  if (info.host === hostname3() && !pidAlive(info.pid))
+    return raw;
+  return age > staleMs ? raw : null;
+}
+function breakStale(path, stale) {
+  const breaker2 = `${path}.break`;
+  let fd;
+  try {
+    fd = openSync(breaker2, "wx");
+  } catch (err) {
+    if (err.code !== "EEXIST")
+      throw err;
+    try {
+      if (Date.now() - statSync(breaker2).mtimeMs > 5e3)
+        unlinkSync(breaker2);
+    } catch {
+    }
+    return;
+  }
+  try {
+    if (readFileSync(path, "utf8") === stale)
+      unlinkSync(path);
+  } catch {
+  } finally {
+    closeSync(fd);
+    rmSync(breaker2, { force: true });
+  }
+}
+async function acquireLock(path, opts = {}) {
+  const timeoutMs = opts.timeoutMs ?? 15e3;
+  const staleMs = opts.staleMs ?? 10 * 6e4;
+  const deadline = Date.now() + timeoutMs;
+  const mine = lockContent();
+  for (; ; ) {
+    if (tryCreate(path, mine))
+      return releaser(path, mine);
+    const stale = staleContent(path, staleMs);
+    if (stale !== null) {
+      breakStale(path, stale);
+      continue;
+    }
+    if (Date.now() >= deadline)
+      throw new LockTimeoutError(`state is locked by ${describeOwner(path)} (${path})`);
+    await sleep(40 + Math.floor(Math.random() * 40));
+  }
+}
+function tryCreate(path, mine) {
+  try {
+    const fd = openSync(path, "wx");
+    try {
+      writeSync(fd, mine);
+    } finally {
+      closeSync(fd);
+    }
+    return true;
+  } catch (err) {
+    if (err.code !== "EEXIST")
+      throw err;
+    return false;
+  }
+}
+function releaser(path, mine) {
+  let released = false;
+  const release = () => {
+    if (released)
+      return;
+    released = true;
+    process.off("exit", release);
+    try {
+      if (readFileSync(path, "utf8") === mine)
+        unlinkSync(path);
+    } catch {
+    }
+  };
+  process.on("exit", release);
+  return release;
+}
+function lockContent(role) {
+  return JSON.stringify({ pid: process.pid, host: hostname3(), since: (/* @__PURE__ */ new Date()).toISOString(), ...role ? { role } : {} });
+}
+function longLockHolder(path) {
+  let info;
+  try {
+    info = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return void 0;
+  }
+  if (typeof info?.pid !== "number" || typeof info.host !== "string")
+    return void 0;
+  const here = info.host === hostname3();
+  if (here && !pidAlive(info.pid))
+    return void 0;
+  return { ...typeof info.role === "string" ? { role: info.role } : {}, pid: info.pid, host: info.host, since: String(info.since), here };
+}
+function describeOwner(path) {
+  try {
+    const info = JSON.parse(readFileSync(path, "utf8"));
+    return `${info.role ? `${info.role}, ` : ""}pid ${info.pid} on ${info.host} since ${info.since}`;
+  } catch {
+    return "another process";
+  }
+}
+var LONG_LOCK_HEARTBEAT_MS = 6e4;
+var LONG_LOCK_STALE_MS = 10 * 6e4;
+function tryLongLock(path, role, opts = {}) {
+  const staleMs = opts.staleMs ?? LONG_LOCK_STALE_MS;
+  const mine = lockContent(role);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (tryCreate(path, mine)) {
+      const release = releaser(path, mine);
+      const beat = setInterval(() => {
+        try {
+          if (readFileSync(path, "utf8") === mine) {
+            const now = /* @__PURE__ */ new Date();
+            utimesSync(path, now, now);
+          }
+        } catch {
+        }
+      }, opts.heartbeatMs ?? LONG_LOCK_HEARTBEAT_MS);
+      beat.unref();
+      return {
+        release: () => {
+          clearInterval(beat);
+          release();
+        }
+      };
+    }
+    if (!existsSync(path))
+      continue;
+    const stale = staleContent(path, staleMs);
+    if (stale === null)
+      break;
+    breakStale(path, stale);
+  }
+  return { owner: describeOwner(path) };
+}
+
+// packages/cli/dist/src/home.js
+import { appendFileSync, existsSync as existsSync2, mkdirSync, readFileSync as readFileSync3, rmSync as rmSync3 } from "node:fs";
+import { homedir } from "node:os";
+import { join as join4, resolve } from "node:path";
 
 // packages/a2a/dist/time.js
 var MINUTE = 6e4;
@@ -46275,7 +46498,7 @@ function parseMessage(v, extensions2) {
   }
 }
 function parseParts(v, parts, extensions2) {
-  const text = [];
+  const text2 = [];
   let data2;
   for (const p of parts) {
     if (!isObject2(p))
@@ -46285,7 +46508,7 @@ function parseParts(v, parts, extensions2) {
       if (typeof p.text !== "string" || p.text.length > LIMITS.textChars)
         fail2(`text part must be a string of at most ${LIMITS.textChars} characters`);
       metadata(p.metadata, "text part");
-      text.push(p.text);
+      text2.push(p.text);
     } else if (p.kind === "data") {
       keys(p, ["kind", "data"], ["metadata"], "data part");
       metadata(p.metadata, "data part");
@@ -46300,7 +46523,7 @@ function parseParts(v, parts, extensions2) {
   }
   if (!data2)
     return fail2("no data part with a verb");
-  return { kind: "message", message: v, data: data2, text };
+  return { kind: "message", message: v, data: data2, text: text2 };
 }
 function parseUpdate(v) {
   if (!isObject2(v))
@@ -46721,14 +46944,14 @@ function parseMessage2(v, group = false) {
   stringList2(v.referenceTaskIds, "message.referenceTaskIds", isUuid);
   const parts = partList(v.parts, "message.parts");
   try {
-    const text = [];
+    const text2 = [];
     const files = [];
     let data2;
     for (const p of parts) {
       if (!isObject3(p))
         return fail3("part must be an object");
       if (p.kind === "text")
-        text.push(textPart(p, "text part").text);
+        text2.push(textPart(p, "text part").text);
       else if (p.kind === "data") {
         dataPart(p, "data part");
         if (data2)
@@ -46743,7 +46966,7 @@ function parseMessage2(v, group = false) {
     }
     if (!data2)
       return fail3("no data part with a verb");
-    return { kind: "message", message: v, data: data2, text, files };
+    return { kind: "message", message: v, data: data2, text: text2, files };
   } catch (err) {
     if (err instanceof Unsupported2)
       err.head = { messageId: v.messageId, taskId: v.taskId, contextId: v.contextId };
@@ -46957,10 +47180,10 @@ function parseRate(spec) {
   const m = typeof spec === "string" ? /^(\d+)\/(minute|hour|day)$/.exec(spec) : null;
   return m ? { count: Number(m[1]), windowMs: RATE_UNITS[m[2]] } : null;
 }
-function recent(list, windowMs, now) {
-  if (!Array.isArray(list))
+function recent(list2, windowMs, now) {
+  if (!Array.isArray(list2))
     return [];
-  return list.map((t) => typeof t === "number" && Number.isFinite(t) && t <= now ? t : now).filter((t) => t > now - windowMs);
+  return list2.map((t) => typeof t === "number" && Number.isFinite(t) && t <= now ? t : now).filter((t) => t > now - windowMs);
 }
 function canMove(from, to) {
   if (isFinished(from))
@@ -47130,11 +47353,11 @@ var Run = class {
    */
   boundWaiting(peer) {
     const waiting = (only) => Object.values(this.state.tasks).filter((t) => t.role === "executor" && t.gate && !isFinished(t.state) && (only === void 0 || t.peer === only));
-    const weakest = (list) => list.sort((a, b) => tierRank(a.tier) - tierRank(b.tier) || a.gate.since.localeCompare(b.gate.since) || a.created.localeCompare(b.created) || a.id.localeCompare(b.id))[0];
-    for (let list = waiting(peer); list.length > TASK_BOUNDS.waitingPerPeer; list = waiting(peer))
-      this.evict(weakest(list));
-    for (let list = waiting(); list.length > TASK_BOUNDS.waitingTotal; list = waiting())
-      this.evict(weakest(list));
+    const weakest = (list2) => list2.sort((a, b) => tierRank(a.tier) - tierRank(b.tier) || a.gate.since.localeCompare(b.gate.since) || a.created.localeCompare(b.created) || a.id.localeCompare(b.id))[0];
+    for (let list2 = waiting(peer); list2.length > TASK_BOUNDS.waitingPerPeer; list2 = waiting(peer))
+      this.evict(weakest(list2));
+    for (let list2 = waiting(); list2.length > TASK_BOUNDS.waitingTotal; list2 = waiting())
+      this.evict(weakest(list2));
   }
   evict(task) {
     this.setState(task, "rejected", { reason: "too many tasks waiting for your approval", code: "busy" });
@@ -47208,12 +47431,12 @@ var Run = class {
   }
 };
 function peerParts(cap, parts) {
-  const text = [];
+  const text2 = [];
   const data2 = [];
   const files = [];
   for (const p of parts) {
     if (p.kind === "text")
-      text.push(p.text);
+      text2.push(p.text);
     else if (p.kind === "file")
       files.push(p);
     else {
@@ -47222,7 +47445,7 @@ function peerParts(cap, parts) {
       data2.push(checkData(cap, p.data));
     }
   }
-  return { text, data: data2, files };
+  return { text: text2, data: data2, files };
 }
 function receiveTask(state2, from, payload, ctx) {
   const run = new Run(state2, ctx);
@@ -47339,7 +47562,7 @@ function onArtifact(run, from, taskId, contextId, artifact, u) {
     ...shown.files.length ? { files: shown.files } : {}
   });
 }
-function onMessage(run, from, m, data2, text, files) {
+function onMessage(run, from, m, data2, text2, files) {
   const existing = run.task(m.taskId);
   const invalid = (reason) => run.event({ kind: "invalid", taskId: m.taskId, peer: from, reason });
   if (existing && existing.peer !== from)
@@ -47365,7 +47588,7 @@ function onMessage(run, from, m, data2, text, files) {
       task2.reason = "canceled by peer before the request arrived";
       run.state.tasks[task2.id] = task2;
       run.status(task2);
-      run.event({ kind: "canceled", taskId: task2.id, peer: from, state: task2.state, reason: task2.reason, peerText: text });
+      run.event({ kind: "canceled", taskId: task2.id, peer: from, state: task2.state, reason: task2.reason, peerText: text2 });
       return;
     }
     if (isFinished(existing.state)) {
@@ -47377,7 +47600,7 @@ function onMessage(run, from, m, data2, text, files) {
     run.setState(existing, "canceled", { reason: "canceled by peer" });
     run.effects.push({ kind: "abort", taskId: existing.id, peer: from, capability: existing.capability });
     run.status(existing);
-    run.event({ kind: "canceled", taskId: existing.id, peer: from, state: existing.state, capability: existing.capability, reason: existing.reason, peerText: text });
+    run.event({ kind: "canceled", taskId: existing.id, peer: from, state: existing.state, capability: existing.capability, reason: existing.reason, peerText: text2 });
     return;
   }
   if (data2.rdv === "task/input") {
@@ -47410,7 +47633,7 @@ function onMessage(run, from, m, data2, text, files) {
     else
       existing.answer = answer;
     run.setState(existing, "working");
-    run.event({ kind: "input", taskId: existing.id, peer: from, state: existing.state, capability: cap2.uri, peerText: text, ...files.length ? { files } : {} });
+    run.event({ kind: "input", taskId: existing.id, peer: from, state: existing.state, capability: cap2.uri, peerText: text2, ...files.length ? { files } : {} });
     if (needsStartGate(cap2.approval)) {
       existing.gate = { kind: "start", step: "input", since: run.nowIso };
       run.effects.push({ kind: "start-gate", taskId: existing.id, peer: from, capability: cap2.uri, approval: cap2.approval, step: "input" });
@@ -47468,14 +47691,14 @@ function onMessage(run, from, m, data2, text, files) {
     task.tier = ctx.tier;
   if (input2 !== void 0)
     task.input = input2;
-  if (text.length)
-    task.text = text;
+  if (text2.length)
+    task.text = text2;
   if (files.length)
     task.files = files;
   if (m.referenceTaskIds?.length)
     task.referenceTaskIds = [...m.referenceTaskIds];
   run.state.tasks[task.id] = task;
-  run.event({ kind: "received", taskId: task.id, peer: from, state: task.state, capability: cap.uri, peerText: text, ...files.length ? { files } : {} });
+  run.event({ kind: "received", taskId: task.id, peer: from, state: task.state, capability: cap.uri, peerText: text2, ...files.length ? { files } : {} });
   if (run.expireIfDue(task))
     return;
   switch (cap.approval) {
@@ -47619,12 +47842,12 @@ function inputTask(state2, taskId, ctx, opts = {}) {
       throw new TaskError(err.message);
     throw err;
   }
-  const text = (opts.text ?? []).map((t) => ({ kind: "text", text: t }));
-  if (text.length + 1 > TASK_LIMITS.parts || text.some((p) => p.text.length > TASK_LIMITS.textChars))
+  const text2 = (opts.text ?? []).map((t) => ({ kind: "text", text: t }));
+  if (text2.length + 1 > TASK_LIMITS.parts || text2.some((p) => p.text.length > TASK_LIMITS.textChars))
     throw new TaskError("too many or too long text parts");
   task.inputs += 1;
   run.setState(task, "working");
-  run.message(task, answer !== void 0 ? { rdv: "task/input", input: answer } : { rdv: "task/input" }, text);
+  run.message(task, answer !== void 0 ? { rdv: "task/input", input: answer } : { rdv: "task/input" }, text2);
   run.event({ kind: "input", taskId, peer: task.peer, state: task.state, capability: task.capability });
   return run.result();
 }
@@ -47925,9 +48148,9 @@ function handle2(run, item) {
       return run.ignored(t, item.from, `${to} after ${t.state}`);
     t.updates += 1;
     const status = v.update.status;
-    const text2 = (status.message?.parts ?? []).filter((p) => p.kind === "text").map((p) => p.text);
+    const text3 = (status.message?.parts ?? []).filter((p) => p.kind === "text").map((p) => p.text);
     const data3 = (status.message?.parts ?? []).filter((p) => p.kind === "data").map((p) => p.data);
-    if (to === t.state && !text2.length && !data3.length)
+    if (to === t.state && !text3.length && !data3.length)
       return "duplicate";
     if (isFinished(to))
       run.finish(t, to, `the assignee reports ${to}`);
@@ -47944,7 +48167,7 @@ function handle2(run, item) {
       assignee: t.assignee,
       state: t.state,
       capability: t.capability,
-      ...text2.length ? { peerText: text2 } : {},
+      ...text3.length ? { peerText: text3 } : {},
       ...data3.length ? { data: data3 } : {}
     });
     return "applied";
@@ -47956,10 +48179,10 @@ function handle2(run, item) {
   const known = t.artifacts.find((x) => x.artifactId === a.artifactId);
   if (!known && t.artifacts.length >= BOARD_BOUNDS.artifacts)
     return run.ignored(t, item.from, "too many artifacts");
-  const text = a.parts.filter((p) => p.kind === "text").map((p) => p.text);
+  const text2 = a.parts.filter((p) => p.kind === "text").map((p) => p.text);
   const data2 = a.parts.filter((p) => p.kind === "data").map((p) => p.data);
   const files = a.parts.filter((p) => p.kind === "file");
-  const joined = (au.append && known ? `${known.text}${text.join("\n")}` : text.join("\n")).slice(0, BOARD_BOUNDS.artifactChars);
+  const joined = (au.append && known ? `${known.text}${text2.join("\n")}` : text2.join("\n")).slice(0, BOARD_BOUNDS.artifactChars);
   const rec = known ?? { artifactId: a.artifactId, text: "", data: 0, files: [], done: false, ts: run.nowIso };
   rec.text = joined;
   rec.data = (au.append && known ? known.data : 0) + data2.length;
@@ -47981,13 +48204,13 @@ function handle2(run, item) {
     state: t.state,
     capability: t.capability,
     artifactId: a.artifactId,
-    ...text.length ? { peerText: text } : {},
+    ...text2.length ? { peerText: text2 } : {},
     ...data2.length ? { data: data2 } : {},
     ...files.length ? { files } : {}
   });
   return "applied";
 }
-function onMessage2(run, item, m, data2, text, files) {
+function onMessage2(run, item, m, data2, text2, files) {
   const group = run.board.group;
   const from = item.from;
   if (data2.rdv === "task/request") {
@@ -48016,7 +48239,7 @@ function onMessage2(run, item, m, data2, text, files) {
       id: m.taskId,
       requester: from,
       capability: data2.capability,
-      title: (text[0] ?? "").slice(0, BOARD_BOUNDS.titleChars),
+      title: (text2[0] ?? "").slice(0, BOARD_BOUNDS.titleChars),
       ...assignee !== void 0 ? { assignee } : {},
       claims: [],
       state: "submitted",
@@ -48040,7 +48263,7 @@ function onMessage2(run, item, m, data2, text, files) {
       ...assignee !== void 0 ? { assignee } : {},
       state: t2.state,
       capability: t2.capability,
-      ...text.length ? { peerText: text } : {},
+      ...text2.length ? { peerText: text2 } : {},
       ...files.length ? { files } : {},
       ...t2.referenceTaskIds ? { referenceTaskIds: t2.referenceTaskIds } : {}
     });
@@ -48075,7 +48298,7 @@ function onMessage2(run, item, m, data2, text, files) {
         return run.ignored(t, from, "too many claims");
       seen();
       t.claims.push(from);
-      run.events.push({ kind: "claimed", ...base, state: t.state, ...text.length ? { peerText: text } : {} });
+      run.events.push({ kind: "claimed", ...base, state: t.state, ...text2.length ? { peerText: text2 } : {} });
       return "applied";
     }
     case "task/assign": {
@@ -48111,7 +48334,7 @@ function onMessage2(run, item, m, data2, text, files) {
       if (t.assignee === void 0)
         return run.ignored(t, from, "task/input for an unassigned task");
       seen();
-      run.events.push({ kind: "input", ...base, assignee: t.assignee, state: t.state, ...text.length ? { peerText: text } : {} });
+      run.events.push({ kind: "input", ...base, assignee: t.assignee, state: t.state, ...text2.length ? { peerText: text2 } : {} });
       if (t.assignee === run.ctx.me)
         run.effects.push({ kind: "forward", requester: t.requester, taskId: t.id, payload: { type: "a2a/message", message: m } });
       return "applied";
@@ -48215,11 +48438,11 @@ function boardRequest(group, opts, ctx) {
     throw new BoardError("the group ID must be a UUID");
   if (opts.assignee !== void 0 && (!isAgentIdShape(opts.assignee) || opts.assignee === ctx.me))
     throw new BoardError("the assignee is another member (an agent ID)");
-  const text = opts.text ?? [];
+  const text2 = opts.text ?? [];
   const files = opts.files ?? [];
-  if (text.length + files.length + 1 > TASK_LIMITS.parts)
+  if (text2.length + files.length + 1 > TASK_LIMITS.parts)
     throw new BoardError(`a message has at most ${TASK_LIMITS.parts} parts`);
-  if (text.some((t) => t.length === 0 || t.length > TASK_LIMITS.textChars))
+  if (text2.some((t) => t.length === 0 || t.length > TASK_LIMITS.textChars))
     throw new BoardError(`a text part is 1 to ${TASK_LIMITS.textChars} characters`);
   if (opts.referenceTaskIds && (opts.referenceTaskIds.length > TASK_LIMITS.listItems || !opts.referenceTaskIds.every(isUuid)))
     throw new BoardError(`referenceTaskIds: at most ${TASK_LIMITS.listItems} UUIDs`);
@@ -48236,7 +48459,7 @@ function boardRequest(group, opts, ctx) {
     taskId,
     contextId: group,
     role: "agent",
-    parts: [{ kind: "data", data: data2 }, ...text.map((t) => ({ kind: "text", text: t })), ...files],
+    parts: [{ kind: "data", data: data2 }, ...text2.map((t) => ({ kind: "text", text: t })), ...files],
     extensions: extensions(opts.capability, files.length > 0),
     ...opts.referenceTaskIds?.length ? { referenceTaskIds: [...opts.referenceTaskIds] } : {}
   };
@@ -48280,7 +48503,7 @@ function boardTask(board, requester, taskId) {
 function boardTasksById(board, taskId) {
   return Object.values(board.tasks).filter((t) => t.id === taskId);
 }
-var within3 = (list, windowMs, now) => Array.isArray(list) ? list.map((t) => typeof t === "number" && Number.isFinite(t) && t <= now ? t : now).filter((t) => t > now - windowMs) : [];
+var within3 = (list2, windowMs, now) => Array.isArray(list2) ? list2.map((t) => typeof t === "number" && Number.isFinite(t) && t <= now ? t : now).filter((t) => t > now - windowMs) : [];
 function admitGroupInvoke(counters, scope, capability2, open2, now) {
   const t = now.getTime();
   const c = { ...counters?.all ? { all: [...counters.all] } : {}, ...counters?.caps ? { caps: { ...counters.caps } } : {} };
@@ -48313,9 +48536,9 @@ function admitGroupInvoke(counters, scope, capability2, open2, now) {
 }
 
 // packages/a2a/dist/calendar.js
-import { randomBytes as randomBytes4 } from "node:crypto";
-import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join as join2 } from "node:path";
+import { randomBytes as randomBytes5 } from "node:crypto";
+import { readFileSync as readFileSync2, renameSync as renameSync2, rmSync as rmSync2, writeFileSync } from "node:fs";
+import { basename as basename2, dirname as dirname2, join as join3 } from "node:path";
 var CalendarError = class extends Error {
 };
 var CALENDAR_KEYS = /* @__PURE__ */ new Set(["timezone", "busy"]);
@@ -48385,7 +48608,7 @@ var JsonFileCalendar = class {
   read() {
     let raw;
     try {
-      raw = readFileSync(this.path, "utf8");
+      raw = readFileSync2(this.path, "utf8");
     } catch (err) {
       throw new CalendarError(`cannot read calendar ${this.path}: ${err.message}`);
     }
@@ -48419,12 +48642,12 @@ var JsonFileCalendar = class {
   }
 };
 function writeAtomicSimple(path, data2) {
-  const tmp = join2(dirname(path), `.${basename(path)}.${process.pid}.${randomBytes4(4).toString("hex")}.tmp`);
+  const tmp = join3(dirname2(path), `.${basename2(path)}.${process.pid}.${randomBytes5(4).toString("hex")}.tmp`);
   writeFileSync(tmp, data2);
   try {
-    renameSync(tmp, path);
+    renameSync2(tmp, path);
   } catch (err) {
-    rmSync(tmp, { force: true });
+    rmSync2(tmp, { force: true });
     throw err;
   }
 }
@@ -48443,10 +48666,10 @@ var WindowError = class extends Error {
 };
 var HOUR = 36e5;
 var MAX_SPAN = 62 * DAY;
-function parseWindow(text, opts) {
+function parseWindow(text2, opts) {
   const now = opts.now.getTime();
   const off = opts.offsetMinutes;
-  const phrase = text.trim().toLowerCase().replace(/\s+/g, " ");
+  const phrase = text2.trim().toLowerCase().replace(/\s+/g, " ");
   const today = localDay(now, off);
   const weekday = ((today + 3) % 7 + 7) % 7 + 1;
   const evenings = (from, to) => {
@@ -48478,14 +48701,14 @@ function parseWindow(text, opts) {
       spans = evenings(nextMonday + 5, nextMonday + 6);
       break;
     default:
-      spans = parseIsoRanges(text);
+      spans = parseIsoRanges(text2);
   }
   return spans.filter((s2) => s2.end > now).map((s2) => ({ start: Math.max(s2.start, now), end: s2.end })).sort((a, b) => a.start - b.start);
 }
-function parseIsoRanges(text) {
-  const parts = text.split(",").map((p) => p.trim()).filter(Boolean);
+function parseIsoRanges(text2) {
+  const parts = text2.split(",").map((p) => p.trim()).filter(Boolean);
   if (parts.length === 0 || !parts.every((p) => p.includes("/"))) {
-    throw new WindowError(`cannot read window "${text}": use one of ${WINDOW_PHRASES.map((p) => `"${p}"`).join(", ")}, or RFC 3339 ranges like "2026-11-05T19:00:00+02:00/2026-11-05T23:00:00+02:00" (comma-separated)`);
+    throw new WindowError(`cannot read window "${text2}": use one of ${WINDOW_PHRASES.map((p) => `"${p}"`).join(", ")}, or RFC 3339 ranges like "2026-11-05T19:00:00+02:00/2026-11-05T23:00:00+02:00" (comma-separated)`);
   }
   return parts.map((p) => {
     const [a, b, ...rest] = p.split("/");
@@ -48579,7 +48802,7 @@ var Run3 = class {
     this.events.push(e);
   }
   // --- what we send -------------------------------------------------------
-  message(task, data2, text) {
+  message(task, data2, text2) {
     const message = {
       kind: "message",
       messageId: this.newId(),
@@ -48587,7 +48810,7 @@ var Run3 = class {
       contextId: task.contextId,
       role: "agent",
       parts: [
-        { kind: "text", text },
+        { kind: "text", text: text2 },
         { kind: "data", data: data2 }
       ],
       extensions: [VERB_EXTENSION[data2.rdv]]
@@ -48956,7 +49179,7 @@ function handle3(run, from, payload, ctx) {
     }
     return;
   }
-  const { message: m, data: data2, text } = parsed.value;
+  const { message: m, data: data2, text: text2 } = parsed.value;
   const existing = run.state.tasks[m.taskId];
   const invalid = (reason) => {
     run.event({ kind: "invalid", taskId: m.taskId, peer: from, reason });
@@ -48997,7 +49220,7 @@ function handle3(run, from, payload, ctx) {
       };
       run.state.tasks[task.id] = task;
       run.statusUpdate(task);
-      run.event({ kind: "canceled", taskId: task.id, peer: from, state: task.state, reason: task.reason, peerText: text });
+      run.event({ kind: "canceled", taskId: task.id, peer: from, state: task.state, reason: task.reason, peerText: text2 });
       return;
     }
     if (isTerminal(existing.state)) {
@@ -49009,7 +49232,7 @@ function handle3(run, from, payload, ctx) {
     run.release(existing);
     run.setState(existing, "canceled", data2.reason ?? "canceled by peer");
     run.statusUpdate(existing);
-    run.event({ kind: "canceled", taskId: existing.id, peer: from, state: existing.state, reason: existing.reason, peerText: text });
+    run.event({ kind: "canceled", taskId: existing.id, peer: from, state: existing.state, reason: existing.reason, peerText: text2 });
     return;
   }
   if (data2.rdv === "meeting/cancel") {
@@ -49027,7 +49250,7 @@ function handle3(run, from, payload, ctx) {
     existing.seen.push(m.messageId);
     if (existing.seen.length > SEEN_PER_TASK)
       existing.seen.splice(0, existing.seen.length - SEEN_PER_TASK);
-    run.cancelAgreed(existing, "canceled", data2.reason ?? "canceled by peer", text);
+    run.cancelAgreed(existing, "canceled", data2.reason ?? "canceled by peer", text2);
     run.statusUpdate(existing);
     return;
   }
@@ -49070,7 +49293,7 @@ function handle3(run, from, payload, ctx) {
       updated: run.nowIso
     };
     run.state.tasks[task.id] = task;
-    run.event({ kind: "offer-received", taskId: task.id, peer: from, state: task.state, slots: data2.slots, round: 1, peerText: text });
+    run.event({ kind: "offer-received", taskId: task.id, peer: from, state: task.state, slots: data2.slots, round: 1, peerText: text2 });
     if (!run.expireIfDue(task))
       run.respond(task);
     return;
@@ -49086,7 +49309,7 @@ function handle3(run, from, payload, ctx) {
     existing.seen.push(m.messageId);
     run.release(existing);
     run.setState(existing, "rejected", data2.reason);
-    run.event({ kind: "rejected", taskId: existing.id, peer: from, state: existing.state, reason: data2.reason, peerText: text });
+    run.event({ kind: "rejected", taskId: existing.id, peer: from, state: existing.state, reason: data2.reason, peerText: text2 });
     return;
   }
   const awaitingConfirm = existing.hold?.stage === "peer-confirm" ? existing.hold : void 0;
@@ -49098,7 +49321,7 @@ function handle3(run, from, payload, ctx) {
     existing.seen.push(m.messageId);
     run.complete(existing, awaitingConfirm.slot);
     run.statusUpdate(existing);
-    run.event({ kind: "completed", taskId: existing.id, peer: from, state: existing.state, slot: existing.agreed, round: existing.round, peerText: text });
+    run.event({ kind: "completed", taskId: existing.id, peer: from, state: existing.state, slot: existing.agreed, round: existing.round, peerText: text2 });
     return;
   }
   if (awaitingConfirm)
@@ -49112,7 +49335,7 @@ function handle3(run, from, payload, ctx) {
     existing.round += 1;
     existing.peerOffer = data2.slots;
     existing.turn = "us";
-    run.event({ kind: "offer-received", taskId: existing.id, peer: from, state: existing.state, slots: data2.slots, round: existing.round, peerText: text });
+    run.event({ kind: "offer-received", taskId: existing.id, peer: from, state: existing.state, slots: data2.slots, round: existing.round, peerText: text2 });
     if (!run.expireIfDue(existing))
       run.respond(existing);
     return;
@@ -49129,9 +49352,9 @@ function handle3(run, from, payload, ctx) {
     return run.decline(existing, "that time is no longer free");
   const skip = run.skipsHuman(existing);
   if (skip)
-    return run.sendConfirm(existing, ours, text, skip === "contact");
+    return run.sendConfirm(existing, ours, text2, skip === "contact");
   run.placeHold(existing, ours, "human-confirm");
-  run.event({ kind: "confirm-needed", taskId: existing.id, peer: from, state: existing.state, slot: ours, round: existing.round, peerText: text });
+  run.event({ kind: "confirm-needed", taskId: existing.id, peer: from, state: existing.state, slot: ours, round: existing.round, peerText: text2 });
 }
 function cancel(state2, taskId, ctx, reason) {
   const run = new Run3(state2, ctx);
@@ -49251,232 +49474,8 @@ var REQUEST_CAPABILITY = Object.freeze({
   data: Object.freeze({ [REQUEST_DATA_SHAPE]: s.object({ rdv: s.oneOf([REQUEST_DATA_SHAPE]), data }) })
 });
 
-// packages/cli/dist/src/autoapprove.js
-import { createHmac as createHmac3, timingSafeEqual as timingSafeEqual3 } from "node:crypto";
-
 // packages/cli/dist/src/home.js
-import { appendFileSync, existsSync as existsSync2, mkdirSync, readFileSync as readFileSync3, rmSync as rmSync3 } from "node:fs";
-import { homedir } from "node:os";
-import { join as join4, resolve } from "node:path";
 import { createHmac, timingSafeEqual } from "node:crypto";
-
-// packages/cli/dist/src/fsutil.js
-import { randomBytes as randomBytes5 } from "node:crypto";
-import { chmodSync, closeSync, existsSync, fsyncSync, openSync, readFileSync as readFileSync2, renameSync as renameSync2, rmSync as rmSync2, statSync, unlinkSync, utimesSync, writeSync } from "node:fs";
-import { hostname as hostname3 } from "node:os";
-import { basename as basename2, dirname as dirname2, join as join3 } from "node:path";
-function sleepSync(ms2) {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms2);
-}
-var sleep = (ms2) => new Promise((r) => setTimeout(r, ms2));
-function writeAtomic(path, data2, mode = 420) {
-  const tmp = join3(dirname2(path), `.${basename2(path)}.${process.pid}.${randomBytes5(4).toString("hex")}.tmp`);
-  const fd = openSync(tmp, "w", mode);
-  try {
-    writeSync(fd, data2);
-    fsyncSync(fd);
-  } catch (err) {
-    closeSync(fd);
-    rmSync2(tmp, { force: true });
-    throw err;
-  }
-  closeSync(fd);
-  try {
-    for (let attempt = 0; ; attempt++) {
-      try {
-        renameSync2(tmp, path);
-        break;
-      } catch (err) {
-        const code = err.code;
-        if (attempt >= 40 || !["EPERM", "EBUSY", "EACCES"].includes(code ?? ""))
-          throw err;
-        sleepSync(25);
-      }
-    }
-  } catch (err) {
-    rmSync2(tmp, { force: true });
-    throw err;
-  }
-  syncDir(dirname2(path));
-  try {
-    chmodSync(path, mode);
-  } catch {
-  }
-}
-function syncDir(dir) {
-  if (process.platform === "win32")
-    return;
-  try {
-    const fd = openSync(dir, "r");
-    try {
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
-    }
-  } catch {
-  }
-}
-var LockTimeoutError = class extends Error {
-};
-function pidAlive(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return err.code === "EPERM";
-  }
-}
-function staleContent(path, staleMs) {
-  let raw;
-  let age;
-  try {
-    raw = readFileSync2(path, "utf8");
-    age = Date.now() - statSync(path).mtimeMs;
-  } catch {
-    return null;
-  }
-  let info;
-  try {
-    info = JSON.parse(raw);
-  } catch {
-    return age > 5e3 ? raw : null;
-  }
-  if (info.host === hostname3() && !pidAlive(info.pid))
-    return raw;
-  return age > staleMs ? raw : null;
-}
-function breakStale(path, stale) {
-  const breaker2 = `${path}.break`;
-  let fd;
-  try {
-    fd = openSync(breaker2, "wx");
-  } catch (err) {
-    if (err.code !== "EEXIST")
-      throw err;
-    try {
-      if (Date.now() - statSync(breaker2).mtimeMs > 5e3)
-        unlinkSync(breaker2);
-    } catch {
-    }
-    return;
-  }
-  try {
-    if (readFileSync2(path, "utf8") === stale)
-      unlinkSync(path);
-  } catch {
-  } finally {
-    closeSync(fd);
-    rmSync2(breaker2, { force: true });
-  }
-}
-async function acquireLock(path, opts = {}) {
-  const timeoutMs = opts.timeoutMs ?? 15e3;
-  const staleMs = opts.staleMs ?? 10 * 6e4;
-  const deadline = Date.now() + timeoutMs;
-  const mine = lockContent();
-  for (; ; ) {
-    if (tryCreate(path, mine))
-      return releaser(path, mine);
-    const stale = staleContent(path, staleMs);
-    if (stale !== null) {
-      breakStale(path, stale);
-      continue;
-    }
-    if (Date.now() >= deadline)
-      throw new LockTimeoutError(`state is locked by ${describeOwner(path)} (${path})`);
-    await sleep(40 + Math.floor(Math.random() * 40));
-  }
-}
-function tryCreate(path, mine) {
-  try {
-    const fd = openSync(path, "wx");
-    try {
-      writeSync(fd, mine);
-    } finally {
-      closeSync(fd);
-    }
-    return true;
-  } catch (err) {
-    if (err.code !== "EEXIST")
-      throw err;
-    return false;
-  }
-}
-function releaser(path, mine) {
-  let released = false;
-  const release = () => {
-    if (released)
-      return;
-    released = true;
-    process.off("exit", release);
-    try {
-      if (readFileSync2(path, "utf8") === mine)
-        unlinkSync(path);
-    } catch {
-    }
-  };
-  process.on("exit", release);
-  return release;
-}
-function lockContent(role) {
-  return JSON.stringify({ pid: process.pid, host: hostname3(), since: (/* @__PURE__ */ new Date()).toISOString(), ...role ? { role } : {} });
-}
-function longLockHolder(path) {
-  let info;
-  try {
-    info = JSON.parse(readFileSync2(path, "utf8"));
-  } catch {
-    return void 0;
-  }
-  if (typeof info?.pid !== "number" || typeof info.host !== "string")
-    return void 0;
-  const here = info.host === hostname3();
-  if (here && !pidAlive(info.pid))
-    return void 0;
-  return { ...typeof info.role === "string" ? { role: info.role } : {}, pid: info.pid, host: info.host, since: String(info.since), here };
-}
-function describeOwner(path) {
-  try {
-    const info = JSON.parse(readFileSync2(path, "utf8"));
-    return `${info.role ? `${info.role}, ` : ""}pid ${info.pid} on ${info.host} since ${info.since}`;
-  } catch {
-    return "another process";
-  }
-}
-var LONG_LOCK_HEARTBEAT_MS = 6e4;
-var LONG_LOCK_STALE_MS = 10 * 6e4;
-function tryLongLock(path, role, opts = {}) {
-  const staleMs = opts.staleMs ?? LONG_LOCK_STALE_MS;
-  const mine = lockContent(role);
-  for (let attempt = 0; attempt < 5; attempt++) {
-    if (tryCreate(path, mine)) {
-      const release = releaser(path, mine);
-      const beat = setInterval(() => {
-        try {
-          if (readFileSync2(path, "utf8") === mine) {
-            const now = /* @__PURE__ */ new Date();
-            utimesSync(path, now, now);
-          }
-        } catch {
-        }
-      }, opts.heartbeatMs ?? LONG_LOCK_HEARTBEAT_MS);
-      beat.unref();
-      return {
-        release: () => {
-          clearInterval(beat);
-          release();
-        }
-      };
-    }
-    if (!existsSync(path))
-      continue;
-    const stale = staleContent(path, staleMs);
-    if (stale === null)
-      break;
-    breakStale(path, stale);
-  }
-  return { owner: describeOwner(path) };
-}
 
 // packages/cli/dist/src/hash.js
 import { createHash } from "node:crypto";
@@ -49546,6 +49545,10 @@ var Home = class _Home {
   }
   get inboxPath() {
     return join4(this.dir, "inbox.jsonl");
+  }
+  /** The owner's reading copy of what the agents said (chat.ts). */
+  get chatPath() {
+    return join4(this.dir, "chat.jsonl");
   }
   get cardsPath() {
     return join4(this.dir, "cards.json");
@@ -49741,13 +49744,13 @@ var Home = class _Home {
   appendAudit(entries) {
     if (entries.length === 0)
       return;
-    const text = existsSync2(this.auditPath) ? readFileSync3(this.auditPath, "utf8") : "";
-    const lines = text.split("\n").filter((l) => l.trim());
+    const text2 = existsSync2(this.auditPath) ? readFileSync3(this.auditPath, "utf8") : "";
+    const lines = text2.split("\n").filter((l) => l.trim());
     const add2 = entries.map((e) => JSON.stringify(e));
     if (lines.length + add2.length > 2 * AUDIT_KEPT) {
       writeAtomic(this.auditPath, [...lines, ...add2].slice(-AUDIT_KEPT).join("\n") + "\n", 384);
     } else {
-      const sep2 = text && !text.endsWith("\n") ? "\n" : "";
+      const sep2 = text2 && !text2.endsWith("\n") ? "\n" : "";
       appendFileSync(this.auditPath, sep2 + add2.join("\n") + "\n", { mode: 384 });
     }
   }
@@ -49831,6 +49834,7 @@ var Home = class _Home {
       ...opts.keepAgent ? [] : [this.agentPath, this.agentBackupPath],
       this.configPath,
       this.inboxPath,
+      this.chatPath,
       this.cardsPath,
       this.negotiationsPath,
       this.tasksPath,
@@ -49863,9 +49867,9 @@ function readJson(path) {
     throw new CliError(`cannot read ${path}: ${err.message}`);
   }
 }
-function parseJsonLines(text) {
+function parseJsonLines(text2) {
   const out = [];
-  for (const line of text.split("\n")) {
+  for (const line of text2.split("\n")) {
     const t = line.trim();
     if (!t)
       continue;
@@ -49880,8 +49884,8 @@ function parseJsonLines(text) {
 // packages/cli/dist/src/output.js
 var UNSAFE3 = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g;
 var UNSAFE_KEEP_NL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g;
-function clean4(text, keepNewlines = false) {
-  return String(text).replace(keepNewlines ? UNSAFE_KEEP_NL : UNSAFE3, "\uFFFD");
+function clean4(text2, keepNewlines = false) {
+  return String(text2).replace(keepNewlines ? UNSAFE_KEEP_NL : UNSAFE3, "\uFFFD");
 }
 var safe = (v) => clean4(v);
 function requestView(p) {
@@ -49978,9 +49982,209 @@ function abuseText(a) {
   return `revoked ${safe(a.peer)}: ${safe(a.rejected)} tasks rejected for per-capability limits ${where}; an rdv/revoke was sent. Grant them again only if you trust them.`;
 }
 
+// packages/cli/dist/src/chat.js
+var CHAT_KEPT_EACH = 300;
+var CHAT_KEPT = 1e3;
+var CHAT_TEXT_MAX = 4e3;
+var PIECES_MAX = 8;
+var isObj2 = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
+var list = (x) => Array.isArray(x) ? x : [];
+function text(v) {
+  if (v === void 0 || v === null)
+    return void 0;
+  const s2 = clean4(typeof v === "string" ? v : JSON.stringify(v), true).trim();
+  if (!s2)
+    return void 0;
+  return s2.length > CHAT_TEXT_MAX ? `${s2.slice(0, CHAT_TEXT_MAX)}\u2026 (cut)` : s2;
+}
+var SLOT_RE = /^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d)(?::\d\d(?:\.\d+)?)?(Z|[+-]\d\d:\d\d)$/;
+var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+var MONTHS2 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function slotText(s2) {
+  if (!isObj2(s2))
+    return void 0;
+  const a = SLOT_RE.exec(String(s2.start));
+  const b = SLOT_RE.exec(String(s2.end));
+  if (!a || !b)
+    return text(s2);
+  const day = (m) => `${DAYS[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()]} ${+m[3]} ${MONTHS2[+m[2] - 1] ?? "?"} ${m[1]}`;
+  const zone = a[5] === "Z" ? "UTC" : `UTC${a[5]}`;
+  return day(a) === day(b) && a[5] === b[5] ? `${day(a)}, ${a[4]} to ${b[4]} (${zone})` : `${day(a)}, ${a[4]} (${zone}) to ${day(b)}, ${b[4]} (${b[5] === "Z" ? "UTC" : `UTC${b[5]}`})`;
+}
+function placeText(p) {
+  if (!isObj2(p))
+    return void 0;
+  const parts = [p.name, p.area].filter((x) => typeof x === "string" && x);
+  return parts.length ? text(`Place: ${parts.join(", ")}`) : void 0;
+}
+var EXT = "https://rendezvous.nesher.co/ext/";
+var capabilityText = (u) => typeof u === "string" ? text(`Kind: ${u.startsWith(EXT) ? u.slice(EXT.length) : u}`) : void 0;
+function fileText(p) {
+  const f = isObj2(p.file) ? p.file : {};
+  const name = typeof f.name === "string" ? f.name : "no name";
+  const meta3 = isObj2(p.metadata) ? Object.values(p.metadata).find((m) => isObj2(m) && typeof m.size === "number") : void 0;
+  const size2 = isObj2(meta3) ? meta3.size : typeof f.bytes === "string" ? Math.floor(f.bytes.length * 3 / 4) : void 0;
+  return text(`File: ${name}${size2 !== void 0 && Number.isSafeInteger(size2) && size2 >= 0 ? ` (${size2.toLocaleString("en-US")} bytes)` : ""}`);
+}
+function partsText(parts, verbs = false) {
+  return list(parts).flatMap((p) => {
+    if (!isObj2(p))
+      return [];
+    if (p.kind === "text")
+      return text(p.text) ?? [];
+    if (p.kind === "file")
+      return fileText(p);
+    if (p.kind === "data" && !(verbs && isObj2(p.data) && typeof p.data.rdv === "string"))
+      return text(p.data) ?? [];
+    return [];
+  });
+}
+var VERBS2 = {
+  "meeting/propose": ["meeting", "Proposed a meeting"],
+  "meeting/counter": ["meeting", "Proposed other times"],
+  "meeting/accept": ["meeting", "Accepted a time"],
+  "meeting/confirm": ["meeting", "Confirmed the meeting"],
+  "meeting/decline": ["meeting", "Declined the meeting"],
+  "meeting/cancel": ["meeting", "Called off the meeting"],
+  "task/request": ["task", "Asked for something"],
+  "task/input": ["task", "Sent more information"],
+  "task/claim": ["task", "Offered to do a task"],
+  "task/assign": ["task", "Gave a task to a member"],
+  "task/release": ["task", "Gave a task back"],
+  "rdv/cancel": ["task", "Canceled the request"]
+};
+var STATES = {
+  submitted: "Received the request; its owner has to approve it",
+  working: "Started working on it",
+  "input-required": "Needs more information",
+  "auth-required": "Needs its owner to sign in somewhere",
+  completed: "Finished",
+  canceled: "Canceled",
+  rejected: "Declined",
+  failed: "Could not finish it"
+};
+var TRANSFER = {
+  propose: "Asked for a direct file transfer",
+  accept: "Accepted the direct file transfer",
+  done: "Got the file",
+  abort: "Stopped the direct file transfer"
+};
+function describePayload(payload) {
+  if (!isObj2(payload) || typeof payload.type !== "string")
+    return void 0;
+  const make = (topic, says, words) => {
+    let room = CHAT_TEXT_MAX;
+    const kept = [];
+    for (const w of words) {
+      if (w === void 0 || kept.length === PIECES_MAX || room <= 0)
+        continue;
+      kept.push(w.length > room ? `${w.slice(0, room)}\u2026 (cut)` : w);
+      room -= w.length;
+    }
+    return { topic, ...says ? { says } : {}, ...kept.length ? { words: kept } : {} };
+  };
+  switch (payload.type) {
+    case "note":
+      return make("message", void 0, [text(payload.text)]);
+    case "a2a/message": {
+      const m = isObj2(payload.message) ? payload.message : {};
+      const part = list(m.parts).find((p) => isObj2(p) && p.kind === "data" && isObj2(p.data) && typeof p.data.rdv === "string");
+      const d = isObj2(part) ? part.data : {};
+      const [topic, says] = (Object.hasOwn(VERBS2, String(d.rdv)) ? VERBS2[String(d.rdv)] : void 0) ?? ["message", void 0];
+      return make(topic, says, [
+        capabilityText(d.capability),
+        ...list(d.slots).map(slotText),
+        slotText(d.slot),
+        placeText(d.place),
+        text(d.reason),
+        text(d.input),
+        ...partsText(m.parts, true)
+      ]);
+    }
+    case "a2a/task-update": {
+      const s2 = isObj2(payload.update) && isObj2(payload.update.status) ? payload.update.status : {};
+      const state2 = String(s2.state);
+      return make("task", Object.hasOwn(STATES, state2) ? STATES[state2] : "Sent a status update", partsText(isObj2(s2.message) ? s2.message.parts : void 0));
+    }
+    case "a2a/artifact-update": {
+      const a = isObj2(payload.update) && isObj2(payload.update.artifact) ? payload.update.artifact : {};
+      return make("task", "Sent an answer", [text(a.name), text(a.description), ...partsText(a.parts)]);
+    }
+    case TRANSFER_TYPE: {
+      const step = String(payload.step);
+      return Object.hasOwn(TRANSFER, step) ? make("file", TRANSFER[step], [text(payload.reason)]) : void 0;
+    }
+    default:
+      return void 0;
+  }
+}
+var entryId = (sig) => String(sig).slice(0, 32);
+function chatOn(home) {
+  try {
+    return home.readConfig().chat_history !== false;
+  } catch {
+    return false;
+  }
+}
+function recordChat(home, agent) {
+  if (!chatOn(home))
+    return;
+  const seen = /* @__PURE__ */ new Set();
+  const add2 = (e, payload) => {
+    try {
+      const d = seen.has(e.id) ? void 0 : describePayload(payload);
+      if (!d)
+        return;
+      seen.add(e.id);
+      appendChat(home, { ...e, ts: (/* @__PURE__ */ new Date()).toISOString(), ...d });
+    } catch {
+    }
+  };
+  agent.on("sent", (peer, payload, env) => {
+    if (payload.type !== GROUP_MSG_TYPE)
+      return add2({ id: entryId(env.sig), dir: "out", peer }, payload);
+    const { msg, body } = payload;
+    const only = Array.isArray(msg.to) && msg.to.length === 1 ? msg.to[0] : void 0;
+    add2({ id: entryId(msg.sig), dir: "out", ...only ? { peer: only } : {}, group: msg.group }, body);
+  });
+  agent.on("message", (peer, payload, env) => add2({ id: entryId(env.sig), dir: "in", peer }, payload));
+  agent.on("group-message", (d) => add2({ id: entryId(d.msg.sig), dir: "in", peer: d.from, group: d.group }, d.body));
+}
+var conversationOf = (e) => e.group ? `g-${e.group}` : `c-${e.peer}`;
+function appendChat(home, entry) {
+  const raw = existsSync3(home.chatPath) ? readFileSync4(home.chatPath, "utf8") : "";
+  if (raw.split("\n").length > 2 * CHAT_KEPT) {
+    const count2 = /* @__PURE__ */ new Map();
+    const kept = [...readEntries(raw), entry].reverse().filter((e) => {
+      const n = (count2.get(conversationOf(e)) ?? 0) + 1;
+      count2.set(conversationOf(e), n);
+      return n <= CHAT_KEPT_EACH;
+    });
+    writeAtomic(home.chatPath, kept.slice(0, CHAT_KEPT).reverse().map((e) => JSON.stringify(e) + "\n").join(""), 384);
+    return;
+  }
+  appendFileSync2(home.chatPath, (raw && !raw.endsWith("\n") ? "\n" : "") + JSON.stringify(entry) + "\n", { mode: 384 });
+}
+function readEntries(raw) {
+  const seen = /* @__PURE__ */ new Set();
+  return parseJsonLines(raw).filter((e) => {
+    if (!isObj2(e) || typeof e.id !== "string" || typeof e.ts !== "string" || e.dir !== "in" && e.dir !== "out" || !e.peer && !e.group || seen.has(e.id))
+      return false;
+    seen.add(e.id);
+    return true;
+  });
+}
+
+// packages/cli/dist/src/commands.js
+import { existsSync as existsSync9, readFileSync as readFileSync10, statSync as statSync6 } from "node:fs";
+import { createInterface } from "node:readline/promises";
+
+// packages/cli/dist/src/autoapprove.js
+import { createHmac as createHmac3, timingSafeEqual as timingSafeEqual3 } from "node:crypto";
+
 // packages/cli/dist/src/ownersecret.js
 import { createHmac as createHmac2, randomBytes as randomBytes6, scryptSync, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
-import { closeSync as closeSync2, existsSync as existsSync3, openSync as openSync2, readFileSync as readFileSync4 } from "node:fs";
+import { closeSync as closeSync2, existsSync as existsSync4, openSync as openSync2, readFileSync as readFileSync5 } from "node:fs";
 var OWNER_SECRET_MIN = 8;
 var OWNER_SECRET_MAX = 1024;
 var LOCKOUT_AFTER = 3;
@@ -49990,11 +50194,11 @@ var SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 var RESET_COOLDOWN_MS = 10 * 6e4;
 var derive = (secret, salt) => scryptSync(`rdv1/owner-secret\0${secret.normalize("NFC")}`, salt, 32, SCRYPT);
 function readAny(home, now = /* @__PURE__ */ new Date()) {
-  if (!existsSync3(home.ownerSecretPath))
+  if (!existsSync4(home.ownerSecretPath))
     return missing(home, now);
   let r;
   try {
-    r = JSON.parse(readFileSync4(home.ownerSecretPath, "utf8"));
+    r = JSON.parse(readFileSync5(home.ownerSecretPath, "utf8"));
   } catch (err) {
     throw unreadable(home, err.message);
   }
@@ -50038,13 +50242,13 @@ function agentKey(home) {
   }
 }
 function markerValid(home) {
-  if (!existsSync3(home.ownerSecretMarkerPath))
+  if (!existsSync4(home.ownerSecretMarkerPath))
     return false;
   const key = agentKey(home);
   if (!key)
     return false;
   try {
-    const m = JSON.parse(readFileSync4(home.ownerSecretMarkerPath, "utf8"));
+    const m = JSON.parse(readFileSync5(home.ownerSecretMarkerPath, "utf8"));
     if (!m || m.v !== 1 || typeof m.first !== "string" || typeof m.mac !== "string" || !/^[0-9a-f]{64}$/.test(m.mac))
       return false;
     return timingSafeEqual2(Buffer.from(m.mac, "hex"), Buffer.from(markerMac(key, { v: 1, first: m.first }), "hex"));
@@ -50141,7 +50345,7 @@ async function storeOwnerSecret(home, secret, action = "set", now = /* @__PURE__
   });
 }
 function endAllAutoApprove(home, now) {
-  if (!existsSync3(home.autoApprovePath))
+  if (!existsSync4(home.autoApprovePath))
     return { peers: [], lines: [] };
   let peers;
   try {
@@ -51153,7 +51357,7 @@ function confirmedText(c, label) {
 }
 
 // packages/cli/dist/src/files.js
-import { closeSync as closeSync3, constants as fsConstants, existsSync as existsSync4, fstatSync, mkdirSync as mkdirSync2, openSync as openSync3, readdirSync, readFileSync as readFileSync5, readSync, realpathSync, renameSync as renameSync3, rmSync as rmSync4, statSync as statSync2, writeFileSync as writeFileSync2, writeSync as writeSync2 } from "node:fs";
+import { closeSync as closeSync3, constants as fsConstants, existsSync as existsSync5, fstatSync, mkdirSync as mkdirSync2, openSync as openSync3, readdirSync, readFileSync as readFileSync6, readSync, realpathSync, renameSync as renameSync3, rmSync as rmSync5, statSync as statSync3, writeFileSync as writeFileSync2, writeSync as writeSync2 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import { basename as basename3, dirname as dirname3, join as join5, resolve as resolve2, sep } from "node:path";
 var MAX_OUTGOING_FILES = 256;
@@ -51269,7 +51473,7 @@ function isSecretFile(p) {
   if (isSecretFileName(basename3(p)))
     return true;
   try {
-    if (existsSync4(p) && isSecretFileName(basename3(realpathSync.native(p))))
+    if (existsSync5(p) && isSecretFileName(basename3(realpathSync.native(p))))
       return true;
   } catch {
   }
@@ -51280,9 +51484,9 @@ function isSecretFile(p) {
   }
   return false;
 }
-var looksLikeAgentHome = (d) => existsSync4(join5(d, "config.json")) && (existsSync4(join5(d, "agent.json")) || existsSync4(join5(d, "consent.json")));
+var looksLikeAgentHome = (d) => existsSync5(join5(d, "config.json")) && (existsSync5(join5(d, "agent.json")) || existsSync5(join5(d, "consent.json")));
 function looksLikeGatewayRoot(d) {
-  if (["gateway.json", "gateway-oauth.json", "gateway-notify.json"].some((f) => existsSync4(join5(d, f))))
+  if (["gateway.json", "gateway-oauth.json", "gateway-notify.json"].some((f) => existsSync5(join5(d, f))))
     return true;
   try {
     return readdirSync(join5(d, "agents"), { withFileTypes: true }).slice(0, 64).some((e) => e.isDirectory() && looksLikeAgentHome(join5(d, "agents", e.name)));
@@ -51311,7 +51515,7 @@ function secretIdentities(home) {
     }
     for (const f of names) {
       try {
-        const st = statSync2(join5(h, f), { bigint: true });
+        const st = statSync3(join5(h, f), { bigint: true });
         ids2.add(`${st.dev}:${st.ino}`);
       } catch {
       }
@@ -51412,7 +51616,7 @@ function prepareFile(home, path, opts = {}) {
   const all = Object.values(s2.outgoing).sort((a, b) => a.created.localeCompare(b.created));
   for (const old of all.slice(0, Math.max(0, all.length - MAX_OUTGOING_FILES))) {
     delete s2.outgoing[old.sha256];
-    rmSync4(old.upload, { force: true });
+    rmSync5(old.upload, { force: true });
   }
   home.writeFiles(s2);
   return rec;
@@ -51542,8 +51746,8 @@ function save(dir, name, bytes) {
   if (!resolve2(path).startsWith(resolve2(dir) + sep))
     throw new CliError("internal: unsafe file name");
   const hash2 = sha256Hex(bytes);
-  if (existsSync4(path)) {
-    if (sha256Hex(new Uint8Array(readFileSync5(path))) === hash2)
+  if (existsSync5(path)) {
+    if (sha256Hex(new Uint8Array(readFileSync6(path))) === hash2)
       return path;
     throw new CliError(`${path} already exists with other content; nothing was overwritten`);
   }
@@ -51595,7 +51799,7 @@ async function fetchIncoming(home, taskId, sel, opts = {}) {
   const mimeType2 = v.kind === "inline" ? v.mimeType : v.ref.mimeType;
   const sha3 = sha256Hex(bytes);
   const path = save(join5(home.filesDir, "incoming", task.id), quarantineName(name, sha3), bytes);
-  const text = smallText(bytes, mimeType2);
+  const text2 = smallText(bytes, mimeType2);
   return {
     task: task.id,
     peer: task.peer,
@@ -51609,7 +51813,7 @@ async function fetchIncoming(home, taskId, sel, opts = {}) {
     ...name ? { name } : {},
     ...mimeType2 ? { mimeType: mimeType2 } : {},
     ...source ? { source } : {},
-    ...text !== void 0 ? { text } : {}
+    ...text2 !== void 0 ? { text: text2 } : {}
   };
 }
 function rememberReceived(s2, taskId, peer, files) {
@@ -52530,13 +52734,13 @@ function cardUpdateView(u) {
 }
 function cardUpdateText(u) {
   const v = cardUpdateView(u);
-  const list = (label2, xs) => xs.length ? `  ${label2} ${xs.map((x) => clean4(x)).join(", ")}` : "";
+  const list2 = (label2, xs) => xs.length ? `  ${label2} ${xs.map((x) => clean4(x)).join(", ")}` : "";
   const label = v.label ? ` (${clean4(v.label)})` : "";
-  return `card updated by ${clean4(v.peer)}${label} fingerprint ${clean4(v.fingerprint)}` + list("relays +", v.relays_added) + list("relays -", v.relays_removed) + list("capabilities +", v.capabilities_added) + list("capabilities -", v.capabilities_removed) + (v.addresses_changed ? "  its claimed addresses changed" : "") + "; your grant, its grant and the label are unchanged";
+  return `card updated by ${clean4(v.peer)}${label} fingerprint ${clean4(v.fingerprint)}` + list2("relays +", v.relays_added) + list2("relays -", v.relays_removed) + list2("capabilities +", v.capabilities_added) + list2("capabilities -", v.capabilities_removed) + (v.addresses_changed ? "  its claimed addresses changed" : "") + "; your grant, its grant and the label are unchanged";
 }
 
 // packages/cli/dist/src/backup.js
-import { closeSync as closeSync4, constants as fsConstants2, existsSync as existsSync5, fstatSync as fstatSync2, openSync as openSync4, readFileSync as readFileSync6, readSync as readSync2, rmSync as rmSync5, writeSync as writeSync3 } from "node:fs";
+import { closeSync as closeSync4, constants as fsConstants2, existsSync as existsSync6, fstatSync as fstatSync2, openSync as openSync4, readFileSync as readFileSync7, readSync as readSync2, rmSync as rmSync6, writeSync as writeSync3 } from "node:fs";
 import { resolve as resolve3 } from "node:path";
 var BUNDLED = {
   "owner-secret.json": 384,
@@ -52545,20 +52749,20 @@ var BUNDLED = {
   "owner.json": 384,
   "cards.json": 420
 };
-var isObj2 = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
+var isObj3 = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
 function bundleContents(home) {
   const files = {};
   for (const name of Object.keys(BUNDLED)) {
     const p = resolve3(home.dir, name);
-    if (!existsSync5(p))
+    if (!existsSync6(p))
       continue;
-    const text = readFileSync6(p, "utf8");
+    const text2 = readFileSync7(p, "utf8");
     try {
-      JSON.parse(text);
+      JSON.parse(text2);
     } catch {
       throw new CliError(`${p} is unreadable, so it cannot go into a backup; fix or remove it first`);
     }
-    files[name] = text;
+    files[name] = text2;
   }
   return { v: 1, agent: backupAgentState(home.readAgentState()), config: home.readConfig(), files };
 }
@@ -52649,30 +52853,30 @@ function checkContents(contents, agentId3) {
   if (contents.v !== 1 || Object.keys(contents).sort().join(",") !== "agent,config,files,v")
     throw bad2("unknown layout");
   const agent = contents.agent;
-  if (!isObj2(agent) || !isObj2(agent.book) || !isObj2(agent.channels) || !isObj2(agent.card))
+  if (!isObj3(agent) || !isObj3(agent.book) || !isObj3(agent.channels) || !isObj3(agent.card))
     throw bad2("agent state");
   const int2 = (n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
-  if (!Object.values(agent.channels).every((ch) => isObj2(ch) && int2(ch.outSeq) && int2(ch.inSeq)))
+  if (!Object.values(agent.channels).every((ch) => isObj3(ch) && int2(ch.outSeq) && int2(ch.inSeq)))
     throw bad2("channels");
-  if (agent.groups !== void 0 && !(isObj2(agent.groups) && isObj2(agent.groups.groups)))
+  if (agent.groups !== void 0 && !(isObj3(agent.groups) && isObj3(agent.groups.groups)))
     throw bad2("groups");
-  if (!isObj2(agent.book.contacts))
+  if (!isObj3(agent.book.contacts))
     throw bad2("contacts");
   const card = verifyCard(agent.card);
   if (!card.ok || card.card.id !== agentId3)
     throw bad2("its card is not signed by its key");
   const config2 = contents.config;
-  if (!isObj2(config2) || typeof config2.profile !== "string" || !PROFILE_RE.test(config2.profile) || !Array.isArray(config2.relays) || config2.relays.length === 0 || !config2.relays.every((r) => typeof r === "string" && /^wss?:\/\/\S+$/.test(r)) || !Array.isArray(config2.addresses) || !isObj2(config2.policy)) {
+  if (!isObj3(config2) || typeof config2.profile !== "string" || !PROFILE_RE.test(config2.profile) || !Array.isArray(config2.relays) || config2.relays.length === 0 || !config2.relays.every((r) => typeof r === "string" && /^wss?:\/\/\S+$/.test(r)) || !Array.isArray(config2.addresses) || !isObj3(config2.policy)) {
     throw bad2("config");
   }
   const files = contents.files;
-  if (!isObj2(files))
+  if (!isObj3(files))
     throw bad2("files");
-  for (const [name, text] of Object.entries(files)) {
-    if (!Object.hasOwn(BUNDLED, name) || typeof text !== "string")
+  for (const [name, text2] of Object.entries(files)) {
+    if (!Object.hasOwn(BUNDLED, name) || typeof text2 !== "string")
       throw bad2(`unexpected file ${JSON.stringify(name).slice(0, 80)}`);
     try {
-      JSON.parse(text);
+      JSON.parse(text2);
     } catch {
       throw bad2(name);
     }
@@ -52735,10 +52939,10 @@ async function restoreBackup(home, bytes, passphrase, opts = {}) {
       home.writeAgentState(state2);
       home.reset({ keepAgent: true });
       for (const name of Object.keys(BUNDLED))
-        rmSync5(resolve3(home.dir, name), { force: true });
+        rmSync6(resolve3(home.dir, name), { force: true });
       home.writeConfig(c.config);
-      for (const [name, text] of Object.entries(c.files))
-        writeAtomic(resolve3(home.dir, name), text.endsWith("\n") ? text : `${text}
+      for (const [name, text2] of Object.entries(c.files))
+        writeAtomic(resolve3(home.dir, name), text2.endsWith("\n") ? text2 : `${text2}
 `, BUNDLED[name]);
       markOwnerSecretRestored(home, now);
       let auto = [];
@@ -53113,10 +53317,10 @@ function groupTaskEventText(e) {
 }
 
 // packages/cli/dist/src/listen.js
-import { statSync as statSync4 } from "node:fs";
+import { statSync as statSync5 } from "node:fs";
 
 // packages/cli/dist/src/events.js
-import { appendFileSync as appendFileSync2, existsSync as existsSync6, readFileSync as readFileSync7, statSync as statSync3 } from "node:fs";
+import { appendFileSync as appendFileSync3, existsSync as existsSync7, readFileSync as readFileSync8, statSync as statSync4 } from "node:fs";
 var EVENTS_FILE_KEPT = 1e3;
 var STRANGER_DROPS = [
   "contact request",
@@ -53171,16 +53375,16 @@ function traceRefusedGrants(objs) {
   }
 }
 function readEvents(home) {
-  if (!existsSync6(home.eventsPath))
+  if (!existsSync7(home.eventsPath))
     return [];
-  return parseEvents(readFileSync7(home.eventsPath, "utf8"));
+  return parseEvents(readFileSync8(home.eventsPath, "utf8"));
 }
-function parseEvents(text) {
-  return parseJsonLines(text).filter((e) => typeof e?.n === "number" && typeof e.obj?.event === "string");
+function parseEvents(text2) {
+  return parseJsonLines(text2).filter((e) => typeof e?.n === "number" && typeof e.obj?.event === "string");
 }
 function eventsStamp(home) {
   try {
-    const s2 = statSync3(home.eventsPath);
+    const s2 = statSync4(home.eventsPath);
     return `${s2.size}:${s2.mtimeMs}`;
   } catch {
     return "none";
@@ -53199,8 +53403,8 @@ async function appendEvents(home, objs, extra = {}) {
     throw new Error(`cannot append to ${home.eventsPath}: ${err.message}`);
   }
   try {
-    const text = existsSync6(home.eventsPath) ? readFileSync7(home.eventsPath, "utf8") : "";
-    const all = parseEvents(text);
+    const text2 = existsSync7(home.eventsPath) ? readFileSync8(home.eventsPath, "utf8") : "";
+    const all = parseEvents(text2);
     let next = all.length ? all[all.length - 1].n + 1 : 1;
     const ts2 = (/* @__PURE__ */ new Date()).toISOString();
     const out = kept.map((obj) => ({ n: next++, ts: ts2, ...extra.negotiated ? { negotiated: true } : {}, obj }));
@@ -53208,8 +53412,8 @@ async function appendEvents(home, objs, extra = {}) {
       const lines = [...all, ...out].slice(-EVENTS_FILE_KEPT);
       writeAtomic(home.eventsPath, lines.map((e) => JSON.stringify(e) + "\n").join(""), 384);
     } else {
-      const sep2 = text && !text.endsWith("\n") ? "\n" : "";
-      appendFileSync2(home.eventsPath, sep2 + out.map((e) => JSON.stringify(e) + "\n").join(""), { mode: 384 });
+      const sep2 = text2 && !text2.endsWith("\n") ? "\n" : "";
+      appendFileSync3(home.eventsPath, sep2 + out.map((e) => JSON.stringify(e) + "\n").join(""), { mode: 384 });
     }
     return out;
   } finally {
@@ -53584,19 +53788,19 @@ var MAX_RELAYS = 8;
 var MAX_MIRROR_RELAYS = 64;
 var LOCAL_HOSTS = /* @__PURE__ */ new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 function checkRelayUrl(raw) {
-  const text = raw.trim();
-  if (text.length === 0 || text.length > 512)
+  const text2 = raw.trim();
+  if (text2.length === 0 || text2.length > 512)
     return { problem: "a relay URL is 1 to 512 characters" };
   let u;
   try {
-    u = new URL(text);
+    u = new URL(text2);
   } catch {
-    return { problem: `not a URL: ${text}` };
+    return { problem: `not a URL: ${text2}` };
   }
   if (u.protocol !== "wss:" && u.protocol !== "ws:")
-    return { problem: `not a wss:// relay URL: ${text}` };
+    return { problem: `not a wss:// relay URL: ${text2}` };
   if (!u.hostname)
-    return { problem: `no host in ${text}` };
+    return { problem: `no host in ${text2}` };
   if (u.username || u.password)
     return { problem: "a relay URL carries no user name or password" };
   if (u.hash)
@@ -53608,8 +53812,8 @@ function checkRelayUrl(raw) {
   return { url: `${u.protocol}//${u.host}${path}${u.search}` };
 }
 function mirrorRelaysOf(config2) {
-  const list = Array.isArray(config2.mirror_relays) ? config2.mirror_relays.filter((r) => typeof r === "string") : config2.relays.every((r) => r.startsWith("wss://")) ? [...DEFAULT_MIRROR_RELAYS] : [];
-  return [...new Set(list)].filter((r) => !config2.relays.includes(r));
+  const list2 = Array.isArray(config2.mirror_relays) ? config2.mirror_relays.filter((r) => typeof r === "string") : config2.relays.every((r) => r.startsWith("wss://")) ? [...DEFAULT_MIRROR_RELAYS] : [];
+  return [...new Set(list2)].filter((r) => !config2.relays.includes(r));
 }
 function relaySets(config2) {
   return { relays: [...config2.relays], mirror: mirrorRelaysOf(config2) };
@@ -53642,7 +53846,7 @@ function watchTopics(home, initial, onChange, everyMs = ADDRESS_POLL_MS) {
   let topics = initial;
   const stamp = () => {
     try {
-      const st = statSync4(home.agentPath);
+      const st = statSync5(home.agentPath);
       return `${st.mtimeMs}:${st.size}`;
     } catch {
       return "";
@@ -53674,7 +53878,7 @@ function watchRelays(home, initial, onChange, everyMs = ADDRESS_POLL_MS) {
   let key = JSON.stringify(initial);
   const stamp = () => {
     try {
-      const st = statSync4(home.configPath);
+      const st = statSync5(home.configPath);
       return `${st.mtimeMs}:${st.size}`;
     } catch {
       return "";
@@ -53791,6 +53995,7 @@ async function handleLocked(home, real, feed, opts, sweep, events, timeoutMs) {
       home.writeAgentState(agent.toJSON());
     };
     agent.beforeSend = save2;
+    recordChat(home, agent);
     agent.receiptTiming = receiptTiming();
     agent.sendReceipts = !receiptsOff(home);
     agent.on("request", (p) => {
@@ -54044,7 +54249,7 @@ function hasExpiring(home, opts = {}) {
 
 // packages/cli/dist/src/service.js
 import { spawnSync } from "node:child_process";
-import { existsSync as existsSync7, mkdirSync as mkdirSync3, readFileSync as readFileSync8, rmSync as rmSync6, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync8, mkdirSync as mkdirSync3, readFileSync as readFileSync9, rmSync as rmSync7, writeFileSync as writeFileSync3 } from "node:fs";
 import { homedir as homedir3, userInfo } from "node:os";
 import { dirname as dirname4, join as join6, posix, resolve as resolve4, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54084,8 +54289,8 @@ var xml = (s2) => s2.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, 
 var vbsString = (s2) => `"${s2.replace(/"/g, '""')}"`;
 var marker = (home) => `rdv-home: ${JSON.stringify(home).replace(/[^\x20-\x2c\x2e-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)}`;
 var xmlComment = (s2) => xml(s2).replace(/-(?=-)/g, "- ");
-function markedHome(text) {
-  const m = /rdv-home: ("(?:[^"\\]|\\.)*")/.exec(text.replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
+function markedHome(text2) {
+  const m = /rdv-home: ("(?:[^"\\]|\\.)*")/.exec(text2.replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
   if (!m)
     return null;
   try {
@@ -54402,15 +54607,15 @@ function inspect(d, run) {
 ${args}`, extra: extra2, running: state2 === void 0 ? null : /running/i.test(state2) };
   }
   const file2 = d.files[0];
-  if (!existsSync7(file2.path))
+  if (!existsSync8(file2.path))
     return { installed: false, marker: "", extra: [], running: null };
-  const text = readText(file2);
+  const text2 = readText(file2);
   if (d.platform === "darwin") {
     const p = run(["launchctl", "print", d.remove[0][2]]);
     if (p.code !== 0)
-      return { installed: true, marker: text, extra: [], running: false };
+      return { installed: true, marker: text2, extra: [], running: false };
     const block = /\n\s*arguments = \{\n([\s\S]*?)\n\s*\}/.exec(p.stdout);
-    return { installed: true, marker: text, registered: block ? block[1].split("\n").map((l) => l.trim()).join("\n") : void 0, extra: [], running: /\bstate = running\b/.test(p.stdout) };
+    return { installed: true, marker: text2, registered: block ? block[1].split("\n").map((l) => l.trim()).join("\n") : void 0, extra: [], running: /\bstate = running\b/.test(p.stdout) };
   }
   const show = run(["systemctl", "--user", "show", "-p", "ExecStart", "-p", "DropInPaths", `${d.name}.service`]);
   const a = run(["systemctl", "--user", "is-active", `${d.name}.service`]);
@@ -54425,10 +54630,10 @@ ${args}`, extra: extra2, running: state2 === void 0 ? null : /running/i.test(sta
     if (drop)
       extra.push(`a drop-in changes the unit (${drop})`);
   }
-  return { installed: true, marker: text, registered, extra, running: a.stdout.trim() === "active" };
+  return { installed: true, marker: text2, registered, extra, running: a.stdout.trim() === "active" };
 }
 function readText(f) {
-  const buf = readFileSync8(f.path);
+  const buf = readFileSync9(f.path);
   if (f.encoding === "utf16le")
     return buf.toString("utf16le").replace(/^﻿/, "");
   return buf.toString("utf8");
@@ -54459,11 +54664,11 @@ function writeRecord(home, d) {
 }
 function readRecord(home, name) {
   const path = recordPath(home, name);
-  if (!existsSync7(path))
+  if (!existsSync8(path))
     return "missing";
   const key = agentKey2(home);
   try {
-    const { mac: mac3, ...r } = JSON.parse(readFileSync8(path, "utf8"));
+    const { mac: mac3, ...r } = JSON.parse(readFileSync9(path, "utf8"));
     if (!key || typeof mac3 !== "string" || !/^[0-9a-f]{64}$/.test(mac3) || r.v !== 1 || r.name !== name)
       return "forged";
     const body = { v: 1, name: r.name, digest: String(r.digest), files: r.files ?? {}, registered: String(r.registered) };
@@ -54483,15 +54688,15 @@ function tamperReasons(home, d, seen) {
     reasons.push("the record of what was installed was changed");
   else {
     for (const [path, want] of Object.entries(rec.files)) {
-      if (!existsSync7(path))
+      if (!existsSync8(path))
         reasons.push(`${path} is gone`);
-      else if (sha2(readFileSync8(path)) !== want)
+      else if (sha2(readFileSync9(path)) !== want)
         reasons.push(`${path} was changed`);
     }
     if (seen.registered !== void 0 && seen.registered !== rec.registered)
       reasons.push(`what the OS runs is not what was installed: ${seen.registered.replace(/\n/g, " ")}`);
   }
-  const texts = [seen.registered ?? "", ...d.files.filter((f) => existsSync7(f.path)).map(readText)];
+  const texts = [seen.registered ?? "", ...d.files.filter((f) => existsSync8(f.path)).map(readText)];
   for (const flag of GATE_FLAGS)
     if (texts.some((t) => t.includes(flag)))
       reasons.push(`it runs with ${flag}`);
@@ -54504,17 +54709,17 @@ function quickServiceCheck(home, env) {
   } catch {
     return void 0;
   }
-  const anyFile = d.files.some((f) => existsSync7(f.path));
-  if (!existsSync7(recordPath(home, d.name)))
+  const anyFile = d.files.some((f) => existsSync8(f.path));
+  if (!existsSync8(recordPath(home, d.name)))
     return { name: d.name, installed: anyFile, reasons: anyFile ? ["there is no record of what was installed"] : [] };
   const rec = readRecord(home, d.name);
   if (rec === "forged" || rec === "missing")
     return { name: d.name, installed: true, reasons: ["the record of what was installed was changed"] };
   const reasons = [];
   for (const [path, want] of Object.entries(rec.files)) {
-    if (!existsSync7(path))
+    if (!existsSync8(path))
       reasons.push(`${path} is gone`);
-    else if (sha2(readFileSync8(path)) !== want)
+    else if (sha2(readFileSync9(path)) !== want)
       reasons.push(`${path} was changed`);
   }
   return { name: d.name, installed: true, reasons };
@@ -54579,15 +54784,15 @@ function teardown(home, d, run, strict2) {
   const skipOs = d.platform === "linux" && foreignUnit(d, run) !== void 0;
   if (d.platform === "win32")
     for (const f of d.files)
-      rmSync6(f.path, { force: true });
+      rmSync7(f.path, { force: true });
   for (const [i3, argv] of skipOs ? [] : d.remove.entries()) {
     const r = run(argv);
     if (strict2 && r.code !== 0 && d.platform === "win32" && i3 === 1)
       throw failed(argv, r);
   }
   for (const f of d.files)
-    rmSync6(f.path, { force: true });
-  rmSync6(recordPath(home, d.name), { force: true });
+    rmSync7(f.path, { force: true });
+  rmSync7(recordPath(home, d.name), { force: true });
   if (d.platform === "linux")
     run(["systemctl", "--user", "daemon-reload"]);
   if (d.platform === "win32")
@@ -54631,8 +54836,8 @@ function removeService(home, d, run = spawnRunner) {
   }
   if (!before.installed) {
     for (const f of d.files)
-      rmSync6(f.path, { force: true });
-    rmSync6(recordPath(home, d.name), { force: true });
+      rmSync7(f.path, { force: true });
+    rmSync7(recordPath(home, d.name), { force: true });
     return false;
   }
   teardown(home, d, run, true);
@@ -54646,11 +54851,11 @@ function setListenerYield(home, ms2) {
   writeFileSync3(yieldPath(home), JSON.stringify({ until: Date.now() + Math.min(ms2, YIELD_MAX_MS) }) + "\n");
 }
 function clearListenerYield(home) {
-  rmSync6(yieldPath(home), { force: true });
+  rmSync7(yieldPath(home), { force: true });
 }
 function listenerYielded(home) {
   try {
-    const until = JSON.parse(readFileSync8(yieldPath(home), "utf8")).until;
+    const until = JSON.parse(readFileSync9(yieldPath(home), "utf8")).until;
     return typeof until === "number" && until > Date.now() && until <= Date.now() + YIELD_MAX_MS;
   } catch {
     return false;
@@ -54731,12 +54936,12 @@ function inviteListView(v) {
 }
 var MUSE_INVITE = /\bhttps?:\/\/(?:www\.)?muse\.ai\/peer\//i;
 var OWN_INVITE = /\/i#/;
-function readInvite(text, agent, opts = {}) {
+function readInvite(text2, agent, opts = {}) {
   let inv;
   try {
-    inv = parseInvite(text, { unsafeAllowRelays: unsafeInviteRelays(opts.unsafeAllowRelays) });
+    inv = parseInvite(text2, { unsafeAllowRelays: unsafeInviteRelays(opts.unsafeAllowRelays) });
   } catch (err) {
-    if (MUSE_INVITE.test(text) && !OWN_INVITE.test(text)) {
+    if (MUSE_INVITE.test(text2) && !OWN_INVITE.test(text2)) {
       throw new CliError('that is a Muse Network invite, not a Rendezvous one. It connects two Muses only, so accept it in your own Muse app if you have one. To connect with that person here, send them a Rendezvous invite (in chat: "invite <their name>"; in a terminal: rdv invite create)', 2);
     }
     throw new CliError(err.message, 2);
@@ -54772,7 +54977,7 @@ var TIERS2 = [...TIERS];
 var str = (v) => typeof v === "string" ? v : void 0;
 function readJsonFile(path, what) {
   try {
-    return JSON.parse(readFileSync9(path, "utf8"));
+    return JSON.parse(readFileSync10(path, "utf8"));
   } catch (err) {
     throw new CliError(`cannot read ${what} ${path}: ${err.message}`);
   }
@@ -54786,6 +54991,7 @@ async function withAgent(home, fn, opts = {}) {
     agent.on("error", () => {
     });
     agent.beforeSend = (a) => home.writeAgentState(a.toJSON());
+    recordChat(home, agent);
     try {
       const result2 = await fn(agent, config2);
       if (opts.save !== false) {
@@ -55076,7 +55282,7 @@ async function requestContactTo(home, agent, target, greeting, opts = {}) {
   } else {
     if (!opts.allowFile)
       throw new CliError("target must be an email address, a +phone number, or an agent ID (rdv1:\u2026)", 2);
-    if (!existsSync8(target) || !statSync5(target).isFile()) {
+    if (!existsSync9(target) || !statSync6(target).isFile()) {
       throw new CliError(`"${target}" is not an address, an agent ID, or a card file`, 2);
     }
     const check2 = verifyCard(readJsonFile(target, "card file"));
@@ -55143,14 +55349,24 @@ var BACKUP_INTRO = [
   `Passphrase rules: ${BACKUP_PASSPHRASE_RULES}`,
   ""
 ].join("\n");
+var chatSwitch = (on) => async ({ home, out }) => {
+  home.requireInit();
+  await home.locked(async () => {
+    const { chat_history: _was, ...config2 } = home.readConfig();
+    home.writeConfig(on ? config2 : { ...config2, chat_history: false });
+  });
+  out.emit({ event: "chat-history", on }, on ? "The chat history is on." : 'The chat history is off: nothing new is kept. "rdv chat clear" deletes what is there.');
+};
+var chatOnCmd = chatSwitch(true);
+var chatOffCmd = chatSwitch(false);
 
 // packages/mcp/dist/src/bin.js
-import { existsSync as existsSync10 } from "node:fs";
+import { existsSync as existsSync11 } from "node:fs";
 
 // packages/mcp/dist/src/server.js
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash as createHash5, randomBytes as randomBytes8, timingSafeEqual as timingSafeEqual6 } from "node:crypto";
-import { existsSync as existsSync9, realpathSync as realpathSync2 } from "node:fs";
+import { existsSync as existsSync10, realpathSync as realpathSync2 } from "node:fs";
 import { dirname as dirname5, isAbsolute, relative, resolve as resolve5 } from "node:path";
 
 // node_modules/zod/v3/helpers/util.js
@@ -63282,11 +63498,11 @@ var who2 = (id) => {
   const f = fp(id);
   return isPlain(f) ? f : "the peer";
 };
-var slotText = (s2) => safe4(describeSlot(s2));
+var slotText2 = (s2) => safe4(describeSlot(s2));
 function dinnerSummary(e) {
   const peer = who2(e.peer);
-  const slots = Array.isArray(e.slots) ? e.slots.map(slotText).join("; ") : "";
-  const slot = e.slot ? slotText(e.slot) : "";
+  const slots = Array.isArray(e.slots) ? e.slots.map(slotText2).join("; ") : "";
+  const slot = e.slot ? slotText2(e.slot) : "";
   switch (e.kind) {
     case "proposed":
       return `You proposed dinner to ${peer}: ${slots}.`;
@@ -63645,18 +63861,18 @@ function toModelEvent(e, negotiating) {
       };
     }
     case "card-update": {
-      const list = (v, max, shape) => Array.isArray(v) ? v.slice(0, max).map(shape) : [];
-      const capsAdded = list(e.capabilities_added, 32, capability);
+      const list2 = (v, max, shape) => Array.isArray(v) ? v.slice(0, max).map(shape) : [];
+      const capsAdded = list2(e.capabilities_added, 32, capability);
       return {
         type: "card_updated",
         peer: agentId2(e.peer),
         fingerprint: fp(e.peer),
         // Our own user's name for the peer (written locally, never by the peer).
         local_label: typeof e.label === "string" ? safe4(e.label) : null,
-        relays_added: list(e.relays_added, 16, relayUrl),
-        relays_removed: list(e.relays_removed, 16, relayUrl),
+        relays_added: list2(e.relays_added, 16, relayUrl),
+        relays_removed: list2(e.relays_removed, 16, relayUrl),
         capabilities_added: capsAdded,
-        capabilities_removed: list(e.capabilities_removed, 32, capability),
+        capabilities_removed: list2(e.capabilities_removed, 32, capability),
         addresses_changed: e.addresses_changed === true,
         summary: `${who2(e.peer)} sent a newer card: this agent now reaches it on its current relays and sees what it supports. Nothing your user approved changed (grants, tier and label are as they were); a new capability is usable only if its grant allows it.`
       };
@@ -63763,7 +63979,7 @@ function toModelEvent(e, negotiating) {
     case "group-task": {
       if (e.kind === "ignored")
         return null;
-      const list = (v) => Array.isArray(v) && v.length ? v.slice(0, 8).map(untrusted) : void 0;
+      const list2 = (v) => Array.isArray(v) && v.length ? v.slice(0, 8).map(untrusted) : void 0;
       return {
         type: "group_task",
         kind: oneOf(BOARD_KINDS)(e.kind),
@@ -63779,8 +63995,8 @@ function toModelEvent(e, negotiating) {
         summary: boardSummary(e),
         next_step: boardNextStep(e),
         reason: e.reason === void 0 ? void 0 : untrusted(e.reason),
-        peer_text: list(e.peer_text),
-        data: list(e.data),
+        peer_text: list2(e.peer_text),
+        data: list2(e.data),
         files: Array.isArray(e.files) && e.files.length ? e.files.slice(0, 8).map(fileView) : void 0
       };
     }
@@ -63887,7 +64103,7 @@ function toModelEvent(e, negotiating) {
     case "task": {
       if (e.kind === "duplicate")
         return null;
-      const list = (v) => Array.isArray(v) && v.length ? v.slice(0, 8).map(untrusted) : void 0;
+      const list2 = (v) => Array.isArray(v) && v.length ? v.slice(0, 8).map(untrusted) : void 0;
       return {
         type: "task",
         kind: oneOf(TASK_KINDS)(e.kind),
@@ -63907,8 +64123,8 @@ function toModelEvent(e, negotiating) {
         next_step: e.group !== void 0 && taskNextStep(e) ? `${taskNextStep(e)} This task is in a group: pass group_id with task_id to rdv_task.` : taskNextStep(e),
         // Everything below was written by the peer (data parts too: their shape was checked, not their content).
         reason: e.reason === void 0 ? void 0 : untrusted(e.reason),
-        peer_text: list(e.peer_text),
-        data: list(e.data),
+        peer_text: list2(e.peer_text),
+        data: list2(e.data),
         // Summaries the host wrote (never a key); the names, types and URLs in them are the peer's.
         files: Array.isArray(e.files) && e.files.length ? e.files.slice(0, 8).map(fileView) : void 0
       };
@@ -64043,7 +64259,7 @@ var EventLog = class {
 };
 
 // packages/mcp/dist/src/updates.js
-import { readFileSync as readFileSync10 } from "node:fs";
+import { readFileSync as readFileSync11 } from "node:fs";
 import { join as join7 } from "node:path";
 var VERSION_URL = "https://rendezvous.nesher.co/version.json";
 var EVERY_MS = 24 * 60 * 6e4;
@@ -64105,7 +64321,7 @@ var UpdateCheck = class {
   }
   read() {
     try {
-      const v = JSON.parse(readFileSync10(this.file, "utf8"));
+      const v = JSON.parse(readFileSync11(this.file, "utf8"));
       return {
         ...typeof v.checked_at === "number" ? { checked_at: v.checked_at } : {},
         ...typeof v.latest === "string" && RELEASE.test(v.latest) ? { latest: v.latest } : {}
@@ -64122,14 +64338,14 @@ var UpdateCheck = class {
     const res = await get(VERSION_URL, { redirect: "error", credentials: "omit", headers: { accept: "application/json" }, signal: AbortSignal.timeout(5e3) });
     if (!res.ok || !res.body)
       return void 0;
-    let text = "";
+    let text2 = "";
     const decoder = new TextDecoder();
     for await (const chunk2 of res.body) {
-      text += decoder.decode(chunk2, { stream: true });
-      if (text.length > MAX_BYTES)
+      text2 += decoder.decode(chunk2, { stream: true });
+      if (text2.length > MAX_BYTES)
         return void 0;
     }
-    const v = JSON.parse(text)?.version;
+    const v = JSON.parse(text2)?.version;
     return typeof v === "string" && RELEASE.test(v) ? v : void 0;
   }
 };
@@ -64363,10 +64579,10 @@ function resolveLabel(agent, to) {
 }
 var GENERIC_ERROR = "Something failed while handling an inbound item; the details are in the rdv-mcp server log (stderr).";
 function result(obj) {
-  const text = JSON.stringify(obj, null, 2);
-  return { content: [{ type: "text", text: text.includes(UNTRUSTED_FIELD) ? `${UNTRUSTED_NOTE}
+  const text2 = JSON.stringify(obj, null, 2);
+  return { content: [{ type: "text", text: text2.includes(UNTRUSTED_FIELD) ? `${UNTRUSTED_NOTE}
 
-${text}` : text }] };
+${text2}` : text2 }] };
 }
 function withInviteQr(v) {
   const url2 = v?.url;
@@ -64638,15 +64854,15 @@ function taskSummary2(t) {
     updated: t.updated
   };
 }
-function strictAddress(text) {
+function strictAddress(text2) {
   let canon;
   try {
-    canon = parseAddress(text).value;
+    canon = parseAddress(text2).value;
   } catch (err) {
     throw new ToolError(err.message);
   }
   if (!isPlain(address(canon)))
-    throw new ToolError(`not a plain email address or E.164 phone number: ${JSON.stringify(clean4(text))}`);
+    throw new ToolError(`not a plain email address or E.164 phone number: ${JSON.stringify(clean4(text2))}`);
 }
 function addressOut(a) {
   return { address: address(a.value), type: a.type, public: a.public };
@@ -65001,18 +65217,18 @@ var RdvMcpServer = class {
     this.chain = this.chain.then(() => this.refreshPhrases()).catch((err) => this.humanLog(`error: ${err.message}`));
     const real = this.real;
     this.chain = this.chain.then(async () => {
-      const text = restoredSyncText(await sendRestoredNotices(this.home, real));
-      if (text)
-        this.humanLog(text);
+      const text2 = restoredSyncText(await sendRestoredNotices(this.home, real));
+      if (text2)
+        this.humanLog(text2);
     }).catch((err) => this.humanLog(`error telling contacts about the restore: ${err.message}`));
     this.chain = this.chain.then(async () => {
-      const text = cardRefreshText(await refreshHostCard(this.home, hostCardCapabilities(this.registry), real));
-      if (text)
-        this.humanLog(text);
+      const text2 = cardRefreshText(await refreshHostCard(this.home, hostCardCapabilities(this.registry), real));
+      if (text2)
+        this.humanLog(text2);
     }).catch((err) => this.humanLog(`error refreshing the card: ${err.message}`)).then(async () => {
-      const text = cardSyncText(await syncContactCards(this.home, real));
-      if (text)
-        this.humanLog(text);
+      const text2 = cardSyncText(await syncContactCards(this.home, real));
+      if (text2)
+        this.humanLog(text2);
     }).catch((err) => this.humanLog(`error sending the card to contacts: ${err.message}`));
     this.humanLog(`listening as ${boot.id} (${fingerprint(boot.id)}) on ${config2.relays.join(", ")}; home ${this.home.dir}`);
   }
@@ -65348,13 +65564,13 @@ var RdvMcpServer = class {
   }
   /** A join's confirm phrase, to the human only: the invite, the terms it approves, and the terminal command that does the same. */
   announceJoinPhrase(w, phrase, terms, changed = false) {
-    const { invite: i3, text, code } = w;
+    const { invite: i3, text: text2, code } = w;
     const flags = [
       ...Object.keys(terms.scope.invoke ?? {}).sort().map((u) => `--invoke ${u}`),
       ...terms.scope.max_frequency ? [`--max-frequency ${terms.scope.max_frequency}`] : [],
       ...terms.newcomers !== "ask" ? [`--newcomers ${terms.newcomers}`] : []
     ].join(" ");
-    this.humanLog(`group invite: ${text}${changed ? " (it CHANGED since its last confirm phrase, which no longer works)" : ""}. Joining on these terms: ${describeGroupTerms(terms)}. To join, tell your assistant this confirm phrase: ${phrase}  (or join yourself: rdv group join ${i3.invite.id} --code ${code}${flags ? ` ${flags}` : ""} --home "${this.home.dir}"; to say no: rdv group decline ${i3.invite.id}; otherwise nothing happens)`);
+    this.humanLog(`group invite: ${text2}${changed ? " (it CHANGED since its last confirm phrase, which no longer works)" : ""}. Joining on these terms: ${describeGroupTerms(terms)}. To join, tell your assistant this confirm phrase: ${phrase}  (or join yourself: rdv group join ${i3.invite.id} --code ${code}${flags ? ` ${flags}` : ""} --home "${this.home.dir}"; to say no: rdv group decline ${i3.invite.id}; otherwise nothing happens)`);
   }
   /** A newcomer's confirm phrase, to the human only. */
   announceNewcomerPhrase(w, phrase, changed = false) {
@@ -65469,6 +65685,7 @@ Your messages and your card go to every relay your agent listens on. Only allow 
       agent.on("error", () => {
       });
       agent.beforeSend = (a) => this.home.writeAgentState(a.toJSON());
+      recordChat(this.home, agent);
       const r = await fn(agent, config2);
       this.home.writeAgentState(agent.toJSON());
       const auto = sweepAutoApprove(this.home, subjectOf(agent));
@@ -65798,7 +66015,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
         ...accepted ? { invite: accepted } : {}
       };
     });
-    this.tool("rdv_status", "This agent: ID, fingerprint, relays (relay_health: per relay the last OK, the last error, any cooldown and down_since, when its listening connection dropped; tell your user about a relay that is down), contacts, pending request count, negotiation settings.", {}, async () => ({ ...this.status(), ...this.updateNews() }), { readOnlyHint: true });
+    this.tool("rdv_status", "This agent: ID, fingerprint, relays (relay_health: per relay the last OK, the last error, any cooldown and down_since, when its listening connection dropped; tell your user about a relay that is down), contacts, pending request count, negotiation settings. chat_view: where your user can read, live, what the agents say to each other.", {}, async () => ({ ...this.status(), ...this.updateNews() }), { readOnlyHint: true });
     this.tool("rdv_addresses", `Manage this agent's own email addresses and phone numbers (the owner's setup, not a decision about anyone else). list: all of them. add: a new one; public (the default) lists it on the card, so a probe or lookup for it finds this agent, and starts listening on it at once; public: false keeps it in local config only, nobody can find the agent by it. remove: stop answering probes on it and republish the card without it; contacts are kept. make_private: in one step, take a public address off the card and keep it private ("take my email off my public card"); contacts are kept. Only add an address your user gave you as theirs. At most ${MAX_ADDRESSES}.`, {
       action: external_exports.enum(["list", "add", "remove", "make_private"]),
       address: external_exports.string().max(320).optional().describe("An email address, or a phone number in E.164 with a leading + (add, remove, make_private)"),
@@ -66514,7 +66731,9 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       approval: this.approvalMode(),
       // Remote only (issue #140): approvals and one-time links wait in memory, so a restart drops them; the assistant tells its user and asks again only if they want it.
       ...this.remote?.bootedAt ? { gateway_started_at: new Date(this.remote.bootedAt).toISOString() } : {},
-      tasks: this.taskCounts()
+      tasks: this.taskCounts(),
+      // The owner reads both sides' messages there (NOTES 128); the assistant gets only the way to it, never the history.
+      chat_view: this.remote?.chatUrl ? { url: this.remote.chatUrl(), note: "When your user wants to read or watch what the agents say to each other, give them this link. Only they can open it, with their PIN; never ask for it." } : { command: `rdv chat --follow --home "${this.home.dir}"`, note: "When your user wants to read or watch what the agents say to each other, tell them to run this in their own terminal." }
     };
   }
   /** Our own restore (issue #88): when, and the contacts not told or not confirmed yet. */
@@ -66584,18 +66803,18 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
     }
   }
   /** After the state is saved: an audit failure is reported to the owner's log, never allowed to undo or block the change. */
-  auditDisarmSafe(list, via) {
+  auditDisarmSafe(list2, via) {
     try {
-      this.auditDisarm(list, via);
+      this.auditDisarm(list2, via);
     } catch {
       this.humanLog("the audit line for turning off an invite link could not be written; the change itself was saved");
     }
   }
-  auditDisarm(list, via) {
-    if (!list.length)
+  auditDisarm(list2, via) {
+    if (!list2.length)
       return;
     const ts2 = (/* @__PURE__ */ new Date()).toISOString();
-    this.home.appendAudit(list.map((d) => ({ ts: ts2, peer: "*", gate: "auto-approve", by: "human", action: "disarm", invite: d.id, via })));
+    this.home.appendAudit(list2.map((d) => ({ ts: ts2, peer: "*", gate: "auto-approve", by: "human", action: "disarm", invite: d.id, via })));
   }
   /** For the settings page (NOTES 112): open invite links that would put whoever uses them on auto-approve. Never the link or its secret. */
   armedInvites() {
@@ -66772,7 +66991,7 @@ To turn it on, type your owner passphrase below. Only the Rendezvous server sees
       throw new ToolError("there is no agent here to back up yet");
     const file2 = this.backupPath(pathArg);
     const terminal = `rdv backup "${pastePath(file2, "<backup file>")}" --home "${home.dir}"`;
-    if (existsSync9(file2))
+    if (existsSync10(file2))
       throw new ToolError(`${file2} already exists: a backup never replaces a file. Ask your user for a new file name.`);
     this.backupNeedsForm("create", terminal);
     const id = home.readAgentState().card.id;
@@ -67249,7 +67468,7 @@ The owner passphrase is what you type to turn auto-approve on for a contact (rdv
     if (!home.initialized())
       throw new ToolError(`no agent at ${home.dir} yet: call rdv_init first`);
     const { env, run } = this.serviceCtx();
-    if (!this.serviceOpts.env && !existsSync9(env.bin)) {
+    if (!this.serviceOpts.env && !existsSync10(env.bin)) {
       throw new ToolError("the background listener needs the full Rendezvous install (the rdv command), and only the plugin is installed here. Nothing was changed. Your user can add it in their own terminal with the one-line installer from https://rendezvous.nesher.co/#install, restart this app, and ask again. The agent and its contacts stay as they are.");
     }
     const profile = home.readConfig().profile;
@@ -67854,9 +68073,9 @@ Anyone who gets the link first can use it, so send it only to the person you mea
     return true;
   }
   /** rdv_accept_invite, and rdv_init with invite: an ordinary contact request to the inviter, carrying the invite's secret. */
-  async acceptInvite(text, greeting) {
+  async acceptInvite(text2, greeting) {
     const r = await this.withAgent(async (agent, config2) => {
-      const inv = readInvite(text, agent, { unsafeAllowRelays: this.unsafeInviteRelays });
+      const inv = readInvite(text2, agent, { unsafeAllowRelays: this.unsafeInviteRelays });
       return acceptInviteIn(agent, inv, greeting ?? `${config2.profile}'s agent accepts your invite.`, { unsafeAllowRelays: this.unsafeInviteRelays });
     });
     return {
@@ -68749,10 +68968,10 @@ ${describeAgreed(task)}`, {
         const g = groupIdOf(a.group_id, "post");
         if (!a.text)
           throw new ToolError("post needs text");
-        const text = a.text;
+        const text2 = a.text;
         const r = await this.withAgent(async (agent) => {
           try {
-            return await agent.sendGroup(g, { type: "note", text });
+            return await agent.sendGroup(g, { type: "note", text: text2 });
           } catch (err) {
             if (err instanceof RelayPublishError)
               throw err;
@@ -68765,10 +68984,10 @@ ${describeAgreed(task)}`, {
         const g = groupIdOf(a.group_id, "request");
         if (!a.text)
           throw new ToolError("request needs text: the task in words");
-        const text = a.text;
+        const text2 = a.text;
         const r = await this.withAgent((agent) => postGroupTask(this.home, agent, this.registry, g, {
           capability: a.capability ?? REQUEST_URI,
-          text: [text],
+          text: [text2],
           ...a.input !== void 0 ? { input: a.input } : {},
           ...a.agent_id !== void 0 ? { assignee: agentIdArg(a.agent_id) } : {},
           private: a.private === true,
@@ -69203,8 +69422,8 @@ They are not your contact: approving them creates no contact, it only lets your 
     const c = offer.contact;
     const who3 = c.label ? `${clean4(c.label)} (${fingerprint(peer)})` : fingerprint(peer);
     const until = offer.until ? `until ${offer.until}, when auto-approve for this contact already ends` : "until you turn it off";
-    const text = kind === "task" ? `From now on, tasks from ${who3} that ask ${clean4(capability2)} start, and their results go back to them, without asking you, ${until}. Only this contact and this capability. Turn it off any time: ask your assistant to turn auto-approve off for them, or run "rdv contact auto-approve ${peer} off" in a terminal. Risk: a prompt injection from this contact then gets your agent's tools for this capability, with nobody checking.` : `From now on, a dinner ${who3} proposes is accepted and confirmed for you without asking (one you propose still asks you), ${until}. Only this contact, only meetings. Turn it off any time: ask your assistant to turn auto-approve off for them, or run "rdv contact auto-approve ${peer} off" in a terminal. Risk: this contact can then fill your free evenings, within your grant's limits, with nobody checking.`;
-    return { fields: { [ALWAYS_ALLOW_FIELD]: { type: "boolean", title: "Don't ask again for this contact", description: text, default: false } }, seen: offer.was };
+    const text2 = kind === "task" ? `From now on, tasks from ${who3} that ask ${clean4(capability2)} start, and their results go back to them, without asking you, ${until}. Only this contact and this capability. Turn it off any time: ask your assistant to turn auto-approve off for them, or run "rdv contact auto-approve ${peer} off" in a terminal. Risk: a prompt injection from this contact then gets your agent's tools for this capability, with nobody checking.` : `From now on, a dinner ${who3} proposes is accepted and confirmed for you without asking (one you propose still asks you), ${until}. Only this contact, only meetings. Turn it off any time: ask your assistant to turn auto-approve off for them, or run "rdv contact auto-approve ${peer} off" in a terminal. Risk: this contact can then fill your free evenings, within your grant's limits, with nobody checking.`;
+    return { fields: { [ALWAYS_ALLOW_FIELD]: { type: "boolean", title: "Don't ask again for this contact", description: text2, default: false } }, seen: offer.was };
   }
   /**
    * The same box on a form that makes a contact (NOTES 112): one choice, for
@@ -69231,8 +69450,8 @@ They are not your contact: approving them creates no contact, it only lets your 
     ];
     const peerArg = on.peer ?? "<their agent ID>";
     const off = this.remote ? "on your gateway's settings page, or ask your assistant to turn auto-approve off for them" : `ask your assistant to turn auto-approve off for them, or run "rdv contact auto-approve ${peerArg} off" in a terminal`;
-    const text = `Skips future approvals for ${who3}: ${does.join("; ")}, all without asking you. This lasts until you turn it off: ${off}. ` + (on.editable ? "Anything you untick above is not covered. " : "") + (on.peer ? "" : "It starts when the link is used, and if someone else gets the link first it applies to them; nothing is left if you revoke the link or it expires. ") + (on.peer ? "" : this.remote ? "With this box ticked the link is shown only on the next page, to you: your assistant never sees it, so send it yourself (if this choice ends up not applying, the link is an ordinary one and goes to your assistant as usual). " : "Your assistant sees this link too, since it has to pass it on to you. ") + "It never covers new contacts, groups, changing this grant, or calling off an agreed meeting. Risk: a prompt injection from this contact then gets your agent's tools for these, with nobody checking.";
-    return { fields: { [ALWAYS_ALLOW_FIELD]: { type: "boolean", title: "Don't ask again for this contact", description: text, default: false } }, offered };
+    const text2 = `Skips future approvals for ${who3}: ${does.join("; ")}, all without asking you. This lasts until you turn it off: ${off}. ` + (on.editable ? "Anything you untick above is not covered. " : "") + (on.peer ? "" : "It starts when the link is used, and if someone else gets the link first it applies to them; nothing is left if you revoke the link or it expires. ") + (on.peer ? "" : this.remote ? "With this box ticked the link is shown only on the next page, to you: your assistant never sees it, so send it yourself (if this choice ends up not applying, the link is an ordinary one and goes to your assistant as usual). " : "Your assistant sees this link too, since it has to pass it on to you. ") + "It never covers new contacts, groups, changing this grant, or calling off an agreed meeting. Risk: a prompt injection from this contact then gets your agent's tools for these, with nobody checking.";
+    return { fields: { [ALWAYS_ALLOW_FIELD]: { type: "boolean", title: "Don't ask again for this contact", description: text2, default: false } }, offered };
   }
   /**
    * The human ticked "Don't ask again" and approved (issue #103), and the
@@ -69658,7 +69877,7 @@ var server = new RdvMcpServer({
   window: values.window ?? process.env.RDV_WINDOW,
   tz: values.tz ?? process.env.RDV_TZ,
   // The plugin's bundle is one file; a full install has the server's modules beside this one.
-  updateCheck: updateCheckFromEnv(process.env, existsSync10(new URL("./server.js", import.meta.url)) ? "full" : "plugin"),
+  updateCheck: updateCheckFromEnv(process.env, existsSync11(new URL("./server.js", import.meta.url)) ? "full" : "plugin"),
   ...elicitOptionsFromEnv(process.env, (line) => process.stderr.write(`[rdv-mcp] ${line}
 `))
 });

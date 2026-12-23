@@ -1,6 +1,7 @@
 // One function per row of the command table in PLAN.md §4.2. Every command
 // except `listen` and `inbox --follow` loads state under the lock, runs,
 // saves, and exits.
+import { type ChatEntry, chatNames, chatOn, chatStamp, chatText, clearChat, conversations, findConversation, readChat, recordChat } from './chat.js';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import {
@@ -221,6 +222,7 @@ export async function withAgent<T>(
     const agent = Agent.fromJSON(home.readAgentState(), (key) => relayTransport(key, sets.relays, home, sets.mirror));
     agent.on('error', () => {}); // never started, but don't let a stray error crash us
     agent.beforeSend = (a) => home.writeAgentState(a.toJSON());
+    recordChat(home, agent);
     try {
       const result = await fn(agent, config);
       if (opts.save !== false) {
@@ -1737,6 +1739,64 @@ export async function inbox({ home, out, values }: Ctx): Promise<void> {
   });
   clearInterval(timer);
 }
+
+// --- the chat history (NOTES 128) ------------------------------------------
+
+/** `rdv chat`: what the agents said, both ways; with --follow, as it happens. */
+export async function chat({ home, out, values }: Ctx): Promise<void> {
+  home.requireInit();
+  const who = str(values.with);
+  const follow = values.follow === true;
+  const show = (e: ChatEntry, names: ReturnType<typeof chatNames>) => out.emit({ ...e }, `${chatText(e, names, who === undefined)}\n`);
+  let names = chatNames(home);
+  let entries = readChat(home);
+  if (!chatOn(home) && !out.json) out.emit({}, 'The chat history is off: new messages are not kept (rdv chat on).');
+  let key: string | undefined;
+  if (who !== undefined) {
+    const c = findConversation(conversations(entries, names), who);
+    key = c.key;
+    entries = c.entries;
+  } else if (entries.length === 0 && !out.json) out.emit({}, 'No messages yet. Messages from before this version are not here; "rdv inbox" shows what you received.');
+  for (const e of entries) show(e, names);
+  if (!follow) return;
+
+  const shown = new Set(entries.map((e) => e.id));
+  let stamp = chatStamp(home);
+  const timer = setInterval(() => {
+    const now = chatStamp(home);
+    if (now === stamp) return;
+    stamp = now;
+    names = chatNames(home); // a contact may have been named since
+    const all = readChat(home);
+    for (const e of all) {
+      if (shown.has(e.id) || (key !== undefined && key !== (e.group ? `g-${e.group}` : `c-${e.peer}`))) continue;
+      shown.add(e.id);
+      show(e, names);
+    }
+  }, 300);
+  await new Promise<void>((resolve) => {
+    process.once('SIGINT', resolve);
+    process.once('SIGTERM', resolve);
+  });
+  clearInterval(timer);
+}
+
+export async function chatClear({ home, out }: Ctx): Promise<void> {
+  home.requireInit();
+  await clearChat(home);
+  out.emit({ event: 'chat-cleared' }, 'Deleted the chat history on this machine. Your contacts keep their own copies; "rdv inbox" still has what you received.');
+}
+
+const chatSwitch = (on: boolean) => async ({ home, out }: Ctx): Promise<void> => {
+  home.requireInit();
+  await home.locked(async () => {
+    const { chat_history: _was, ...config } = home.readConfig();
+    home.writeConfig(on ? config : { ...config, chat_history: false });
+  });
+  out.emit({ event: 'chat-history', on }, on ? 'The chat history is on.' : 'The chat history is off: nothing new is kept. "rdv chat clear" deletes what is there.');
+};
+export const chatOnCmd = chatSwitch(true);
+export const chatOffCmd = chatSwitch(false);
 
 // --- dinner negotiation (PLAN §5.3) ----------------------------------------
 

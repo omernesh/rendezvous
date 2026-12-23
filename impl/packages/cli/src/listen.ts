@@ -32,6 +32,7 @@ import {
 } from '@rendezvous/core';
 import { cardSyncText, cardUpdateText, cardUpdateView, contactRestoredText, contactRestoredView, restoredSyncText, sendRestoredNotices, syncContactCards } from './cardupdate.js';
 import { confirmedText, confirmedView, contactFilter, DeliveryClock, receiptsOff, receiptTiming, resentText, resentView, unconfirmedText, unconfirmedView } from './delivery.js';
+import { recordChat } from './chat.js';
 import { appendEvents } from './events.js';
 import { LockTimeoutError, tryLongLock } from './fsutil.js';
 import { type AuditEntry, CliError, type Home, type InboxEntry } from './home.js';
@@ -314,6 +315,7 @@ async function handleLocked(
         home.writeAgentState(agent.toJSON());
       };
       agent.beforeSend = save;
+      recordChat(home, agent);
       agent.receiptTiming = receiptTiming();
       agent.sendReceipts = !receiptsOff(home);
       agent.on('request', (p) => {

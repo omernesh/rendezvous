@@ -32,6 +32,7 @@ import type { AddressInfo } from 'node:net';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { type ChatEntry, chatNames, chatOn, chatStamp, clearChat, conversations, readChat } from '@rendezvous/cli/lib';
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import type { Home } from '@rendezvous/cli/lib';
 import { RdvMcpServer, type UpdateCheckOptions } from '@rendezvous/mcp';
@@ -56,6 +57,7 @@ import {
 import { OAuthServer } from './oauth.js';
 import { openApi } from './openapi.js';
 import { BRAND_CSS, FAVICON_SVG } from './brand.js';
+import { chatListPage, chatPage } from './chatpages.js';
 import { type AgentLabel, approvalPage, consentCsp, consentPage, CSS, donePage, errorPage, type Flash, COPY_PAGE_CSP, listPage, PAGE_CSP, unlockPage } from './pages.js';
 import { authorizeCall, SCOPES, type Scope, toolScopes } from './scopes.js';
 import { GatewayStore, PinChangedError, pinRuleError, StoreError } from './store.js';
@@ -196,6 +198,7 @@ export class Gateway {
   private readonly bootTag = newBootTag();
   private readonly log: (line: string) => void;
   private readonly tokenLimiter: RateLimiter;
+  private readonly chats = new WeakMap<AgentRuntime, { stamp: string; entries: ChatEntry[] }>();
   private readonly pageLimiter: RateLimiter;
   private readonly unlockLimiter: RateLimiter;
   /** Wrong PINs per client (only told apart with clientIpHeader): a backoff, in memory, bounded. */
@@ -290,6 +293,7 @@ export class Gateway {
           assistantInviteRequests: (liveId: string) => this.store.assistantInviteRequestsSince(a.root ? ROOT_BINDING : a.name, liveId) !== undefined,
           // When this process started (issue #140): shown by rdv_status and awaiting_human results, named in a lost held link's error.
           bootedAt: this.bootedAt,
+          chatUrl: () => `${this.base}/approve/chat`,
         },
         calendar: calendars.get(a.name),
         calendarDirs: opts.calendarDirs,
@@ -799,7 +803,8 @@ export class Gateway {
     return `${name}=${value}; ${this.secure ? 'Path=/; Secure' : 'Path=/approve'}; HttpOnly; SameSite=Strict; Max-Age=${maxAgeS}`;
   }
 
-  private ownerSession(req: IncomingMessage): string | undefined {
+  /** `touch: false`: a page that reloads itself is not the owner being there, so it must not keep the session open. */
+  private ownerSession(req: IncomingMessage, touch = true): string | undefined {
     const id = parseCookies(req.headers.cookie).get(this.cookieName());
     if (!id) return undefined;
     const s = this.owners.get(id);
@@ -808,7 +813,7 @@ export class Gateway {
       if (s) this.owners.delete(id);
       return undefined;
     }
-    s.lastSeen = t;
+    if (touch) s.lastSeen = t;
     return id;
   }
 
@@ -911,17 +916,17 @@ export class Gateway {
     }
     // The settings page is the owner's browser only: a request carrying a bearer token (an assistant's) is refused
     // before any session or form is looked at, whatever the token's scopes (NOTES 110).
-    if (isAdminPath(path) && req.headers.authorization !== undefined) {
-      this.log('a request with an Authorization header was refused on the gateway settings page');
-      throw new HttpError(403, 'the gateway settings page is for the owner in a browser; no token reaches it', 'forbidden');
+    if ((isAdminPath(path) || isChatPath(path)) && req.headers.authorization !== undefined) {
+      this.log(`a request with an Authorization header was refused on the gateway ${isChatPath(path) ? 'chat' : 'settings'} page`);
+      throw new HttpError(403, `the gateway ${isChatPath(path) ? 'chat' : 'settings'} page is for the owner in a browser; no token reaches it`, 'forbidden');
     }
-    const sid = this.ownerSession(req);
+    const sid = this.ownerSession(req, !(isChatPath(path) && req.method === 'GET' && url.searchParams.has('live')));
     if (path === '/approve/unlock') {
       if (req.method !== 'POST') return redirect(res, '/approve');
       const form = await readForm(req, FORM_BODY_MAX);
       const pre = parseCookies(req.headers.cookie).get('rdvg_pre') ?? '';
       this.checkPost(req, form, `pre:${pre}`);
-      const next = /^\/approve(\/apr_[A-Za-z0-9_-]{8,64}|\/oauth\/[A-Za-z0-9_-]{16,4000}\.[A-Za-z0-9_-]{43}|\/admin)?$/.test(form.get('next') ?? '') ? form.get('next')! : '/approve';
+      const next = /^\/approve(\/apr_[A-Za-z0-9_-]{8,64}|\/oauth\/[A-Za-z0-9_-]{16,4000}\.[A-Za-z0-9_-]{43}|\/admin|\/chat(\/[a-z0-9_-]{1,32}\/[cg]-[a-z0-9:-]{1,64})?)?$/.test(form.get('next') ?? '') ? form.get('next')! : '/approve';
       // Only a post from our own unlock form spends the unlock budget, per client when clients are told apart.
       const check = await this.ownerPin(who, form.get('pin') ?? '', 'approval page');
       if (!check.ok) return this.unlock(res, next, { text: check.text, bad: true }, check.status);
@@ -946,6 +951,7 @@ export class Gateway {
       return this.html(res, 200, listPage({ agents: this.agents.map((a) => ({ ...this.label(a), items: a.approvals.list() })), csrf, restartedOn: stampUtc(this.bootedAt) }));
     }
     if (path.startsWith('/approve/oauth/')) return this.consent(req, res, path.slice('/approve/oauth/'.length), sid, csrf);
+    if (isChatPath(path)) return this.chat(req, res, path, url, sid, csrf);
     if (isAdminPath(path)) return this.admin(req, res, path, sid, csrf, who);
     const id = path.slice('/approve/'.length);
     let rt: AgentRuntime | undefined;
@@ -975,6 +981,45 @@ export class Gateway {
     const form = await readForm(req, FORM_BODY_MAX);
     this.checkPost(req, form, `owner:${sid}`);
     return this.decide(res, rt, item, form, csrf);
+  }
+
+  // --- the agents' chat, for the owner to read (NOTES 128) -------------------------------
+
+  /** An agent's history, read again only when the file changed (the page asks every few seconds). */
+  private chatEntries(a: AgentRuntime): ChatEntry[] {
+    const stamp = chatStamp(a.home);
+    const had = this.chats.get(a);
+    if (had?.stamp === stamp) return had.entries;
+    const entries = readChat(a.home);
+    this.chats.set(a, { stamp, entries });
+    return entries;
+  }
+
+  /** /approve/chat: every agent's conversations; /approve/chat/<agent>/<conversation>: one of them. Read only, but for the owner's Delete. */
+  private async chat(req: IncomingMessage, res: ServerResponse, path: string, url: URL, sid: string, csrf: string): Promise<void> {
+    if (path === '/approve/chat/clear') {
+      if (req.method !== 'POST') return redirect(res, '/approve/chat');
+      const form = await readForm(req, FORM_BODY_MAX);
+      this.checkPost(req, form, `owner:${sid}`);
+      const a = this.agents.find((x) => x.name === form.get('agent'));
+      if (a && form.get('sure') === '1') {
+        await clearChat(a.home);
+        this.log(`chat: the owner deleted the chat history of ${a.name}`);
+      }
+      return redirect(res, '/approve/chat');
+    }
+    if (req.method !== 'GET') throw new HttpError(405, 'GET only', 'method_not_allowed');
+    const view = { csrf, tz: this.opts.tz, paused: url.searchParams.has('pause'), waiting: this.agents.reduce((n, a) => n + a.approvals.list().length, 0) };
+    if (path === '/approve/chat') {
+      const agents = this.agents.map((a) => ({ ...this.label(a), on: chatOn(a.home), conversations: conversations(this.chatEntries(a), chatNames(a.home)) }));
+      return this.html(res, 200, chatListPage({ ...view, agents }));
+    }
+    const [name, key] = path.slice('/approve/chat/'.length).split('/');
+    const a = this.agents.find((x) => x.name === name);
+    const names = a && chatNames(a.home);
+    const c = a && names && conversations(this.chatEntries(a), names).find((x) => x.key === key);
+    if (!a || !names || !c) return this.html(res, 404, errorPage('No such conversation', 'It may have been deleted. Open /approve/chat for all of them.'));
+    return this.html(res, 200, chatPage({ ...view, agent: this.label(a), conversation: c, names, many: this.agents.length > 1 }));
   }
 
   // --- the owner's settings page (NOTES 110) -------------------------------------------
@@ -1385,6 +1430,7 @@ export class Gateway {
   }
 }
 
+const isChatPath = (path: string) => path === '/approve/chat' || path.startsWith('/approve/chat/');
 const isAdminPath = (path: string) => path === '/approve/admin' || path.startsWith('/approve/admin/');
 
 /**

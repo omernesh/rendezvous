@@ -117,6 +117,7 @@ import {
   VERSION,
 } from '@rendezvous/core';
 import {
+  recordChat,
   addressViews,
   attachFiles,
   declineTransfer,
@@ -480,6 +481,8 @@ export interface RemoteApprovals {
    * keeps the terms the owner agreed to with the first one.
    */
   assistantInviteRequests?(agentId: string): boolean;
+  /** The owner's page to read along with the agents' chat (NOTES 128): behind their PIN, so the link itself opens nothing. */
+  chatUrl?(): string;
   /** When this gateway process started (ms): approvals and held links live in memory and do not survive a restart (issue #140). */
   bootedAt?: number;
 }
@@ -2243,6 +2246,7 @@ export class RdvMcpServer {
       const agent = Agent.fromJSON(this.home.readAgentState(), () => new FeedTransport(real));
       agent.on('error', () => {});
       agent.beforeSend = (a) => this.home.writeAgentState(a.toJSON()); // issue #4
+      recordChat(this.home, agent); // the owner's reading copy (NOTES 128)
       const r = await fn(agent, config);
       this.home.writeAgentState(agent.toJSON());
       // A revoke, block or new grant ends a contact's auto-approve (issue #25): off and audited now.
@@ -2626,7 +2630,7 @@ export class RdvMcpServer {
 
     this.tool(
       'rdv_status',
-      'This agent: ID, fingerprint, relays (relay_health: per relay the last OK, the last error, any cooldown and down_since, when its listening connection dropped; tell your user about a relay that is down), contacts, pending request count, negotiation settings.',
+      'This agent: ID, fingerprint, relays (relay_health: per relay the last OK, the last error, any cooldown and down_since, when its listening connection dropped; tell your user about a relay that is down), contacts, pending request count, negotiation settings. chat_view: where your user can read, live, what the agents say to each other.',
       {},
       async () => ({ ...this.status(), ...this.updateNews() }),
       { readOnlyHint: true },
@@ -3681,6 +3685,10 @@ export class RdvMcpServer {
       // Remote only (issue #140): approvals and one-time links wait in memory, so a restart drops them; the assistant tells its user and asks again only if they want it.
       ...(this.remote?.bootedAt ? { gateway_started_at: new Date(this.remote.bootedAt).toISOString() } : {}),
       tasks: this.taskCounts(),
+      // The owner reads both sides' messages there (NOTES 128); the assistant gets only the way to it, never the history.
+      chat_view: this.remote?.chatUrl
+        ? { url: this.remote.chatUrl(), note: 'When your user wants to read or watch what the agents say to each other, give them this link. Only they can open it, with their PIN; never ask for it.' }
+        : { command: `rdv chat --follow --home "${this.home.dir}"`, note: 'When your user wants to read or watch what the agents say to each other, tell them to run this in their own terminal.' },
     };
   }
 

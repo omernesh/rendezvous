@@ -116,6 +116,8 @@ const OWNER_REFUSAL =
   'That names a Rendezvous file that holds file keys and drafts (files.json, tasks.json) or the gateway\'s PIN and token hashes or its webhooks and their secrets (gateway.json, gateway-oauth.json, gateway-notify.json, notify-<agent>.secret). Never read or write it; use rdv_file and rdv_task, and leave the gateway\'s tokens and connections to your user.';
 const HOME_REFUSAL =
   'That reaches into a Rendezvous home, which holds the secret key and consent state. Do not search, glob, copy or read it as a whole; use rdv_status, rdv_pending_requests and rdv_inbox.';
+const CHAT_HISTORY =
+  'Clearing or switching the chat history (rdv chat clear, off, on) is the human\'s, in their own terminal: it is their record of what their agent said. "rdv chat" (reading it) is open.';
 const HUMAN_ONLY =
   'That Rendezvous command is for the human, in their own terminal. Use the MCP tools: rdv_grant and rdv_negotiate ask the human through an approval form or a confirm phrase they type to you.';
 const PENDING =
@@ -510,6 +512,7 @@ const OWNER_SUBS = { set: OWNER_SECRET, reset: OWNER_SECRET };
 // The listening relays: adding one routes our messages through it, removing the good ones cuts us off; list shows the human's phrase.
 const RELAYS_SUBS = { add: RELAYS, remove: RELAYS, list: RELAYS };
 const SERVICE_SUBS = { install: SERVICE };
+const CHAT_SUBS = { clear: CHAT_HISTORY, off: CHAT_HISTORY, on: CHAT_HISTORY };
 const INVITE_SUBS = { create: INVITE_CREATE };
 // Groups (SPEC §7.8.2, issue #77): joining one and approving a newcomer are the human's every time; pending shows their phrases.
 // Slice 2 (issue #78): leaving and removing are the human's too, and resync also re-admits a member that equivocated or was muted.
@@ -637,6 +640,7 @@ const HUMAN_GROUPS = [
   ['task', TASK_SUBS],
   ['file', FILE_SUBS],
   ['owner-secret', OWNER_SUBS],
+  ['chat', CHAT_SUBS],
   ['relays', RELAYS_SUBS],
   ['group', GROUP_SUBS],
   // The background listener (issue #102): installing it is the human's; removing it only narrows.

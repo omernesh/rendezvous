@@ -607,6 +607,16 @@ const COMMANDS: Record<string, Command> = {
     options: { follow: { type: 'boolean' } },
     run: cmd.inbox,
   },
+  chat: {
+    usage: 'rdv chat [--with "Dana"] [--follow]',
+    summary: "Read what your agent and your contacts' agents said to each other (--follow: live)",
+    args: 0,
+    options: { with: { type: 'string' }, follow: { type: 'boolean' } },
+    run: cmd.chat,
+  },
+  'chat clear': { usage: 'rdv chat clear', summary: 'Delete the chat history on this machine', args: 0, run: cmd.chatClear },
+  'chat off': { usage: 'rdv chat off', summary: 'Stop keeping a chat history', args: 0, run: cmd.chatOffCmd },
+  'chat on': { usage: 'rdv chat on', summary: 'Keep a chat history again (the default)', args: 0, run: cmd.chatOnCmd },
 };
 
 function help(): string {

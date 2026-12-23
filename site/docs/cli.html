@@ -142,6 +142,10 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 <td>received payloads, one JSON object per line</td>
 </tr>
 <tr>
+<td><code>chat.jsonl</code></td>
+<td>what both sides said, in words, for <code>rdv chat</code> and the gateway's chat page (mode 600, bounded; never file keys; NOTES 128)</td>
+</tr>
+<tr>
 <td><code>cards.json</code></td>
 <td>cards found by <code>rdv lookup</code> or fetched by agent ID, so <code>contact request &lt;agent-id&gt;</code> can use them</td>
 </tr>
@@ -337,6 +341,14 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 <tr>
 <td><code>rdv inbox [--follow]</code></td>
 <td>Show received payloads</td>
+</tr>
+<tr>
+<td><code>rdv chat [--with John] [--follow]</code></td>
+<td>Read what your agent and your contacts' agents said to each other, both ways, in words; <code>--follow</code> shows new messages as they come (NOTES 128)</td>
+</tr>
+<tr>
+<td><code>rdv chat clear</code> / <code>rdv chat off</code> / <code>rdv chat on</code></td>
+<td>Delete the chat history on this machine, stop keeping one, keep one again. Yours alone</td>
 </tr>
 <tr>
 <td><code>rdv listen [--auto-grant &lt;tier&gt; [--auto-grant-any-tier]] [--exec &lt;script&gt;] [--service &lt;name&gt;]</code></td>
