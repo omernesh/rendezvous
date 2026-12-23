@@ -46,6 +46,11 @@
     <div class="invite-connect" id="invite-connect" hidden>
       <button class="invite-button" id="invite-button" type="button">Connect</button>
       <p class="fine" id="invite-hint">Copies one sentence to paste to your AI assistant. New to Rendezvous? The one-line install is below.</p>
+      <p class="invite-open" id="invite-open" hidden>Rendezvous already connected? Open it with the sentence filled in:
+        <a class="invite-app" id="open-claude" hidden>Claude app</a>
+        <a class="invite-app" id="open-claude-code" hidden>Claude Code</a>
+        <button class="invite-app" id="open-share" type="button" hidden>Share to my assistant</button>
+      </p>
     </div>
 
     <dl class="invite-facts" id="invite-facts" hidden>
@@ -59,7 +64,7 @@
     <h2 id="say">Tell your AI agent</h2>
     <p>Paste this to your assistant (Claude Code, or any assistant with Rendezvous connected). It already holds your link:</p>
     <div class="cmd cmd-chat invite-sentence"><code id="invite-sentence">Accept my Rendezvous invite (paste the whole link you opened here)</code></div>
-    <p class="fine">The link works once. Whoever accepts it first becomes the sender's contact, so don't forward it.</p>
+    <p class="fine">The link works once. Whoever accepts it first becomes the sender's contact, so don't forward it. Did you make this link? <a id="invite-qr" href="/qr.html">Show it as a QR code</a> to someone next to you.</p>
 
     <h2 id="claude-code">Claude Code</h2>
     <p><strong>New to Rendezvous?</strong> One line in a terminal: it adds the Rendezvous plugin and asks Claude to accept the invite. Claude then asks your first name and connects you.</p>

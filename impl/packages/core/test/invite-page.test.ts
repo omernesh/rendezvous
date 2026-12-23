@@ -7,7 +7,8 @@ import { Script } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { sha256 } from '@noble/hashes/sha256';
 import { base64urlnopad } from '@scure/base';
-import { encodeInviteV1, fingerprint, generateKey, type Invite, inviteUrl, newInviteSecret, parseInvite, utf8ToBytes } from '../src/index.js';
+import jsQRModule from 'jsqr';
+import { encodeInviteV1, fingerprint, generateKey, type Invite, inviteQrUrl, inviteUrl, newInviteSecret, parseInvite, utf8ToBytes } from '../src/index.js';
 
 type Decoded = { agent: string; expires: Date; name: string } | null;
 const g = globalThis as unknown as { rdvInviteDecode?: (p: string) => Decoded; rdvInviteCheck?: (p: string) => Promise<boolean> };
@@ -89,5 +90,38 @@ describe('invite landing page decoder', () => {
     // A custom relay in its canonical spelling still reads.
     expect(decode(recheck(plus(body, ...rec(1, 'wss://relay.example.com/x'))))).not.toBeNull();
     expect(await check(recheck(plus(body, ...rec(1, 'wss://relay.example.com/x'))))).toBe(true);
+  });
+});
+
+describe('invite as a QR code (site/qr-encode.js, NOTES 124)', () => {
+  new Script(readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'site', 'qr-encode.js'), 'utf8')).runInThisContext();
+  const qr = (globalThis as unknown as { rdvQr: (t: string) => number[][] | null }).rdvQr;
+  const jsQR = jsQRModule as unknown as (d: Uint8ClampedArray, w: number, h: number) => { data: string } | null;
+  /** What a phone camera would read: the code drawn 4 pixels per module with a quiet zone, decoded by jsQR. */
+  function scan(rows: number[][]): string | undefined {
+    const px = 4;
+    const size = (rows.length + 8) * px;
+    const img = new Uint8ClampedArray(size * size * 4).fill(255);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) if (rows[Math.floor(y / px) - 4]?.[Math.floor(x / px) - 4]) img.fill(0, (y * size + x) * 4, (y * size + x) * 4 + 3);
+    }
+    return jsQR(img, size, size)?.data;
+  }
+
+  it('scans back to the exact invite link, whatever its length', () => {
+    for (const v of VECTORS.valid) expect(scan(qr(v.url)!), v.name).toBe(v.url);
+    for (const n of [1, 14, 15, 60, 106, 107, 180, 181, 300, 500, 666, 667, 858]) {
+      const t = 'https://rendezvous.nesher.co/i#Aup_-Kb'.repeat(30).slice(0, n);
+      expect(scan(qr(t)!), `${n} characters`).toBe(t);
+    }
+    expect(qr('a'.repeat(859))).toBeNull();
+  });
+
+  it('the QR page link carries the same invite, and an agent given it by mistake still reads it', () => {
+    for (const v of VECTORS.valid) {
+      const q = inviteQrUrl(v.url);
+      expect(q).toBe(v.url.replace('/i#', '/qr#'));
+      expect(parseInvite(q)).toEqual(parseInvite(v.url));
+    }
   });
 });

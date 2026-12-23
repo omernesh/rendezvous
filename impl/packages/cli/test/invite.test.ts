@@ -48,6 +48,7 @@ describe('rdv invite', () => {
     expect(made.share_text).toContain('alex invites you');
     expect(made.url).toMatch(/^https:\/\/rendezvous\.nesher\.co\/i#[A-Za-z0-9_-]+$/);
     expect(made.share_text).toContain(made.url);
+    expect(made.qr_url).toBe(made.url.replace('/i#', '/qr#'));
     const link = parseInvite(made.url, { unsafeAllowRelays: [relay.url] });
     expect(link).toMatchObject({ agentId: alexId, relays: [relay.url] });
     expect(link.name).toBeUndefined();

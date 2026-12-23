@@ -119,6 +119,7 @@ describe('on: a link at once, on forced terms', () => {
     const r = direct(await create(g, token));
     expect(r).toMatchObject({ created: true, tier: 'stranger', may_propose_meetings: false, invoke: [], name: null, local_label: null, via: 'assistant' });
     expect(r.share_text).toContain(r.url);
+    expect(r.qr_url).toBe(r.url.replace('/i#', '/qr#'));
     expect(r.auto_approve_when_used).toBeUndefined();
     const days = (Date.parse(r.expires) - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(6.99);
@@ -144,6 +145,7 @@ describe('on: a link at once, on forced terms', () => {
     expect(JSON.stringify(ev)).not.toContain(secretOf(r.url));
     expect(ev.url).toBeUndefined();
     expect(ev.share_text).toBeUndefined();
+    expect(ev.qr_url).toBeUndefined();
     expect(eventsFile(g)).not.toContain(secretOf(r.url));
     expect(auditFile(g)).toContain(`"invite":"${r.invite_id}"`);
     expect(auditFile(g)).toContain('"by":"assistant-setting"');

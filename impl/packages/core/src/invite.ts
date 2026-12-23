@@ -478,6 +478,14 @@ function parseV1(bytes: Uint8Array): Invite {
   return { agentId: p.a as string, relays: [...(p.r as string[])], secret: p.s as string, expires: new Date(p.e * 1000).toISOString(), ...(name !== undefined ? { name } : {}) };
 }
 
+/**
+ * The page that shows an invite link as a QR code, for a person standing next to
+ * you (NOTES 124). The invite stays after the "#", so no server sees it either.
+ */
+export function inviteQrUrl(url: string): string {
+  return url.replace(/\/i#/, '/qr#');
+}
+
 export function inviteExpired(inv: Pick<Invite, 'expires'>, now = new Date()): boolean {
   const ms = parseTimestamp(inv.expires);
   return ms === null || ms <= now.getTime();

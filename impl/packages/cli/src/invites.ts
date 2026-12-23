@@ -9,6 +9,7 @@ import {
   type Invite,
   INVITE_TIERS,
   inviteExpired,
+  inviteQrUrl,
   inviteRef,
   inviteShareText,
   type InviteStanding,
@@ -61,6 +62,8 @@ export interface InviteResult {
   invite_id: string;
   url: string;
   share_text: string;
+  /** A page that shows the link as a QR code, for someone next to the inviter. */
+  qr_url: string;
   expires: string;
   tier: Tier;
   scope: GrantScope;
@@ -84,6 +87,7 @@ export function createInviteIn(agent: Agent, opts: { tier: Tier; scope?: GrantSc
     invite_id: made.invite.id,
     url: made.url,
     share_text: inviteShareText(made.url, { name: made.invite.name ?? opts.from, expires: made.invite.expires }),
+    qr_url: inviteQrUrl(made.url),
     expires: made.invite.expires,
     tier: made.invite.tier,
     scope: made.invite.scope,
@@ -189,6 +193,10 @@ export async function inviteCreate({ home, out, values }: Ctx): Promise<void> {
       'Ready to send (WhatsApp, SMS, email):',
       '',
       r.share_text,
+      '',
+      'Next to you? Open this page and let them scan the QR code:',
+      '',
+      r.qr_url,
     ].join('\n'),
   );
 }

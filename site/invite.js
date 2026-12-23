@@ -151,7 +151,51 @@
     byId('invite-claude-line').textContent =
       'claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "' + sentence + '"';
     byId('invite-terminal-line').textContent = 'rdv init --profile yourname --invite "' + link + '"';
-    if (!expired) connectButton();
+    byId('invite-qr').href = '/qr#' + hash;
+    if (!expired) {
+      connectButton();
+      openIn(sentence);
+    }
+  }
+
+  // The apps' own links and the phone's share sheet: they fill in the sentence, and the person still sends it. The
+  // invite goes only to the app they pick. claude: and claude-cli: are documented for computers only.
+  function openIn(sentence) {
+    var q = encodeURIComponent(sentence), any = false;
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      byId('open-claude').href = 'claude://claude.ai/new?q=' + q;
+      byId('open-claude-code').href = 'claude-cli://open?q=' + q;
+      byId('open-claude').hidden = byId('open-claude-code').hidden = false;
+      any = true;
+    } else if (navigator.share) {
+      byId('open-share').hidden = false;
+      byId('open-share').addEventListener('click', function () {
+        navigator.share({ text: sentence }).catch(function () {}); // closed without choosing
+      });
+      any = true;
+    }
+    byId('invite-open').hidden = !any;
+  }
+
+  // The QR page (/qr#<payload>): the same link, for someone next to you to scan. Drawn here, dark on white in both themes.
+  function showQr(inv, hash) {
+    byId('qr-expires').textContent = inv.expires.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    if (inv.expires.getTime() <= Date.now()) {
+      byId('invite-expired').hidden = false;
+      return;
+    }
+    var rows = window.rdvQr(window.location.origin + '/i#' + hash);
+    if (!rows) {
+      byId('qr-long').hidden = false;
+      return;
+    }
+    var svg = byId('qr-code'), size = rows.length + 8, d = '';
+    rows.forEach(function (row, y) {
+      row.forEach(function (dark, x) { if (dark) d += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z'; });
+    });
+    svg.setAttribute('viewBox', '0 0 ' + size + ' ' + size);
+    svg.querySelector('path').setAttribute('d', d);
+    byId('qr-show').hidden = false;
   }
 
   // The agent's picture: a mirrored 5x5 pattern from its ID, drawn here. It tells agents apart; it proves nothing.
@@ -188,13 +232,14 @@
 
   var hash = window.location.hash.replace(/^#/, '');
   if (!hash) return; // no invite: the page reads as general instructions
+  var render = byId('qr-code') ? showQr : show;
   var inv = decode(hash);
   if (!inv) {
     byId('invite-broken').hidden = false;
     return;
   }
   checkV2(hash).then(function (ok) {
-    if (ok) show(inv, hash);
+    if (ok) render(inv, hash);
     else byId('invite-broken').hidden = false;
   });
 })();

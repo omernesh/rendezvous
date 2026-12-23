@@ -5732,6 +5732,26 @@ and `rdv/forget`.
       its owner's approval on the consent page.
     - **Instinct** documents no custom MCP and no public way into its network; an
       invite link is all we can offer there.
+124. **An invite as a QR code**
+    - **What.** `rdv_invite`, the gateway's result page and `rdv invite create`
+      return `qr_url`, `https://rendezvous.nesher.co/qr#<payload>`. The page
+      draws a QR code of the `/i#` link. No wire change: the friend's phone
+      opens an ordinary invite link.
+    - **Why a page and not an image or text.** A model that re-types a QR code
+      breaks it, chat apps often hide tool images from the user, and the page
+      works on the phone in the user's hand. The payload stays in the fragment.
+    - **The encoder is ours** (`site/qr-encode.js`), because the page runs no
+      third-party code. It was compared bit for bit with python-qrcode over 63
+      lengths up to its limit of 858 bytes; `invite-page.test.ts` decodes its
+      codes with jsQR (a dev dependency only).
+    - **Opening the assistant.** On a computer the invite page offers
+      `claude://claude.ai/new?q=` and `claude-cli://open?q=`, which Anthropic
+      documents as filling in the prompt without sending it. On a phone it uses
+      the share sheet: no chat link is documented there. A web page cannot reach
+      an agent by itself, and the human's own send is the consent.
+    - **Still one person per code.** A code for many people would be a
+      standing invite anyone who photographs it could use; that needs its own
+      design.
 
 ## Not implemented yet
 

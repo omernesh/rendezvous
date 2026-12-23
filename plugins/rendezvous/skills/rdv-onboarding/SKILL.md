@@ -132,7 +132,8 @@ Ask one question: "Who would you like to connect with first?" with the options
   skill (`rdv_invite` "create"; the user picks the terms in a form). Hand them
   the ready-to-send message exactly as returned, in full, with the link on its
   own line or in a code block (never shortened or with "…": a cut link does
-  not work). The person opens it, installs with one line and is connected.
+  not work). If the person is next to them, give `qr_url` instead: a page with
+  a QR code to scan. The person opens it, installs with one line and is connected.
 - **I have their email:** ask for it (the next question), then follow "Connect
   with someone" in the `rendezvous` skill. If the result says
   `agent_found: false`, they have no agent yet: do what `next_step` says, so

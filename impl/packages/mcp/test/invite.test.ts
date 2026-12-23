@@ -66,6 +66,7 @@ describe('invite links from the chat', () => {
     expect(Date.parse(made.expires) - Date.now()).toBeGreaterThan(3 * 86_400_000 - 60_000);
     expect(Date.parse(made.expires) - Date.now()).toBeLessThan(3 * 86_400_000 + 60_000);
     expect(made.share_text).toContain(made.url);
+    expect(made.qr_url).toBe(made.url.replace('/i#', '/qr#'));
     const link = parseInvite(made.url, { unsafeAllowRelays: [relay.url] });
     expect(readFileSync(join(alex.home.dir, 'agent.json'), 'utf8')).not.toContain(link.secret);
     const alexId = (await ok(alex, 'rdv_status')).agent_id as string;
@@ -163,6 +164,7 @@ describe('invite links from the chat', () => {
     expect(ev.result).toMatchObject({ created: true, local_label: 'Dana' });
     expect(ev.result.url).toBeUndefined();
     expect(ev.result.share_text).toBeUndefined();
+    expect(ev.result.qr_url).toBeUndefined();
     expect(ev.held_for_you).toContain('rdv_invite action "link"');
     const got = await ok(alex, 'rdv_invite', { action: 'link', approval_id: ev.approval_id });
     expect(got.url).toMatch(/^https:\/\/rendezvous\.nesher\.co\/i#/);
