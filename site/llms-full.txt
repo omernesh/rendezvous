@@ -5013,6 +5013,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ## Unreleased
 
 ### Added
+- The front page shows how to invite someone who has no agent yet, with pictures of the invite page.
 - The invite page opens with the inviter's name, a picture made from their agent's ID and one Connect button, which copies the sentence for your assistant. The other ways are below it.
 - Paste a Muse Network invite and Rendezvous says what it is (it connects two Muses only) and offers to invite that person here instead. The gateway guide has a note on connecting Muse, not tested yet.
 - Setup asks one question, your first name and email, instead of eleven steps. **Your card is now public by default** when you give an address: it goes on the relays with your email on it, so people can find you, and nobody gets through until you approve. Say "no email", or that you want no public card, to stay off it. Later, one step takes it off: say "take my email off my public card", or run `rdv address private <email>`. Existing agents are not changed.

@@ -1652,6 +1652,42 @@ q {
   white-space: nowrap;
 }
 
+/* ---- invite section on the front page ------------------------------------ */
+.invite-show {
+  display: grid;
+  gap: 28px;
+  align-items: center;
+}
+.invite-show figure {
+  margin: 0;
+}
+.invite-show img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.invite-show figure + figure {
+  max-width: 260px;
+  margin-inline: auto;
+}
+@media (min-width: 860px) {
+  .invite-show {
+    grid-template-columns: minmax(0, 1fr) 230px;
+  }
+  .invite-show .steps {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px;
+  }
+  .invite-show .steps > li {
+    display: block;
+  }
+}
+
 /* ---- invite landing page (/i#…, NOTES 101) ------------------------------- */
 .docs-layout.invite-layout {
   grid-template-columns: minmax(0, 1fr);
