@@ -1,6 +1,7 @@
 // The static site in site/: the generated docs are not stale, llms.txt points at files
 // that exist, nothing runs inline or loads from a third party (the CSP would block it),
 // and every internal link and anchor resolves.
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -145,6 +146,15 @@ describe('site CSP', () => {
     expect(pages.match(/^\/\*\n(?: {2}.*\n)*? {2}Content-Security-Policy: (.+)$/m)?.[1]).toBe(csp);
     for (const f of ['install\\.sh', 'install\\.ps1']) {
       expect(pages, f).toMatch(new RegExp(`^/${f}\\n(?: {2}.*\\n)*? {2}Content-Type: text/plain; charset=utf-8$`, 'm'));
+    }
+  });
+
+  it('every page names its scripts and styles by content, so an old copy in a cache is never used', () => {
+    for (const page of PAGES) {
+      for (const m of text(join(SITE, page)).matchAll(/\s(?:src|href)="(\/[^"?]+\.(?:js|css))(?:\?v=([0-9a-f]*))?"/g)) {
+        const hash = createHash('sha256').update(text(join(SITE, m[1])).replace(/\r\n/g, '\n')).digest('hex').slice(0, 10);
+        expect(m[2], `${page}: ${m[1]} (run: python site/build_docs.py)`).toBe(hash);
+      }
     }
   });
 

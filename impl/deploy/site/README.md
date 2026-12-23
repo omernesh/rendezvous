@@ -19,7 +19,7 @@ curl -s  http://127.0.0.1:7778/install.sh | head -3      # served as text/plain
   To upgrade, look up the new tag's digest (`docker buildx imagetools inspect nginx:<tag>`)
   and change both the tag and the digest.
 - `nginx.conf`: serves `install.sh` and `install.ps1` as `text/plain`, gzips text,
-  short cache lifetimes (nothing is fingerprinted).
+  short cache lifetimes (pages name their assets by content, `?v=`, stamped by `site/build_docs.py`).
 - `security-headers.conf`: CSP with `'self'` only, `nosniff`, `Referrer-Policy: no-referrer`,
   frame denial. It is included per location because nginx drops inherited `add_header`
   lines in any location that sets its own.
