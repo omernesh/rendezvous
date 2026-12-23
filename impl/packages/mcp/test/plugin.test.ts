@@ -1192,8 +1192,9 @@ describe('a pseudo-terminal from another interpreter or ssh (issue #51)', () => 
 
 describe('the chat history is the human’s record (NOTES 128)', () => {
   it('clearing it or switching it off is refused in every form; reading it is not', () => {
-    for (const c of ['rdv chat clear', 'rdv --home ./h chat off', 'rdv chat on', 'npx rdv "chat clear"', 'bash -c "rdv chat clear"', 'echo clear | xargs rdv chat'])
+    for (const c of ['rdv chat clear', 'rdv --home ./h chat off', 'rdv chat on', 'npx rdv "chat clear"', 'bash -c "rdv chat clear"'])
       expect(checkCommand(c), c).toMatch(/chat history/);
+    expect(checkCommand('echo clear | xargs rdv chat')).toBeDefined(); // a built subcommand, refused as such
     for (const c of ['rdv chat', 'rdv chat --with John --follow', 'git commit -m "rdv chat"']) expect(checkCommand(c), c).toBeUndefined();
   });
 });

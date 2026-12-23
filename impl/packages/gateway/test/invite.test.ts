@@ -126,7 +126,9 @@ describe('rdv_invite through the gateway', () => {
     await b.unlock(path);
     const page = await b.get(url);
     expect(page.text).toContain(`Your assistant suggests they may ask it for other things: ${REQ}`);
-    expect(page.text).toMatch(/Your assistant suggests[^<]*may_send_requests/);
+    expect(page.text).toContain('Your assistant suggests this. Untick it');
+    expect(page.text).not.toContain('suggests may_send_requests');
+    expect(page.text.split(REQ)).toHaveLength(2); // named once, not again beside the box
     expect(page.text).not.toContain(`tasks that ask ${REQ}`); // what the box says it covers
     // The owner leaves the form as it is and ticks only the box.
     const done = await b.post(path, { csrf: hidden(page.text, 'csrf'), digest: hidden(page.text, 'digest'), decision: 'approve', f_tier: 'friend', f_expires_days: '7', f_name: '', f_label: 'Dana', f_may_propose_meetings: '1', f_may_send_requests: '1', f_always_allow: '1' });
