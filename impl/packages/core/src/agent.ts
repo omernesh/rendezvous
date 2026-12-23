@@ -307,6 +307,11 @@ export interface CreatedInvite {
 }
 
 export interface AgentEvents {
+  /**
+   * An envelope of ours, committed and saved, about to leave (a resend of it does not come again).
+   * For the owner's reading copy; whoever listens must not throw.
+   */
+  sent: [peer: string, payload: Payload, env: Envelope];
   request: [PendingRequest];
   /** A contact request carried the secret of an open invite of ours: granted on the invite's terms, and the invite is used up. */
   'invite-redeemed': [InviteRedeemed];
@@ -1503,6 +1508,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     if (box.length > OUTBOX_LIMIT) box.splice(0, box.length - OUTBOX_LIMIT);
     if (this.tracksDelivery(peer)) this.trackPending(peer, env);
     await this.beforeSend?.(this);
+    this.emit('sent', peer, payload as Payload, env);
     if (send) await send(env);
     else await this.transport.sendEnvelope(env, relays);
     return env;

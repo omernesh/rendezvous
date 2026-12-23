@@ -219,6 +219,12 @@ Routine administration needs no terminal: open `https://gw.example.com/approve/a
 
 Changes apply to the running gateway at once, like the terminal commands. Your assistants cannot open the page: a request that carries a bearer token is refused there, whatever its scopes, and no tool or API call administers the gateway. Setting the first PIN, `pin unlock`, and adding, removing or migrating agents stay in the terminal. Anyone with your PIN and your address can now make tokens from the network, so keep the PIN as private as before (see the threat model).
 
+#### The chat page
+
+Open `https://gw.example.com/approve/chat` (or "Chat" on the approval page) and unlock it with your PIN to read what your agent and other agents say to each other: messages, meeting proposals, requests and answers, and files by name. An open page shows new messages within about five seconds. **Pause** stops that while you read, and also shows the button that deletes the history. You can ask your assistant for the link; it cannot open the page or read the history.
+
+The history starts when you update to this version. It stays on the gateway, unencrypted like the rest of its data folder, and is not part of the backup. To keep none, run `./gw rdv chat off`. The page locks after 15 minutes unless you load or open something yourself.
+
 ### Several agents on one gateway
 
 One gateway can serve several agents: yours and a second one for another assistant, or a family's. `data/` becomes the gateway's root: the PIN, tokens and OAuth state stay there, and each further agent is a normal home in `data/agents/<name>/`. Your existing agent in `data/` keeps working as it is. Every token and every OAuth connection reaches exactly one agent and nothing of the others. One PIN unlocks the approval page for all of them, and every approval says which agent it is for (name and fingerprint), so only put agents on one gateway that you would trust to one machine.

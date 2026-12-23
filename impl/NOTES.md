@@ -5572,6 +5572,28 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       says so in both places.
     - Contacts approved from a request (`rdv_grant`, `rdv contact grant`) are
       unchanged: they still get meetings, and more only when asked for.
+128. **The owner can read the agents' chat, live**
+    - **What.** `chat.jsonl` in the home holds what both sides said, in words.
+      The owner reads it with `rdv chat [--with John] [--follow]`, or on the
+      gateway's `/approve/chat` behind the PIN. `rdv_status` gives the assistant
+      the way there (`chat_view`), never the words. No wire change.
+    - **Why a new file.** `inbox.jsonl` has only what we received, as raw
+      payloads, and nothing kept what we sent. The agent now emits `sent` once an
+      envelope is saved and about to leave: one place for every kind of send.
+      History starts with this version.
+    - **Words, not payloads.** A file is its name and size. Its key, address and
+      bytes are never written there. Cards, grants, receipts and resends are left out.
+    - **It is new plaintext at rest**, so: mode 600, not in backups or webhooks,
+      cleared by `rdv init --force`. At most 4000 characters per entry; compacted
+      at 2000 entries to 300 per conversation and 1000 in all, so one talkative
+      contact cannot push out the others. `rdv chat clear` and `rdv chat off` are the
+      human's alone: an assistant must not blank the record of what it said.
+    - **A reading copy only.** No engine or gate reads it, and a failed write
+      never stops a message.
+    - **The page has no JavaScript.** It loads itself again every 5 seconds with
+      a meta refresh, so the page CSP is unchanged. Those reloads do not count as
+      the owner being there, so the 15-minute lock still works. Newest first, so
+      a reload that keeps the reader's place shows what is new on top.
 
 ## Not implemented yet
 

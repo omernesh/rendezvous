@@ -44,7 +44,11 @@ a{color:var(--accent)}ul.list{padding-left:18px}footer{margin-top:40px;font-size
 .agent{display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:.9rem;overflow-wrap:anywhere}p.for{margin:8px 0}
 h3{font-size:1rem;margin:20px 0 6px}form.inline{display:inline;margin:0}code{font:13px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}details{margin:10px 0}summary{cursor:pointer;color:var(--accent)}
 table.admin{width:100%;border-collapse:collapse;font-size:.92rem;display:block;overflow-x:auto}table.admin th,table.admin td{text-align:left;vertical-align:top;padding:6px 8px;border-top:1px solid var(--line);overflow-wrap:anywhere}table.admin th{font-weight:600;color:var(--muted)}
-.qr{display:block;border-radius:8px;max-width:100%;height:auto}.held{margin-bottom:12px}.held pre.msg{user-select:all;margin-bottom:6px}.held button[hidden]{display:none}.held .copystatus{margin-left:8px;font-size:.9rem;color:var(--muted)}button.copy:focus-visible{outline:2px solid var(--accent);outline-offset:2px}`;
+.qr{display:block;border-radius:8px;max-width:100%;height:auto}.held{margin-bottom:12px}.held pre.msg{user-select:all;margin-bottom:6px}.held button[hidden]{display:none}.held .copystatus{margin-left:8px;font-size:.9rem;color:var(--muted)}button.copy:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+ul.chats{list-style:none;padding:0;margin:8px 0}ul.chats li{border-top:1px solid var(--line)}ul.chats a{display:block;padding:10px 0;color:inherit;text-decoration:none}ul.chats .last{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:.92rem}
+.live{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font-size:.92rem;margin:12px 0}.live b::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--accent)}.live b.off::before{background:var(--muted)}
+ol.chat{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px}ol.chat li{max-width:85%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);align-self:flex-start;overflow-wrap:anywhere}ol.chat li.out{align-self:flex-end;border-color:var(--accent)}
+ol.chat .by{font-size:.85rem;color:var(--muted)}ol.chat p{margin:4px 0 0;white-space:pre-wrap}ol.chat p.says{font-weight:600}`;
 
 export interface Flash {
   text: string;
@@ -59,12 +63,13 @@ export interface AgentLabel {
 
 export const agentTag = (a: AgentLabel) => `<span class="agent"><b>${e(a.name)}</b> <span class="muted">${e(a.fingerprint)}</span></span>`;
 
-export function layout(title: string, body: string, csrf?: string, copyScript = false): string {
+export function layout(title: string, body: string, csrf?: string, copyScript = false, refresh?: { seconds: number; url: string }): string {
   const lock = csrf
     ? `<form method="post" action="/approve/lock" class="row"><input type="hidden" name="csrf" value="${e(csrf)}"><button type="submit">Lock (sign out)</button><span class="muted">Ends this session on this device. You'll need your PIN again next time.</span></form>`
     : '';
   return (
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">` +
+    (refresh ? `<meta http-equiv="refresh" content="${refresh.seconds};url=${e(refresh.url)}">` : '') +
     `<title>${e(title)}</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/gateway.css"></head><body>${BRAND_HEADER}<main>${body}${lock}` +
     '<footer>Rendezvous gateway. Only you approve here; your assistants can only ask. Open this page from your own bookmark or from the link your assistant gave you, and check the address: a look-alike page could ask for your PIN.</footer></main>' + (copyScript ? `<script>${COPY_SCRIPT}</script>` : '') + '</body></html>'
   );
@@ -103,7 +108,7 @@ export function listPage(opts: { agents: Array<AgentLabel & { items: PendingAppr
       : '';
   return layout(
     'Rendezvous approvals',
-    `<h1>Rendezvous approvals</h1>${flash(opts.message)}${body}${restart}<p><a href="/approve/admin">Gateway settings</a> <span class="muted">(access tokens, connected apps, auto-approved contacts, your PIN, webhooks)</span></p>`,
+    `<h1>Rendezvous approvals</h1>${flash(opts.message)}${body}${restart}<p><a href="/approve/chat">Chat</a> <span class="muted">(read what your agent and other agents say to each other, live)</span></p><p><a href="/approve/admin">Gateway settings</a> <span class="muted">(access tokens, connected apps, auto-approved contacts, your PIN, webhooks)</span></p>`,
     opts.csrf,
   );
 }

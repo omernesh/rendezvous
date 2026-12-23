@@ -3,6 +3,7 @@
 //   agent.json.bak  the previous good agent.json (mode 600), read if agent.json is torn
 //   config.json  relays, addresses (public and private), policy
 //   inbox.jsonl  received payloads, one JSON object per line
+//   chat.jsonl   what both sides said, in words, for the owner to read (chat.ts, mode 600)
 //   cards.json   cards found by `rdv lookup` (so `contact request <agent-id>` works)
 //   negotiations.json  dinner negotiations (@rendezvous/a2a engine state)
 //   tasks.json   general tasks (tasks/v1 engine state) and results waiting for release (mode 600)
@@ -58,6 +59,8 @@ export interface Config {
    * the next listener start, so contacts stop waiting. Absent: on.
    */
   receipts?: boolean;
+  /** The chat history (chat.ts, NOTES 128): `false` keeps none. Absent: on. */
+  chat_history?: boolean;
 }
 
 /**
@@ -434,6 +437,10 @@ export class Home {
   get inboxPath() {
     return join(this.dir, 'inbox.jsonl');
   }
+  /** The owner's reading copy of what the agents said (chat.ts). */
+  get chatPath() {
+    return join(this.dir, 'chat.jsonl');
+  }
   get cardsPath() {
     return join(this.dir, 'cards.json');
   }
@@ -736,6 +743,7 @@ export class Home {
       ...(opts.keepAgent ? [] : [this.agentPath, this.agentBackupPath]),
       this.configPath,
       this.inboxPath,
+      this.chatPath,
       this.cardsPath,
       this.negotiationsPath,
       this.tasksPath,

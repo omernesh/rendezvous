@@ -149,6 +149,10 @@ privacy settings the user did not bring up. Without that skill, do the same:
 
 ## When an update is out
 
+When the user wants to see or watch what the agents say to each other, give them
+`chat_view` from `rdv_status`: a link to their gateway's PIN-locked page, or the
+command for their own terminal. Never ask for the PIN.
+
 `rdv_status` and `rdv_inbox` carry `update_available` when a newer version is
 out. Tell the user once, in one line, with the steps from its `note`, when it
 does not interrupt what they are doing. They update it themselves; never run an
