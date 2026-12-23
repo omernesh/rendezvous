@@ -3,3 +3,6 @@ __pycache__/
 .env.*
 !.env.example
 !*.env.example
+.venv/
+*.egg-info/
+.pytest_cache/
