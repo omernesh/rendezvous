@@ -241,6 +241,12 @@ Only when the user asks ("use my own relay", "drop nostr.example.com",
    the address is only *claimed*, how the request arrived, and the greeting
    marked untrusted. Nothing reaches their agent until they approve. Suggest
    the user send them the fingerprint through another channel.
+   **No agent there?** When the result has `agent_found: false`, the person
+   probably has no Rendezvous yet. Do not stop at "still pending": follow the
+   result's `next_step`. It leads to `rdv_invite` "create", where the user
+   decides in the form. Then hand them the message to send themselves (below,
+   "Invite someone"); you never send it. The person opens the link, sets up
+   Rendezvous and is connected.
 7. Wait with `rdv_inbox` (`wait_seconds: 60`, pass `next_cursor` as `since`):
    - `contact` for that peer: connected.
    - `contact_candidate` (an answer to a probe): show its fingerprint, ask the
