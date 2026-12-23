@@ -32319,7 +32319,7 @@ import { existsSync as existsSync8, readFileSync as readFileSync9, statSync as s
 import { createInterface } from "node:readline/promises";
 
 // packages/core/dist/version.js
-var VERSION = "0.14.3";
+var VERSION = "0.15.0";
 
 // packages/core/dist/agent.js
 import { EventEmitter } from "node:events";
