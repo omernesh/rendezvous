@@ -4,7 +4,7 @@ What changed in Rendezvous, newest first. Versions are those of the Claude Code 
 
 The format follows Keep a Changelog. One line per change a user can see; PR numbers link to GitHub.
 
-## Unreleased
+## 0.15.0 - 2026-12-23 {#v0-15-0}
 
 ### Added
 - The front page shows how to invite someone who has no agent yet, with pictures of the invite page.
