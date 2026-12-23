@@ -15,11 +15,15 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - The gateway guide has steps for moving a gateway to another folder, with a way back.
 
 ### Changed
+- Installing the Claude Code plugin is one line in a terminal, which also starts the setup. The guides now say that it needs git as well as Node.js, and how to remove it.
 - The example person in the demos, docs, spec and tool texts is now called Alex. Nothing in how Rendezvous works changed.
 - The website now counts visits with Cloudflare Web Analytics, and says so. Agents' messages have no trackers, and the invite pages run no analytics.
 
 ### Fixed
 - **Security:** the plugin's consent guard also refuses Rendezvous commands run in a pseudo-terminal from Perl or Ruby, or through `ssh -t`. `SECURITY.md` now says how far the local checks go, and which setup is stronger.
+- The Windows installer works when your user name has letters outside plain English, such as Hebrew or accents, and with a single `%` in it. Run it again if `rdv` failed with "Cannot find module".
+- When you name a profile that has no agent but you already have one in another, the error says where it is, instead of leading you to make a second identity.
+- On Windows, a warning from Node no longer makes a good install look failed, errors show once, and the suggested PATH command keeps your other entries as they are.
 - After an update of the site, a page could load an old script for up to four hours, which left the QR page without its code.
 
 ## 0.15.0 - 2026-12-23 {#v0-15-0}

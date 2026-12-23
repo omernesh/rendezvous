@@ -19,10 +19,8 @@
   $ErrorActionPreference = 'Stop'
   $Marker = 'rendezvous-installer-shim'
 
-  function Fail([string]$msg) {
-    Write-Host "rendezvous install: error: $msg" -ForegroundColor Red
-    throw "rendezvous install failed: $msg"
-  }
+  # Thrown only: PowerShell prints it, so printing it here too would show it twice.
+  function Fail([string]$msg) { throw "rendezvous install: error: $msg" }
   function Step([string]$msg) { Write-Host "==> $msg" -ForegroundColor Cyan }
 
   # Run a native command and stop on a non-zero exit code
@@ -48,10 +46,37 @@
       Fail 'git is required but was not found on PATH. Install it with: winget install --id Git.Git -e (or from https://git-scm.com/download/win), open a new terminal, then run this installer again'
     }
     if ($name -eq 'node' -or $name -eq 'npm') {
-      Fail "$name is required but was not found on PATH. Get Node.js 20 or newer from https://nodejs.org (or: winget install OpenJS.NodeJS.LTS)"
+      Fail "$name is required but was not found on PATH. Install Node.js 20 or newer with: winget install OpenJS.NodeJS.LTS (or from https://nodejs.org), open a new terminal, then run this installer again"
     }
     Fail "$name is required but was not found on PATH"
   }
+  # The text of a .cmd file that runs $js with node. cmd reads the file in the console's code page, which has no letters
+  # for most languages (issue #174), so a path with other than plain ASCII letters is never written as is: under the
+  # user's profile it starts with %USERPROFILE%, which cmd expands correctly; elsewhere the file switches the code
+  # page to UTF-8 before the path is read, and back afterwards. A % in a path is written %%.
+  function CmdShim([string]$js) {
+    $other = '[^\x20-\x7e]'
+    $path = $js.Replace('%', '%%')
+    $utf8 = $js -match $other
+    $base = "$env:USERPROFILE".TrimEnd('\')
+    if ($utf8 -and $base -and $js.StartsWith("$base\", [StringComparison]::OrdinalIgnoreCase)) {
+      $rest = $js.Substring($base.Length)
+      if ($rest -notmatch $other) { $path = '%USERPROFILE%' + $rest.Replace('%', '%%'); $utf8 = $false }
+    }
+    $lines = @('@echo off', "rem $Marker")
+    if ($utf8) {
+      $lines += 'setlocal', 'set "RDV_CP="', 'for /f "tokens=2 delims=:." %%c in (''chcp'') do set "RDV_CP=%%c"', 'chcp 65001 >nul'
+      $lines += "node `"$path`" %*", 'set "RDV_EXIT=%ERRORLEVEL%"', 'if defined RDV_CP chcp %RDV_CP% >nul', 'exit /b %RDV_EXIT%'
+    } else {
+      $lines += "node `"$path`" %*"
+    }
+    return ($lines -join "`r`n") + "`r`n"
+  }
+  # The same for Git Bash and MSYS shells, which read UTF-8. Single quotes: nothing in the path is expanded.
+  function ShShim([string]$js) {
+    return "#!/bin/sh`n# $Marker`nexec node '$($js.Replace('\', '/').Replace("'", "'\''"))' `"`$@`"`n"
+  }
+
   # A repo URL in one spelling: no trailing slash or ".git", lowercase scheme and host (the path keeps its case).
   function NormRepo([string]$u) {
     $u = $u.Trim()
@@ -73,7 +98,14 @@
   if ($env:RDV_BIN_DIR) {
     $BinDir = $env:RDV_BIN_DIR
   } else {
-    $BinDir = (& $Npm prefix -g)
+    # npm answers in UTF-8. Read in the console's own encoding, a user name with accents or in Hebrew would name another folder.
+    $enc = [Console]::OutputEncoding
+    try {
+      try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
+      $BinDir = (& $Npm prefix -g)
+    } finally {
+      try { [Console]::OutputEncoding = $enc } catch { }
+    }
     if ($LASTEXITCODE -ne 0 -or -not $BinDir) { Fail "could not read npm's global prefix (npm prefix -g)" }
     $BinDir = $BinDir.Trim()
   }
@@ -123,9 +155,8 @@
   foreach ($name in $Targets.Keys) {
     $js = $Targets[$name]
     $shims = @{
-      "$name.cmd" = "@echo off`r`nrem $Marker`r`nnode `"$js`" %*`r`n"
-      # extensionless sh shim, for Git Bash / MSYS shells
-      "$name"     = "#!/bin/sh`n# $Marker`nexec node `"$($js -replace '\\','/')`" `"`$@`"`n"
+      "$name.cmd" = CmdShim $js
+      "$name"     = ShShim $js
     }
     foreach ($file in $shims.Keys) {
       $path = Join-Path $BinDir $file
@@ -137,8 +168,11 @@
   }
   Step "Wrote rdv and rdv-mcp shims to $BinDir"
 
-  # Smoke test through the shim, not the build output.
+  # Smoke test through the shim, not the build output. "Continue": under "Stop", Windows PowerShell 5.1 takes any
+  # line on stderr, such as a warning from Node, for a failure. The exit code decides.
+  $ErrorActionPreference = 'Continue'
   $out = (& (Join-Path $BinDir 'rdv.cmd') --help 2>&1 | Out-String)
+  $ErrorActionPreference = 'Stop'
   if ($LASTEXITCODE -ne 0) { Fail "rdv --help failed after install:`n$out" }
 
   # Check the PERSISTED User + Machine PATH, not this process's $env:Path: the installer may run from a shell
@@ -163,24 +197,27 @@
     Write-Host ''
     Write-Host "WARNING: $BinDir is not on your saved PATH, so 'rdv' won't be found in new terminals." -ForegroundColor Yellow
     Write-Host "Add it for your user, then open a new terminal:" -ForegroundColor Yellow
-    Write-Host "  [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','User') + `";$BinDir`", 'User')"
+    # Read and written unexpanded, so entries such as %USERPROFILE%\bin stay as they are. The last command only tells
+    # Windows that the environment changed.
+    $q = $BinDir.Replace("'", "''")
+    Write-Host "  `$k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', `$true); `$k.SetValue('Path', ([string]`$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames')).TrimEnd(';') + ';$q', 'ExpandString'); [Environment]::SetEnvironmentVariable('RDV_PATH_REFRESH', `$null, 'User')"
     Write-Host "Until then, call it by full path:" -ForegroundColor Yellow
     Write-Host "  & `"$(Join-Path $BinDir 'rdv.cmd')`" --help"
   }
   Write-Host @"
 
 Next steps:
-  rdv init --profile alex --email alex@example.com --public-pointer   # default public relays; --relay wss://... for your own
-  rdv card publish --profile alex    # make the address findable (--public-pointer above is what allows it)
-  rdv whoami --profile alex
-  rdv listen --profile alex
+  rdv init --email alex@example.com --public-pointer   # default public relays; --relay wss://... for your own
+  rdv card publish    # make the address findable (--public-pointer above is what allows it)
+  rdv whoami
+  rdv listen
 
-Or let your agent do the rest. In Claude Code's chat, type
-  /plugin marketplace add omernesh/rendezvous
-  /plugin install rendezvous@rendezvous
-  /reload-plugins
-then type /rdv-onboarding. (Without the plugin:
-  claude mcp add rendezvous -- node "$($Targets['rdv-mcp'])" --profile alex)
+Already set up from chat? Skip "rdv init": these commands use the same agent.
+
+Or let your agent do the rest. With Claude Code, in this terminal:
+  claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Set up Rendezvous"
+In Claude Code's chat, /rdv-onboarding starts the same setup. (Without the plugin:
+  claude mcp add rendezvous -- node "$($Targets['rdv-mcp'])")
 
 Other agents (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf,
 Grok Build, OpenClaw, Hermes, Muse Code): https://github.com/omernesh/rendezvous/blob/main/docs/agents.md

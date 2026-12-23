@@ -255,7 +255,14 @@ export interface InitOptions {
 
 /** The greeting a contact request carries when the owner wrote none: names the agent when the owner named it. */
 export function defaultGreeting(profile: string, agentName?: string | null): string {
+  // "default" is a folder's name, not a person's.
+  if (profile === 'default') return agentName ? `${agentName} would like to get in touch.` : 'Hello, I would like to get in touch.';
   return agentName ? `${agentName}, ${profile}'s agent, would like to get in touch.` : `${profile}'s agent would like to get in touch.`;
+}
+
+/** What goes with an accepted invite when nobody wrote a greeting. */
+export function acceptGreeting(profile: string): string {
+  return profile === 'default' ? 'Hello, I accept your invite.' : `${profile}'s agent accepts your invite.`;
 }
 
 /** An agent name from the owner (`--agent-name`, rdv_init), checked before anything is written. */

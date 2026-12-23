@@ -3,7 +3,8 @@ import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { acceptGreeting, defaultGreeting } from '../src/commands.js';
 import { Listener, RDV_BIN, rdv, until } from '../scenarios/harness.js';
 import { acquireLock, LockTimeoutError, writeAtomic } from '../src/fsutil.js';
 import { clean, contactText, inboxText, requestText } from '../src/output.js';
@@ -12,6 +13,33 @@ import { type Ctx, emptyState, type MeetingScope, meetingsAllowed, parseWindow, 
 import { inboundMeetingScope, meetingScope } from '../src/negotiate.js';
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'rdv-test-'));
+
+describe('a profile without an agent (issue #174)', () => {
+  it('names the profiles that have one, instead of suggesting a second identity', async () => {
+    const user = tmp();
+    const env: NodeJS.ProcessEnv = { ...process.env, HOME: user, USERPROFILE: user };
+    delete env.RDV_HOME;
+    delete env.RDV_PROFILE;
+    const run = async (...args: string[]) => {
+      const r = spawnSync(process.execPath, [RDV_BIN, ...args], { encoding: 'utf8', env });
+      return r.stdout + r.stderr;
+    };
+    expect(await run('whoami', '--profile', 'alex')).toContain('run "rdv init" first');
+    await run('init', '--relay', 'wss://relay.example');
+    const said = await run('whoami', '--profile', 'alex');
+    expect(said).toContain('you already have one in the profile "default": leave out --profile');
+    expect(await run('whoami')).not.toContain('no agent');
+    // Outside ~/.rendezvous nothing is looked up.
+    expect(await run('whoami', '--home', join(user, 'elsewhere'))).toContain('run "rdv init" first');
+    rmSync(user, { recursive: true, force: true });
+  }, 30_000);
+  it('an agent in "default" does not greet people as "default"', () => {
+    expect(defaultGreeting('default')).toBe('Hello, I would like to get in touch.');
+    expect(defaultGreeting('default', 'Sammie')).toBe('Sammie would like to get in touch.');
+    expect(defaultGreeting('alex')).toBe("alex's agent would like to get in touch.");
+    expect(acceptGreeting('default')).not.toContain('default');
+  });
+});
 
 describe('lock and atomic writes', () => {
   it('breaking a stale lock never removes a lock someone just took (security review L1)', async () => {

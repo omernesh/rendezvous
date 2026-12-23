@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 if (Number(process.versions.node.split('.')[0]) < 20) {
   process.stderr.write(
     `[rdv-mcp] Rendezvous needs Node.js 20 or newer (this is ${process.versions.node}).\n` +
-      '[rdv-mcp] Install the current LTS from https://nodejs.org, then restart Claude Code.\n',
+      '[rdv-mcp] Install the current LTS from https://nodejs.org, then close Claude Code and its terminal and open both again.\n',
   );
   process.exit(1);
 }

@@ -21,9 +21,9 @@
 //   events.lock  held while appending to events.jsonl
 //   lock         held while a command reads and writes state
 //   listener.lock  held for its lifetime by the one inbound consumer (`rdv listen` or `rdv-mcp`)
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { type BoardState, emptyState, emptyTaskState, type FilePart, type InvokeCounters, type NegotiationState, type TaskEngineState, type TaskPart } from '@rendezvous/a2a';
 import type { AddressCard, AgentState, DiscoveryAddress, FileEnc, GrantScope, GroupScope, InboundPolicy, NewcomerPolicy, Payload, RelayStatus, Tier, TransferState } from '@rendezvous/core';
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -530,7 +530,30 @@ export class Home {
   }
 
   requireInit(): void {
-    if (!this.initialized()) throw new CliError(`no agent at ${this.dir} (run "rdv init" first, or pass --home/--profile)`);
+    if (this.initialized()) return;
+    // Another profile holds an agent (one made in chat is in "default", whatever its owner is called): name it, since
+    // "rdv init" here would make a second identity (issue #174).
+    const others = this.otherProfiles();
+    if (others.length === 0) throw new CliError(`no agent at ${this.dir} (run "rdv init" first, or pass --home/--profile)`);
+    const how = others.includes('default') && !process.env.RDV_PROFILE ? 'leave out --profile' : `use --profile ${others.includes('default') ? 'default' : others[0]}`;
+    throw new CliError(
+      `no agent at ${this.dir}, but you already have one in ${others.length === 1 ? 'the profile' : 'the profiles'} ${others.map((p) => `"${p}"`).join(', ')}: ${how}. ` +
+        'Only "rdv init" here if you want a second, separate agent.',
+    );
+  }
+
+  /** The profiles beside this one that hold an agent. None for a home outside ~/.rendezvous. */
+  private otherProfiles(): string[] {
+    const root = join(homedir(), '.rendezvous');
+    if (dirname(this.dir) !== root) return [];
+    try {
+      return readdirSync(root)
+        .filter((p) => PROFILE_RE.test(p) && p !== basename(this.dir) && existsSync(join(root, p, 'agent.json')))
+        .sort()
+        .slice(0, 5);
+    } catch {
+      return [];
+    }
   }
 
   ensureDir(): void {

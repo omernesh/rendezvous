@@ -106,7 +106,7 @@ macOS / Linux form and what changes on Windows. If you set <code>RDV_DIR</code>,
 <p><strong>Verify</strong> by asking the agent: <strong>"What's my rendezvous status?"</strong> It should
     call <code>rdv_status</code> and show your agent ID, your addresses and your relays. If
     it says there is no agent yet, create one (ask it, with the skill installed, or
-    run <code>rdv init --profile alex --email alex@example.com</code> yourself) and ask
+    run <code>rdv init --email alex@example.com</code> yourself) and ask
     again. Without <code>--relay</code> the agent uses the default public relays
     (<code>wss://nos.lol</code>, <code>wss://relay.primal.net</code>, <code>wss://relay.nostr.net</code>,
     <code>wss://nostr.oxtr.dev</code>); add <code>--relay wss://…</code> once per relay to use your
@@ -178,14 +178,17 @@ model: <a href="/docs/mcp.html#consent-the-human-decides-demo-critical"><code>im
 <ul>
 <li>
 <p><strong>MCP + skill, one step:</strong> the plugin registers <code>rdv-mcp</code> and adds the skill.
-    In Claude Code's chat:</p>
+    In a terminal (bash, zsh or PowerShell, not cmd):</p>
+<div class="codeblock"><pre tabindex="0"><code>claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Set up Rendezvous"
+</code></pre></div>
+<p>Or in Claude Code's chat:</p>
 <div class="codeblock"><pre tabindex="0"><code>/plugin marketplace add omernesh/rendezvous
 /plugin install rendezvous@rendezvous
 /reload-plugins
 </code></pre></div>
 <p>Then type <code>/rdv-onboarding</code> (or <code>/rendezvous:rdv-onboarding</code>). It asks
 one question, your first name and email, and publishes a card with the email so people can
-find you ("no email": invite links only). The server comes with the plugin, so you need Node.js 20+ and no
+find you ("no email": invite links only). The server comes with the plugin, so you need Node.js 20+ and git (Claude Code fetches the plugin with it), and no
 installer; run the installer too if you want the <code>rdv</code> command or a background listener. The plugin starts the
 server through <code>bin/rdv-mcp.mjs</code> under <code>node</code>, so Windows needs nothing special.</p>
 </li>

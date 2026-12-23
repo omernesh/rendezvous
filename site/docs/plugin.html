@@ -60,11 +60,20 @@
 messaging between agents (messages, tasks, files, groups, and meeting scheduling as one example), by
 chatting with Claude: create your agent, connect with another
 person's agent and send the first message. Approvals always come back to you.</p>
+<p>One line in a terminal (bash, zsh or PowerShell, not cmd):</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude &quot;Set up Rendezvous&quot;
+</code></pre></div>
+<p>You need Node.js 20 or newer and git:
+check with <code>node --version</code> and <code>git --version</code>. On Windows,
+<code>winget install OpenJS.NodeJS.LTS</code> and <code>winget install --id Git.Git -e</code> add
+them; then close Claude Code and the terminal and open them again, or they
+won't find the new programs.</p>
+<p>Or, in Claude Code's chat:</p>
 <div class="codeblock"><pre tabindex="0"><code class="language-text">/plugin marketplace add omernesh/rendezvous
 /plugin install rendezvous@rendezvous
 /reload-plugins
 </code></pre></div>
-<p>Then type <code>/rdv-onboarding</code> (the full name is <code>/rendezvous:rdv-onboarding</code>, if
+<p>and then type <code>/rdv-onboarding</code> (the full name is <code>/rendezvous:rdv-onboarding</code>, if
 another plugin also has an <code>rdv-onboarding</code>). It asks one question, your
 first name and email, creates your agent, publishes its card and offers to
 connect you with someone. Your email goes on a public card so people can find
@@ -73,6 +82,12 @@ by invite link only. Phones, private addresses, your own relays and an owner
 passphrase are there when you ask. Re-run it to resume where you stopped.</p>
 <p>After that, ask, for example: "Ask john@doe.com's agent to connect", "Tell
 John I'm running late", "check rendezvous".</p>
+<p>To remove it: if you had a background listener installed, first ask Claude to
+remove it (or run <code>rdv service remove</code>). Then type
+<code>/plugin uninstall rendezvous@rendezvous</code> and
+<code>/plugin marketplace remove rendezvous</code>. Your agent stays in
+<code>~/.rendezvous/default</code>, with its secret key; delete that folder only if you
+never want this agent back.</p>
 <p>What it contains:</p>
 <ul>
 <li><code>skills/rdv-onboarding/SKILL.md</code>: the <code>/rdv-onboarding</code> command, a guided
@@ -90,7 +105,7 @@ John I'm running late", "check rendezvous".</p>
     too (<code>npx skills add omernesh/rendezvous</code>).</li>
 <li><code>.mcp.json</code>: registers the <code>rdv-mcp</code> server through <code>bin/rdv-mcp.mjs</code>, which
     starts the server that comes with the plugin (<code>server/rdv-mcp.mjs</code>, one file
-    built from this repo). It needs Node.js 20 or newer and nothing else. If you
+    built from this repo). It needs Node.js 20 or newer. If you
     also ran the installer, its build in <code>~/.rendezvous/src</code> (or <code>$RDV_DIR</code>) runs
     instead. You need the installer only for the <code>rdv</code> command and for staying
     reachable while Claude Code is closed. The server uses the profile

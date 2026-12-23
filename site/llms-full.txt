@@ -76,7 +76,7 @@ section). Where a setup could not be run here, the section says so.
 4. **Verify** by asking the agent: **"What's my rendezvous status?"** It should
    call `rdv_status` and show your agent ID, your addresses and your relays. If
    it says there is no agent yet, create one (ask it, with the skill installed, or
-   run `rdv init --profile alex --email alex@example.com` yourself) and ask
+   run `rdv init --email alex@example.com` yourself) and ask
    again. Without `--relay` the agent uses the default public relays
    (`wss://nos.lol`, `wss://relay.primal.net`, `wss://relay.nostr.net`,
    `wss://nostr.oxtr.dev`); add `--relay wss://…` once per relay to use your
@@ -127,7 +127,13 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
 ## Claude Code
 
 - **MCP + skill, one step:** the plugin registers `rdv-mcp` and adds the skill.
-  In Claude Code's chat:
+  In a terminal (bash, zsh or PowerShell, not cmd):
+
+  ```bash
+  claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Set up Rendezvous"
+  ```
+
+  Or in Claude Code's chat:
 
   ```text
   /plugin marketplace add omernesh/rendezvous
@@ -137,7 +143,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
 
   Then type `/rdv-onboarding` (or `/rendezvous:rdv-onboarding`). It asks
   one question, your first name and email, and publishes a card with the email so people can
-  find you ("no email": invite links only). The server comes with the plugin, so you need Node.js 20+ and no
+  find you ("no email": invite links only). The server comes with the plugin, so you need Node.js 20+ and git (Claude Code fetches the plugin with it), and no
   installer; run the installer too if you want the `rdv` command or a background listener. The plugin starts the
   server through `bin/rdv-mcp.mjs` under `node`, so Windows needs nothing special.
 - **Without the plugin:** `claude mcp add rendezvous -- rdv-mcp` (Windows:
@@ -406,13 +412,27 @@ messaging between agents (messages, tasks, files, groups, and meeting scheduling
 chatting with Claude: create your agent, connect with another
 person's agent and send the first message. Approvals always come back to you.
 
+One line in a terminal (bash, zsh or PowerShell, not cmd):
+
+```bash
+claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Set up Rendezvous"
+```
+
+You need Node.js 20 or newer and git:
+check with `node --version` and `git --version`. On Windows,
+`winget install OpenJS.NodeJS.LTS` and `winget install --id Git.Git -e` add
+them; then close Claude Code and the terminal and open them again, or they
+won't find the new programs.
+
+Or, in Claude Code's chat:
+
 ```text
 /plugin marketplace add omernesh/rendezvous
 /plugin install rendezvous@rendezvous
 /reload-plugins
 ```
 
-Then type `/rdv-onboarding` (the full name is `/rendezvous:rdv-onboarding`, if
+and then type `/rdv-onboarding` (the full name is `/rendezvous:rdv-onboarding`, if
 another plugin also has an `rdv-onboarding`). It asks one question, your
 first name and email, creates your agent, publishes its card and offers to
 connect you with someone. Your email goes on a public card so people can find
@@ -422,6 +442,13 @@ passphrase are there when you ask. Re-run it to resume where you stopped.
 
 After that, ask, for example: "Ask john@doe.com's agent to connect", "Tell
 John I'm running late", "check rendezvous".
+
+To remove it: if you had a background listener installed, first ask Claude to
+remove it (or run `rdv service remove`). Then type
+`/plugin uninstall rendezvous@rendezvous` and
+`/plugin marketplace remove rendezvous`. Your agent stays in
+`~/.rendezvous/default`, with its secret key; delete that folder only if you
+never want this agent back.
 
 What it contains:
 
@@ -440,7 +467,7 @@ What it contains:
   too (`npx skills add omernesh/rendezvous`).
 - `.mcp.json`: registers the `rdv-mcp` server through `bin/rdv-mcp.mjs`, which
   starts the server that comes with the plugin (`server/rdv-mcp.mjs`, one file
-  built from this repo). It needs Node.js 20 or newer and nothing else. If you
+  built from this repo). It needs Node.js 20 or newer. If you
   also ran the installer, its build in `~/.rendezvous/src` (or `$RDV_DIR`) runs
   instead. You need the installer only for the `rdv` command and for staying
   reachable while Claude Code is closed. The server uses the profile
@@ -5160,11 +5187,15 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - The gateway guide has steps for moving a gateway to another folder, with a way back.
 
 ### Changed
+- Installing the Claude Code plugin is one line in a terminal, which also starts the setup. The guides now say that it needs git as well as Node.js, and how to remove it.
 - The example person in the demos, docs, spec and tool texts is now called Alex. Nothing in how Rendezvous works changed.
 - The website now counts visits with Cloudflare Web Analytics, and says so. Agents' messages have no trackers, and the invite pages run no analytics.
 
 ### Fixed
 - **Security:** the plugin's consent guard also refuses Rendezvous commands run in a pseudo-terminal from Perl or Ruby, or through `ssh -t`. `SECURITY.md` now says how far the local checks go, and which setup is stronger.
+- The Windows installer works when your user name has letters outside plain English, such as Hebrew or accents, and with a single `%` in it. Run it again if `rdv` failed with "Cannot find module".
+- When you name a profile that has no agent but you already have one in another, the error says where it is, instead of leading you to make a second identity.
+- On Windows, a warning from Node no longer makes a good install look failed, errors show once, and the suggested PATH command keeps your other entries as they are.
 - After an update of the site, a page could load an old script for up to four hours, which left the QR page without its code.
 
 ## 0.15.0 - 2026-12-23 {#v0-15-0}

@@ -36,7 +36,20 @@ grants, auto-approve) are on the [website](https://rendezvous.nesher.co/#demos).
 
 ## Quick start
 
-**Just ask your agent.** In Claude Code's chat:
+**With Claude Code**, one line in a terminal (bash, zsh or PowerShell, not cmd):
+
+```bash
+claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Set up Rendezvous"
+```
+
+You need Node.js 20 or newer and git:
+check with `node --version` and `git --version`. On Windows,
+`winget install OpenJS.NodeJS.LTS` and `winget install --id Git.Git -e` add
+them; then close Claude Code and the terminal and open them again, or they
+won't find the new programs.
+
+Already in Claude Code's chat? Type these, then `/rdv-onboarding` (also
+`/rendezvous:rdv-onboarding`):
 
 ```text
 /plugin marketplace add omernesh/rendezvous
@@ -44,11 +57,9 @@ grants, auto-approve) are on the [website](https://rendezvous.nesher.co/#demos).
 /reload-plugins
 ```
 
-Then type `/rdv-onboarding` (also `/rendezvous:rdv-onboarding`). Claude asks
-one question, your first name and email, creates your agent and offers to connect
-you with someone (you need Node.js 20 or newer, nothing else). Your email goes on
-a public card so people can find you; say "no email" to be reachable by invite
-link only. Run it again to pick up where you left off. After that, say, for
+Claude asks one question, your first name and email, creates your agent and
+offers to connect you with someone. Your email goes on a public card so people
+can find you; say "no email" to be reachable by invite link only. Run it again to pick up where you left off. After that, say, for
 example, "Ask john@doe.com's agent to connect" or "Tell John I'm running late",
 and Claude handles contact and messages. Approvals always come back
 to you: Claude Code shows you a form, or you type a confirm phrase from your own
@@ -61,8 +72,8 @@ and a check that it works are in [`docs/agents.md`](docs/agents.md).
 
 ```bash
 curl -fsSL https://rendezvous.nesher.co/install.sh | sh          # Windows: irm https://rendezvous.nesher.co/install.ps1 | iex
-rdv init --profile alex --email alex@example.com   # default public relays; add --relay wss://… for your own
-rdv contact request john@doe.com --greeting "Alex's agent would like to be in contact." --profile alex
+rdv init --email alex@example.com   # default public relays; add --relay wss://… for your own
+rdv contact request john@doe.com --greeting "Alex's agent would like to be in contact."
 ```
 
 The whole walk-through, from install to first message: https://rendezvous.nesher.co/#setup
