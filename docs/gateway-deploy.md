@@ -317,6 +317,126 @@ docker compose up -d --force-recreate
 
 Read the [changelog](../CHANGELOG.md) first. Approvals that are waiting on the page live in memory and are dropped by the restart; the assistant asks again. Tokens, OAuth connections, the PIN and your contacts are on disk in `data/` and survive.
 
+### 8. Move the gateway to another folder
+
+For a gateway set up by hand that sits where other accounts can write, such as inside a NAS share. Whoever can rename an entry in a folder above it can swap in their own code, and Docker starts that code with your agent's key at the next restart.
+
+Do it with the owner present. The gateway is down from step 5 until step 7 has started the new one: seconds, plus the time to copy `data/`. The first health check comes 30 seconds after the start, so `ps` says "starting" until then. The relays keep messages for 48 hours, so nothing sent to you meanwhile is lost. Approvals that are waiting are dropped, so answer them first.
+
+**The one rule: never run two copies of `data/`, and never start an older copy after a newer one has run.** Your contacts' agents would see two message chains from one key and refuse yours until they accept it again by hand.
+
+Run these in a root shell (`sudo -i`), one block at a time. If your folders are called something other than `repo/` and `data/`, change the names here and check them against your compose file.
+
+```bash
+OLD=/volume1/docker/rendezvous-gateway   # where it is now
+NEW=/volume1/rendezvous-gateway          # must not exist yet
+```
+
+Keep the last part of the name the same: Compose names the project after the folder, and other containers may use its network.
+
+#### While the old gateway still runs
+
+**1. Write down what must be the same afterwards.** `docker inspect` shows the folders in use, and `whoami` the agent ID.
+
+```bash
+cd "$OLD" && docker compose ps && docker compose config --services
+docker inspect --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}' "$(docker compose ps -q gateway)"
+./gw rdv whoami
+du -sh data && df -h /volume1
+```
+
+**2. Take an encrypted backup** and keep the file on another machine. The owner types its passphrase. It is the last resort, not the rollback.
+
+```bash
+mkdir -m 700 /root/rdv-backup && chown "$(stat -c %u:%g data)" /root/rdv-backup
+docker compose run --rm -v /root/rdv-backup:/out gateway node packages/cli/dist/src/bin.js backup /out/before-move.rdvbackup --home /data
+```
+
+**3. Make the new folder and fetch the code again.** Do not copy the old code: it lay where others could change it.
+
+```bash
+ls -ld / /volume1                        # root's, and writable by root only
+mkdir -m 700 "$NEW"
+command -v synoacltool >/dev/null && synoacltool -get "$NEW"   # Synology: must say it has no ACL
+cd "$NEW" && umask 022
+git clone https://github.com/omernesh/rendezvous.git repo
+git -C repo checkout <commit>
+docker run --rm -e HOME=/tmp -v "$NEW/repo:/app" -w /app/impl node:22-alpine sh -c 'npm ci && npm run build'
+```
+
+**4. Bring the settings over.** Read each file before you copy it, for the same reason as the code. The last command must print nothing: a line there is a path that still leads to the old folder. If the setup has no `.env`, leave it out.
+
+```bash
+cat "$OLD/docker-compose.yml" "$OLD/.env" "$OLD/gw"
+cp "$OLD/docker-compose.yml" "$OLD/.env" "$OLD/gw" "$NEW/"
+docker compose config --quiet && docker compose config | grep -F "$OLD"
+```
+
+#### The gateway is down from here
+
+**5. Stop and remove the old container.** Removed, it cannot come back after a reboot. This leaves `data/` and the network alone.
+
+```bash
+cd "$OLD" && docker compose stop gateway && docker compose rm -f gateway
+```
+
+**6. Copy the data.** `diff` must print nothing. If it prints anything, do not go on: use rollback A.
+
+```bash
+(cd "$OLD" && tar -cf - data) | (cd "$NEW" && tar -xpf -)
+diff -r "$OLD/data" "$NEW/data" && ls -lnd "$OLD/data" "$NEW/data"
+```
+
+The owner must be the same number in both lines, and the new folder must be mode 700 with no `+` at the end. If it is not: `chmod 700 "$NEW/data"`, and on Synology `synoacltool -del "$NEW/data"`.
+
+**7. Start the new one.** From this command on, only rollback B is safe.
+
+```bash
+cd "$NEW" && docker compose up -d gateway && docker compose ps
+```
+
+#### The gateway is up again
+
+Run `docker compose ps` until it says healthy.
+
+**8. Check it.** The first command must show only the new folder, the ID must be the one from step 1, and the public address must answer `{"ok":true}`. Then ask your assistant for its Rendezvous status: that it answers shows that tokens and connections survived.
+
+```bash
+docker inspect --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}' "$(docker compose ps -q gateway)"
+./gw rdv whoami
+curl -s https://gw.example.com/healthz
+```
+
+**9. Remove the old data.** Once step 8 passes, make sure nobody can start the old copy, then delete it: it still holds your agent's key. Rollback B does not need it.
+
+```bash
+mv "$OLD/docker-compose.yml" "$OLD/docker-compose.yml.moved"
+rm -rf "$OLD/data"
+```
+
+#### Rollback
+
+**A. Before step 7.** The new gateway never ran, so the old data is still the newest.
+
+```bash
+cd "$OLD" && docker compose up -d gateway && docker compose ps
+```
+
+**B. After step 7.** The new data is the newest, even if the gateway ran for only a second, so it goes back with you. If you did step 9, rename the compose file back first. The gateway is down from the first line until the last has started the old one.
+
+```bash
+cd "$NEW" && docker compose stop gateway && docker compose rm -f gateway
+[ ! -e "$OLD/data" ] || mv "$OLD/data" "$OLD/data.before-move"
+(cd "$NEW" && tar -cf - data) | (cd "$OLD" && tar -xpf -)
+diff -r "$NEW/data" "$OLD/data" && cd "$OLD" && docker compose up -d gateway && docker compose ps
+```
+
+Never start `data.before-move`. Delete it, and `$NEW/data`, once the old gateway works. If you moved to newer code at the same time, the old code may not know everything in the newer data: moving on the commit you already run, and updating afterwards, avoids that.
+
+If `data/` itself is damaged, restore the backup from step 2 as in "Moving to your real identity later". That is safe for your contacts, because a restore tells them, but it brings back only the agent.
+
+A tunnel, relay or other container whose folder is in the same share has the same problem and needs its own move.
+
 ## Troubleshooting
 
 - **Container restarts in a loop:** `docker compose logs gateway`. No PIN set, or `--public-url` without `--client-ip-header`, stop it at start with a clear message.
