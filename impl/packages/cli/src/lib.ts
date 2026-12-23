@@ -10,6 +10,8 @@ export {
   changeAgentName,
   AgentNameChanged,
   acceptGreeting,
+  CONTACT_LINK_SHOWS,
+  CONTACT_LINK_TAKE_BACK,
   contactLinksOf,
   contactTarget,
   defaultGreeting,

@@ -5652,6 +5652,17 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
     - `/qr#to.<payload>` tells the owner's contact code from an invite's: an
       invite payload has no dot. It also saves SVG and PNG files, made in the
       browser.
+    - **What it shows.** The key form leads to the public card, and so to every
+      public email and phone number on it. The email form shows that email.
+    - **Taking one back.** There is no revoke for one link, because a link is
+      only a name.
+      Making the address private: the email form stops (its topic is no longer
+      heard); the key form keeps working, since the card stays on the agent
+      ID's topic. Blocking a sender: stops that agent through either form, not
+      a new agent of theirs. A new agent: the key form ends with the old key;
+      the email form leads to the new agent if it lists the address. Contacts
+      already made are touched by none of these except the new agent, which
+      starts without them.
 
 ## Not implemented yet
 

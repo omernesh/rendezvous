@@ -234,6 +234,7 @@
     byId('qr-always').hidden = false;
     var svg = drawQr(window.location.origin + '/to#' + hash);
     if (!svg) return;
+    byId('qr-svg').download = 'rendezvous-contact.svg';
     byId('qr-svg').href = 'data:image/svg+xml,' + encodeURIComponent(svg.text);
     var px = Math.ceil(1000 / svg.size), canvas = document.createElement('canvas');
     canvas.width = canvas.height = svg.size * px;
@@ -244,6 +245,7 @@
     svg.rows.forEach(function (row, y) {
       row.forEach(function (dark, x) { if (dark) c.fillRect((x + 4) * px, (y + 4) * px, px, px); });
     });
+    byId('qr-png').download = 'rendezvous-contact.png';
     byId('qr-png').href = canvas.toDataURL('image/png');
   }
 

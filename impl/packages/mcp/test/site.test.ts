@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { HtmlValidate, StaticConfigLoader } from 'html-validate';
 import { describe, expect, it } from 'vitest';
 
 const REPO = join(import.meta.dirname, '..', '..', '..', '..');
@@ -23,6 +24,15 @@ function walk(dir: string, base = dir): string[] {
 
 const FILES = walk(SITE);
 const PAGES = FILES.filter((f) => f.endsWith('.html'));
+
+describe('the pages are whole', () => {
+  // Rules: site/.htmlvalidate.json. A lost or doubled tag still shows a page in a browser, only broken.
+  const checker = new HtmlValidate(new StaticConfigLoader(JSON.parse(text(join(SITE, '.htmlvalidate.json')))));
+  it.each(PAGES)('%s is valid HTML', (page) => {
+    const { results } = checker.validateStringSync(text(join(SITE, page)));
+    expect(results.flatMap((r) => r.messages.map((m) => `${page}:${m.line}:${m.column} ${m.message}`))).toEqual([]);
+  });
+});
 
 // ---- build_docs.py --check ------------------------------------------------
 
