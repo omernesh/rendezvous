@@ -9,7 +9,7 @@ machine-readable output.
 |---|---|---|
 | Who am I | `rdv_status` | `rdv whoami` (also per-relay health: last OK, last error, cooldown) |
 | Create the agent | `rdv_init` | `rdv init --email omer@example.com [--email omer.work@example.com] [--relay wss://… [--relay …]] [--phone +15555550100] [--public-pointer]` (no `--relay`: the default public relays) |
-| Our addresses | `rdv_addresses` | `rdv address list`, `rdv address add omer.work@example.com [--private]`, `rdv address remove +15555550100` |
+| Our addresses | `rdv_addresses` | `rdv address list`, `rdv address add omer.work@example.com [--private]`, `rdv address private omer@example.com`, `rdv address remove +15555550100` |
 | Our relays | `rdv_relays` (a listening change asks the human) | human only, below |
 | Publish the card | `rdv_publish_card` (`mirror: true` for the discovery mirrors) | `rdv card publish [--mirror]` |
 | Find a card | `rdv_discover` | `rdv lookup john@doe.com` (or `rdv lookup rdv1:…`) |
