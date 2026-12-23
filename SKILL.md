@@ -121,7 +121,8 @@ setup questions into one message, and never ask about relays, phones or
 privacy settings the user did not bring up. Without that skill, do the same:
 
 1. **Installed?** In Claude Code the server comes with the plugin and needs
-   only Node.js 20 or newer (`node --version`; from https://nodejs.org). In
+   only Node.js 20 or newer (`node --version`; from https://nodejs.org; after
+   installing it they close Claude Code and its terminal and open both again). In
    another client, or for the `rdv` command and the background listener, the
    user runs the installer (Node.js 20+, git and npm; no administrator
    rights) in their own terminal: the one-line command for macOS / Linux and
