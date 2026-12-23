@@ -36,7 +36,7 @@ afterEach(async () => {
 let n = 0;
 async function gateway(opts: Parameters<typeof startGateway>[1] = {}): Promise<TestGateway> {
   root = mkdtempSync(join(tmpdir(), 'rdv-gw-r2-'));
-  const g = await startGateway(join(root, 'omer'), { relays: [relay.url], email: `omer.r${process.pid}.${++n}@example.com`, ...opts });
+  const g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: `alex.r${process.pid}.${++n}@example.com`, ...opts });
   gws.push(g);
   return g;
 }

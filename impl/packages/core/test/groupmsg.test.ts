@@ -64,12 +64,12 @@ function state(signer: AgentKey, epoch: number, prev: GroupState | null, members
   });
 }
 
-const omer = generateKey();
+const alex = generateKey();
 const john = generateKey();
 const dana = generateKey();
 const eve = generateKey();
-const s0 = state(omer, 0, null, [member(omer, 'admin')]);
-const s1 = state(omer, 1, s0, [member(omer, 'admin'), member(john), member(dana)]);
+const s0 = state(alex, 0, null, [member(alex, 'admin')]);
+const s1 = state(alex, 1, s0, [member(alex, 'admin'), member(john), member(dana)]);
 
 const ctx = (me: AgentKey, now = T0): GroupContext => ({ me: me.id, isContact: () => false, now });
 
@@ -181,53 +181,53 @@ describe('the per-sender group chain', () => {
   });
 
   it('a group resend answers only a member we send to, with our board messages in the range', () => {
-    const book = bookAt(dana, s1, [omer.id]); // Dana has not approved John (ask)
+    const book = bookAt(dana, s1, [alex.id]); // Dana has not approved John (ask)
     for (let i = 0; i < 3; i++) prepareGroupMessage(book, dana, GROUP, { type: 'note', text: `${i}` }, { now: later(i) });
-    const got = groupResend(book, GROUP, omer.id, 2, 3, dana.id);
+    const got = groupResend(book, GROUP, alex.id, 2, 3, dana.id);
     expect(Array.isArray(got) && got.map((p) => p.msg.gseq)).toEqual([2, 3]);
     expect(groupResend(book, GROUP, john.id, 1, 3, dana.id)).toEqual({ rejected: 'not a member we send to' });
     expect(groupResend(book, GROUP, eve.id, 1, 3, dana.id)).toEqual({ rejected: 'not a member we send to' });
-    expect(groupResend(book, GROUP, omer.id, 3, 1, dana.id)).toEqual({ rejected: 'bad range' });
+    expect(groupResend(book, GROUP, alex.id, 3, 1, dana.id)).toEqual({ rejected: 'bad range' });
   });
 
   it('private messages: to members we send to only, no gseq; the receiver must be named', () => {
-    const book = bookAt(dana, s1, [omer.id]);
+    const book = bookAt(dana, s1, [alex.id]);
     expect(() => prepareGroupMessage(book, dana, GROUP, { type: 'note' }, { to: [john.id] })).toThrow(/not approved/);
-    const { payload, recipients } = prepareGroupMessage(book, dana, GROUP, { type: 'note', text: 'only omer' }, { to: [omer.id], now: T0 });
-    expect(recipients).toEqual([omer.id]);
+    const { payload, recipients } = prepareGroupMessage(book, dana, GROUP, { type: 'note', text: 'only alex' }, { to: [alex.id], now: T0 });
+    expect(recipients).toEqual([alex.id]);
     expect(payload.msg.gseq).toBeUndefined();
     expect(book.group(GROUP)!.out).toBeUndefined(); // the board chain is untouched
-    const omers = bookAt(omer);
-    expect(receiveGroupMessage(omers, payload, dana.id, ctx(omer, NOW)).delivered).toMatchObject([{ board: false, body: { text: 'only omer' } }]);
+    const alexs = bookAt(alex);
+    expect(receiveGroupMessage(alexs, payload, dana.id, ctx(alex, NOW)).delivered).toMatchObject([{ board: false, body: { text: 'only alex' } }]);
     expect(receiveGroupMessage(bookAt(john), payload, dana.id, ctx(john, NOW))).toMatchObject({ drop: 'group message not addressed to us' });
   });
 
   it('board messages go to approved members only (ask), and consume the gseq', () => {
-    const book = bookAt(dana, s1, [omer.id]);
+    const book = bookAt(dana, s1, [alex.id]);
     const a = prepareGroupMessage(book, dana, GROUP, { type: 'note' }, { now: T0 });
     const b = prepareGroupMessage(book, dana, GROUP, { type: 'note' }, { now: T0 });
-    expect(a.recipients).toEqual([omer.id]);
+    expect(a.recipients).toEqual([alex.id]);
     expect([a.payload.msg.gseq, b.payload.msg.gseq]).toEqual([1, 2]);
     expect(b.payload.msg.gprev).toBe(docHash(a.payload.msg));
   });
 });
 
 describe('epochs', () => {
-  const s2 = state(omer, 2, s1, [member(omer, 'admin'), member(john), member(dana)], '60/hour', later(500));
+  const s2 = state(alex, 2, s1, [member(alex, 'admin'), member(john), member(dana)], '60/hour', later(500));
 
   it('a newer epoch waits for its state; a state we do not hold is dropped; the previous one is still taken', () => {
     const book = bookAt(john);
     const ahead = board(dana, 1, null, 'ahead', { s: s2 });
     expect(receiveGroupMessage(book, ahead, dana.id, ctx(john, NOW))).toMatchObject({ waiting: true, delivered: [] });
     expect(takeWaiting(book, GROUP)).toEqual([]); // still ahead
-    expect(book.receiveState(s2, omer.id, ctx(john, NOW)).kind).toBe('applied');
+    expect(book.receiveState(s2, alex.id, ctx(john, NOW)).kind).toBe('applied');
     const ready = takeWaiting(book, GROUP);
     expect(ready).toHaveLength(1);
     expect(receiveGroupMessage(book, ready[0].payload, ready[0].from, ctx(john, NOW)).delivered.map((d) => d.body.text)).toEqual(['ahead']);
     // Written under s1 (the state before): still taken during the change.
-    expect(receiveGroupMessage(book, board(omer, 1, null, 'old epoch'), omer.id, ctx(john, NOW)).delivered).toHaveLength(1);
+    expect(receiveGroupMessage(book, board(alex, 1, null, 'old epoch'), alex.id, ctx(john, NOW)).delivered).toHaveLength(1);
     // Another state at our epoch, claimed by a member: dropped, nothing frozen (a member cannot freeze the group).
-    const other = state(omer, 2, s1, [member(omer, 'admin'), member(john)], '60/hour', later(700));
+    const other = state(alex, 2, s1, [member(alex, 'admin'), member(john)], '60/hour', later(700));
     const forked = board(dana, 2, null, 'x', { s: other });
     expect(receiveGroupMessage(book, forked, dana.id, ctx(john, NOW))).toMatchObject({ drop: 'group message for a state we do not hold' });
     expect(book.group(GROUP)!.frozen).toBeUndefined();
@@ -237,27 +237,27 @@ describe('epochs', () => {
 describe('equivocation (§7.8.6)', () => {
   it('the same sender and gseq with other content refuses it, with both signed headers, until our human re-syncs', () => {
     const book = bookAt(john);
-    const [m1, m2] = chainOf(omer, 2);
-    receiveGroupMessage(book, m1, omer.id, ctx(john, NOW));
-    receiveGroupMessage(book, m2, omer.id, ctx(john, NOW));
-    const restored = board(omer, 2, m1.msg, 'other text', { at: later(30_000) });
-    const out = receiveGroupMessage(book, restored, omer.id, ctx(john, NOW));
-    expect(out.equivocations).toEqual([{ group: GROUP, member: omer.id, gseq: 2, hashes: [docHash(m2.msg), docHash(restored.msg)], headers: [m2.msg, restored.msg] }]);
+    const [m1, m2] = chainOf(alex, 2);
+    receiveGroupMessage(book, m1, alex.id, ctx(john, NOW));
+    receiveGroupMessage(book, m2, alex.id, ctx(john, NOW));
+    const restored = board(alex, 2, m1.msg, 'other text', { at: later(30_000) });
+    const out = receiveGroupMessage(book, restored, alex.id, ctx(john, NOW));
+    expect(out.equivocations).toEqual([{ group: GROUP, member: alex.id, gseq: 2, hashes: [docHash(m2.msg), docHash(restored.msg)], headers: [m2.msg, restored.msg] }]);
     expect(out.delivered).toEqual([]);
-    // Everything from Omer is refused now, private messages too.
-    const m3 = board(omer, 3, m2.msg);
-    expect(receiveGroupMessage(book, m3, omer.id, ctx(john, NOW))).toMatchObject({ delivered: [], drop: expect.stringMatching(/refused/) });
+    // Everything from Alex is refused now, private messages too.
+    const m3 = board(alex, 3, m2.msg);
+    expect(receiveGroupMessage(book, m3, alex.id, ctx(john, NOW))).toMatchObject({ delivered: [], drop: expect.stringMatching(/refused/) });
     // Re-sync: replays of the old chain stay duplicates; the next newer message starts it again.
-    resyncMember(book, GROUP, omer.id);
-    expect(receiveGroupMessage(book, m2, omer.id, ctx(john, NOW))).toMatchObject({ delivered: [], drop: 'group message duplicate' });
-    const fresh = board(omer, 2, m1.msg, 'after resync', { at: later(40_000) });
-    expect(receiveGroupMessage(book, fresh, omer.id, ctx(john, NOW)).delivered.map((d) => d.body.text)).toEqual(['after resync']);
+    resyncMember(book, GROUP, alex.id);
+    expect(receiveGroupMessage(book, m2, alex.id, ctx(john, NOW))).toMatchObject({ delivered: [], drop: 'group message duplicate' });
+    const fresh = board(alex, 2, m1.msg, 'after resync', { at: later(40_000) });
+    expect(receiveGroupMessage(book, fresh, alex.id, ctx(john, NOW)).delivered.map((d) => d.body.text)).toEqual(['after resync']);
     // The old chain's headers, sent back as evidence by a member, cannot refuse it again.
     for (const old of [m2.msg, restored.msg]) {
       const replay = receiveGroupProof(book, { type: GROUP_PROOF_TYPE, group: GROUP, msgs: [old] }, dana.id, ctx(john, NOW));
       expect(replay.equivocations).toEqual([]);
     }
-    expect(book.group(GROUP)!.chains![omer.id].refused).toBeUndefined();
+    expect(book.group(GROUP)!.chains![alex.id].refused).toBeUndefined();
   });
 
   it('a gprev that skips the header we hold is equivocation too', () => {
@@ -272,46 +272,46 @@ describe('equivocation (§7.8.6)', () => {
 
   it("heads that differ from ours are a claim, not proof: we send that member our signed copy, and refuse no one", () => {
     const johns = bookAt(john);
-    const [a] = chainOf(omer, 1, () => 'done');
-    receiveGroupMessage(johns, a, omer.id, ctx(john, NOW));
-    const b = board(omer, 1, null, 'not started', { at: later(5000) });
-    // Dana's message says she holds Omer's #1 with another hash.
-    const fromDana = board(dana, 1, null, 'hi', { heads: { [omer.id]: [1, docHash(b.msg).slice(0, 16)] } });
+    const [a] = chainOf(alex, 1, () => 'done');
+    receiveGroupMessage(johns, a, alex.id, ctx(john, NOW));
+    const b = board(alex, 1, null, 'not started', { at: later(5000) });
+    // Dana's message says she holds Alex's #1 with another hash.
+    const fromDana = board(dana, 1, null, 'hi', { heads: { [alex.id]: [1, docHash(b.msg).slice(0, 16)] } });
     const out = receiveGroupMessage(johns, fromDana, dana.id, ctx(john, NOW));
     expect(out.equivocations).toEqual([]);
     expect(out.send).toEqual([{ to: dana.id, payload: { type: GROUP_PROOF_TYPE, group: GROUP, msgs: [a.msg] } }]);
-    expect(johns.group(GROUP)!.chains![omer.id].refused).toBeUndefined();
+    expect(johns.group(GROUP)!.chains![alex.id].refused).toBeUndefined();
     // Once per (member, gseq, peer): her next message with the same claim sends nothing more.
-    const again = board(dana, 2, fromDana.msg, 'hi', { heads: { [omer.id]: [1, docHash(b.msg).slice(0, 16)] } });
+    const again = board(dana, 2, fromDana.msg, 'hi', { heads: { [alex.id]: [1, docHash(b.msg).slice(0, 16)] } });
     expect(receiveGroupMessage(johns, again, dana.id, ctx(john, NOW)).send).toEqual([]);
     // To a member we have not approved, nothing (under ask it gets nothing from us).
-    const shy = bookAt(john, s1, [omer.id]);
-    receiveGroupMessage(shy, a, omer.id, ctx(john, NOW));
+    const shy = bookAt(john, s1, [alex.id]);
+    receiveGroupMessage(shy, a, alex.id, ctx(john, NOW));
     expect(receiveGroupMessage(shy, fromDana, dana.id, ctx(john, NOW)).send).toEqual([]);
   });
 
   it('heads that show a gseq beyond ours ask the sender for it', () => {
     const johns = bookAt(john);
-    const ms = chainOf(omer, 3);
-    receiveGroupMessage(johns, ms[0], omer.id, ctx(john, NOW));
-    const fromDana = board(dana, 1, null, 'hi', { heads: { [omer.id]: [3, docHash(ms[2].msg).slice(0, 16)] } });
-    expect(receiveGroupMessage(johns, fromDana, dana.id, ctx(john, NOW)).send).toEqual([{ to: omer.id, payload: { type: 'rdv/resend', group: GROUP, from_gseq: 2, to_gseq: 3 } }]);
+    const ms = chainOf(alex, 3);
+    receiveGroupMessage(johns, ms[0], alex.id, ctx(john, NOW));
+    const fromDana = board(dana, 1, null, 'hi', { heads: { [alex.id]: [3, docHash(ms[2].msg).slice(0, 16)] } });
+    expect(receiveGroupMessage(johns, fromDana, dana.id, ctx(john, NOW)).send).toEqual([{ to: alex.id, payload: { type: 'rdv/resend', group: GROUP, from_gseq: 2, to_gseq: 3 } }]);
   });
 
   it('a proof with two conflicting headers refuses the sender and returns our copy; a forged or harmless one triggers nothing', () => {
-    const [a] = chainOf(omer, 1, () => 'done');
-    const b = board(omer, 1, null, 'not started', { at: later(5000) });
-    // Dana holds a; John's proof carries b: she now has two of Omer's signatures at #1.
+    const [a] = chainOf(alex, 1, () => 'done');
+    const b = board(alex, 1, null, 'not started', { at: later(5000) });
+    // Dana holds a; John's proof carries b: she now has two of Alex's signatures at #1.
     const danas = bookAt(dana);
-    receiveGroupMessage(danas, a, omer.id, ctx(dana, NOW));
+    receiveGroupMessage(danas, a, alex.id, ctx(dana, NOW));
     const out = receiveGroupProof(danas, { type: GROUP_PROOF_TYPE, group: GROUP, msgs: [b.msg] }, john.id, ctx(dana, NOW));
-    expect(out.equivocations).toMatchObject([{ member: omer.id, gseq: 1, via: john.id }]);
+    expect(out.equivocations).toMatchObject([{ member: alex.id, gseq: 1, via: john.id }]);
     expect(out.send).toEqual([{ to: john.id, payload: { type: GROUP_PROOF_TYPE, group: GROUP, msgs: [a.msg] } }]);
 
     // DoS checks: each of these changes nothing.
     const fresh = () => {
       const book = bookAt(dana);
-      receiveGroupMessage(book, a, omer.id, ctx(dana, NOW));
+      receiveGroupMessage(book, a, alex.id, ctx(dana, NOW));
       return book;
     };
     const forged = { ...b.msg, sig: a.msg.sig };
@@ -326,7 +326,7 @@ describe('equivocation (§7.8.6)', () => {
       const got = receiveGroupProof(book, input, by, ctx(dana, NOW));
       expect(got.equivocations).toEqual([]);
       expect(got.send).toEqual([]);
-      expect(book.group(GROUP)!.chains![omer.id].refused).toBeUndefined();
+      expect(book.group(GROUP)!.chains![alex.id].refused).toBeUndefined();
       expect(book.group(GROUP)!.chains![eve.id]).toBeUndefined();
     }
   });
@@ -345,7 +345,7 @@ describe('what a non-member can trigger: nothing', () => {
     expect(receiveGroupLeave(book, john, leave, eve.id, ctx(john, NOW))).toMatchObject({ ok: false });
     expect(receiveGroupReport(book, { type: GROUP_REPORT_TYPE, group: GROUP, member: dana.id, count: 99, limit: '60/hour' }, eve.id, ctx(john, NOW))).toMatchObject({ ok: false });
     // Nor can a member flood the epoch queue past its share.
-    const s9 = state(omer, 9, s1, [member(omer, 'admin'), member(john), member(dana)]);
+    const s9 = state(alex, 9, s1, [member(alex, 'admin'), member(john), member(dana)]);
     const flood: GroupMsgPayload[] = [];
     for (let i = 1; i <= 6; i++) flood.push(board(dana, i, flood[i - 2]?.msg ?? null, `${i}`, { s: s9 }));
     const outs = flood.map((m) => receiveGroupMessage(book, m, dana.id, ctx(john, NOW)));
@@ -356,7 +356,7 @@ describe('what a non-member can trigger: nothing', () => {
 });
 
 describe('rate (§7.8.7)', () => {
-  const tight = state(omer, 1, s0, [member(omer, 'admin'), member(john), member(dana)], '3/hour');
+  const tight = state(alex, 1, s0, [member(alex, 'admin'), member(john), member(dana)], '3/hour');
 
   it('over member_rate the member is muted, our human told, and the admin gets a report; a re-sync lifts it', () => {
     const book = bookAt(john, tight);
@@ -364,14 +364,14 @@ describe('rate (§7.8.7)', () => {
     for (const m of ms.slice(0, 3)) expect(receiveGroupMessage(book, m, dana.id, ctx(john, NOW)).delivered).toHaveLength(1);
     const over = receiveGroupMessage(book, ms[3], dana.id, ctx(john, NOW));
     expect(over.mutes).toEqual([{ group: GROUP, member: dana.id, count: 4, limit: '3/hour' }]);
-    expect(over.send).toEqual([{ to: omer.id, payload: { type: GROUP_REPORT_TYPE, group: GROUP, member: dana.id, count: 4, limit: '3/hour' } }]);
+    expect(over.send).toEqual([{ to: alex.id, payload: { type: GROUP_REPORT_TYPE, group: GROUP, member: dana.id, count: 4, limit: '3/hour' } }]);
     expect(receiveGroupMessage(book, ms[4], dana.id, ctx(john, NOW))).toMatchObject({ delivered: [], mutes: [], drop: expect.stringMatching(/muted/) });
     resyncMember(book, GROUP, dana.id);
     expect(receiveGroupMessage(book, ms[3], dana.id, ctx(john, NOW)).delivered).toHaveLength(1);
   });
 
   it("our own ceiling applies whatever member_rate the admin wrote", () => {
-    const loose = state(omer, 1, s0, [member(omer, 'admin'), member(john), member(dana)], '100000/hour');
+    const loose = state(alex, 1, s0, [member(alex, 'admin'), member(john), member(dana)], '100000/hour');
     const book = bookAt(john, loose);
     let last: GroupMsg | null = null;
     let muted = 0;
@@ -385,68 +385,68 @@ describe('rate (§7.8.7)', () => {
   });
 
   it('a report reaches only an admin, about a member, from a member', () => {
-    const admin = bookAt(omer);
+    const admin = bookAt(alex);
     const report = { type: GROUP_REPORT_TYPE, group: GROUP, member: dana.id, count: 4, limit: '3/hour' };
-    expect(receiveGroupReport(admin, report, john.id, ctx(omer, NOW))).toEqual({ ok: true, report: { group: GROUP, from: john.id, member: dana.id, count: 4, limit: '3/hour' } });
+    expect(receiveGroupReport(admin, report, john.id, ctx(alex, NOW))).toEqual({ ok: true, report: { group: GROUP, from: john.id, member: dana.id, count: 4, limit: '3/hour' } });
     expect(receiveGroupReport(bookAt(dana), report, john.id, ctx(dana, NOW))).toMatchObject({ ok: false, reason: expect.stringMatching(/not an admin/) });
-    expect(receiveGroupReport(admin, { ...report, member: eve.id }, john.id, ctx(omer, NOW))).toMatchObject({ ok: false });
-    expect(receiveGroupReport(admin, { ...report, extra: 1 }, john.id, ctx(omer, NOW))).toMatchObject({ ok: false });
+    expect(receiveGroupReport(admin, { ...report, member: eve.id }, john.id, ctx(alex, NOW))).toMatchObject({ ok: false });
+    expect(receiveGroupReport(admin, { ...report, extra: 1 }, john.id, ctx(alex, NOW))).toMatchObject({ ok: false });
   });
 });
 
 describe('removal and leaving (§7.8.5)', () => {
   it('a leave from the member itself: nothing more goes to it; the admin issues the state without it', () => {
-    const admin = bookAt(omer);
-    receiveGroupMessage(admin, board(john, 1, null), john.id, ctx(omer, NOW));
+    const admin = bookAt(alex);
+    receiveGroupMessage(admin, board(john, 1, null), john.id, ctx(alex, NOW));
     const leave = createGroupLeave(john, { group: GROUP, state: s1 }, NOW);
     expect(verifyGroupLeave(leave, NOW)).toMatchObject({ ok: true });
     // Relayed by Dana: not its signer.
-    expect(receiveGroupLeave(admin, omer, leave, dana.id, ctx(omer, NOW))).toMatchObject({ ok: false, reason: expect.stringMatching(/signer/) });
-    const out = receiveGroupLeave(admin, omer, leave, john.id, ctx(omer, NOW));
+    expect(receiveGroupLeave(admin, alex, leave, dana.id, ctx(alex, NOW))).toMatchObject({ ok: false, reason: expect.stringMatching(/signer/) });
+    const out = receiveGroupLeave(admin, alex, leave, john.id, ctx(alex, NOW));
     expect(out).toMatchObject({ ok: true, member: john.id });
     if (!out.ok || !out.change) throw new Error('no removal');
     expect(out.change.removed).toEqual([john.id]);
     const r = admin.group(GROUP)!;
-    expect(r.state.members.map((m) => m.id)).toEqual([omer.id, dana.id]);
+    expect(r.state.members.map((m) => m.id)).toEqual([alex.id, dana.id]);
     expect(r.chains?.[john.id]).toBeUndefined();
-    expect(admin.admittedPeers(omer.id).has(john.id)).toBe(false);
+    expect(admin.admittedPeers(alex.id).has(john.id)).toBe(false);
 
     // A member (not an admin) marks it departed and stops sending to it, before the admin's state.
     const danas = bookAt(dana);
     expect(receiveGroupLeave(danas, dana, leave, john.id, ctx(dana, NOW))).toMatchObject({ ok: true });
     expect(danas.group(GROUP)!.state.epoch).toBe(1);
     expect(danas.admittedPeers(dana.id).has(john.id)).toBe(false);
-    expect(prepareGroupMessage(danas, dana, GROUP, { type: 'note' }, { now: T0 }).recipients).toEqual([omer.id]);
+    expect(prepareGroupMessage(danas, dana, GROUP, { type: 'note' }, { now: T0 }).recipients).toEqual([alex.id]);
     expect(receiveGroupMessage(danas, board(john, 2, null), john.id, ctx(dana, NOW))).toMatchObject({ drop: 'group message from a non-member' });
     // The admin's state then removes it for good.
-    const s2 = state(omer, 2, s1, [member(omer, 'admin'), member(dana)], '60/hour', later(2000));
-    expect(danas.receiveState(s2, omer.id, ctx(dana, NOW)).kind).toBe('applied');
+    const s2 = state(alex, 2, s1, [member(alex, 'admin'), member(dana)], '60/hour', later(2000));
+    expect(danas.receiveState(s2, alex.id, ctx(dana, NOW)).kind).toBe('applied');
     expect(danas.group(GROUP)!.departed).toEqual({});
   });
 
   it('an old leave replayed after the member was added again is refused', () => {
     const book = bookAt(dana);
     const leave = createGroupLeave(john, { group: GROUP, state: s1 }, NOW);
-    const s2 = state(omer, 2, s1, [member(omer, 'admin'), member(dana)], '60/hour', later(1000));
-    const s3 = state(omer, 3, s2, [member(omer, 'admin'), member(dana), member(john)], '60/hour', later(2000));
-    book.receiveState(s2, omer.id, ctx(dana, NOW));
-    book.receiveState(s3, omer.id, ctx(dana, NOW));
+    const s2 = state(alex, 2, s1, [member(alex, 'admin'), member(dana)], '60/hour', later(1000));
+    const s3 = state(alex, 3, s2, [member(alex, 'admin'), member(dana), member(john)], '60/hour', later(2000));
+    book.receiveState(s2, alex.id, ctx(dana, NOW));
+    book.receiveState(s3, alex.id, ctx(dana, NOW));
     expect(receiveGroupLeave(book, dana, leave, john.id, ctx(dana, NOW))).toMatchObject({ ok: false, reason: expect.stringMatching(/replay/) });
     expect(book.admittedPeers(dana.id).has(john.id)).toBe(true);
   });
 
   it('removal by an admin: a state without the member; the last admin cannot leave', () => {
-    const admin = bookAt(omer);
+    const admin = bookAt(alex);
     expect(() => admin.remove(john, GROUP, dana.id, ctx(john, NOW))).toThrow(/only an admin/);
-    expect(() => admin.remove(omer, GROUP, omer.id, ctx(omer, NOW))).toThrow(/leave/);
-    const change = admin.remove(omer, GROUP, dana.id, ctx(omer, NOW));
+    expect(() => admin.remove(alex, GROUP, alex.id, ctx(alex, NOW))).toThrow(/leave/);
+    const change = admin.remove(alex, GROUP, dana.id, ctx(alex, NOW));
     expect(change.removed).toEqual([dana.id]);
     expect(change.record.state.epoch).toBe(2);
-    expect(admin.leaveProblem(GROUP, omer.id)).toMatch(/last admin/);
+    expect(admin.leaveProblem(GROUP, alex.id)).toMatch(/last admin/);
     expect(bookAt(john).leaveProblem(GROUP, john.id)).toBeNull();
     // The removed member applies the state that removes it.
     const danas = bookAt(dana);
-    const out = danas.receiveState(change.record.state, omer.id, ctx(dana, NOW));
+    const out = danas.receiveState(change.record.state, alex.id, ctx(dana, NOW));
     expect(out.kind === 'applied' && out.change.left).toBe(true);
     expect(danas.group(GROUP)!.chains).toBeUndefined();
   });
@@ -535,7 +535,7 @@ describe('three agents talk in a group (design B.5 steps 4, 8, 9)', () => {
     await got;
   }
 
-  /** Omer (admin) with contacts John and Dana; John and Dana are not contacts. Everyone approves everyone. */
+  /** Alex (admin) with contacts John and Dana; John and Dana are not contacts. Everyone approves everyone. */
   async function formGroup() {
     const o = make();
     const j = make();
@@ -588,7 +588,7 @@ describe('three agents talk in a group (design B.5 steps 4, 8, 9)', () => {
     await until(() => atDana.length === 2);
     await new Promise((r) => setTimeout(r, 200));
     expect(atJohn).toEqual(['Draft the landing-page copy']);
-    // Dana's next board message carries heads for Omer (#1) and John (#1).
+    // Dana's next board message carries heads for Alex (#1) and John (#1).
     const sent = await d.sendGroup(group, note('ok'));
     expect(sent.msg.heads).toEqual({
       [o.id]: [1, docHash(report.msg).slice(0, 16)],
@@ -604,14 +604,14 @@ describe('three agents talk in a group (design B.5 steps 4, 8, 9)', () => {
     const { o, j, d, group } = await formGroup();
     await o.sendGroup(group, note('#1 kickoff'));
     await until(() => j.groups.group(group)!.chains?.[o.id]?.gseq === 1 && d.groups.group(group)!.chains?.[o.id]?.gseq === 1);
-    // Omer's backup, taken now.
+    // Alex's backup, taken now.
     const backup = JSON.parse(JSON.stringify(o.toJSON()));
     // #2 goes out; the relay loses the copy for John.
     (o.transport as unknown as LossyTransport).lose.add(j.id);
     await o.sendGroup(group, note('#2 copy is done'));
     await until(() => d.groups.group(group)!.chains?.[o.id]?.gseq === 2);
     (o.transport as unknown as LossyTransport).lose.clear();
-    // Omer's laptop restores the backup and re-sends #2 with other text, to John only (the copy for Dana is lost).
+    // Alex's laptop restores the backup and re-sends #2 with other text, to John only (the copy for Dana is lost).
     o.close();
     agents = agents.filter((a) => a !== o);
     const restored = Agent.fromJSON(backup, (key) => transportFor(key));
@@ -626,8 +626,8 @@ describe('three agents talk in a group (design B.5 steps 4, 8, 9)', () => {
     await johnTook;
     expect(j.groups.group(group)!.chains![o.id].gseq).toBe(2);
 
-    // Dana's next message carries heads[Omer] = [2, <her hash>]: John holds another, sends her his signed copy,
-    // she now has both of Omer's signatures at #2 and sends hers back. Both refuse Omer and tell their humans.
+    // Dana's next message carries heads[Alex] = [2, <her hash>]: John holds another, sends her his signed copy,
+    // she now has both of Alex's signatures at #2 and sends hers back. Both refuse Alex and tell their humans.
     const atJohn = once(j, 'group-equivocation', 8000);
     const atDana = once(d, 'group-equivocation', 8000);
     await d.sendGroup(group, note('looks good'));
@@ -636,15 +636,15 @@ describe('three agents talk in a group (design B.5 steps 4, 8, 9)', () => {
     expect(ed).toMatchObject({ group, member: o.id, gseq: 2, via: j.id });
     expect(ej.hashes).toHaveLength(2);
     expect(new Set(ej.hashes)).toEqual(new Set(ed.hashes));
-    // Both now hold both signed versions, and refuse Omer's group messages until their humans re-sync.
+    // Both now hold both signed versions, and refuse Alex's group messages until their humans re-sync.
     for (const e of [ej, ed]) expect(e.headers.every((h) => h.from === o.id && h.gseq === 2)).toBe(true);
-    // (Dana's pairwise channel from the restored Omer is a fork too, §6.4; John's is not, so his group layer refuses it.)
+    // (Dana's pairwise channel from the restored Alex is a fork too, §6.4; John's is not, so his group layer refuses it.)
     const refusedAtJohn = once(j, 'dropped', 5000, (r) => r.includes('equivocated'));
     (restored.transport as unknown as LossyTransport).lose.clear();
     await restored.sendGroup(group, note('#3'));
     await refusedAtJohn;
     expect(j.groups.group(group)!.chains![o.id].refused).toBeTruthy();
-    // John's human checks with Omer and re-syncs: Omer's next message is taken again.
+    // John's human checks with Alex and re-syncs: Alex's next message is taken again.
     j.resyncGroupMember(group, o.id);
     const back = once(j, 'group-message', 5000, (m) => m.from === o.id);
     await restored.sendGroup(group, note('#4 after the re-sync'));
@@ -652,7 +652,7 @@ describe('three agents talk in a group (design B.5 steps 4, 8, 9)', () => {
     expect(m.msg.gseq).toBe(4);
   });
 
-  it('B.5 step 9: John leaves; Dana drops their channel, Omer keeps it (contacts) and issues the state without John', async () => {
+  it('B.5 step 9: John leaves; Dana drops their channel, Alex keeps it (contacts) and issues the state without John', async () => {
     const { o, j, d, group } = await formGroup();
     await j.sendGroup(group, note('hello'));
     await d.sendGroup(group, note('hi'));
@@ -661,7 +661,7 @@ describe('three agents talk in a group (design B.5 steps 4, 8, 9)', () => {
     await j.leaveGroup(group);
     expect(j.groups.group(group)).toMatchObject({ status: 'removed' });
     expect(j.channels.state[d.id]).toBeUndefined(); // John forgot Dana's channel (not contacts)
-    expect(j.channels.state[o.id]).toBeDefined(); // ...but kept Omer's (contacts)
+    expect(j.channels.state[o.id]).toBeDefined(); // ...but kept Alex's (contacts)
     const [change] = await danaSees;
     expect(change.record.state.members.map((x) => x.id)).toEqual([o.id, d.id]);
     expect(d.channels.state[j.id]).toBeUndefined();
@@ -694,7 +694,7 @@ describe('three agents talk in a group (design B.5 steps 4, 8, 9)', () => {
     const before = JSON.stringify(j.groups.group(group));
     const fake = createGroupMsg(e.key, { group, epoch: 2, state: docHash(j.groups.group(group)!.state), to: '*', gseq: 1, gprev: null, body: { type: 'note' } });
     const ours = j.groups.group(group)!.chains![o.id].headers[0];
-    const forged = { ...ours, body_hash: '0'.repeat(64) }; // Omer's header with another body: its signature fails
+    const forged = { ...ours, body_hash: '0'.repeat(64) }; // Alex's header with another body: its signature fails
     const send = (x: object) => (e as unknown as { deliverTo(p: string, x: object): Promise<unknown> }).deliverTo(j.id, x);
     const drops: string[] = [];
     j.on('dropped', (r) => drops.push(r));

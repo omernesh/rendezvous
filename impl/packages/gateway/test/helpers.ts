@@ -43,7 +43,7 @@ export interface TestGateway {
 
 export async function startGateway(dir: string, opts: { relays?: string[]; email?: string; init?: boolean; pin?: boolean } & Partial<GatewayOptions> = {}): Promise<TestGateway> {
   const home = new Home(dir);
-  if (opts.init !== false) await initHome(home, { profile: 'omer', relays: opts.relays, emails: [opts.email ?? 'omer@example.com'] });
+  if (opts.init !== false) await initHome(home, { profile: 'alex', relays: opts.relays, emails: [opts.email ?? 'alex@example.com'] });
   const log: string[] = [];
   const gw = new Gateway({ home, port: 0, humanLog: (l) => log.push(l), pollMs: 150, sweepMs: 3_600_000, ...opts });
   if (opts.pin !== false) await gw.store.setPin(PIN);

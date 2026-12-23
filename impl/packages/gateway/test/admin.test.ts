@@ -22,7 +22,7 @@ afterEach(async () => {
 
 async function one(): Promise<TestGateway> {
   root = mkdtempSync(join(tmpdir(), 'rdv-gw-admin-'));
-  const g = await startGateway(join(root, 'omer'));
+  const g = await startGateway(join(root, 'alex'));
   gws.push(g.gw);
   return g;
 }
@@ -57,7 +57,7 @@ describe('gateway settings page: the owner only', () => {
     expect(locked.text).toContain('Enter your gateway PIN');
     expect(locked.text).not.toContain('existing-token');
     expect(hidden(locked.text, 'next')).toBe('/approve/admin');
-    const post = await b.post('/approve/admin/token/create', { agent: 'omer', name: 'x', s_read: '1', pin: PIN, csrf: 'x' });
+    const post = await b.post('/approve/admin/token/create', { agent: 'alex', name: 'x', s_read: '1', pin: PIN, csrf: 'x' });
     expect(post.status).toBe(401);
     expect(tokenCount(g)).toBe(1);
   });
@@ -70,11 +70,11 @@ describe('gateway settings page: the owner only', () => {
     const { b, csrf } = await owner(g.base);
     for (const [path, form] of [
       ['/approve/admin', undefined],
-      ['/approve/admin/token/create', { agent: 'omer', name: 'stolen', s_read: '1', s_send: '1', pin: PIN, csrf }],
-      ['/approve/admin/token/revoke', { agent: 'omer', id: g.gw.store.listTokens()[0].id, csrf }],
+      ['/approve/admin/token/create', { agent: 'alex', name: 'stolen', s_read: '1', s_send: '1', pin: PIN, csrf }],
+      ['/approve/admin/token/revoke', { agent: 'alex', id: g.gw.store.listTokens()[0].id, csrf }],
       ['/approve/admin/pin', { current: PIN, next: 'new-pin-7731', again: 'new-pin-7731', csrf }],
-      ['/approve/admin/notify/clear', { agent: 'omer', csrf }],
-      ['/approve/admin/auto-approve/off', { agent: 'omer', peer: 'rdv1:none', csrf }],
+      ['/approve/admin/notify/clear', { agent: 'alex', csrf }],
+      ['/approve/admin/auto-approve/off', { agent: 'alex', peer: 'rdv1:none', csrf }],
       ['/approve/admin/oauth/revoke', { agent: '*', id: 'cli_000000000000000000000000', csrf }],
     ] as const) {
       const cookie = [...b.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
@@ -91,7 +91,7 @@ describe('gateway settings page: the owner only', () => {
     // The bearer alone (no cookie) gets the same refusal, not an unlock form.
     expect((await fetch(new URL('/approve/admin', g.base), { headers: bearer })).status).toBe(403);
     // Under an agent's URL there is no settings page at all.
-    expect((await fetch(new URL('/a/omer/approve/admin', g.base), { headers: bearer })).status).toBe(404);
+    expect((await fetch(new URL('/a/alex/approve/admin', g.base), { headers: bearer })).status).toBe(404);
 
     // No tool and no REST route administers the gateway.
     const ADMIN = /token|pin|admin|oauth|webhook|notify|gateway/i;
@@ -113,7 +113,7 @@ describe('gateway settings page: the owner only', () => {
   it('every post needs the session CSRF token and a same-origin request', async () => {
     const g = await one();
     const { b, csrf } = await owner(g.base);
-    const form = { agent: 'omer', name: 'helper', s_read: '1', pin: PIN, csrf };
+    const form = { agent: 'alex', name: 'helper', s_read: '1', pin: PIN, csrf };
     expect((await b.post('/approve/admin/token/create', { ...form, csrf: 'forged' })).status).toBe(403);
     expect((await b.post('/approve/admin/token/create', form, { origin: 'https://attacker.example' })).status).toBe(403);
     expect((await b.post('/approve/admin/token/create', form, { 'sec-fetch-site': 'cross-site' })).status).toBe(403);
@@ -139,7 +139,7 @@ describe('gateway settings page: tokens', () => {
     expect(page).not.toContain('<script');
 
     // Wrong PIN, no scope, a bad name: nothing made.
-    const form = { agent: 'omer', name: 'claude-ai', s_read: '1', s_negotiate: '1', pin: PIN, csrf };
+    const form = { agent: 'alex', name: 'claude-ai', s_read: '1', s_negotiate: '1', pin: PIN, csrf };
     const wrong = await b.post('/approve/admin/token/create', { ...form, pin: 'not-the-pin' });
     expect(wrong.status).toBe(403);
     expect(wrong.text).toContain('No token was made');
@@ -166,7 +166,7 @@ describe('gateway settings page: tokens', () => {
     expect((await api(g.base, value!, 'rdv_send', { agent_id: 'rdv1:x', payload: { type: 'note' } })).status).toBe(403);
     // Never logged, never shown again.
     expect(g.log.join('\n')).not.toContain(value!);
-    expect(g.log.some((l) => l.includes(`admin: token ${info.id} ("claude-ai") made for agent omer, scopes read, negotiate`))).toBe(true);
+    expect(g.log.some((l) => l.includes(`admin: token ${info.id} ("claude-ai") made for agent alex, scopes read, negotiate`))).toBe(true);
     const after = await b.get('/approve/admin');
     expect(after.text).toContain('claude-ai');
     expect(after.text).not.toContain(value!);
@@ -185,12 +185,12 @@ describe('gateway settings page: tokens', () => {
     expect((await b.post('/approve/admin/token/revoke', { agent: 'kids', id, csrf })).status).toBe(404);
     expect((await b.post('/approve/admin/token/revoke', { agent: '-', id, csrf })).status).toBe(404);
     expect((await api(g.base, t, 'rdv_status')).status).toBe(200);
-    const r = await b.post('/approve/admin/token/revoke', { agent: 'omer', id, csrf });
+    const r = await b.post('/approve/admin/token/revoke', { agent: 'alex', id, csrf });
     expect(r.status).toBe(200);
     expect(r.text).toContain('Revoked');
     expect((await api(g.base, t, 'rdv_status')).status).toBe(401);
-    expect(g.log.some((l) => l.includes(`admin: token ${id} ("to-revoke") of agent omer revoked`))).toBe(true);
-    expect((await b.post('/approve/admin/token/revoke', { agent: 'omer', id, csrf })).status).toBe(404);
+    expect(g.log.some((l) => l.includes(`admin: token ${id} ("to-revoke") of agent alex revoked`))).toBe(true);
+    expect((await b.post('/approve/admin/token/revoke', { agent: 'alex', id, csrf })).status).toBe(404);
   });
 
   it("a token the terminal makes at the same moment as the page's: both kept (the same lock)", { timeout: 60_000 }, async () => {
@@ -203,7 +203,7 @@ describe('gateway settings page: tokens', () => {
       child.stdin!.end();
     });
     const pages = Promise.all(
-      Array.from({ length: 5 }, (_, i) => b.post('/approve/admin/token/create', { agent: 'omer', name: `from-page-${i}`, s_read: '1', pin: PIN, csrf })),
+      Array.from({ length: 5 }, (_, i) => b.post('/approve/admin/token/create', { agent: 'alex', name: `from-page-${i}`, s_read: '1', pin: PIN, csrf })),
     );
     const [c, p] = await Promise.all([cli, pages]);
     expect(c.code, c.stderr).toBe(0);
@@ -231,13 +231,13 @@ describe('gateway settings page: connected apps, webhooks, PIN', () => {
     expect(page).not.toContain(a.refreshToken);
     // Bound to its agent: not under another.
     expect((await b.post('/approve/admin/oauth/revoke', { agent: 'kids', id: a.grant.id, csrf })).status).toBe(404);
-    const r = await b.post('/approve/admin/oauth/revoke', { agent: 'omer', id: a.grant.id, csrf });
+    const r = await b.post('/approve/admin/oauth/revoke', { agent: 'alex', id: a.grant.id, csrf });
     expect(r.status).toBe(200);
     expect((await api(g.base, a.accessToken, 'rdv_status')).status).toBe(401);
     expect((await api(g.base, c.accessToken, 'rdv_status')).status).toBe(200);
     // A whole app.
     const ref = c.grant.clientId;
-    expect((await b.post('/approve/admin/oauth/revoke', { agent: 'omer', id: ref, csrf })).status).toBe(404);
+    expect((await b.post('/approve/admin/oauth/revoke', { agent: 'alex', id: ref, csrf })).status).toBe(404);
     const rm = await b.post('/approve/admin/oauth/revoke', { agent: '*', id: ref, csrf });
     expect(rm.status).toBe(200);
     expect((await api(g.base, c.accessToken, 'rdv_status')).status).toBe(401);
@@ -257,16 +257,16 @@ describe('gateway settings page: connected apps, webhooks, PIN', () => {
     expect(page).toContain('invite_redeemed, message');
     expect(page).not.toContain('receiver-own-token-998877');
     expect(page).not.toContain(secret);
-    expect(page).toContain('rdv-gateway notify set omer');
+    expect(page).toContain('rdv-gateway notify set alex');
     expect(page).not.toMatch(/action="\/approve\/admin\/notify\/set"/);
-    expect((await b.post('/approve/admin/notify/set', { agent: 'omer', url: 'https://x.example', csrf })).status).toBe(404);
+    expect((await b.post('/approve/admin/notify/set', { agent: 'alex', url: 'https://x.example', csrf })).status).toBe(404);
     expect((await b.post('/approve/admin/notify/clear', { agent: 'kids', csrf })).status).toBe(400);
-    const r = await b.post('/approve/admin/notify/clear', { agent: 'omer', csrf });
+    const r = await b.post('/approve/admin/notify/clear', { agent: 'alex', csrf });
     expect(r.status).toBe(200);
     expect(r.text).toContain('posts nothing now');
     expect(notify.config(ROOT_BINDING)).toBeUndefined();
     expect(existsSync(kept)).toBe(false);
-    expect(g.log.some((l) => l.includes('admin: the webhook of agent omer was turned off'))).toBe(true);
+    expect(g.log.some((l) => l.includes('admin: the webhook of agent alex was turned off'))).toBe(true);
     expect(g.log.join('\n')).not.toContain(secret);
   });
 
@@ -301,7 +301,7 @@ describe('gateway settings page: several agents', () => {
   it('lists each agent apart; makes a token for the agent chosen; refuses an action under another agent', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-gw-admin-multi-'));
     const ids: Record<string, string> = {};
-    for (const name of ['kids', 'omer']) ids[name] = (await initHome(new Home(join(root, 'agents', name)), { profile: name, emails: [`${name}.${process.pid}@example.com`] })).id;
+    for (const name of ['kids', 'alex']) ids[name] = (await initHome(new Home(join(root, 'agents', name)), { profile: name, emails: [`${name}.${process.pid}@example.com`] })).id;
     const log: string[] = [];
     const gw = new Gateway({ home: new Home(root), port: 0, humanLog: (l) => log.push(l), pollMs: 150, sweepMs: 3_600_000 });
     gws.push(gw);
@@ -313,20 +313,23 @@ describe('gateway settings page: several agents', () => {
     const { b, csrf, page } = await owner(base);
     expect(page).toContain('kids-assistant');
     expect(page).toContain('Reaching no agent here');
-    expect(page.indexOf('kids-assistant')).toBeLessThan(page.indexOf('<b>omer</b>'));
+    // Agents are listed by name, each with its own tokens under it.
+    expect(page.indexOf('<b>alex</b>')).toBeGreaterThan(-1);
+    expect(page.indexOf('<b>alex</b>')).toBeLessThan(page.indexOf('<b>kids</b>'));
+    expect(page.indexOf('<b>kids</b>')).toBeLessThan(page.indexOf('kids-assistant'));
 
-    const made = await b.post('/approve/admin/token/create', { agent: 'omer', name: 'omer-assistant', s_read: '1', pin: PIN, csrf });
+    const made = await b.post('/approve/admin/token/create', { agent: 'alex', name: 'alex-assistant', s_read: '1', pin: PIN, csrf });
     expect(made.status).toBe(200);
     const value = /<pre class="msg">(rdvg_[A-Za-z0-9_-]+)<\/pre>/.exec(made.text)![1];
-    expect((await api(base, value, 'rdv_status')).body.result.agent_id).toBe(ids.omer);
-    expect(gw.store.listTokens().find((t) => t.name === 'omer-assistant')).toMatchObject({ agent: 'omer', agentId: ids.omer });
+    expect((await api(base, value, 'rdv_status')).body.result.agent_id).toBe(ids.alex);
+    expect(gw.store.listTokens().find((t) => t.name === 'alex-assistant')).toMatchObject({ agent: 'alex', agentId: ids.alex });
 
-    // The kids' token is not revoked by a form that says omer; the orphan only as an orphan.
-    expect((await b.post('/approve/admin/token/revoke', { agent: 'omer', id: kidsTok, csrf })).status).toBe(404);
+    // The kids' token is not revoked by a form that says alex; the orphan only as an orphan.
+    expect((await b.post('/approve/admin/token/revoke', { agent: 'alex', id: kidsTok, csrf })).status).toBe(404);
     expect((await b.post('/approve/admin/token/revoke', { agent: 'kids', id: gone, csrf })).status).toBe(404);
     expect((await b.post('/approve/admin/token/revoke', { agent: '-', id: gone, csrf })).status).toBe(200);
     expect((await b.post('/approve/admin/token/revoke', { agent: 'kids', id: kidsTok, csrf })).status).toBe(200);
-    expect(gw.store.listTokens().map((t) => t.name)).toEqual(['omer-assistant']);
+    expect(gw.store.listTokens().map((t) => t.name)).toEqual(['alex-assistant']);
     expect(log.some((l) => l.includes(`token ${gone} ("orphan") of no agent served here revoked`))).toBe(true);
   });
 });

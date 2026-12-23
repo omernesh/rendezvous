@@ -41,7 +41,7 @@ import {
 
 const FILE = new URL('../vectors/v1.json', import.meta.url);
 const now = new Date('2026-10-24T00:00:00Z');
-const omer = keyFromSecret(hexToBytes('11'.repeat(32)));
+const alex = keyFromSecret(hexToBytes('11'.repeat(32)));
 const john = keyFromSecret(hexToBytes('22'.repeat(32)));
 
 function deterministic() {
@@ -55,23 +55,23 @@ function deterministic() {
       v: 1,
       type: 'rdv/contact-request',
       id: '00000000-0000-4000-8000-000000000001',
-      from: omer.id,
+      from: alex.id,
       to_hint: 'john@doe.com',
-      card: createCard(omer, { now, rendezvous: [{ type: 'nostr', relay: 'wss://relay.example', pref: 1 }] }),
+      card: createCard(alex, { now, rendezvous: [{ type: 'nostr', relay: 'wss://relay.example', pref: 1 }] }),
       greeting: "Omer's agent requests contact on Omer's behalf.",
       capabilities_offered: ['a2a/0.3'],
       ts: now.toISOString(),
     },
-    omer,
+    alex,
   );
-  // John grants Omer's request (forward grant), then Omer's human grants John back (reverse grant, NOTES 60).
+  // John grants Alex's request (forward grant), then Alex's human grants John back (reverse grant, NOTES 60).
   const grant = signDoc(
     {
       v: 1,
       type: 'rdv/contact-grant',
       id: '00000000-0000-4000-8000-000000000002',
       from: john.id,
-      to: omer.id,
+      to: alex.id,
       request_ref: request.id,
       tier: 'friend',
       scope: { may_initiate: true, may_propose_meetings: true, max_frequency: '100/day' },
@@ -86,7 +86,7 @@ function deterministic() {
       v: 1,
       type: 'rdv/contact-grant',
       id: '00000000-0000-4000-8000-000000000003',
-      from: omer.id,
+      from: alex.id,
       to: john.id,
       grant_ref: grant.id,
       tier: 'friend',
@@ -95,7 +95,7 @@ function deterministic() {
       ts: now.toISOString(),
       card: request.card,
     },
-    omer,
+    alex,
   );
   // A file reference (SPEC §7.7): AES-256-GCM with associated data "rdv1/blob". Real
   // senders draw a fresh random key and nonce per file (encryptFile); fixed here.
@@ -111,27 +111,27 @@ function deterministic() {
     size: fileCipher.length,
     enc: { alg: 'aes256gcm', key: b64encode(fileKey), nonce: b64encode(fileNonce), plain_sha256: sha256Hex(filePlain) },
   });
-  // Groups (SPEC §7.8, issue #77): Omer creates a group (epoch 0), invites John, John's human joins with a
-  // group-scoped grant, and Omer adds him (epoch 1). Each document is signed like any other (§4.6).
+  // Groups (SPEC §7.8, issue #77): Alex creates a group (epoch 0), invites John, John's human joins with a
+  // group-scoped grant, and Alex adds him (epoch 1). Each document is signed like any other (§4.6).
   const groupId = '00000000-0000-4000-8000-000000000010';
   const policy = { member_rate: '60/hour', members_may_invite: false };
-  const omerGroupCard = createCard(omer, { now, rendezvous: [{ type: 'nostr', relay: 'wss://relay.example', pref: 1 }], capabilities: ['rdv/v1', 'a2a/0.3', GROUPS_EXTENSION] });
+  const alexGroupCard = createCard(alex, { now, rendezvous: [{ type: 'nostr', relay: 'wss://relay.example', pref: 1 }], capabilities: ['rdv/v1', 'a2a/0.3', GROUPS_EXTENSION] });
   const johnGroupCard = createCard(john, { now, rendezvous: [{ type: 'nostr', relay: 'wss://relay.example', pref: 1 }], capabilities: ['rdv/v1', 'a2a/0.3', GROUPS_EXTENSION] });
-  const state0 = createGroupState(omer, { group: groupId, epoch: 0, prev: null, members: [{ id: omer.id, role: 'admin', card: docHash(omerGroupCard) }], policy, name: 'Microsite launch', ts: now.toISOString() });
+  const state0 = createGroupState(alex, { group: groupId, epoch: 0, prev: null, members: [{ id: alex.id, role: 'admin', card: docHash(alexGroupCard) }], policy, name: 'Microsite launch', ts: now.toISOString() });
   const invite = signDoc(
     {
       v: 1,
       type: 'rdv/group-invite',
       id: '00000000-0000-4000-8000-000000000011',
       group: groupId,
-      from: omer.id,
+      from: alex.id,
       to: john.id,
       state: state0,
       greeting: 'Help with the microsite?',
       expires: new Date(now.getTime() + 7 * 86_400_000).toISOString(),
       ts: now.toISOString(),
     },
-    omer,
+    alex,
   );
   const join = signDoc(
     {
@@ -140,7 +140,7 @@ function deterministic() {
       id: '00000000-0000-4000-8000-000000000012',
       group: groupId,
       from: john.id,
-      to: omer.id,
+      to: alex.id,
       invite_ref: invite.id,
       state: docHash(state0),
       card: johnGroupCard,
@@ -149,22 +149,22 @@ function deterministic() {
     },
     john,
   );
-  const state1 = createGroupState(omer, {
+  const state1 = createGroupState(alex, {
     group: groupId,
     epoch: 1,
     prev: docHash(state0),
     members: [
-      { id: omer.id, role: 'admin', card: docHash(omerGroupCard) },
+      { id: alex.id, role: 'admin', card: docHash(alexGroupCard) },
       { id: john.id, role: 'member', card: docHash(johnGroupCard), name: 'John' },
     ],
     policy,
     name: 'Microsite launch',
     ts: now.toISOString(),
   });
-  // Group messages (SPEC §7.8.3, issue #78): Omer posts the first board message (gseq 1), John answers
-  // with his own gseq 1, whose heads name Omer's; the signed header commits to the body by hash. Then John leaves.
-  const omerBody = { type: 'a2a/message', message: { role: 'user', parts: [{ kind: 'text', text: 'Draft the landing-page copy?' }], messageId: '00000000-0000-4000-8000-000000000020', contextId: groupId } };
-  const omerMsg = createGroupMsg(omer, { group: groupId, epoch: 1, state: docHash(state1), to: '*', gseq: 1, gprev: null, body: omerBody, ts: now.toISOString() });
+  // Group messages (SPEC §7.8.3, issue #78): Alex posts the first board message (gseq 1), John answers
+  // with his own gseq 1, whose heads name Alex's; the signed header commits to the body by hash. Then John leaves.
+  const alexBody = { type: 'a2a/message', message: { role: 'user', parts: [{ kind: 'text', text: 'Draft the landing-page copy?' }], messageId: '00000000-0000-4000-8000-000000000020', contextId: groupId } };
+  const alexMsg = createGroupMsg(alex, { group: groupId, epoch: 1, state: docHash(state1), to: '*', gseq: 1, gprev: null, body: alexBody, ts: now.toISOString() });
   const johnBody = { type: 'a2a/message', message: { role: 'user', parts: [{ kind: 'text', text: 'On it.' }], messageId: '00000000-0000-4000-8000-000000000021', contextId: groupId } };
   const johnMsg = createGroupMsg(john, {
     group: groupId,
@@ -173,13 +173,13 @@ function deterministic() {
     to: '*',
     gseq: 1,
     gprev: null,
-    heads: { [omer.id]: [1, docHash(omerMsg).slice(0, 16)] },
+    heads: { [alex.id]: [1, docHash(alexMsg).slice(0, 16)] },
     body: johnBody,
     ts: now.toISOString(),
   });
   const leave = createGroupLeave(john, { group: groupId, state: state1 }, now);
   return {
-    keys: [omer, john].map((k) => ({
+    keys: [alex, john].map((k) => ({
       seed_hex: bytesToHex(k.secretKey),
       public_key_hex: bytesToHex(k.publicKey),
       agent_id: k.id,
@@ -192,7 +192,7 @@ function deterministic() {
       'phone +972-54-000-0000': dtopic({ type: 'phone', value: '+972-54-000-0000' }),
     },
     // NOTES 83: the topic a public card is also published on, found by agent ID alone.
-    idtopic: Object.fromEntries([omer, john].map((k) => [k.id, idtopic(k.id)])),
+    idtopic: Object.fromEntries([alex, john].map((k) => [k.id, idtopic(k.id)])),
     card: { canonical: canonicalize(card), doc: card },
     contact_request: { canonical: canonicalize(request), doc: request },
     contact_grant: { canonical: canonicalize(grant), doc: grant },
@@ -202,7 +202,7 @@ function deterministic() {
     group_invite: { canonical: canonicalize(invite), doc: invite },
     group_join: { canonical: canonicalize(join), doc: join },
     group_state_1: { canonical: canonicalize(state1), hash: docHash(state1), doc: state1 },
-    group_msg_omer: { canonical: canonicalize(omerMsg), hash: docHash(omerMsg), body_hash: docHash(omerBody), payload: { type: 'rdv/group-msg', msg: omerMsg, body: omerBody } },
+    group_msg_omer: { canonical: canonicalize(alexMsg), hash: docHash(alexMsg), body_hash: docHash(alexBody), payload: { type: 'rdv/group-msg', msg: alexMsg, body: alexBody } },
     group_msg_john: { canonical: canonicalize(johnMsg), hash: docHash(johnMsg), body_hash: docHash(johnBody), payload: { type: 'rdv/group-msg', msg: johnMsg, body: johnBody } },
     group_leave: { canonical: canonicalize(leave), doc: leave },
   };
@@ -216,12 +216,12 @@ describe('test vectors', () => {
     const prior = existsSync(FILE) && process.env.UPDATE_VECTORS !== 'envelope' ? JSON.parse(readFileSync(FILE, 'utf8')) : undefined;
     const envelope = prior?.envelope ?? {
       recipient_seed_hex: '22'.repeat(32),
-      doc: sealEnvelope(omer, john.id, { type: 'a2a/message', text: 'Thursday 20:00?' }, { seq: 1, prev: null, now, ttl: '7d' }),
+      doc: sealEnvelope(alex, john.id, { type: 'a2a/message', text: 'Thursday 20:00?' }, { seq: 1, prev: null, now, ttl: '7d' }),
     };
-    // A delivery receipt (SPEC §6.4.2): John confirms Omer's chain up to seq 1, outside every chain (seq 0, prev null).
+    // A delivery receipt (SPEC §6.4.2): John confirms Alex's chain up to seq 1, outside every chain (seq 0, prev null).
     const ack_envelope = prior?.ack_envelope ?? {
       recipient_seed_hex: '11'.repeat(32),
-      doc: sealEnvelope(john, omer.id, { type: 'rdv/ack', v: 1, seq: 1 } as { type: string }, { seq: 0, prev: null, now, ttl: '7d' }),
+      doc: sealEnvelope(john, alex.id, { type: 'rdv/ack', v: 1, seq: 1 } as { type: string }, { seq: 0, prev: null, now, ttl: '7d' }),
     };
     writeFileSync(FILE, JSON.stringify({ ...current, envelope, ack_envelope }, null, 2) + '\n');
   }
@@ -272,7 +272,7 @@ describe('test vectors', () => {
   it('opens the sample receipt: seq 0, prev null, an rdv/ack payload (SPEC §6.4.2)', () => {
     const doc = saved.ack_envelope.doc;
     expect([doc.seq, doc.prev]).toEqual([0, null]);
-    const opened = openEnvelope(omer, doc, now);
+    const opened = openEnvelope(alex, doc, now);
     expect(opened.ok && opened.payload).toEqual({ type: 'rdv/ack', v: 1, seq: 1 });
   });
 });

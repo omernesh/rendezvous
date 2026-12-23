@@ -2151,7 +2151,7 @@ the admin's own pairwise channels:
 ```json
 { "v": 1, "type": "rdv/group-state", "group": "<uuid>", "epoch": 2,
   "prev": "<hash (§4.6) of the epoch-1 state>", "from": "rdv1:<admin>",
-  "members": [ { "id": "rdv1:<omer>", "role": "admin", "card": "<hash of its card>" },
+  "members": [ { "id": "rdv1:<alex>", "role": "admin", "card": "<hash of its card>" },
                { "id": "rdv1:<john>", "role": "member", "card": "<hash>", "name": "John" },
                { "id": "rdv1:<dana>", "role": "member", "card": "<hash>", "name": "Dana" } ],
   "policy": { "member_rate": "60/hour", "members_may_invite": false },

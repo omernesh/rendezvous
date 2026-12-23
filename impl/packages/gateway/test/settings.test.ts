@@ -47,7 +47,7 @@ describe('owner settings through the gateway', () => {
   it('lists rdv_label and rdv_resync, never the passphrase or a replacement; label is a suggestion on the page; direct transfer on asks there', { timeout: 90_000 }, async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-gw-settings-'));
     const tag = `${process.pid}.${Date.now()}`;
-    const g = await startGateway(join(root, 'omer'), { relays: [relay.url], email: `omer.${tag}@example.com` });
+    const g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: `alex.${tag}@example.com` });
     gws.push(g);
     const token = await g.token(['read', 'send', 'contact:request']);
     const client = await mcpClient(g.base, token);
@@ -64,12 +64,12 @@ describe('owner settings through the gateway', () => {
     expect((await reader.listTools()).tools.map((t) => t.name)).not.toContain('rdv_label');
     await reader.close();
 
-    // John becomes Omer's contact, labeled "John" by Omer on the page.
+    // John becomes Alex's contact, labeled "John" by Alex on the page.
     const john = await makeSide('john', join(root, 'john'));
     sides.push(john);
     const j = await ok(john, 'rdv_init', { profile: 'john', email: `john.${tag}@doe.com`, relays: [relay.url] });
     await new Promise((r) => setTimeout(r, 300));
-    await ok(john, 'rdv_request_contact', { target: `omer.${tag}@example.com` });
+    await ok(john, 'rdv_request_contact', { target: `alex.${tag}@example.com` });
     const req = await waitApi(g.base, token, (e) => e.type === 'contact_request', 'the request');
     const grant = await api(g.base, token, 'rdv_grant', { request_id: req.request_id });
     await decide(g, grant.body.result.approve_url, { f_tier: 'friend', f_label: 'John' });
@@ -111,7 +111,7 @@ describe('owner settings through the gateway', () => {
   it('a nickname is typed by the owner on the page: the suggestion is never preselected (NOTES 103)', { timeout: 90_000 }, async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-gw-nick-'));
     const tag = `${process.pid}.${Date.now()}`;
-    const g = await startGateway(join(root, 'omer'), { relays: [relay.url], email: `omer.${tag}@example.com` });
+    const g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: `alex.${tag}@example.com` });
     gws.push(g);
     const token = await g.token(['read', 'send', 'contact:request']);
     const client = await mcpClient(g.base, token);
@@ -121,7 +121,7 @@ describe('owner settings through the gateway', () => {
     const r = await ok(ran, 'rdv_init', { profile: 'ran', email: `ran.${tag}@example.com`, relays: [relay.url] });
     await ok(ran, 'rdv_agent_name', { name: 'Ranbot' });
     await new Promise((res) => setTimeout(res, 300));
-    await ok(ran, 'rdv_request_contact', { target: `omer.${tag}@example.com` });
+    await ok(ran, 'rdv_request_contact', { target: `alex.${tag}@example.com` });
     const req = await waitApi(g.base, token, (e) => e.type === 'contact_request', 'the request');
     await decide(g, (await api(g.base, token, 'rdv_grant', { request_id: req.request_id })).body.result.approve_url, { f_tier: 'friend', f_label: '' });
     const aliases = () => (g.home.readAgentState() as AgentState).book.contacts[r.agent_id]?.aliases ?? [];
@@ -148,7 +148,7 @@ describe('owner settings through the gateway', () => {
 
   it("the agent's own name is typed by the owner on the page; the assistant's is only a suggestion beside an empty field (NOTES 103)", { timeout: 60_000 }, async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-gw-name-'));
-    const g = await startGateway(join(root, 'omer'), { relays: [relay.url], email: `omer.${process.pid}.${Date.now()}@example.com` });
+    const g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: `alex.${process.pid}.${Date.now()}@example.com` });
     gws.push(g);
     expect(requiredScope('rdv_agent_name', { name: 'x' })).toBe('contact:request');
     const reader = await mcpClient(g.base, await g.token(['read']));

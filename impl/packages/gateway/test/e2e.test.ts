@@ -1,7 +1,7 @@
-// End to end over the in-memory relay: a cloud assistant drives Omer's agent
-// through the gateway (MCP over Streamable HTTP), John runs rdv-mcp. Omer's
+// End to end over the in-memory relay: a cloud assistant drives Alex's agent
+// through the gateway (MCP over Streamable HTTP), John runs rdv-mcp. Alex's
 // assistant asks John for contact, John's human approves in his form, the
-// answer comes back to Omer's probe, Omer approves it on his gateway page
+// answer comes back to Alex's probe, Alex approves it on his gateway page
 // (never in the chat), and then a message goes each way.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,7 +25,7 @@ afterAll(async () => {
 
 describe('rdv-gateway end to end', () => {
   it('contact request from a gateway-driven agent, approval on the gateway page, first message both ways', async () => {
-    const g = await startGateway(join(root, 'omer'), { relays: [relay.url], email: 'omer.e2e@example.com' });
+    const g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: 'alex.e2e@example.com' });
     // John's human answers his approval forms with yes.
     const john = await makeSide('john', join(root, 'john'), { elicit: () => ({ action: 'accept', content: { approve: true } }) });
     try {
@@ -52,8 +52,8 @@ describe('rdv-gateway end to end', () => {
       };
       await new Promise((r) => setTimeout(r, 300));
 
-      // 1. Omer's cloud assistant asks John's agent for contact, by address (a probe).
-      const req = await call('rdv_request_contact', { target: 'john.e2e@doe.com', greeting: 'Omer would like to connect.' });
+      // 1. Alex's cloud assistant asks John's agent for contact, by address (a probe).
+      const req = await call('rdv_request_contact', { target: 'john.e2e@doe.com', greeting: 'Alex would like to connect.' });
       expect(req.via).toBe('discovery probe');
 
       // 2. John's human approves on his side (his approval form).
@@ -61,13 +61,13 @@ describe('rdv-gateway end to end', () => {
       const granted = await ok(john, 'rdv_grant', { request_id: ask.request_id });
       expect(granted.granted).toBe(true);
 
-      // 3. The answer comes back to Omer's probe; his assistant can only ask him.
+      // 3. The answer comes back to Alex's probe; his assistant can only ask him.
       const cand = await inbox((e) => e.type === 'contact_candidate', 'the probe answer');
       const asked = await call('rdv_grant', { grant_id: cand.grant_id });
       expect(asked.status).toBe('awaiting_human');
       expect((g.home.readAgentState() as AgentState).book.contacts).toEqual({});
 
-      // 4. Omer approves on his gateway page, with his PIN.
+      // 4. Alex approves on his gateway page, with his PIN.
       const b = new Browser(g.base);
       const path = new URL(asked.approve_url).pathname;
       expect((await b.unlock(path)).status).toBe(303);
@@ -75,7 +75,7 @@ describe('rdv-gateway end to end', () => {
       expect(page.text).toContain('is this the agent you were looking for?');
       // A probe answer gets only the default rights: nothing for "Don't ask again" to cover, so no box (NOTES 112).
       expect(page.text).not.toContain('f_always_allow');
-      // The label defaults to the address Omer probed (the form's own default, not the assistant's).
+      // The label defaults to the address Alex probed (the form's own default, not the assistant's).
       expect(page.text).toContain('value="john.e2e@doe.com"');
       const done = await b.post(path, { csrf: hidden(page.text, 'csrf'), digest: hidden(page.text, 'digest'), decision: 'approve', f_label: 'john.e2e@doe.com' });
       expect(done.status).toBe(200);
@@ -85,11 +85,11 @@ describe('rdv-gateway end to end', () => {
       expect(approval.result.confirmed).toBe(true);
       expect(approval.result.agent_id).toBe(j.agent_id);
 
-      // 5. First message, Omer to John, by the label Omer approved.
-      const sent = await call('rdv_send', { to: 'john.e2e@doe.com', payload: { type: 'note', text: 'Hi John, Omer here.' } });
+      // 5. First message, Alex to John, by the label Alex approved.
+      const sent = await call('rdv_send', { to: 'john.e2e@doe.com', payload: { type: 'note', text: 'Hi John, Alex here.' } });
       expect(sent.sent).toBe(true);
-      const atJohn = await waitEvent(john, (e) => e.type === 'message', 'the message from Omer', 20_000);
-      expect(JSON.stringify(atJohn)).toContain('Hi John, Omer here.');
+      const atJohn = await waitEvent(john, (e) => e.type === 'message', 'the message from Alex', 20_000);
+      expect(JSON.stringify(atJohn)).toContain('Hi John, Alex here.');
 
       // 5b. rdv_send carries only free messages (issue #133), over MCP and REST alike: a task result,
       // a meeting accept, a transfer or a group message would skip the gates of rdv_task, rdv_negotiate, rdv_file, rdv_group.
@@ -111,11 +111,11 @@ describe('rdv-gateway end to end', () => {
       }
       expect((g.home.readAgentState() as AgentState).channels[j.agent_id].outSeq).toBe(seqBefore);
 
-      // 6. And back, John to Omer.
-      const omerId = (await call('rdv_status')).agent_id;
-      await ok(john, 'rdv_send', { agent_id: omerId, payload: { type: 'note', text: 'Hi Omer!' } });
-      const atOmer = await inbox((e) => e.type === 'message', 'the message from John');
-      expect(JSON.stringify(atOmer)).toContain('Hi Omer!');
+      // 6. And back, John to Alex.
+      const alexId = (await call('rdv_status')).agent_id;
+      await ok(john, 'rdv_send', { agent_id: alexId, payload: { type: 'note', text: 'Hi Alex!' } });
+      const atAlex = await inbox((e) => e.type === 'message', 'the message from John');
+      expect(JSON.stringify(atAlex)).toContain('Hi Alex!');
 
       // 7. The other gates go through the same page: granting John a task capability, then starting his task.
       const page2 = async (url: string, fields: Record<string, string> = {}) => {
@@ -133,11 +133,11 @@ describe('rdv-gateway end to end', () => {
       expect(grantPage).toContain('let this contact do more towards you?');
       await inbox((e) => e.type === 'approval' && e.result?.granted === true, 'the inbound grant');
       await waitEvent(john, (e) => e.type === 'reverse_grant', 'the reverse grant', 20_000);
-      const t = await ok(john, 'rdv_task', { action: 'request', agent_id: omerId, text: 'Please review my <b>draft</b>.' });
+      const t = await ok(john, 'rdv_task', { action: 'request', agent_id: alexId, text: 'Please review my <b>draft</b>.' });
       await inbox((e) => e.type === 'task' && e.task_id === t.task_id, 'the task');
       const start = await call('rdv_task', { action: 'approve-start', task_id: t.task_id });
       expect(start.status).toBe('awaiting_human');
-      // Omer ticks "Don't ask again for this contact" on the page (issue #103): the box starts unticked.
+      // Alex ticks "Don't ask again for this contact" on the page (issue #103): the box starts unticked.
       const startPage = await page2(start.approve_url, { f_always_allow: '1' });
       expect(startPage).toContain('let your agent do this task?');
       expect(startPage).toContain('&lt;b&gt;draft&lt;/b&gt;');
@@ -148,10 +148,10 @@ describe('rdv-gateway end to end', () => {
       expect(started.result.auto_approve).toMatchObject({ state: 'on', covers: [capability] });
       expect(g.home.readAudit().find((a) => a.gate === 'auto-approve')).toMatchObject({ peer: j.agent_id, action: 'set', by: 'human', via: 'form', capabilities: [capability] });
       // John's next task starts without asking: no approval link.
-      const t2 = await ok(john, 'rdv_task', { action: 'request', agent_id: omerId, text: 'And one more.' });
+      const t2 = await ok(john, 'rdv_task', { action: 'request', agent_id: alexId, text: 'And one more.' });
       await inbox((e) => e.type === 'task' && e.task_id === t2.task_id && e.kind === 'started' && e.auto_approved === true, 'the auto start');
 
-      // 8. A group decision too: inviting John to a group Omer's assistant made.
+      // 8. A group decision too: inviting John to a group Alex's assistant made.
       const group = await call('rdv_group', { action: 'create', name: 'Dinner club' });
       const invite = await call('rdv_group', { action: 'invite', group_id: group.group_id, agent_id: j.agent_id, greeting: 'Join us' });
       expect(invite.status).toBe('awaiting_human');

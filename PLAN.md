@@ -22,7 +22,7 @@ the steps can be worked in order without needing earlier conversations.
 | CI | **No GitHub Actions** (no minutes). Tests run locally; a git pre-push hook enforces them | Owner decision 2026-10-24 |
 
 Example personas used throughout (from the spec's anonymized examples):
-**Omer** (`omer@example.com`) and **John** (`john@doe.com`).
+**Alex** (`alex@example.com`) and **John** (`john@doe.com`).
 
 ---
 
@@ -108,7 +108,7 @@ Known gaps carried forward (fix as part of later steps when touched):
 
 ## 4. Step 2: CLI bots and our own relay
 
-**Goal:** two independent processes (Omer and John), on different machines if
+**Goal:** two independent processes (Alex and John), on different machines if
 wanted, run discovery → consent → messaging over a real relay, scripted and
 repeatable. The same scenario is the interop test.
 
@@ -126,7 +126,7 @@ addresses, policy), `inbox.jsonl` (received payloads), and `lock`.
 
 | Command | Does |
 |---|---|
-| `rdv init --profile omer --email omer@example.com --relay wss://… [--relay …] [--public-pointer]` | Generate key and card, write state |
+| `rdv init --profile alex --email alex@example.com --relay wss://… [--relay …] [--public-pointer]` | Generate key and card, write state |
 | `rdv whoami` | Print agent ID, fingerprint, card JSON |
 | `rdv card publish` | Publish public pointers (if enabled) |
 | `rdv lookup john@doe.com` | Fetch public-pointer cards for an address |
@@ -166,9 +166,9 @@ from unknown pubkeys, that is the argument for moving to a regular kind
 ### 4.5 Scripted bots and interop test (task 5)
 `impl/packages/cli/scenarios/contact.ts`:
 1. Start John with `rdv listen --json` on his home dir.
-2. Omer: `rdv contact request john@doe.com --greeting "…"`.
+2. Alex: `rdv contact request john@doe.com --greeting "…"`.
 3. John's bot sees `request`, runs `rdv contact grant <id> --tier friend`.
-4. Omer sees `contact`; sends a message; John's inbox shows it.
+4. Alex sees `contact`; sends a message; John's inbox shows it.
 5. Assert on every step, with timeouts; exit non-zero on failure.
 
 Run it three ways: in-memory relay (part of `npm test`), the relay-host relay, and
@@ -284,13 +284,13 @@ dinner while the humans watch.
   supports notifications, so Claude sees new events without polling.
 
 ### 6.2 The demo
-- Two machines or two Claude sessions: "Omer's Claude" and "John's Claude",
+- Two machines or two Claude sessions: "Alex's Claude" and "John's Claude",
   each with its own home dir, calendar (JSON, or Google Calendar through its
   MCP), and the MCP server configured in `claude_desktop_config.json` or the
   Claude Code `.mcp.json`.
 - Relays: relay-host relay plus 2 public relays in each card.
 - Script (`demo/SCRIPT.md`):
-  1. Omer: "Find John's agent (john@doe.com) and set up dinner next week."
+  1. Alex: "Find John's agent (john@doe.com) and set up dinner next week."
   2. John's Claude surfaces the contact request; John approves (consent beat).
   3. The agents negotiate; both humans see proposals and counters in plain
      language.

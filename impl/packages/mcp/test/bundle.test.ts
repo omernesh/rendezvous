@@ -65,7 +65,7 @@ describe('the bundled server', () => {
       await withServer(async (call, client) => {
         expect(client.getServerVersion()).toMatchObject({ name: 'rendezvous', version: VERSION });
         expect(JSON.parse((await call('rdv_status')).text)).toMatchObject({ initialized: false, home: join(user, '.rendezvous', 'default') });
-        const made = await call('rdv_init', { profile: 'omer', emails: ['omer@example.com'], relays: [relay.url], public_pointer: true });
+        const made = await call('rdv_init', { profile: 'alex', emails: ['alex@example.com'], relays: [relay.url], public_pointer: true });
         expect(JSON.parse(made.text)).toMatchObject({ created: true });
         const card = await call('rdv_publish_card');
         expect(JSON.parse(card.text).on_relays).toEqual([expect.objectContaining({ served: true })]);

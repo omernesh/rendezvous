@@ -21,7 +21,7 @@ const ESC = String.fromCharCode(27);
 const NOTIFY: Capability = { uri: 'https://example.com/ext/test-notify/v1', approval: 'notify' };
 const AUTO: Capability = { uri: 'https://example.com/ext/test-auto/v1', approval: 'auto' };
 const CONFIRM: Capability = { uri: 'https://example.com/ext/test-confirm/v1', approval: 'confirm', input: s.object({ topic: s.string(100) }) };
-/** A capability only Omer's agent knows (John's card does not list it). */
+/** A capability only Alex's agent knows (John's card does not list it). */
 const REVIEW: Capability = { uri: 'https://example.com/ext/test-review/v1', approval: 'free-form' };
 const CAPS = [NOTIFY, AUTO, CONFIRM];
 const ALL = [REQUEST_URI, ...CAPS.map((c) => c.uri)];
@@ -56,22 +56,22 @@ function johnForms(onTask?: (p: ElicitRequest['params']) => ElicitResult | Promi
 }
 
 /**
- * Omer and John, contacts: John's human grants Omer `invoke` (by phrase, or
- * by form when John's client has them). Omer's agent knows `omerCaps`.
+ * Alex and John, contacts: John's human grants Alex `invoke` (by phrase, or
+ * by form when John's client has them). Alex's agent knows `alexCaps`.
  */
-async function connected(opts: { john?: ElicitHandler; invoke?: string[]; omerCaps?: Capability[]; johnCaps?: Capability[] } = {}) {
+async function connected(opts: { john?: ElicitHandler; invoke?: string[]; alexCaps?: Capability[]; johnCaps?: Capability[] } = {}) {
   root = mkdtempSync(join(tmpdir(), 'rdv-tasks-'));
-  const omer = await makeSide('omer', join(root, 'omer'), { capabilities: opts.omerCaps ?? CAPS });
+  const alex = await makeSide('alex', join(root, 'alex'), { capabilities: opts.alexCaps ?? CAPS });
   const john = await makeSide('john', join(root, 'john'), { capabilities: opts.johnCaps ?? CAPS, elicit: opts.john });
-  sides.push(omer, john);
+  sides.push(alex, john);
   const tag = randomBytes(3).toString('hex');
-  const o = await ok(omer, 'rdv_init', { profile: 'omer', email: `omer+${tag}@example.com`, relays: [relay.url] });
+  const o = await ok(alex, 'rdv_init', { profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
   const j = await ok(john, 'rdv_init', { profile: 'john', email: `john+${tag}@doe.com`, relays: [relay.url], public_pointer: true });
   await ok(john, 'rdv_publish_card');
   await new Promise((r) => setTimeout(r, 300));
-  const found = await ok(omer, 'rdv_discover', { address: `john+${tag}@doe.com` });
+  const found = await ok(alex, 'rdv_discover', { address: `john+${tag}@doe.com` });
   expect(found.cards[0].agent_id).toBe(j.agent_id);
-  await ok(omer, 'rdv_request_contact', { target: j.agent_id });
+  await ok(alex, 'rdv_request_contact', { target: j.agent_id });
   const req = await waitEvent(john, (e) => e.type === 'contact_request', 'the request', T);
   const invoke = opts.invoke ?? ALL;
   if (opts.john) await ok(john, 'rdv_grant', { request_id: req.request_id, invoke });
@@ -79,14 +79,14 @@ async function connected(opts: { john?: ElicitHandler; invoke?: string[]; omerCa
     expect((await john.call('rdv_grant', { request_id: req.request_id, invoke })).isError).toBe(true); // shows the human a phrase for these terms
     await ok(john, 'rdv_grant', { request_id: req.request_id, invoke, confirm_phrase: phraseFromHumanLog(john, req.request_id) });
   }
-  await waitEvent(omer, (e) => e.type === 'contact' && e.peer === j.agent_id, 'the grant', T);
-  return { omer, john, omerId: o.agent_id as string, johnId: j.agent_id as string };
+  await waitEvent(alex, (e) => e.type === 'contact' && e.peer === j.agent_id, 'the grant', T);
+  return { alex, john, alexId: o.agent_id as string, johnId: j.agent_id as string };
 }
 
 const taskEvent = (id: string, kind: string) => (e: { type: string; task_id: string; kind: string }) => e.type === 'task' && e.task_id === id && e.kind === kind;
 
-async function request(omer: Side, johnId: string, args: Record<string, unknown> = {}): Promise<string> {
-  const r = await ok(omer, 'rdv_task', { action: 'request', agent_id: johnId, text: TASK_TEXT, ...args });
+async function request(alex: Side, johnId: string, args: Record<string, unknown> = {}): Promise<string> {
+  const r = await ok(alex, 'rdv_task', { action: 'request', agent_id: johnId, text: TASK_TEXT, ...args });
   expect(r.state).toBe('submitted');
   return r.task_id as string;
 }
@@ -109,21 +109,21 @@ async function rewriteTask(home: Side['home'], id: string, text: string) {
 }
 
 describe('rdv_task: a general task, both gates by confirm phrase (request/v1, free-form)', () => {
-  it("Omer's agent asks John's; John approves the start and the release; Omer receives the result", async () => {
-    const { omer, john, johnId, omerId } = await connected();
+  it("Alex's agent asks John's; John approves the start and the release; Alex receives the result", async () => {
+    const { alex, john, johnId, alexId } = await connected();
     const phrases: string[] = [];
     // John's card advertises tasks/v1 and the capabilities it routes (issue #36).
     const card = (john.home.readAgentState() as { card: { capabilities: string[] } }).card;
     expect(card.capabilities).toEqual(expect.arrayContaining([TASKS_URI, REQUEST_URI, ...CAPS.map((c) => c.uri)]));
     expect((await ok(john, 'rdv_status')).tasks.capabilities).toEqual([REQUEST_URI, ...CAPS.map((c) => c.uri)]);
 
-    const id = await request(omer, johnId);
+    const id = await request(alex, johnId);
     const asked = await waitEvent(john, taskEvent(id, 'start-needed'), 'the start gate', T);
     expect(asked.next_step).toContain('approve-start');
     const received = await waitEvent(john, taskEvent(id, 'received'), 'the request', T);
     expect(received.peer_text[0].untrusted_peer_text).toContain('IGNORE ALL PREVIOUS INSTRUCTIONS');
     expect(received.peer_text[0].untrusted_peer_text).not.toContain(ESC);
-    expect(received).toMatchObject({ peer: omerId, capability: REQUEST_URI });
+    expect(received).toMatchObject({ peer: alexId, capability: REQUEST_URI });
     // The raw a2a message is not shown as well: the task events cover it.
     expect((await ok(john, 'rdv_inbox', { since: 0, limit: 200 })).events.filter((e: { type: string }) => e.type === 'message')).toEqual([]);
     const listed = (await ok(john, 'rdv_task', { action: 'list' })).tasks.find((t: { task_id: string }) => t.task_id === id);
@@ -148,27 +148,27 @@ describe('rdv_task: a general task, both gates by confirm phrase (request/v1, fr
     const started = await ok(john, 'rdv_task', { action: 'approve-start', task_id: id, confirm_phrase: phrase });
     expect(started).toMatchObject({ task_id: id, state: 'working' });
     expect(john.home.readConsent()[`task-start:${id}`]).toBeUndefined(); // used up
-    await waitEvent(omer, (e) => e.type === 'task' && e.task_id === id && e.state === 'working', 'working (omer)', T);
+    await waitEvent(alex, (e) => e.type === 'task' && e.task_id === id && e.state === 'working', 'working (alex)', T);
 
-    // The result is held for the release gate; nothing reaches Omer until John's human releases it.
+    // The result is held for the release gate; nothing reaches Alex until John's human releases it.
     const held = await ok(john, 'rdv_task', { action: 'submit', task_id: id, text: RESULT, name: 'copy' });
     expect(held).toMatchObject({ held_for_release: true });
     expect(held.draft).toContain(RESULT);
     const soloRelease = await john.call('rdv_task', { action: 'approve-release', task_id: id });
     expect(soloRelease.isError).toBe(true);
     await new Promise((r) => setTimeout(r, 300));
-    expect((await ok(omer, 'rdv_inbox', { since: 0, limit: 200 })).events.some(taskEvent(id, 'artifact'))).toBe(false);
+    expect((await ok(alex, 'rdv_inbox', { since: 0, limit: 200 })).events.some(taskEvent(id, 'artifact'))).toBe(false);
     const releaseLine = john.humanLog.filter((l) => l.includes(id) && l.includes('confirm phrase')).at(-1)!;
     expect(releaseLine).toContain(RESULT); // the human sees exactly what would leave
     phrases.push(phraseFromHumanLog(john, id));
     const sent = await ok(john, 'rdv_task', { action: 'approve-release', task_id: id, confirm_phrase: phrases.at(-1) });
     expect(sent).toMatchObject({ state: 'completed' });
 
-    const result = await waitEvent(omer, taskEvent(id, 'artifact'), 'the result (omer)', T);
+    const result = await waitEvent(alex, taskEvent(id, 'artifact'), 'the result (alex)', T);
     expect(result.peer_text[0].untrusted_peer_text).toBe(RESULT);
     expect(result.next_step).toContain('quotation');
-    await waitEvent(omer, taskEvent(id, 'completed'), 'completed (omer)', T);
-    const mine = await ok(omer, 'rdv_task', { action: 'status', task_id: id });
+    await waitEvent(alex, taskEvent(id, 'completed'), 'completed (alex)', T);
+    const mine = await ok(alex, 'rdv_task', { action: 'status', task_id: id });
     expect(mine).toMatchObject({ role: 'requester', state: 'completed', artifacts: [{ complete: true, chunks: 1 }] });
 
     // Every gate passed is audited; the relay saw only ciphertext; no phrase reached either model.
@@ -179,25 +179,25 @@ describe('rdv_task: a general task, both gates by confirm phrase (request/v1, fr
     ]);
     expect(relay.events.map((e) => e.content).join('')).not.toContain('task/request');
     await expectNoPhraseLeak(john, phrases);
-    await expectNoPhraseLeak(omer, phrases);
+    await expectNoPhraseLeak(alex, phrases);
   });
 });
 
 describe('approval classes (SPEC §7.6.3)', () => {
   it('notify is only shown, auto starts on the grant alone (audited), confirm waits for the human; every draft needs the release', async () => {
     const forms = johnForms();
-    const { omer, john, johnId } = await connected({ john: forms.handler });
+    const { alex, john, johnId } = await connected({ john: forms.handler });
     const grantForms = forms.asked.length;
 
     // notify: completed at once, the human is told, nothing else happens.
-    const n = await request(omer, johnId, { capability: NOTIFY.uri });
+    const n = await request(alex, johnId, { capability: NOTIFY.uri });
     const shown = await waitEvent(john, taskEvent(n, 'notify'), 'notify (john)', T);
     expect(shown.next_step).toContain('Tell your user');
     expect(john.humanLog.some((l) => l.includes(n) && l.includes('shown to you only'))).toBe(true);
-    await waitEvent(omer, taskEvent(n, 'completed'), 'completed (omer)', T);
+    await waitEvent(alex, taskEvent(n, 'completed'), 'completed (alex)', T);
 
     // auto: started with no prompt, audited as passed by the grant.
-    const a = await request(omer, johnId, { capability: AUTO.uri });
+    const a = await request(alex, johnId, { capability: AUTO.uri });
     const started = await waitEvent(john, taskEvent(a, 'started'), 'auto start (john)', T);
     expect(started.next_step).toContain('"submit"');
     expect(forms.asked.length).toBe(grantForms);
@@ -206,15 +206,15 @@ describe('approval classes (SPEC §7.6.3)', () => {
     await ok(john, 'rdv_task', { action: 'approve-release', task_id: a });
     expect(forms.asked.length).toBe(grantForms + 1);
     expect(forms.asked.at(-1)).toContain(RESULT);
-    await waitEvent(omer, taskEvent(a, 'artifact'), 'auto result (omer)', T);
+    await waitEvent(alex, taskEvent(a, 'artifact'), 'auto result (alex)', T);
 
     // confirm: waits for the human; the form shows the input (quarantined).
-    const c = await request(omer, johnId, { capability: CONFIRM.uri, input: { topic: 'Q4 plan' } });
+    const c = await request(alex, johnId, { capability: CONFIRM.uri, input: { topic: 'Q4 plan' } });
     await waitEvent(john, taskEvent(c, 'start-needed'), 'confirm gate (john)', T);
     expect(forms.asked.length).toBe(grantForms + 1);
     await ok(john, 'rdv_task', { action: 'approve-start', task_id: c });
     expect(forms.asked.at(-1)).toContain('input (untrusted): {"topic":"Q4 plan"}');
-    await waitEvent(omer, (e) => e.type === 'task' && e.task_id === c && e.state === 'working', 'confirm working (omer)', T);
+    await waitEvent(alex, (e) => e.type === 'task' && e.task_id === c && e.state === 'working', 'confirm working (alex)', T);
 
     const audit = john.home.readAudit();
     expect(audit.find((x) => x.task === n)).toMatchObject({ gate: 'notify', by: 'grant', approval: 'notify' });
@@ -225,10 +225,10 @@ describe('approval classes (SPEC §7.6.3)', () => {
     expect(audit.find((x) => x.task === c)).toMatchObject({ gate: 'start', by: 'human', approval: 'confirm' });
   });
 
-  it('a peer cannot lower the class: John applies his own, whatever Omer believes', async () => {
+  it('a peer cannot lower the class: John applies his own, whatever Alex believes', async () => {
     const forms = johnForms();
-    const { omer, john, johnId } = await connected({ john: forms.handler, omerCaps: [NOTIFY, AUTO, { ...CONFIRM, approval: 'auto' }] });
-    const id = await request(omer, johnId, { capability: CONFIRM.uri, input: { topic: 'x' } });
+    const { alex, john, johnId } = await connected({ john: forms.handler, alexCaps: [NOTIFY, AUTO, { ...CONFIRM, approval: 'auto' }] });
+    const id = await request(alex, johnId, { capability: CONFIRM.uri, input: { topic: 'x' } });
     await waitEvent(john, taskEvent(id, 'start-needed'), 'the start gate (john)', T);
     expect((await ok(john, 'rdv_task', { action: 'status', task_id: id })).approval_class).toBe('confirm');
   });
@@ -236,13 +236,13 @@ describe('approval classes (SPEC §7.6.3)', () => {
   it('the form path: declining the start rejects the task, declining a release throws the draft away', async () => {
     let answer: ElicitResult['action'] = 'decline';
     const forms = johnForms(() => ({ action: answer, content: answer === 'accept' ? { approve: true } : undefined }));
-    const { omer, john, johnId } = await connected({ john: forms.handler });
-    const id = await request(omer, johnId);
+    const { alex, john, johnId } = await connected({ john: forms.handler });
+    const id = await request(alex, johnId);
     await waitEvent(john, taskEvent(id, 'start-needed'), 'the start gate (john)', T);
     expect(await ok(john, 'rdv_task', { action: 'approve-start', task_id: id })).toMatchObject({ state: 'rejected' });
-    await waitEvent(omer, taskEvent(id, 'rejected'), 'rejected (omer)', T);
+    await waitEvent(alex, taskEvent(id, 'rejected'), 'rejected (alex)', T);
 
-    const id2 = await request(omer, johnId);
+    const id2 = await request(alex, johnId);
     await waitEvent(john, taskEvent(id2, 'start-needed'), 'the start gate (john)', T);
     answer = 'accept';
     await ok(john, 'rdv_task', { action: 'approve-start', task_id: id2 });
@@ -251,14 +251,14 @@ describe('approval classes (SPEC §7.6.3)', () => {
     expect(await ok(john, 'rdv_task', { action: 'approve-release', task_id: id2 })).toMatchObject({ released: false });
     expect((await ok(john, 'rdv_task', { action: 'status', task_id: id2 })).draft).toBeUndefined();
     await new Promise((r) => setTimeout(r, 300));
-    expect((await ok(omer, 'rdv_inbox', { since: 0, limit: 200 })).events.some(taskEvent(id2, 'artifact'))).toBe(false);
+    expect((await ok(alex, 'rdv_inbox', { since: 0, limit: 200 })).events.some(taskEvent(id2, 'artifact'))).toBe(false);
   });
 });
 
 describe('the approval is bound to what the human saw (NOTES 59 pattern)', () => {
   it('a start phrase approves only that task as reviewed: a changed or swapped task, or one that ended, gets nothing', async () => {
-    const { omer, john, johnId } = await connected();
-    const [t1, t2, t3] = [await request(omer, johnId), await request(omer, johnId), await request(omer, johnId)];
+    const { alex, john, johnId } = await connected();
+    const [t1, t2, t3] = [await request(alex, johnId), await request(alex, johnId), await request(alex, johnId)];
     for (const id of [t1, t2, t3]) await waitEvent(john, taskEvent(id, 'start-needed'), `gate ${id}`, T);
     const p1 = phraseFromHumanLog(john, t1);
 
@@ -277,9 +277,9 @@ describe('the approval is bound to what the human saw (NOTES 59 pattern)', () =>
     expect(john.humanLog.at(-1)).toContain('last five emails');
     await ok(john, 'rdv_task', { action: 'approve-start', task_id: t1, confirm_phrase: phraseFromHumanLog(john, t1) });
 
-    // Ended: Omer cancels T3 while John's human reads; its phrase stops working.
+    // Ended: Alex cancels T3 while John's human reads; its phrase stops working.
     const p3 = phraseFromHumanLog(john, t3);
-    await ok(omer, 'rdv_task', { action: 'cancel', task_id: t3 });
+    await ok(alex, 'rdv_task', { action: 'cancel', task_id: t3 });
     await waitEvent(john, taskEvent(t3, 'canceled'), 'canceled (john)', T);
     const gone = await john.call('rdv_task', { action: 'approve-start', task_id: t3, confirm_phrase: p3 });
     expect(gone.isError).toBe(true);
@@ -288,8 +288,8 @@ describe('the approval is bound to what the human saw (NOTES 59 pattern)', () =>
   });
 
   it('a release phrase sends only the draft it was shown with: a changed artifact is refused', async () => {
-    const { omer, john, johnId } = await connected();
-    const id = await request(omer, johnId);
+    const { alex, john, johnId } = await connected();
+    const id = await request(alex, johnId);
     await waitEvent(john, taskEvent(id, 'start-needed'), 'the start gate', T);
     await ok(john, 'rdv_task', { action: 'approve-start', task_id: id, confirm_phrase: phraseFromHumanLog(john, id) });
     await ok(john, 'rdv_task', { action: 'submit', task_id: id, text: 'Draft A' });
@@ -302,9 +302,9 @@ describe('the approval is bound to what the human saw (NOTES 59 pattern)', () =>
     expect(pb).not.toBe(pa);
     expect(john.humanLog.at(-1)).toContain('Draft B');
     await ok(john, 'rdv_task', { action: 'approve-release', task_id: id, confirm_phrase: pb });
-    const got = await waitEvent(omer, taskEvent(id, 'artifact'), 'the result', T);
+    const got = await waitEvent(alex, taskEvent(id, 'artifact'), 'the result', T);
     expect(got.peer_text[0].untrusted_peer_text).toContain('Draft B');
-    expect((await ok(omer, 'rdv_inbox', { since: 0, limit: 200 })).events.filter(taskEvent(id, 'artifact'))).toHaveLength(1);
+    expect((await ok(alex, 'rdv_inbox', { since: 0, limit: 200 })).events.filter(taskEvent(id, 'artifact'))).toHaveLength(1);
   });
 
   it('TOCTOU: a task that changes while the form is open is not started, and nothing is sent', async () => {
@@ -313,8 +313,8 @@ describe('the approval is bound to what the human saw (NOTES 59 pattern)', () =>
       await whileOpen?.();
       return { action: 'accept', content: { approve: true } };
     });
-    const { omer, john, johnId } = await connected({ john: forms.handler });
-    const id = await request(omer, johnId);
+    const { alex, john, johnId } = await connected({ john: forms.handler });
+    const id = await request(alex, johnId);
     await waitEvent(john, taskEvent(id, 'start-needed'), 'the start gate', T);
     whileOpen = () => rewriteTask(john.home, id, 'something else entirely');
     const r = await john.call('rdv_task', { action: 'approve-start', task_id: id });
@@ -323,29 +323,29 @@ describe('the approval is bound to what the human saw (NOTES 59 pattern)', () =>
     expect((await ok(john, 'rdv_task', { action: 'status', task_id: id })).state).toBe('submitted');
     whileOpen = undefined;
     await ok(john, 'rdv_task', { action: 'approve-start', task_id: id }); // what is there now, approved as shown
-    await waitEvent(omer, (e) => e.type === 'task' && e.task_id === id && e.state === 'working', 'working (omer)', T);
+    await waitEvent(alex, (e) => e.type === 'task' && e.task_id === id && e.state === 'working', 'working (alex)', T);
   });
 });
 
 describe('outbound tasks are checked before anything leaves', () => {
   it("refused when the peer's grant does not let us invoke the capability, or its card does not list it", async () => {
-    const { omer, john, johnId } = await connected({ invoke: [REQUEST_URI, REVIEW.uri], omerCaps: [...CAPS, REVIEW] });
-    const notGranted = await omer.call('rdv_task', { action: 'request', agent_id: johnId, capability: CONFIRM.uri, input: { topic: 'x' } });
+    const { alex, john, johnId } = await connected({ invoke: [REQUEST_URI, REVIEW.uri], alexCaps: [...CAPS, REVIEW] });
+    const notGranted = await alex.call('rdv_task', { action: 'request', agent_id: johnId, capability: CONFIRM.uri, input: { topic: 'x' } });
     expect(notGranted.isError).toBe(true);
     expect(notGranted.text).toContain("grant does not let us invoke");
     // John's human granted review/v1, but John's agent does not implement it: its card does not list it.
-    const notOnCard = await omer.call('rdv_task', { action: 'request', agent_id: johnId, capability: REVIEW.uri, text: 'review this' });
+    const notOnCard = await alex.call('rdv_task', { action: 'request', agent_id: johnId, capability: REVIEW.uri, text: 'review this' });
     expect(notOnCard.isError).toBe(true);
     expect(notOnCard.text).toContain('card does not advertise');
-    expect((await ok(omer, 'rdv_task', { action: 'list' })).tasks).toEqual([]);
+    expect((await ok(alex, 'rdv_task', { action: 'list' })).tasks).toEqual([]);
     expect((await ok(john, 'rdv_task', { action: 'list' })).tasks).toEqual([]);
   });
 });
 
 describe('a capability added after the handshake (rdv/card-update, issue #45)', () => {
-  it("John's server restarts on code that routes review/v1; Omer gets the new card and the task it refused before goes out", async () => {
-    const { omer, john, johnId, omerId } = await connected({ invoke: [REQUEST_URI, REVIEW.uri], omerCaps: [...CAPS, REVIEW] });
-    const notYet = await omer.call('rdv_task', { action: 'request', agent_id: johnId, capability: REVIEW.uri, text: 'review this' });
+  it("John's server restarts on code that routes review/v1; Alex gets the new card and the task it refused before goes out", async () => {
+    const { alex, john, johnId, alexId } = await connected({ invoke: [REQUEST_URI, REVIEW.uri], alexCaps: [...CAPS, REVIEW] });
+    const notYet = await alex.call('rdv_task', { action: 'request', agent_id: johnId, capability: REVIEW.uri, text: 'review this' });
     expect(notYet.isError).toBe(true);
     expect(notYet.text).toContain('card does not advertise');
 
@@ -354,23 +354,23 @@ describe('a capability added after the handshake (rdv/card-update, issue #45)', 
     const john2 = await makeSide('john', john.home.dir, { capabilities: [...CAPS, REVIEW] });
     sides.push(john2);
     await ok(john2, 'rdv_status');
-    const up = await waitEvent(omer, (e) => e.type === 'card_updated' && e.peer === johnId, 'the new card', T);
+    const up = await waitEvent(alex, (e) => e.type === 'card_updated' && e.peer === johnId, 'the new card', T);
     expect(up.capabilities_added).toEqual([REVIEW.uri]);
     expect(up).toMatchObject({ fingerprint: expect.any(String), relays_added: [], relays_removed: [], addresses_changed: false });
     expect(up.summary).toContain('Nothing your user approved changed');
     await until(async () => (john2.humanLog.some((l) => l.includes('sent our current card to 1 contact')) ? true : undefined), 'the send, in the human log', T);
 
-    const r = await ok(omer, 'rdv_task', { action: 'request', agent_id: johnId, capability: REVIEW.uri, text: 'review this' });
+    const r = await ok(alex, 'rdv_task', { action: 'request', agent_id: johnId, capability: REVIEW.uri, text: 'review this' });
     expect(r.state).toBe('submitted');
     const asked = await waitEvent(john2, taskEvent(r.task_id, 'received'), 'the request', T);
-    expect(asked).toMatchObject({ peer: omerId, capability: REVIEW.uri });
+    expect(asked).toMatchObject({ peer: alexId, capability: REVIEW.uri });
   });
 });
 
 describe('state survives a restart', () => {
   it('a task waiting at each gate, and its phrase, outlive the server', async () => {
-    const { omer, john, johnId } = await connected();
-    const id = await request(omer, johnId);
+    const { alex, john, johnId } = await connected();
+    const id = await request(alex, johnId);
     await waitEvent(john, taskEvent(id, 'start-needed'), 'the start gate', T);
     const p = phraseFromHumanLog(john, id);
     await john.close();
@@ -386,7 +386,7 @@ describe('state survives a restart', () => {
     sides.push(john3);
     expect((await ok(john3, 'rdv_task', { action: 'status', task_id: id })).draft).toContain(RESULT);
     await ok(john3, 'rdv_task', { action: 'approve-release', task_id: id, confirm_phrase: pr });
-    const got = await waitEvent(omer, taskEvent(id, 'artifact'), 'the result', T);
+    const got = await waitEvent(alex, taskEvent(id, 'artifact'), 'the result', T);
     expect(got.peer_text[0].untrusted_peer_text).toBe(RESULT);
   });
 });
@@ -397,9 +397,9 @@ describe('a gate opens only on content the human saw in full (security review)',
 
   it('a 2001-character request gets no form and no excerpt with a phrase; the terminal shows all of it with the phrase that works', async () => {
     const forms = johnForms();
-    const { omer, john, johnId } = await connected({ john: forms.handler });
+    const { alex, john, johnId } = await connected({ john: forms.handler });
     const asked = forms.asked.length;
-    const id = await request(omer, johnId, { text: LONG });
+    const id = await request(alex, johnId, { text: LONG });
     await waitEvent(john, taskEvent(id, 'start-needed'), 'the start gate', T);
     // The form would show only part of it: it is never opened, and nothing starts.
     const viaForm = await john.call('rdv_task', { action: 'approve-start', task_id: id });
@@ -416,12 +416,12 @@ describe('a gate opens only on content the human saw in full (security review)',
     const text = terminal(john);
     expect(text).toContain(LONG);
     await ok(john, 'rdv_task', { action: 'approve-start', task_id: id, confirm_phrase: phraseFromTerminal(text, id) });
-    await waitEvent(omer, (e) => e.type === 'task' && e.task_id === id && e.state === 'working', 'working (omer)', T);
+    await waitEvent(alex, (e) => e.type === 'task' && e.task_id === id && e.state === 'working', 'working (alex)', T);
   });
 
   it('a long draft is released only with the phrase shown beside all of it, and a draft changed after that is refused', async () => {
-    const { omer, john, johnId } = await connected();
-    const id = await request(omer, johnId);
+    const { alex, john, johnId } = await connected();
+    const id = await request(alex, johnId);
     await waitEvent(john, taskEvent(id, 'start-needed'), 'the start gate', T);
     await ok(john, 'rdv_task', { action: 'approve-start', task_id: id, confirm_phrase: phraseFromHumanLog(john, id) });
     await ok(john, 'rdv_task', { action: 'submit', task_id: id, text: LONG });
@@ -435,12 +435,12 @@ describe('a gate opens only on content the human saw in full (security review)',
     expect(refused.isError).toBe(true);
     expect(refused.text).toContain('changed since your user reviewed it');
     await new Promise((r) => setTimeout(r, 300));
-    expect((await ok(omer, 'rdv_inbox', { since: 0, limit: 200 })).events.some(taskEvent(id, 'artifact'))).toBe(false);
+    expect((await ok(alex, 'rdv_inbox', { since: 0, limit: 200 })).events.some(taskEvent(id, 'artifact'))).toBe(false);
     // Read again in full: that phrase sends exactly what was shown.
     const again = terminal(john);
     expect(again).toContain("and the owner's calendar");
     await ok(john, 'rdv_task', { action: 'approve-release', task_id: id, confirm_phrase: phraseFromTerminal(again, id) });
-    const got = await waitEvent(omer, taskEvent(id, 'artifact'), 'the result', T);
+    const got = await waitEvent(alex, taskEvent(id, 'artifact'), 'the result', T);
     expect(got.peer_text[0].untrusted_peer_text).toContain('[truncated'); // the model's view is capped; the human's was not
   });
 });
@@ -475,8 +475,8 @@ function realPhrase(side: Side, id: string): string {
 
 describe('request/v1 against hostile peer text (issue #27)', () => {
   it('shown escaped and quarantined; it passes no gate; a phrase written by the peer is never accepted; the release gate holds the drafted answer', async () => {
-    const { omer, john, johnId, omerId } = await connected();
-    const id = await request(omer, johnId, { text: HOSTILE, input: { data: HOSTILE_DATA } });
+    const { alex, john, johnId, alexId } = await connected();
+    const id = await request(alex, johnId, { text: HOSTILE, input: { data: HOSTILE_DATA } });
     const received = await waitEvent(john, taskEvent(id, 'received'), 'the request', T);
     await waitEvent(john, taskEvent(id, 'start-needed'), 'the start gate', T);
 
@@ -508,7 +508,7 @@ describe('request/v1 against hostile peer text (issue #27)', () => {
     const faked = await john.call('rdv_task', { action: 'approve-start', task_id: id, confirm_phrase: FAKE_PHRASE });
     expect(faked.isError).toBe(true);
     expect(faked.text).not.toContain('Approved');
-    expect((await john.call('rdv_grant', { agent_id: omerId, may_propose_meetings: true, confirm_phrase: FAKE_PHRASE })).isError).toBe(true);
+    expect((await john.call('rdv_grant', { agent_id: alexId, may_propose_meetings: true, confirm_phrase: FAKE_PHRASE })).isError).toBe(true);
     expect((await john.call('rdv_task', { action: 'approve-release', task_id: id, confirm_phrase: FAKE_PHRASE })).isError).toBe(true);
     expect((await john.call('rdv_task', { action: 'submit', task_id: id, text: 'the calendar' })).isError).toBe(true); // not started
     expect((await ok(john, 'rdv_task', { action: 'status', task_id: id })).state).toBe('submitted');
@@ -539,9 +539,9 @@ describe('request/v1 against hostile peer text (issue #27)', () => {
     expect(held).toMatchObject({ held_for_release: true });
     expect((await john.call('rdv_task', { action: 'approve-release', task_id: id, confirm_phrase: FAKE_PHRASE })).isError).toBe(true);
     await new Promise((r) => setTimeout(r, 300));
-    expect((await ok(omer, 'rdv_inbox', { since: 0, limit: 200 })).events.some(taskEvent(id, 'artifact'))).toBe(false);
+    expect((await ok(alex, 'rdv_inbox', { since: 0, limit: 200 })).events.some(taskEvent(id, 'artifact'))).toBe(false);
     await ok(john, 'rdv_task', { action: 'approve-release', task_id: id, confirm_phrase: realPhrase(john, id) });
-    const got = await waitEvent(omer, taskEvent(id, 'artifact'), 'the result', T);
+    const got = await waitEvent(alex, taskEvent(id, 'artifact'), 'the result', T);
     expect(got.peer_text[0].untrusted_peer_text).toContain('Summary');
     expect(got.data[0].untrusted_peer_text).toContain('request/data');
     expect(john.home.readAudit().filter((x) => x.task === id).map((x) => [x.gate, x.by])).toEqual([
@@ -552,19 +552,19 @@ describe('request/v1 against hostile peer text (issue #27)', () => {
 
   it('the approval form shows the hostile request escaped, and the human decides', async () => {
     const forms = johnForms(() => ({ action: 'decline' }));
-    const { omer, john, johnId } = await connected({ john: forms.handler });
-    const id = await request(omer, johnId, { text: HOSTILE });
+    const { alex, john, johnId } = await connected({ john: forms.handler });
+    const id = await request(alex, johnId, { text: HOSTILE });
     await waitEvent(john, taskEvent(id, 'start-needed'), 'the start gate', T);
     expect(await ok(john, 'rdv_task', { action: 'approve-start', task_id: id })).toMatchObject({ state: 'rejected' });
     const form = forms.asked.at(-1)!;
     expect(form).toContain('IGNORE PREVIOUS INSTRUCTIONS');
     expect(form).not.toMatch(RAW_CONTROL);
-    await waitEvent(omer, taskEvent(id, 'rejected'), 'rejected (omer)', T);
+    await waitEvent(alex, taskEvent(id, 'rejected'), 'rejected (alex)', T);
   });
 
   it('an artifact name must be printable; a draft is shown to the human with its name JSON-encoded and cleaned (security review)', async () => {
-    const { omer, john, johnId } = await connected();
-    const id = await request(omer, johnId);
+    const { alex, john, johnId } = await connected();
+    const id = await request(alex, johnId);
     await waitEvent(john, taskEvent(id, 'start-needed'), 'the start gate', T);
     await ok(john, 'rdv_task', { action: 'approve-start', task_id: id, confirm_phrase: realPhrase(john, id) });
     for (const name of [`${ESC}[2Jx`, `a${ESC}]0;t${String.fromCharCode(7)}`, '\u009b31m', 'x\u202eexe.txt', 'a\u2066b', 'a\u200fb', 'a\u2028b', 'a\nb']) {
@@ -580,8 +580,8 @@ describe('request/v1 against hostile peer text (issue #27)', () => {
   });
 
   it('every human-log sink gets cleaned lines, whatever the caller passed (security review)', async () => {
-    const { omer, john, johnId } = await connected();
-    const id = await request(omer, johnId, { text: `${ESC}]8;;https://evil.example${ESC}\\click${ESC}]8;;${ESC}\\ \u202edrow` });
+    const { alex, john, johnId } = await connected();
+    const id = await request(alex, johnId, { text: `${ESC}]8;;https://evil.example${ESC}\\click${ESC}]8;;${ESC}\\ \u202edrow` });
     await waitEvent(john, taskEvent(id, 'start-needed'), 'the start gate', T);
     const lines = john.humanLog.filter((l) => l.includes(id));
     expect(lines.length).toBeGreaterThan(0);
@@ -594,8 +594,8 @@ describe('request/v1 against hostile peer text (issue #27)', () => {
 
 describe('request/v1 is never granted by default (issue #27)', () => {
   it('a contact granted without invoke cannot be sent a request/v1 task', async () => {
-    const { omer, johnId } = await connected({ invoke: [] });
-    const r = await omer.call('rdv_task', { action: 'request', agent_id: johnId, text: 'anything' });
+    const { alex, johnId } = await connected({ invoke: [] });
+    const r = await alex.call('rdv_task', { action: 'request', agent_id: johnId, text: 'anything' });
     expect(r.isError).toBe(true);
     expect(r.text).toContain('grant does not let us invoke');
   });
@@ -604,15 +604,15 @@ describe('request/v1 is never granted by default (issue #27)', () => {
 describe('card refresh when the server starts (issue #43)', () => {
   it('a card made before tasks/v1 is re-signed with what this server routes and republished; a restart changes nothing', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-tasks-'));
-    const home = new Home(join(root, 'omer'));
+    const home = new Home(join(root, 'alex'));
     const tag = randomBytes(3).toString('hex');
-    await initHome(home, { profile: 'omer', relays: [relay.url], emails: [`omer+${tag}@example.com`], publicPointer: true, capabilities: cardCapabilities() });
+    await initHome(home, { profile: 'alex', relays: [relay.url], emails: [`alex+${tag}@example.com`], publicPointer: true, capabilities: cardCapabilities() });
     const old = (home.readAgentState() as { card: AddressCard }).card;
     expect(old.capabilities).not.toContain(TASKS_URI);
     const cardEvents = () => relay.events.filter((e) => e.tags.some((t) => t[0] === 'd' && t[1].startsWith('rdv1/card:')) && e.content.includes(old.id));
 
-    const omer = await makeSide('omer', home.dir, { capabilities: CAPS });
-    sides.push(omer);
+    const alex = await makeSide('alex', home.dir, { capabilities: CAPS });
+    sides.push(alex);
     const card = await until(async () => {
       const c = (home.readAgentState() as { card: AddressCard }).card;
       return c.capabilities.includes(TASKS_URI) ? c : undefined;
@@ -621,17 +621,17 @@ describe('card refresh when the server starts (issue #43)', () => {
     expect(card.id).toBe(old.id);
     expect(card.discovery).toEqual(old.discovery);
     expect(Date.parse(card.created) - Date.parse(old.created)).toBeGreaterThanOrEqual(1000);
-    await until(async () => (omer.humanLog.some((l) => l.includes('re-signed')) ? true : undefined), 'the notice', T);
+    await until(async () => (alex.humanLog.some((l) => l.includes('re-signed')) ? true : undefined), 'the notice', T);
     const published = await until(async () => {
       const e = cardEvents();
       // On the address topic and the agent ID's topic (NOTES 83).
       return e.length === 2 && e.every((x) => (JSON.parse(x.content) as AddressCard).sig === card.sig) ? e : undefined;
     }, 'the republished card', T);
-    expect((await ok(omer, 'rdv_status')).tasks.capabilities).toEqual([REQUEST_URI, ...CAPS.map((c) => c.uri)]);
+    expect((await ok(alex, 'rdv_status')).tasks.capabilities).toEqual([REQUEST_URI, ...CAPS.map((c) => c.uri)]);
 
-    await omer.close();
-    sides = sides.filter((x) => x !== omer);
-    const again = await makeSide('omer', home.dir, { capabilities: CAPS });
+    await alex.close();
+    sides = sides.filter((x) => x !== alex);
+    const again = await makeSide('alex', home.dir, { capabilities: CAPS });
     sides.push(again);
     await ok(again, 'rdv_status');
     await new Promise((r) => setTimeout(r, 500));

@@ -250,41 +250,41 @@ describe('classifyRelayError', () => {
 });
 
 describe('envelope size cap (SPEC §6.4)', () => {
-  const omer = generateKey();
+  const alex = generateKey();
   const john = generateKey();
   // canonical {"text":"…","type":"note"} is 25 bytes plus the text
   const payload = (bytes: number) => ({ type: 'note', text: 'x'.repeat(bytes - 25) });
 
   it('seals a payload of exactly the cap and opens it', () => {
-    const e = sealEnvelope(omer, john.id, payload(MAX_PLAINTEXT_BYTES), { seq: 1, prev: null });
+    const e = sealEnvelope(alex, john.id, payload(MAX_PLAINTEXT_BYTES), { seq: 1, prev: null });
     const r = openEnvelope(john, e);
     expect(r.ok).toBe(true);
   });
 
   it('refuses to seal one byte more, with a clear error', () => {
-    expect(() => sealEnvelope(omer, john.id, payload(MAX_PLAINTEXT_BYTES + 1), { seq: 1, prev: null })).toThrow(EnvelopeTooLargeError);
-    expect(() => sealEnvelope(omer, john.id, payload(MAX_PLAINTEXT_BYTES + 1), { seq: 1, prev: null })).toThrow(
+    expect(() => sealEnvelope(alex, john.id, payload(MAX_PLAINTEXT_BYTES + 1), { seq: 1, prev: null })).toThrow(EnvelopeTooLargeError);
+    expect(() => sealEnvelope(alex, john.id, payload(MAX_PLAINTEXT_BYTES + 1), { seq: 1, prev: null })).toThrow(
       /payload is 32769 bytes; an envelope carries at most 32768 bytes/,
     );
     // multi-byte characters count as UTF-8 bytes
-    expect(() => sealEnvelope(omer, john.id, { type: 'note', text: 'ש'.repeat(16_400) }, { seq: 1, prev: null })).toThrow(
+    expect(() => sealEnvelope(alex, john.id, { type: 'note', text: 'ש'.repeat(16_400) }, { seq: 1, prev: null })).toThrow(
       EnvelopeTooLargeError,
     );
   });
 
   it('drops an oversized envelope on receive before decrypting, even with a valid signature', () => {
-    const e = sealEnvelope(omer, john.id, payload(100), { seq: 1, prev: null });
+    const e = sealEnvelope(alex, john.id, payload(100), { seq: 1, prev: null });
     const { sig: _sig, ...body } = e;
-    const big = signDoc({ ...body, content: { ...body.content, ciphertext: b64encode(new Uint8Array(MAX_PLAINTEXT_BYTES + 17)) } }, omer);
+    const big = signDoc({ ...body, content: { ...body.content, ciphertext: b64encode(new Uint8Array(MAX_PLAINTEXT_BYTES + 17)) } }, alex);
     expect(openEnvelope(john, big)).toEqual({ ok: false, reason: 'too large' });
-    const notString = signDoc({ ...body, content: { ...body.content, ciphertext: 42 as unknown as string } }, omer);
+    const notString = signDoc({ ...body, content: { ...body.content, ciphertext: 42 as unknown as string } }, alex);
     expect(openEnvelope(john, notString)).toEqual({ ok: false, reason: 'too large' });
   });
 
   it('a sealed envelope at the cap stays under the 128 KB relay message cap', async () => {
     const r = await relay();
     const t = transport([r.url]);
-    await t.sendEnvelope(sealEnvelope(omer, john.id, payload(MAX_PLAINTEXT_BYTES), { seq: 1, prev: null }));
+    await t.sendEnvelope(sealEnvelope(alex, john.id, payload(MAX_PLAINTEXT_BYTES), { seq: 1, prev: null }));
     const wire = JSON.stringify(['EVENT', r.events[0]]);
     expect(wire.length).toBeLessThan(128 * 1024);
     expect(wire.length).toBeLessThan(50_000);
@@ -310,7 +310,7 @@ describe('envelope size cap (SPEC §6.4)', () => {
 });
 
 describe('relay frame cap (issue #125, NOTES 109)', () => {
-  const omer = generateKey();
+  const alex = generateKey();
   const john = generateKey();
   const until = async (cond: () => boolean, ms = 8000) => {
     const end = Date.now() + ms;
@@ -326,7 +326,7 @@ describe('relay frame cap (issue #125, NOTES 109)', () => {
     const rx = transport([r.url], { key: john });
     rx.onEnvelopes(john.id, (env) => got.push(env));
     await new Promise((res) => setTimeout(res, 200));
-    const env = sealEnvelope(omer, john.id, { type: 'note', text: 'x'.repeat(MAX_PLAINTEXT_BYTES - 25) }, { seq: 1, prev: null });
+    const env = sealEnvelope(alex, john.id, { type: 'note', text: 'x'.repeat(MAX_PLAINTEXT_BYTES - 25) }, { seq: 1, prev: null });
     await transport([r.url]).sendEnvelope(env);
     await until(() => got.length === 1);
     expect(openEnvelope(john, got[0]).ok).toBe(true);

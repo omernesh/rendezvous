@@ -116,7 +116,7 @@ describe('in the server', () => {
     mkdirSync(join(dir, 'h'));
     const h = new Home(join(dir, 'h'));
     const setup = new RdvMcpServer({ home: h, humanLog: () => {} });
-    expect(await setup.invoke('rdv_init', { profile: 'omer', relays: ['ws://127.0.0.1:9'] })).toMatchObject({ ok: true });
+    expect(await setup.invoke('rdv_init', { profile: 'alex', relays: ['ws://127.0.0.1:9'] })).toMatchObject({ ok: true });
     await setup.close();
 
     const hung = site(() => new Promise<Response>(() => {}));

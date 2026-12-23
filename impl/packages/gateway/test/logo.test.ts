@@ -13,7 +13,7 @@ let g: TestGateway;
 beforeAll(async () => {
   relay = await startTestRelay();
   root = mkdtempSync(join(tmpdir(), 'rdv-gw-logo-'));
-  g = await startGateway(join(root, 'omer'), { relays: [relay.url], email: `omer.logo${process.pid}@example.com` });
+  g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: `alex.logo${process.pid}@example.com` });
 });
 afterAll(async () => {
   await g.gw.close();

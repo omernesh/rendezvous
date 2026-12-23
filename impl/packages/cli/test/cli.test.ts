@@ -104,12 +104,12 @@ describe('rdv commands', () => {
 
   it('init writes state, refuses to clobber it, and never prints the secret key', async () => {
     const home = join(root, 'solo');
-    const init = await rdv(['init', '--profile', 'solo', '--email', 'Omer@Example.com', '--relay', relay.url], home);
+    const init = await rdv(['init', '--profile', 'solo', '--email', 'Alex@Example.com', '--relay', relay.url], home);
     expect(init.lines[0].event).toBe('init');
     const state = JSON.parse(readFileSync(join(home, 'agent.json'), 'utf8'));
     if (process.platform !== 'win32') expect(statSync(join(home, 'agent.json')).mode & 0o777).toBe(0o600);
     const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8'));
-    expect(config.addresses).toEqual([{ type: 'email', value: 'omer@example.com' }]);
+    expect(config.addresses).toEqual([{ type: 'email', value: 'alex@example.com' }]);
     // The card advertises the meeting extensions (SPEC §7.5, issue #4), and tasks/v1 with the
     // capability this host routes to it (issue #36: only once routing works, SPEC §4.3).
     expect(state.card.capabilities).toEqual([
@@ -138,19 +138,19 @@ describe('rdv commands', () => {
     const text = (home: string, args: string[]) => execFileSync(process.execPath, [RDV_BIN, ...args, '--home', home], { encoding: 'utf8', windowsHide: true });
     // Public pointer on: publishing comes first, then whoami and listen.
     const pub = join(root, 'ux-public');
-    const a = text(pub, ['init', '--profile', 'omer', '--email', 'omer@example.com', '--relay', relay.url, '--public-pointer']);
+    const a = text(pub, ['init', '--profile', 'alex', '--email', 'alex@example.com', '--relay', relay.url, '--public-pointer']);
     expect(a).toContain('Next steps:');
-    expect(a.indexOf('rdv card publish --profile omer')).toBeGreaterThan(0);
-    expect(a).toContain('rdv card publish --mirror --profile omer');
-    expect(a.indexOf('rdv card publish')).toBeLessThan(a.indexOf('rdv whoami --profile omer'));
-    expect(a.indexOf('rdv whoami --profile omer')).toBeLessThan(a.indexOf('rdv listen --profile omer'));
+    expect(a.indexOf('rdv card publish --profile alex')).toBeGreaterThan(0);
+    expect(a).toContain('rdv card publish --mirror --profile alex');
+    expect(a.indexOf('rdv card publish')).toBeLessThan(a.indexOf('rdv whoami --profile alex'));
+    expect(a.indexOf('rdv whoami --profile alex')).toBeLessThan(a.indexOf('rdv listen --profile alex'));
     // Public pointer off: nothing to publish, and the default profile needs no --profile.
     const priv = join(root, 'ux-private');
-    const b = text(priv, ['init', '--email', 'omer@example.com', '--relay', relay.url]);
+    const b = text(priv, ['init', '--email', 'alex@example.com', '--relay', relay.url]);
     expect(b).not.toContain('rdv card publish');
     expect(b).toMatch(/rdv whoami\s+#/);
     expect(b).toContain('rdv listen');
-    const json = await rdv(['init', '--email', 'omer@example.com', '--relay', relay.url], join(root, 'ux-json'));
+    const json = await rdv(['init', '--email', 'alex@example.com', '--relay', relay.url], join(root, 'ux-json'));
     expect(json.lines[0].next_steps).toEqual(['rdv whoami', 'rdv listen']);
     // whoami on a fresh home: no alarming first line, a calm optional line, relays "not published yet".
     const w = text(priv, ['whoami']);
@@ -162,14 +162,14 @@ describe('rdv commands', () => {
   });
 
   it('init --public is not an option: the error points at --public-pointer (issue #58)', async () => {
-    const r = await rdv(['init', '--email', 'omer@example.com', '--relay', relay.url, '--public'], join(root, 'ux-bad'), { check: false });
+    const r = await rdv(['init', '--email', 'alex@example.com', '--relay', relay.url, '--public'], join(root, 'ux-bad'), { check: false });
     expect(r.code).toBe(2);
     expect(`${r.stdout}${r.stderr ?? ''}`).toContain('--public-pointer');
   });
 
   it('init without --relay uses the default public relays; an agent made with --relay keeps its own (NOTES 69)', async () => {
     const home = join(root, 'defaults');
-    await rdv(['init', '--email', 'omer@example.com'], home);
+    await rdv(['init', '--email', 'alex@example.com'], home);
     const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8'));
     expect(config.relays).toEqual([...DEFAULT_RELAYS]);
     const state = JSON.parse(readFileSync(join(home, 'agent.json'), 'utf8'));
@@ -187,7 +187,7 @@ describe('rdv commands', () => {
     const bad = await startTestRelay(0, { okFalse: 'blocked: kind 30417 is not allowed here' });
     try {
       const home = join(root, 'health');
-      await rdv(['init', '--email', 'omer@example.com', '--relay', bad.url, '--relay', relay.url, '--public-pointer'], home);
+      await rdv(['init', '--email', 'alex@example.com', '--relay', bad.url, '--relay', relay.url, '--public-pointer'], home);
       await rdv(['card', 'publish'], home);
       expect(bad.received).toHaveLength(1); // blocked: never retried
       const who = await rdv(['whoami'], home);
@@ -203,7 +203,7 @@ describe('rdv commands', () => {
       await rdv(['card', 'publish'], home);
       expect(bad.received).toHaveLength(1);
       // init --force starts over: a new key, and the old one's bans are dropped.
-      await rdv(['init', '--force', '--email', 'omer@example.com', '--relay', bad.url], home);
+      await rdv(['init', '--force', '--email', 'alex@example.com', '--relay', bad.url], home);
       expect((await rdv(['whoami'], home)).lines[0].relay_health).toEqual([{ url: bad.url, last_ok: null, last_error: null, cooldown_until: null, down_since: null }]);
     } finally {
       await bad.close();
@@ -214,12 +214,12 @@ describe('rdv commands', () => {
     const home = join(root, 'multi');
     const state = () => JSON.parse(readFileSync(join(home, ['agent', 'json'].join('.')), 'utf8'));
     await rdv(
-      ['init', '--email', 'omer@example.com', '--email', 'Omer@Work.Example.com', '--email', 'OMER@example.com', '--phone', '+1 555 555 0123', '--phone', '+15555550124', '--phone', '+1-555-555-0123', '--relay', relay.url],
+      ['init', '--email', 'alex@example.com', '--email', 'Alex@Work.Example.com', '--email', 'ALEX@example.com', '--phone', '+1 555 555 0123', '--phone', '+15555550124', '--phone', '+1-555-555-0123', '--relay', relay.url],
       home,
     );
     const four = [
-      { type: 'email', value: 'omer@example.com' },
-      { type: 'email', value: 'omer@work.example.com' },
+      { type: 'email', value: 'alex@example.com' },
+      { type: 'email', value: 'alex@work.example.com' },
       { type: 'phone', value: '+15555550123' },
       { type: 'phone', value: '+15555550124' },
     ];
@@ -230,19 +230,19 @@ describe('rdv commands', () => {
 
     // Duplicates (in any spelling) and bad input are refused; nothing changes.
     const created = state().card.created;
-    expect((await rdv(['address', 'add', 'OMER@WORK.example.com'], home, { check: false })).code).toBe(1);
+    expect((await rdv(['address', 'add', 'ALEX@WORK.example.com'], home, { check: false })).code).toBe(1);
     expect((await rdv(['address', 'add', '+1 (555) 555-0124'], home, { check: false })).code).toBe(1);
-    expect((await rdv(['address', 'add', 'omer'], home, { check: false })).code).toBe(2);
+    expect((await rdv(['address', 'add', 'alex'], home, { check: false })).code).toBe(2);
     expect((await rdv(['address', 'add', '+12'], home, { check: false })).code).toBe(2);
     expect((await rdv(['address', 'add', 'x@example.com', '--public', '--private'], home, { check: false })).code).toBe(2);
     expect((await rdv(['address', 'remove', 'nobody@example.com'], home, { check: false })).code).toBe(1);
     expect(state().card.created).toBe(created);
 
     // Add: canonical, listed on a newer card; a private one is kept off the card.
-    const add = await rdv(['address', 'add', 'Omer@Home.Example.com'], home);
-    expect(add.lines[0]).toMatchObject({ event: 'address-added', address: { type: 'email', value: 'omer@home.example.com', public: true }, published: [] });
+    const add = await rdv(['address', 'add', 'Alex@Home.Example.com'], home);
+    expect(add.lines[0]).toMatchObject({ event: 'address-added', address: { type: 'email', value: 'alex@home.example.com', public: true }, published: [] });
     expect(Date.parse(state().card.created)).toBeGreaterThan(Date.parse(created));
-    expect(state().card.discovery.addresses.at(-1)).toEqual({ type: 'email', value: 'omer@home.example.com' });
+    expect(state().card.discovery.addresses.at(-1)).toEqual({ type: 'email', value: 'alex@home.example.com' });
     const priv = await rdv(['address', 'add', '+15555550125', '--private'], home);
     expect(priv.lines[0].address).toEqual({ type: 'phone', value: '+15555550125', public: false });
     expect(priv.lines[0].card_created).toBeUndefined();
@@ -250,32 +250,32 @@ describe('rdv commands', () => {
     expect((await rdv(['whoami'], home)).lines[0].addresses.at(-1)).toEqual({ type: 'phone', value: '+15555550125', public: false });
 
     // The cap counts private addresses too.
-    await rdv(['address', 'add', 'omer@a.example.com'], home);
-    await rdv(['address', 'add', 'omer@b.example.com'], home);
-    const full = await rdv(['address', 'add', 'omer@c.example.com'], home, { check: false });
+    await rdv(['address', 'add', 'alex@a.example.com'], home);
+    await rdv(['address', 'add', 'alex@b.example.com'], home);
+    const full = await rdv(['address', 'add', 'alex@c.example.com'], home, { check: false });
     expect([full.code, full.stderr]).toEqual([1, expect.stringContaining('the most it may hold')]);
 
     // Private in one step (NOTES 122): off the card, still ours; doing it again changes nothing.
-    const hid = await rdv(['address', 'private', 'omer@a.example.com'], home);
-    expect(hid.lines[0]).toMatchObject({ event: 'address-made-private', address: { value: 'omer@a.example.com', public: false } });
-    expect(state().card.discovery.addresses.map((a: { value: string }) => a.value)).not.toContain('omer@a.example.com');
+    const hid = await rdv(['address', 'private', 'alex@a.example.com'], home);
+    expect(hid.lines[0]).toMatchObject({ event: 'address-made-private', address: { value: 'alex@a.example.com', public: false } });
+    expect(state().card.discovery.addresses.map((a: { value: string }) => a.value)).not.toContain('alex@a.example.com');
     const once = state().card;
-    await rdv(['address', 'private', 'omer@a.example.com'], home);
+    await rdv(['address', 'private', 'alex@a.example.com'], home);
     expect(state().card).toEqual(once);
     expect((await rdv(['address', 'private', 'nobody@example.com'], home, { check: false })).code).toBe(1);
 
     // Remove: off the card and the config; the private one goes from the config only.
-    const rm = await rdv(['address', 'remove', 'OMER@work.example.com'], home);
-    expect(rm.lines[0]).toMatchObject({ event: 'address-removed', address: { value: 'omer@work.example.com', public: true } });
-    expect(state().card.discovery.addresses.map((a: { value: string }) => a.value)).not.toContain('omer@work.example.com');
+    const rm = await rdv(['address', 'remove', 'ALEX@work.example.com'], home);
+    expect(rm.lines[0]).toMatchObject({ event: 'address-removed', address: { value: 'alex@work.example.com', public: true } });
+    expect(state().card.discovery.addresses.map((a: { value: string }) => a.value)).not.toContain('alex@work.example.com');
     const before = state().card;
     await rdv(['address', 'remove', '+15555550125'], home);
     expect(state().card).toEqual(before);
     const left = await rdv(['address', 'list'], home);
-    expect(left.lines.map((l) => l.value)).toEqual(['omer@example.com', '+15555550123', '+15555550124', 'omer@home.example.com', 'omer@a.example.com', 'omer@b.example.com']);
+    expect(left.lines.map((l) => l.value)).toEqual(['alex@example.com', '+15555550123', '+15555550124', 'alex@home.example.com', 'alex@a.example.com', 'alex@b.example.com']);
 
     // More than the cap at init is a usage error.
-    const many = Array.from({ length: 9 }, (_, i) => ['--email', `omer+${i}@example.com`]).flat();
+    const many = Array.from({ length: 9 }, (_, i) => ['--email', `alex+${i}@example.com`]).flat();
     expect((await rdv(['init', ...many, '--relay', relay.url], join(root, 'many'), { check: false })).code).toBe(2);
   });
 
@@ -287,92 +287,92 @@ describe('rdv commands', () => {
   });
 
   it('public pointer, lookup, card-file request with --in-person, auto-grant, revoke', async () => {
-    const omerHome = join(root, 'omer');
+    const alexHome = join(root, 'alex');
     const johnHome = join(root, 'john');
-    await rdv(['init', '--profile', 'omer', '--email', 'omer@example.com', '--relay', relay.url], omerHome);
+    await rdv(['init', '--profile', 'alex', '--email', 'alex@example.com', '--relay', relay.url], alexHome);
     await rdv(['init', '--profile', 'john', '--email', 'john@doe.com', '--relay', relay.url, '--public-pointer'], johnHome);
     const pub = await rdv(['card', 'publish'], johnHome);
     expect(pub.lines[0].event).toBe('published');
-    const found = await rdv(['lookup', 'john@doe.com'], omerHome);
+    const found = await rdv(['lookup', 'john@doe.com'], alexHome);
     const card = found.lines[0].card;
     const cardFile = join(root, 'john-card.json');
     writeFileSync(cardFile, JSON.stringify(card));
 
     const johnL = new Listener('john', johnHome, ['--auto-grant', 'colleague', '--auto-grant-any-tier']);
-    const omerL = new Listener('omer', omerHome);
+    const alexL = new Listener('alex', alexHome);
     try {
       await johnL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
-      await omerL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
-      const bad = await rdv(['contact', 'request', cardFile, '--label', ' '], omerHome, { check: false });
+      await alexL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
+      const bad = await rdv(['contact', 'request', cardFile, '--label', ' '], alexHome, { check: false });
       expect(bad.code).toBe(2);
-      const req = await rdv(['contact', 'request', cardFile, '--in-person', '--greeting', 'hi', '--label', 'john@doe.com'], omerHome);
+      const req = await rdv(['contact', 'request', cardFile, '--in-person', '--greeting', 'hi', '--label', 'john@doe.com'], alexHome);
       expect(req.lines[0]).toMatchObject({ via: 'card', binding: 'in-person', label: 'john@doe.com' });
       await johnL.waitFor((l) => l.event === 'contact', 'john contact (auto-grant)', 10_000);
-      await omerL.waitFor((l) => l.event === 'contact' && l.peer === card.id, 'omer contact', 10_000);
+      await alexL.waitFor((l) => l.event === 'contact' && l.peer === card.id, 'alex contact', 10_000);
       const contacts = await until(
         async () => {
-          const r = await rdv(['contact', 'list'], omerHome);
+          const r = await rdv(['contact', 'list'], alexHome);
           return r.lines.length ? r.lines : undefined;
         },
-        'omer contact list',
+        'alex contact list',
         10_000,
       );
-      // John's grant sets what Omer may do; John's rights towards Omer stay the local default.
+      // John's grant sets what Alex may do; John's rights towards Alex stay the local default.
       expect(contacts[0]).toMatchObject({ peer: card.id, granted_tier: 'colleague', tier: 'stranger', inbound: 'default', binding: 'in-person' });
-      // The label Omer used, kept locally; the human can rename the contact.
+      // The label Alex used, kept locally; the human can rename the contact.
       expect(contacts[0].label).toBe('john@doe.com');
-      const renamed = await rdv(['contact', 'label', card.id, 'John Doe'], omerHome);
+      const renamed = await rdv(['contact', 'label', card.id, 'John Doe'], alexHome);
       expect(renamed.lines[0]).toMatchObject({ event: 'labeled', peer: card.id, label: 'John Doe' });
-      expect((await rdv(['contact', 'label', 'rdv1:nobody', 'x'], omerHome, { check: false })).code).not.toBe(0);
+      expect((await rdv(['contact', 'label', 'rdv1:nobody', 'x'], alexHome, { check: false })).code).not.toBe(0);
 
-      const rv = await rdv(['contact', 'revoke', card.id], omerHome);
+      const rv = await rdv(['contact', 'revoke', card.id], alexHome);
       expect(rv.lines[0]).toMatchObject({ event: 'revoked', peer: card.id });
       await johnL.waitFor((l) => l.event === 'revoked', 'john sees revoke', 10_000);
     } finally {
-      await Promise.all([johnL.stop(), omerL.stop()]);
+      await Promise.all([johnL.stop(), alexL.stop()]);
     }
   });
 
   it('grant with --invoke: deny by default, checked before sending, and the reverse grant carries invoke to the peer (issue #23)', async () => {
     const REVIEW = 'https://rendezvous.nesher.co/ext/review/v1';
-    const omerHome = join(root, 'omer-inv');
+    const alexHome = join(root, 'alex-inv');
     const johnHome = join(root, 'john-inv');
-    await rdv(['init', '--profile', 'omer', '--email', 'omer@example.com', '--relay', relay.url], omerHome);
+    await rdv(['init', '--profile', 'alex', '--email', 'alex@example.com', '--relay', relay.url], alexHome);
     await rdv(['init', '--profile', 'john', '--email', 'john@doe.com', '--relay', relay.url], johnHome);
     const cardFile = join(root, 'john-inv-card.json');
     writeFileSync(cardFile, JSON.stringify((await rdv(['whoami'], johnHome)).lines[0].card));
     const johnL = new Listener('john', johnHome, ['--auto-grant', 'friend', '--auto-grant-any-tier']);
-    const omerL = new Listener('omer', omerHome);
+    const alexL = new Listener('alex', alexHome);
     try {
       await johnL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
-      await omerL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
-      await rdv(['contact', 'request', cardFile, '--greeting', 'hi'], omerHome);
-      const omerC = await omerL.waitFor((l) => l.event === 'contact', 'omer contact', 10_000);
-      const john = omerC.peer as string;
-      // Main's behaviour is unchanged: John's default grant lets Omer propose meetings, nothing else.
-      expect(omerC).toMatchObject({ outbound_meetings: true, inbound_invoke: [] });
-      expect([...omerC.outbound_invoke].sort()).toEqual(['https://rendezvous.nesher.co/ext/meeting-cancel/v1', 'https://rendezvous.nesher.co/ext/meetings/v1']);
+      await alexL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
+      await rdv(['contact', 'request', cardFile, '--greeting', 'hi'], alexHome);
+      const alexC = await alexL.waitFor((l) => l.event === 'contact', 'alex contact', 10_000);
+      const john = alexC.peer as string;
+      // Main's behaviour is unchanged: John's default grant lets Alex propose meetings, nothing else.
+      expect(alexC).toMatchObject({ outbound_meetings: true, inbound_invoke: [] });
+      expect([...alexC.outbound_invoke].sort()).toEqual(['https://rendezvous.nesher.co/ext/meeting-cancel/v1', 'https://rendezvous.nesher.co/ext/meetings/v1']);
 
       // Refused before anything is recorded or sent: not a capability URI, a wildcard, meetings through --invoke, a self-contradicting scope file.
       const scopeFile = join(root, 'bad-scope.json');
       writeFileSync(scopeFile, JSON.stringify({ may_propose_meetings: true, invoke: { [REVIEW]: {} } }));
       for (const extra of [['--invoke', 'review'], ['--invoke', 'https://example.com/*'], ['--invoke', 'https://rendezvous.nesher.co/ext/meetings/v1'], ['--scope-file', scopeFile]]) {
-        const bad = await rdv(['contact', 'grant', john, ...extra], omerHome, { check: false });
+        const bad = await rdv(['contact', 'grant', john, ...extra], alexHome, { check: false });
         expect(bad.code, extra.join(' ')).toBe(2);
       }
-      expect((await rdv(['contact', 'list'], omerHome)).lines[0]).toMatchObject({ inbound: 'default', inbound_invoke: [] });
+      expect((await rdv(['contact', 'list'], alexHome)).lines[0]).toMatchObject({ inbound: 'default', inbound_invoke: [] });
 
-      const g = await rdv(['contact', 'grant', john, '--tier', 'friend', '--invoke', REVIEW, '--no-meetings'], omerHome);
+      const g = await rdv(['contact', 'grant', john, '--tier', 'friend', '--invoke', REVIEW, '--no-meetings'], alexHome);
       expect(g.lines[0]).toMatchObject({ event: 'granted', peer: john, inbound: 'granted', inbound_invoke: [REVIEW] });
       const rev = await johnL.waitFor((l) => l.event === 'reverse-grant', 'john gets the reverse grant', 10_000);
       expect(rev).toMatchObject({ outbound_meetings: false, outbound_invoke: [REVIEW] });
-      // It set only what John may do towards Omer: Omer's rights towards John are still John's own grant (meetings).
+      // It set only what John may do towards Alex: Alex's rights towards John are still John's own grant (meetings).
       const jc = (await rdv(['contact', 'list'], johnHome)).lines[0];
       expect(jc).toMatchObject({ outbound_invoke: [REVIEW], outbound_meetings: false, inbound: 'granted' });
       expect(jc.inbound_invoke).toContain('https://rendezvous.nesher.co/ext/meetings/v1');
       expect(jc.inbound_invoke).not.toContain(REVIEW);
     } finally {
-      await Promise.all([johnL.stop(), omerL.stop()]);
+      await Promise.all([johnL.stop(), alexL.stop()]);
     }
   });
 });
@@ -498,12 +498,12 @@ describe('a contact that rolled back its chain (issue #13)', () => {
     try {
       const home = new Home(join(dir, 'h'));
       await initHome(home, { profile: 'john', relays: ['ws://127.0.0.1:9'], emails: ['john@doe.com'] });
-      const omer = generateKey();
+      const alex = generateKey();
       const state = home.readAgentState();
       const johnId = state.card.id;
-      state.book.contacts[omer.id] = {
-        peer: omer.id,
-        card: createCard(omer, { rendezvous: [{ type: 'nostr', relay: 'ws://127.0.0.1:9', pref: 1 }] }),
+      state.book.contacts[alex.id] = {
+        peer: alex.id,
+        card: createCard(alex, { rendezvous: [{ type: 'nostr', relay: 'ws://127.0.0.1:9', pref: 1 }] }),
         tier: 'friend',
         inboundScope: { may_initiate: true },
         outboundScope: { may_initiate: true },
@@ -514,29 +514,29 @@ describe('a contact that rolled back its chain (issue #13)', () => {
       };
       home.writeAgentState(state);
       const real = { sendEnvelope: async () => {}, publishTopic: async () => {}, fetchTopic: async () => [], onEnvelopes: () => () => {}, onTopics: () => () => {}, close() {} };
-      const omerCh = new Channels();
+      const alexCh = new Channels();
       const base = Date.now() - 60_000;
       const send = (ch: InstanceType<typeof Channels>, text: string, at: number) => {
         const { seq, prev } = ch.nextOutbound(johnId);
-        const e = sealEnvelope(omer, johnId, { type: 'note', text }, { seq, prev, now: new Date(at) });
+        const e = sealEnvelope(alex, johnId, { type: 'note', text }, { seq, prev, now: new Date(at) });
         ch.commitOutbound(johnId, e);
         return e;
       };
       const inbound = (e: unknown) => handleInbound(home, real, (t) => t.feedEnvelope(e), {});
-      await inbound(send(omerCh, 'one', base));
-      const backup = JSON.stringify(omerCh.state);
-      await inbound(send(omerCh, 'two', base + 1000));
-      const restored = new Channels(JSON.parse(backup)); // Omer restored an old agent.json
+      await inbound(send(alexCh, 'one', base));
+      const backup = JSON.stringify(alexCh.state);
+      await inbound(send(alexCh, 'two', base + 1000));
+      const restored = new Channels(JSON.parse(backup)); // Alex restored an old agent.json
       const forked = send(restored, 'two again', base + 30_000);
       const events = await inbound(forked);
-      expect(events.map((e) => e.obj)).toEqual([{ event: 'dropped', reason: 'envelope chain fork (rollback)', detail: { peer: omer.id, seq: 2, accepted: 2 } }]);
-      expect(events[0].human).toContain(`rdv contact resync ${omer.id}`);
+      expect(events.map((e) => e.obj)).toEqual([{ event: 'dropped', reason: 'envelope chain fork (rollback)', detail: { peer: alex.id, seq: 2, accepted: 2 } }]);
+      expect(events[0].human).toContain(`rdv contact resync ${alex.id}`);
       expect((await inbound(send(restored, 'three', base + 31_000))).map((e) => e.obj.event)).toEqual(['dropped']);
 
       const notRefused = await rdv(['contact', 'resync', generateKey().id], home.dir, { check: false });
       expect(notRefused.code).not.toBe(0);
-      const r = await rdv(['contact', 'resync', omer.id], home.dir);
-      expect(r.lines[0]).toEqual({ event: 'resync', peer: omer.id, kind: 'rollback', seq: 2, accepted: 2 });
+      const r = await rdv(['contact', 'resync', alex.id], home.dir);
+      expect(r.lines[0]).toEqual({ event: 'resync', peer: alex.id, kind: 'rollback', seq: 2, accepted: 2 });
       const back = await inbound(send(restored, 'four', base + 32_000));
       expect(back.map((e) => [e.obj.event, (e.obj.payload as { text?: string } | undefined)?.text])).toEqual([['message', 'four']]);
     } finally {

@@ -4,6 +4,11 @@ What changed in Rendezvous, newest first. Versions are those of the Claude Code 
 
 The format follows Keep a Changelog. One line per change a user can see; PR numbers link to GitHub.
 
+## Unreleased
+
+### Changed
+- The example person in the demos, docs, spec and tool texts is now called Alex. Nothing in how Rendezvous works changed.
+
 ## 0.15.0 - 2026-12-23 {#v0-15-0}
 
 ### Added

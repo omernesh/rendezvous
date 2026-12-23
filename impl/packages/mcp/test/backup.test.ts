@@ -66,29 +66,29 @@ describe('rdv_backup', () => {
   it('create asks twice in the form with a minimum strength; restore shows the identity, takes the passphrase once, and the contact follows the new chain', { timeout: 90_000 }, async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-backup-mcp-'));
     const f = human([{ passphrase: PASS, passphrase_again: `${PASS}!` }, { passphrase: 'too short', passphrase_again: 'too short' }, { passphrase: PASS, passphrase_again: PASS }]);
-    const omer = await makeSide('omer', join(root, 'omer'), { elicit: f.handler });
+    const alex = await makeSide('alex', join(root, 'alex'), { elicit: f.handler });
     const johnForms = human([{}]);
     const john = await makeSide('john', join(root, 'john'), { elicit: johnForms.handler });
-    sides.push(omer, john);
-    const o = await ok(omer, 'rdv_init', { profile: 'omer', email: 'omer.bk@example.com', relays: [relay.url] });
+    sides.push(alex, john);
+    const o = await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex.bk@example.com', relays: [relay.url] });
     const j = await ok(john, 'rdv_init', { profile: 'john', email: 'john.bk@doe.com', relays: [relay.url], public_pointer: true });
     await ok(john, 'rdv_publish_card');
     await new Promise((r) => setTimeout(r, 300));
-    await ok(omer, 'rdv_discover', { address: 'john.bk@doe.com' });
-    await ok(omer, 'rdv_request_contact', { target: j.agent_id });
+    await ok(alex, 'rdv_discover', { address: 'john.bk@doe.com' });
+    await ok(alex, 'rdv_request_contact', { target: j.agent_id });
     const req = await waitEvent(john, (e) => e.type === 'contact_request', 'the request', T);
     await ok(john, 'rdv_grant', { request_id: req.request_id });
-    await waitEvent(omer, (e) => e.type === 'contact' && e.peer === j.agent_id, 'the grant', T);
-    await ok(omer, 'rdv_send', { agent_id: j.agent_id, payload: { type: 'note', text: 'before' } });
+    await waitEvent(alex, (e) => e.type === 'contact' && e.peer === j.agent_id, 'the grant', T);
+    await ok(alex, 'rdv_send', { agent_id: j.agent_id, payload: { type: 'note', text: 'before' } });
     await waitEvent(john, (e) => e.type === 'message' && e.from === o.agent_id, 'before', T);
 
-    const file = join(root, 'omer.rdvbackup');
-    const mismatch = await omer.call('rdv_backup', { action: 'create', path: file });
+    const file = join(root, 'alex.rdvbackup');
+    const mismatch = await alex.call('rdv_backup', { action: 'create', path: file });
     expect([mismatch.isError, mismatch.text]).toEqual([true, expect.stringContaining('did not match')]);
-    const weak = await omer.call('rdv_backup', { action: 'create', path: file });
+    const weak = await alex.call('rdv_backup', { action: 'create', path: file });
     expect([weak.isError, weak.text]).toEqual([true, expect.stringContaining('too weak')]);
     expect(existsSync(file)).toBe(false);
-    const made = await ok(omer, 'rdv_backup', { action: 'create', path: file });
+    const made = await ok(alex, 'rdv_backup', { action: 'create', path: file });
     expect(made).toMatchObject({ backup: 'written', file, agent_id: o.agent_id, fingerprint: fingerprint(o.agent_id), verified_agent_id_matches: true });
     const form = f.asked.at(-1)!;
     expect(form.message).toContain(o.agent_id);
@@ -96,19 +96,19 @@ describe('rdv_backup', () => {
     expect(form.message).toContain(file);
     expect(Object.keys((form.requestedSchema as { properties: Record<string, unknown> }).properties).sort()).toEqual(['approve', 'passphrase', 'passphrase_again']);
     const text = readFileSync(file, 'utf8');
-    expect(text).not.toContain(omer.home.readAgentState().secretKey);
-    expect(omer.home.readAudit().filter((a) => a.gate === 'backup')).toMatchObject([{ action: 'create', via: 'mcp' }]);
+    expect(text).not.toContain(alex.home.readAgentState().secretKey);
+    expect(alex.home.readAudit().filter((a) => a.gate === 'backup')).toMatchObject([{ action: 'create', via: 'mcp' }]);
     // Never over the file, and never a restore over this agent.
-    expect((await omer.call('rdv_backup', { action: 'create', path: file })).text).toContain('already exists');
-    const over = await omer.call('rdv_backup', { action: 'restore', path: file });
+    expect((await alex.call('rdv_backup', { action: 'create', path: file })).text).toContain('already exists');
+    const over = await alex.call('rdv_backup', { action: 'restore', path: file });
     expect([over.isError, over.text]).toEqual([true, expect.stringContaining('--replace')]);
 
-    expect(seen(omer)).not.toContain(PASS);
-    // Omer's disk dies. On a new machine his assistant restores, with his passphrase in the form.
-    await omer.close();
-    sides = sides.filter((s) => s !== omer);
+    expect(seen(alex)).not.toContain(PASS);
+    // Alex's disk dies. On a new machine his assistant restores, with his passphrase in the form.
+    await alex.close();
+    sides = sides.filter((s) => s !== alex);
     const nf = human([{ passphrase: 'correct horse battery staple 43' }, { passphrase: PASS }]);
-    const fresh = await makeSide('omer-new', join(root, 'omer-new'), { elicit: nf.handler });
+    const fresh = await makeSide('alex-new', join(root, 'alex-new'), { elicit: nf.handler });
     sides.push(fresh);
     const wrong = await fresh.call('rdv_backup', { action: 'restore', path: file });
     expect([wrong.isError, wrong.text]).toEqual([true, expect.stringContaining('did not open')]);

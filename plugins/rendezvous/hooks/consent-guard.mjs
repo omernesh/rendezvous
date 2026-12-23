@@ -991,7 +991,7 @@ function checkWords(words, ctx, depth) {
         if ((named || dynamic(a)) && couldBe(b, s, ctx.cwd)) throw new Refusal(why);
       }
       // `file` is also a common program (`file "$f"`): only after rdv is it a subcommand.
-      // After rdv's global options (`rdv --profile omer contact (gc f)`) too.
+      // After rdv's global options (`rdv --profile alex contact (gc f)`) too.
       if (named && dynamic(b) && (i === 0 ? cmd !== 'file' : isRdv(words[i - 1]) || dynamic(words[i - 1]) || words[i - 1] === '--' || (cmd !== 'file' && words.slice(0, i).some(isRdv)))) {
         throw new Refusal(OPAQUE);
       }

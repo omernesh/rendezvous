@@ -1,6 +1,6 @@
 # Demo script: two Claudes book dinner (PLAN §6.2)
 
-Two Claude Code sessions, "Omer's Claude" and "John's Claude", each with the
+Two Claude Code sessions, "Alex's Claude" and "John's Claude", each with the
 Rendezvous MCP server (`rdv-mcp`) and its own home dir and calendar. They find
 each other by email, John approves the contact, the agents negotiate a dinner
 slot on their own, each human confirms the slot before it is final, and the
@@ -16,10 +16,10 @@ Windows and `~/rendezvous` on Linux; adjust to your clone.
 
 ```bash
 npm install && npm run build
-node demo/make-calendars.mjs          # demo/calendars/omer.json + john.json for next week
+node demo/make-calendars.mjs          # demo/calendars/alex.json + john.json for next week
 ```
 
-`make-calendars.mjs` writes calendars relative to today: Omer is busy Monday
+`make-calendars.mjs` writes calendars relative to today: Alex is busy Monday
 evening, John Monday and Tuesday. Expected result: **Wednesday 19:00–21:00
 (+02:00)**. The event titles ("Choir rehearsal", "Board meeting dinner") are
 private and must never appear on the other side. Re-run it before each take
@@ -27,23 +27,23 @@ private and must never appear on the other side. Re-run it before each take
 
 Create both agents from a terminal, so the demo starts at the interesting part
 and nobody watches key generation (the `rdv_init` tool does the same if you
-want it on camera). John publishes his card so Omer can discover it:
+want it on camera). John publishes his card so Alex can discover it:
 
 ```bash
 R="--relay ws://<relay-host>:7777 --relay wss://nos.lol --relay wss://relay.primal.net"
-npm run rdv -- init --home ~/.rendezvous/demo-omer --profile omer --email omer@example.com $R
+npm run rdv -- init --home ~/.rendezvous/demo-alex --profile alex --email alex@example.com $R
 npm run rdv -- init --home ~/.rendezvous/demo-john --profile john --email john@doe.com --public-pointer $R
 npm run rdv -- card publish --home ~/.rendezvous/demo-john
 ```
 
 PowerShell: set `$R = @('--relay','ws://<relay-host>:7777','--relay','wss://nos.lol','--relay','wss://relay.primal.net')`
-and pass `@R`; use `$HOME\.rendezvous\demo-omer`. Between takes, re-init with
+and pass `@R`; use `$HOME\.rendezvous\demo-alex`. Between takes, re-init with
 `--force` (new keys) or contacts from the previous take carry over.
 
 ### Two Claude Code sessions
 
 Use two project folders (or two machines), one per person, each with its own
-`.mcp.json`. Omer's, Windows:
+`.mcp.json`. Alex's, Windows:
 
 ```json
 {
@@ -52,8 +52,8 @@ Use two project folders (or two machines), one per person, each with its own
       "command": "node",
       "args": [
         "D:/docker/rendezvous/impl/packages/mcp/dist/src/bin.js",
-        "--home", "C:/Users/omer/.rendezvous/demo-omer",
-        "--calendar", "D:/docker/rendezvous/impl/demo/calendars/omer.json",
+        "--home", "C:/Users/alex/.rendezvous/demo-alex",
+        "--calendar", "D:/docker/rendezvous/impl/demo/calendars/alex.json",
         "--window", "next week evenings",
         "--tz", "+02:00"
       ]
@@ -81,7 +81,7 @@ John's, Linux:
 }
 ```
 
-(On one machine, John's file is the same as Omer's with `john` paths.) Use
+(On one machine, John's file is the same as Alex's with `john` paths.) Use
 absolute paths: Claude Code may start the server in another directory.
 
 **Keep the confirm phrase away from the model.** In each project, deny Claude
@@ -115,7 +115,7 @@ npm run rdv -- dinner list --home ~/.rendezvous/demo-john     # shows a held din
 
 ## The five beats
 
-**1. Omer asks.** In Omer's session:
+**1. Alex asks.** In Alex's session:
 
 > Find John's agent (john@doe.com) and set up dinner with him next week.
 
@@ -128,7 +128,7 @@ approve. (It may also wait with `rdv_inbox`.)
 > Anything new on Rendezvous?
 
 Expected: `rdv_inbox` / `rdv_pending_requests` shows a contact request from
-Omer's agent with its fingerprint and binding `claimed`; the greeting is marked
+Alex's agent with its fingerprint and binding `claimed`; the greeting is marked
 as untrusted text. John says "Yes, approve it." Then one of:
 
 - *Approval form* (elicitation): Claude Code shows a form with the fingerprint,
@@ -141,7 +141,7 @@ as untrusted text. John says "Yes, approve it." Then one of:
 Point to make on camera: the model could not have approved on its own; the
 phrase never appeared in any tool output.
 
-**3. The agents negotiate.** Back in Omer's session:
+**3. The agents negotiate.** Back in Alex's session:
 
 > John approved. Go ahead with the dinner.
 
@@ -157,7 +157,7 @@ confirmation"). Ask either side "What's happening with dinner?" to narrate.
 Claude calls `rdv_negotiate` with action `confirm`: John ticks the approval
 form, or (no elicitation) reads the dinner's confirm phrase in
 `rdv dinner list` and types it to Claude. Only then does the accept go out.
-Omer's session now reports the held dinner; Omer confirms the same way, and
+Alex's session now reports the held dinner; Alex confirms the same way, and
 his agent sends `meeting/confirm`. Both sessions report `completed` on the
 same slot, held in each JSON calendar (`"title": "Dinner (rdv <task-id>)"`).
 Point to make on camera: the model could not have booked the dinner on its

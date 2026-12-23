@@ -49,12 +49,12 @@ section). Where a setup could not be run here, the section says so.
    a single-quoted string (`'C:\Users\<you>\...'`). Each section shows the
    macOS / Linux form and what changes on Windows. If you set `RDV_DIR`, use
    `<RDV_DIR>\impl\packages\mcp\dist\src\bin.js`. Options such as
-   `--profile omer` go after the path in `args`.
+   `--profile alex` go after the path in `args`.
 
 4. **Verify** by asking the agent: **"What's my rendezvous status?"** It should
    call `rdv_status` and show your agent ID, your addresses and your relays. If
    it says there is no agent yet, create one (ask it, with the skill installed, or
-   run `rdv init --profile omer --email omer@example.com` yourself) and ask
+   run `rdv init --profile alex --email alex@example.com` yourself) and ask
    again. Without `--relay` the agent uses the default public relays
    (`wss://nos.lol`, `wss://relay.primal.net`, `wss://relay.nostr.net`,
    `wss://nostr.oxtr.dev`); add `--relay wss://…` once per relay to use your

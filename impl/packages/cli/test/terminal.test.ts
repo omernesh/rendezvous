@@ -80,8 +80,8 @@ const HUMAN_ONLY = (file: string): string[][] => [
   ['backup', join(file, '..', 'new.rdvbackup')],
   ['restore', file, '--replace'],
   ['backup', join(file, '..', 'new.rdvbackup'), '--stdin'],
-  ['init', '--force', '--email', 'omer@example.com'],
-  ['init', '--agent-name', 'Sammie', '--email', 'omer@example.com'],
+  ['init', '--force', '--email', 'alex@example.com'],
+  ['init', '--agent-name', 'Sammie', '--email', 'alex@example.com'],
   ['listen', '--auto-grant', 'friend'],
   ['listen', '--negotiate', '--auto-confirm'],
 ];
@@ -93,8 +93,8 @@ describe('human-only commands need an interactive terminal (issue #126)', () => 
   beforeAll(async () => {
     relay = await startTestRelay();
     root = mkdtempSync(join(tmpdir(), 'rdv-tty-'));
-    home = join(root, 'omer');
-    await rdv(['init', '--profile', 'omer', '--email', 'omer@example.com', '--relay', relay.url], home);
+    home = join(root, 'alex');
+    await rdv(['init', '--profile', 'alex', '--email', 'alex@example.com', '--relay', relay.url], home);
   });
   afterAll(async () => {
     await relay.close();
@@ -136,7 +136,7 @@ describe('human-only commands need an interactive terminal (issue #126)', () => 
       ['contact', 'request', 'john@doe.com', '--label', 'John'],
       ['task', 'request', 'rdv1:x', '--text', 'hi'],
       ['listen'],
-      ['init', '--email', 'omer@example.com'],
+      ['init', '--email', 'alex@example.com'],
       ['contact', 'grant', 'req-1', '--help'],
     ]) {
       expect(humanOnlyArgv(args), args.join(' ')).toBeUndefined();
@@ -159,7 +159,7 @@ describe('human-only commands need an interactive terminal (issue #126)', () => 
   });
   it('the shipped harness refuses to stand in for the human on a home outside the temp dir', () => {
     // Not under os.tmpdir(): refused, so dist/scenarios/harness.js is no bypass on a real home.
-    const outside = process.platform === 'win32' ? String.raw`C:\Users\nobody\.rendezvous\omer` : '/home/nobody/.rendezvous/omer';
+    const outside = process.platform === 'win32' ? String.raw`C:\Users\nobody\.rendezvous\alex` : '/home/nobody/.rendezvous/alex';
     expect(() => rdvArgv(['contact', 'grant', 'req-1', '--home', outside])).toThrow(/outside/);
     // A path that climbs out of the temp dir is judged by where it lands.
     expect(() => rdvArgv(['contact', 'grant', 'req-1', '--home', join(tmpdir(), '..', 'elsewhere-rdv')])).toThrow(/outside/);

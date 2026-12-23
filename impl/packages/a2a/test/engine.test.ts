@@ -41,7 +41,7 @@ import {
   VERB_EXTENSION,
 } from '../src/index.js';
 
-const OMER = 'rdv1:omer';
+const ALEX = 'rdv1:alex';
 const JOHN = 'rdv1:john';
 const MALLORY = 'rdv1:mallory';
 // Sunday 25 Oct 2026, 12:00 at +02:00; "next week" = Mon 26 Oct – Sun 1 Nov.
@@ -151,48 +151,48 @@ function deepFreeze<T>(o: T): T {
 
 describe('negotiation', () => {
   it('accepts the first mutually free slot in round 1, and both sides hold it', () => {
-    const omer = side(OMER, 1);
+    const alex = side(ALEX, 1);
     const john = side(JOHN, 2, { busy: [evening(0)] }); // Monday is out for John
-    const { taskId, wire } = start(omer, john, { place: { area: 'Tel Aviv' } });
+    const { taskId, wire } = start(alex, john, { place: { area: 'Tel Aviv' } });
     expect(verbs(wire)).toEqual(['meeting/propose', 'meeting/accept', 'meeting/confirm', 'update:completed']);
     const sent = (wire[0].payload as Extract<A2APayload, { type: 'a2a/message' }>).message;
     const offered = (sent.parts[1] as { data: { slots: Slot[] } }).data.slots;
     // One per day, starting on the first free evening hour.
     expect(offered.map((s) => s.start)).toEqual(['2026-10-26T19:00:00+02:00', '2026-10-27T19:00:00+02:00', '2026-10-28T19:00:00+02:00']);
-    for (const s of [omer, john]) {
+    for (const s of [alex, john]) {
       expect(task(s, taskId).state).toBe('completed');
       expect(task(s, taskId).agreed).toEqual(evening(1, 19, 21));
       expect(task(s, taskId).place).toEqual({ area: 'Tel Aviv' });
       expect(s.holds).toEqual([evening(1, 19, 21)]);
       expect(task(s, taskId).hold).toBeUndefined();
     }
-    expect(task(omer, taskId).peerState).toBe('completed'); // John acknowledged the confirm
+    expect(task(alex, taskId).peerState).toBe('completed'); // John acknowledged the confirm
   });
 
   it('agrees on round 2 when none of the first offer fits', () => {
-    const omer = side(OMER, 1);
+    const alex = side(ALEX, 1);
     const john = side(JOHN, 2, { busy: [evening(0), evening(1), evening(2)] });
-    const { taskId, wire } = start(omer, john);
+    const { taskId, wire } = start(alex, john);
     expect(verbs(wire)).toEqual(['meeting/propose', 'meeting/counter', 'meeting/accept', 'meeting/confirm', 'update:completed']);
-    expect(task(omer, taskId).agreed).toEqual(evening(3, 19, 21));
+    expect(task(alex, taskId).agreed).toEqual(evening(3, 19, 21));
     expect(task(john, taskId).agreed).toEqual(evening(3, 19, 21));
-    expect(task(omer, taskId).round).toBe(2);
+    expect(task(alex, taskId).round).toBe(2);
     expect(john.events.find((e) => e.kind === 'countered')?.state).toBe('input-required');
   });
 
   it('ends rejected after 3 rounds when calendars never overlap', () => {
-    const omer = side(OMER, 1, { busy: [3, 4, 5, 6].map((d) => evening(d)) });
+    const alex = side(ALEX, 1, { busy: [3, 4, 5, 6].map((d) => evening(d)) });
     const john = side(JOHN, 2, { busy: [0, 1, 2].map((d) => evening(d)) });
-    const { taskId, wire } = start(omer, john);
+    const { taskId, wire } = start(alex, john);
     expect(verbs(wire)).toEqual(['meeting/propose', 'meeting/counter', 'meeting/counter', 'meeting/decline']);
-    for (const s of [omer, john]) {
+    for (const s of [alex, john]) {
       expect(task(s, taskId).state).toBe('rejected');
       expect(task(s, taskId).round).toBe(3);
       expect(task(s, taskId).reason).toMatch(/3 rounds/);
       expect(s.holds).toEqual([]);
     }
-    // Round 3 avoids Omer's own earlier slots.
-    expect(task(omer, taskId).ourOffers[1].map((s) => s.start)).toEqual([
+    // Round 3 avoids Alex's own earlier slots.
+    expect(task(alex, taskId).ourOffers[1].map((s) => s.start)).toEqual([
       '2026-10-26T21:00:00+02:00',
       '2026-10-27T21:00:00+02:00',
       '2026-10-28T21:00:00+02:00',
@@ -200,15 +200,15 @@ describe('negotiation', () => {
   });
 
   it('a replayed message changes nothing and sends nothing', () => {
-    const omer = side(OMER, 1);
+    const alex = side(ALEX, 1);
     const john = side(JOHN, 2, { busy: [evening(0), evening(1), evening(2)] });
-    const p = propose(omer.state, JOHN, ctxOf(omer));
-    apply(omer, p);
-    const first = receive(john.state, OMER, p.outgoing[0].payload, ctxOf(john));
+    const p = propose(alex.state, JOHN, ctxOf(alex));
+    apply(alex, p);
+    const first = receive(john.state, ALEX, p.outgoing[0].payload, ctxOf(john));
     apply(john, first);
     expect(first.outgoing).toHaveLength(1);
     const before = structuredClone(john.state);
-    const again = receive(deepFreeze(john.state), OMER, p.outgoing[0].payload, ctxOf(john));
+    const again = receive(deepFreeze(john.state), ALEX, p.outgoing[0].payload, ctxOf(john));
     expect(again.outgoing).toEqual([]);
     expect(again.effects).toEqual([]);
     expect(again.state).toEqual(before);
@@ -216,38 +216,38 @@ describe('negotiation', () => {
     // Same messageId with different content is still a duplicate (dedupe is by ID).
     const tampered = structuredClone(p.outgoing[0].payload) as Extract<A2APayload, { type: 'a2a/message' }>;
     (tampered.message.parts[1] as { data: { slots: Slot[] } }).data.slots = [evening(5, 19, 21)];
-    expect(receive(john.state, OMER, tampered, ctxOf(john)).events.map((e) => e.kind)).toEqual(['duplicate']);
+    expect(receive(john.state, ALEX, tampered, ctxOf(john)).events.map((e) => e.kind)).toEqual(['duplicate']);
   });
 
   it('cancel while pending ends canceled on both sides', () => {
-    const omer = side(OMER, 1, { busy: [3, 4, 5, 6].map((d) => evening(d)) });
+    const alex = side(ALEX, 1, { busy: [3, 4, 5, 6].map((d) => evening(d)) });
     const john = side(JOHN, 2, { busy: [0, 1, 2].map((d) => evening(d)) });
-    const p = propose(omer.state, JOHN, ctxOf(omer));
-    apply(omer, p);
-    const j = receive(john.state, OMER, p.outgoing[0].payload, ctxOf(john)); // John counters
+    const p = propose(alex.state, JOHN, ctxOf(alex));
+    apply(alex, p);
+    const j = receive(john.state, ALEX, p.outgoing[0].payload, ctxOf(john)); // John counters
     apply(john, j);
-    const c = cancel(omer.state, p.taskId, ctxOf(omer), 'change of plans');
-    apply(omer, c);
-    // John's counter crosses Omer's cancel on the wire.
-    const wire = run(omer, john, [...j.outgoing, ...c.outgoing]);
+    const c = cancel(alex.state, p.taskId, ctxOf(alex), 'change of plans');
+    apply(alex, c);
+    // John's counter crosses Alex's cancel on the wire.
+    const wire = run(alex, john, [...j.outgoing, ...c.outgoing]);
     expect(verbs(wire)).toEqual(['meeting/counter', 'rdv/cancel', 'update:canceled', 'update:canceled']);
-    expect(task(omer, p.taskId).state).toBe('canceled');
+    expect(task(alex, p.taskId).state).toBe('canceled');
     expect(task(john, p.taskId).state).toBe('canceled');
     expect(task(john, p.taskId).reason).toBe('change of plans');
-    expect(() => cancel(omer.state, p.taskId, ctxOf(omer))).toThrow(/already canceled/);
+    expect(() => cancel(alex.state, p.taskId, ctxOf(alex))).toThrow(/already canceled/);
   });
 
   it('a cancel that overtakes its proposal leaves a tombstone, and the proposal is refused', () => {
-    const omer = side(OMER, 1);
+    const alex = side(ALEX, 1);
     const john = side(JOHN, 2);
-    const p = propose(omer.state, JOHN, ctxOf(omer));
-    apply(omer, p);
-    const c = cancel(omer.state, p.taskId, ctxOf(omer));
-    apply(omer, c);
-    const s1 = receive(john.state, OMER, c.outgoing[0].payload, ctxOf(john));
+    const p = propose(alex.state, JOHN, ctxOf(alex));
+    apply(alex, p);
+    const c = cancel(alex.state, p.taskId, ctxOf(alex));
+    apply(alex, c);
+    const s1 = receive(john.state, ALEX, c.outgoing[0].payload, ctxOf(john));
     apply(john, s1);
     expect(task(john, p.taskId).state).toBe('canceled');
-    const s2 = receive(john.state, OMER, p.outgoing[0].payload, ctxOf(john));
+    const s2 = receive(john.state, ALEX, p.outgoing[0].payload, ctxOf(john));
     apply(john, s2);
     expect(task(john, p.taskId).state).toBe('canceled');
     expect(s2.effects).toEqual([]);
@@ -256,24 +256,24 @@ describe('negotiation', () => {
   });
 
   it('cancel after completion is not honored', () => {
-    const omer = side(OMER, 1);
+    const alex = side(ALEX, 1);
     const john = side(JOHN, 2);
-    const { taskId } = start(omer, john);
-    // Forge a late cancel from Omer's side by rewinding his state.
-    const pending = structuredClone(omer.state);
+    const { taskId } = start(alex, john);
+    // Forge a late cancel from Alex's side by rewinding his state.
+    const pending = structuredClone(alex.state);
     pending.tasks[taskId].state = 'submitted';
-    const c = cancel(pending, taskId, ctxOf(omer));
-    const r = receive(john.state, OMER, c.outgoing[0].payload, ctxOf(john));
+    const c = cancel(pending, taskId, ctxOf(alex));
+    const r = receive(john.state, ALEX, c.outgoing[0].payload, ctxOf(john));
     expect(r.state.tasks[taskId].state).toBe('completed');
     expect(r.events[0]).toMatchObject({ kind: 'ignored', reason: 'cancel after completed' });
     expect(verbs(r.outgoing)).toEqual(['update:completed']);
   });
 
   it('rejects verbs that are invalid for the state', () => {
-    const omer = side(OMER, 1);
+    const alex = side(ALEX, 1);
     const john = side(JOHN, 2, { busy: [evening(0), evening(1), evening(2)] });
-    const p = propose(omer.state, JOHN, ctxOf(omer));
-    apply(omer, p);
+    const p = propose(alex.state, JOHN, ctxOf(alex));
+    apply(alex, p);
     const msg = (p.outgoing[0].payload as Extract<A2APayload, { type: 'a2a/message' }>).message;
     const make = (data: object, messageId = john.newId()): A2APayload => ({
       type: 'a2a/message',
@@ -283,83 +283,83 @@ describe('negotiation', () => {
     const offered = (msg.parts[1] as { data: { slots: Slot[] } }).data.slots;
 
     // accept of a slot never offered
-    let r = receive(omer.state, JOHN, make({ rdv: 'meeting/accept', slot: evening(5, 19, 21) }), ctxOf(omer));
+    let r = receive(alex.state, JOHN, make({ rdv: 'meeting/accept', slot: evening(5, 19, 21) }), ctxOf(alex));
     expect(kinds(r)).toEqual(['invalid:accept of a slot that was never offered']);
-    expect(r.state).toEqual(omer.state);
+    expect(r.state).toEqual(alex.state);
     // a second proposal for the same task
-    r = receive(omer.state, JOHN, make({ rdv: 'meeting/propose', slots: [evening(5, 19, 21)] }), ctxOf(omer));
+    r = receive(alex.state, JOHN, make({ rdv: 'meeting/propose', slots: [evening(5, 19, 21)] }), ctxOf(alex));
     expect(kinds(r)).toEqual(['invalid:a second proposal for the same task (use meeting/counter)']);
     // counter/accept for a task that doesn't exist
     const unknown = { ...make({ rdv: 'meeting/accept', slot: offered[0] }) } as Extract<A2APayload, { type: 'a2a/message' }>;
     unknown.message = { ...unknown.message, taskId: '00000000-0000-4000-8000-00000000dead' };
-    expect(kinds(receive(omer.state, JOHN, unknown, ctxOf(omer)))).toEqual(['invalid:meeting/accept for an unknown task']);
+    expect(kinds(receive(alex.state, JOHN, unknown, ctxOf(alex)))).toEqual(['invalid:meeting/accept for an unknown task']);
     // someone else's task
-    expect(kinds(receive(omer.state, MALLORY, make({ rdv: 'rdv/cancel' }), ctxOf(omer)))).toEqual(['invalid:task belongs to another peer']);
-    expect(task(omer, p.taskId).state).toBe('submitted');
+    expect(kinds(receive(alex.state, MALLORY, make({ rdv: 'rdv/cancel' }), ctxOf(alex)))).toEqual(['invalid:task belongs to another peer']);
+    expect(task(alex, p.taskId).state).toBe('submitted');
 
-    // John counters; Omer accepts it and waits for John's confirm: anything else is refused.
-    const j = receive(john.state, OMER, p.outgoing[0].payload, ctxOf(john));
+    // John counters; Alex accepts it and waits for John's confirm: anything else is refused.
+    const j = receive(john.state, ALEX, p.outgoing[0].payload, ctxOf(john));
     apply(john, j);
-    const o = receive(omer.state, JOHN, j.outgoing[0].payload, ctxOf(omer));
-    apply(omer, o);
-    expect(task(omer, p.taskId).hold?.stage).toBe('peer-confirm');
-    r = receive(omer.state, JOHN, make({ rdv: 'meeting/counter', slots: [evening(5, 19, 21)] }), ctxOf(omer));
+    const o = receive(alex.state, JOHN, j.outgoing[0].payload, ctxOf(alex));
+    apply(alex, o);
+    expect(task(alex, p.taskId).hold?.stage).toBe('peer-confirm');
+    r = receive(alex.state, JOHN, make({ rdv: 'meeting/counter', slots: [evening(5, 19, 21)] }), ctxOf(alex));
     expect(kinds(r)).toEqual(['invalid:meeting/counter while waiting for meeting/confirm']);
-    r = receive(omer.state, JOHN, make({ rdv: 'meeting/confirm', slot: evening(5, 19, 21) }), ctxOf(omer));
+    r = receive(alex.state, JOHN, make({ rdv: 'meeting/confirm', slot: evening(5, 19, 21) }), ctxOf(alex));
     expect(kinds(r)).toEqual(['invalid:confirm of a slot we did not accept']);
-    // A confirm John never had reason to send: Omer is not waiting for one on a fresh task.
-    expect(kinds(receive(emptyState(), JOHN, make({ rdv: 'meeting/confirm', slot: offered[0] }), ctxOf(omer)))).toEqual([
+    // A confirm John never had reason to send: Alex is not waiting for one on a fresh task.
+    expect(kinds(receive(emptyState(), JOHN, make({ rdv: 'meeting/confirm', slot: offered[0] }), ctxOf(alex)))).toEqual([
       'invalid:meeting/confirm for an unknown task',
     ]);
-    const jc = receive(john.state, OMER, o.outgoing[0].payload, ctxOf(john));
+    const jc = receive(john.state, ALEX, o.outgoing[0].payload, ctxOf(john));
     apply(john, jc);
-    apply(omer, receive(omer.state, JOHN, jc.outgoing[0].payload, ctxOf(omer)));
-    expect(task(omer, p.taskId).state).toBe('completed');
-    r = receive(omer.state, JOHN, make({ rdv: 'meeting/counter', slots: [evening(5, 19, 21)] }), ctxOf(omer));
+    apply(alex, receive(alex.state, JOHN, jc.outgoing[0].payload, ctxOf(alex)));
+    expect(task(alex, p.taskId).state).toBe('completed');
+    r = receive(alex.state, JOHN, make({ rdv: 'meeting/counter', slots: [evening(5, 19, 21)] }), ctxOf(alex));
     expect(kinds(r)).toEqual(['ignored:meeting/counter after completed']);
     expect(r.state.tasks[p.taskId].state).toBe('completed');
     // garbage
-    expect(kinds(receive(omer.state, JOHN, { type: 'a2a/message', message: { kind: 'message' } }, ctxOf(omer)))[0]).toMatch(/^invalid:/);
+    expect(kinds(receive(alex.state, JOHN, { type: 'a2a/message', message: { kind: 'message' } }, ctxOf(alex)))[0]).toMatch(/^invalid:/);
   });
 
   it('a counter beyond round 3 is refused, and one after the end is ignored', () => {
-    const omer = side(OMER, 1, { busy: [3, 4, 5, 6].map((d) => evening(d)) });
+    const alex = side(ALEX, 1, { busy: [3, 4, 5, 6].map((d) => evening(d)) });
     const john = side(JOHN, 2, { busy: [0, 1, 2].map((d) => evening(d)) });
-    const p = propose(omer.state, JOHN, ctxOf(omer));
-    apply(omer, p);
-    const j = receive(john.state, OMER, p.outgoing[0].payload, ctxOf(john));
+    const p = propose(alex.state, JOHN, ctxOf(alex));
+    apply(alex, p);
+    const j = receive(john.state, ALEX, p.outgoing[0].payload, ctxOf(john));
     apply(john, j);
-    const o = receive(omer.state, JOHN, j.outgoing[0].payload, ctxOf(omer)); // Omer's round-3 offer
-    apply(omer, o);
-    expect(task(omer, p.taskId)).toMatchObject({ round: 3, turn: 'peer', state: 'working' });
+    const o = receive(alex.state, JOHN, j.outgoing[0].payload, ctxOf(alex)); // Alex's round-3 offer
+    apply(alex, o);
+    expect(task(alex, p.taskId)).toMatchObject({ round: 3, turn: 'peer', state: 'working' });
     // A misbehaving John counters a fourth time instead of declining.
     const m = (j.outgoing[0].payload as Extract<A2APayload, { type: 'a2a/message' }>).message;
     const fourth: A2APayload = {
       type: 'a2a/message',
       message: { ...m, messageId: john.newId(), parts: [{ kind: 'data', data: { rdv: 'meeting/counter', slots: [evening(6, 21, 23)] } }] },
     };
-    const r = receive(omer.state, JOHN, fourth, ctxOf(omer));
+    const r = receive(alex.state, JOHN, fourth, ctxOf(alex));
     expect(r.events.map((e) => `${e.kind}:${e.reason}`)).toEqual(['invalid:counter beyond 3 rounds']);
     expect(r.outgoing).toEqual([]);
-    expect(r.state).toEqual(omer.state);
+    expect(r.state).toEqual(alex.state);
     // John declines properly; afterwards a counter is just ignored.
-    const d = receive(john.state, OMER, o.outgoing[0].payload, ctxOf(john));
-    apply(omer, receive(omer.state, JOHN, d.outgoing[0].payload, ctxOf(omer)));
-    expect(task(omer, p.taskId).state).toBe('rejected');
+    const d = receive(john.state, ALEX, o.outgoing[0].payload, ctxOf(john));
+    apply(alex, receive(alex.state, JOHN, d.outgoing[0].payload, ctxOf(alex)));
+    expect(task(alex, p.taskId).state).toBe('rejected');
     const late: A2APayload = { ...fourth, message: { ...(fourth as Extract<A2APayload, { type: 'a2a/message' }>).message, messageId: john.newId() } };
-    expect(receive(omer.state, JOHN, late, ctxOf(omer)).events.map((e) => e.kind)).toEqual(['ignored']);
+    expect(receive(alex.state, JOHN, late, ctxOf(alex)).events.map((e) => e.kind)).toEqual(['ignored']);
   });
 
   it('matches an accept by instant, whatever offset the peer wrote', () => {
-    const omer = side(OMER, 1);
-    const p = propose(omer.state, JOHN, ctxOf(omer));
-    apply(omer, p);
+    const alex = side(ALEX, 1);
+    const p = propose(alex.state, JOHN, ctxOf(alex));
+    apply(alex, p);
     const m = (p.outgoing[0].payload as Extract<A2APayload, { type: 'a2a/message' }>).message;
     const accept: A2APayload = {
       type: 'a2a/message',
       message: { ...m, messageId: ids(7)(), parts: [{ kind: 'data', data: { rdv: 'meeting/accept', slot: { start: '2026-10-27T17:00:00Z', end: '2026-10-27T19:00:00Z' } } }] },
     };
-    const r = receive(omer.state, JOHN, accept, ctxOf(omer));
+    const r = receive(alex.state, JOHN, accept, ctxOf(alex));
     expect(r.state.tasks[p.taskId].state).toBe('completed');
     expect(r.state.tasks[p.taskId].agreed).toEqual(evening(1, 19, 21)); // our own representation
     expect(r.effects).toEqual([expect.objectContaining({ kind: 'hold', tentative: false })]);
@@ -367,30 +367,30 @@ describe('negotiation', () => {
 
   it('negotiates across time zones', () => {
     // John lives at -05:00 and wants 12:00–16:00 his time (19:00–23:00 at +02:00) on Tuesday.
-    const omer = side(OMER, 1, { busy: [evening(0)] });
+    const alex = side(ALEX, 1, { busy: [evening(0)] });
     const john = side(JOHN, 2, {
       offset: -300,
       window: parseWindow('2026-10-27T12:00:00-05:00/2026-10-27T16:00:00-05:00', { now: NOW, offsetMinutes: -300 }),
     });
-    const { taskId, wire } = start(omer, john);
+    const { taskId, wire } = start(alex, john);
     expect(verbs(wire)).toEqual(['meeting/propose', 'meeting/accept', 'meeting/confirm', 'update:completed']);
     expect(task(john, taskId).agreed).toEqual({ start: '2026-10-27T19:00:00+02:00', end: '2026-10-27T21:00:00+02:00' });
     // And John's own offers are written in his offset.
     const john2 = side(JOHN, 3, { offset: -300, busy: [], window: parseWindow('next week evenings', { now: NOW, offsetMinutes: -300 }) });
-    const p = propose(john2.state, OMER, ctxOf(john2));
+    const p = propose(john2.state, ALEX, ctxOf(john2));
     const slots = ((p.outgoing[0].payload as Extract<A2APayload, { type: 'a2a/message' }>).message.parts[1] as { data: { slots: Slot[] } }).data.slots;
     expect(slots[0]).toEqual({ start: '2026-10-26T19:00:00-05:00', end: '2026-10-26T21:00:00-05:00' });
   });
 
   it('enforces the grant scope', () => {
-    const omer = side(OMER, 1);
-    expect(() => propose(omer.state, JOHN, { ...ctxOf(omer), scope: { may_initiate: true } })).toThrow(NegotiationError);
-    expect(() => propose(omer.state, JOHN, { ...ctxOf(omer), scope: { may_propose_meetings: true, may_access_calendar: 'none' } })).toThrow(/none/);
+    const alex = side(ALEX, 1);
+    expect(() => propose(alex.state, JOHN, { ...ctxOf(alex), scope: { may_initiate: true } })).toThrow(NegotiationError);
+    expect(() => propose(alex.state, JOHN, { ...ctxOf(alex), scope: { may_propose_meetings: true, may_access_calendar: 'none' } })).toThrow(/none/);
     // Absent may_access_calendar counts as free_busy.
-    expect(() => propose(omer.state, JOHN, { ...ctxOf(omer), scope: { may_propose_meetings: true } })).not.toThrow();
-    const p = propose(omer.state, JOHN, ctxOf(omer));
+    expect(() => propose(alex.state, JOHN, { ...ctxOf(alex), scope: { may_propose_meetings: true } })).not.toThrow();
+    const p = propose(alex.state, JOHN, ctxOf(alex));
     const john = side(JOHN, 2, { scope: { may_initiate: true, may_propose_meetings: false } });
-    const r = receive(john.state, OMER, p.outgoing[0].payload, ctxOf(john));
+    const r = receive(john.state, ALEX, p.outgoing[0].payload, ctxOf(john));
     expect(r.outgoing).toEqual([]);
     expect(r.state.tasks).toEqual({});
     expect(r.events[0]).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/may_propose_meetings/) });
@@ -414,25 +414,25 @@ describe('negotiation', () => {
     ];
     for (const [scope, ok] of cases) expect(meetingsAllowed(scope), JSON.stringify(scope)).toBe(ok);
     // A proposal from a peer whose grant lists no meetings in invoke is refused before any state is kept.
-    const omer = side(OMER, 1);
-    const p = propose(omer.state, JOHN, ctxOf(omer));
+    const alex = side(ALEX, 1);
+    const p = propose(alex.state, JOHN, ctxOf(alex));
     const john = side(JOHN, 2, { scope: { may_initiate: true, may_propose_meetings: true, invoke: { [REVIEW]: {} } } });
-    const r = receive(john.state, OMER, p.outgoing[0].payload, ctxOf(john));
+    const r = receive(john.state, ALEX, p.outgoing[0].payload, ctxOf(john));
     expect([r.outgoing, r.state.tasks]).toEqual([[], {}]);
     expect(r.events[0]).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/invoke/) });
     // Listed in invoke: negotiated as before.
     const ok = side(JOHN, 2, { scope: { may_initiate: true, may_propose_meetings: true, invoke: { [M]: {} } } });
-    expect(Object.keys(receive(ok.state, OMER, p.outgoing[0].payload, ctxOf(ok)).state.tasks)).toHaveLength(1);
-    expect(() => propose(omer.state, JOHN, { ...ctxOf(omer), scope: { may_propose_meetings: true, invoke: {} } })).toThrow(NegotiationError);
+    expect(Object.keys(receive(ok.state, ALEX, p.outgoing[0].payload, ctxOf(ok)).state.tasks)).toHaveLength(1);
+    expect(() => propose(alex.state, JOHN, { ...ctxOf(alex), scope: { may_propose_meetings: true, invoke: {} } })).toThrow(NegotiationError);
   });
 
   it('free_busy: event titles never leave the calendar', async () => {
     const cal = new MemoryCalendar([{ ...evening(0), title: 'Secret surgery' }, { ...evening(1), title: 'Therapy' }]);
     const busy = await cal.freeBusy(BUSY_RANGE);
     expect(busy).toEqual([evening(0), evening(1)]);
-    const omer = side(OMER, 1, { busy });
+    const alex = side(ALEX, 1, { busy });
     const john = side(JOHN, 2, { busy: [evening(2)] });
-    const { wire } = start(omer, john);
+    const { wire } = start(alex, john);
     const all = JSON.stringify(wire);
     expect(all).not.toMatch(/Secret|surgery|Therapy/);
     await cal.hold(evening(3, 19, 21), 'Dinner');
@@ -441,32 +441,32 @@ describe('negotiation', () => {
   });
 
   it('expires: past-due proposals are declined, and the sweep rejects stale tasks', () => {
-    const omer = side(OMER, 1);
+    const alex = side(ALEX, 1);
     const john = side(JOHN, 2, { busy: [0, 1, 2].map((d) => evening(d)) });
-    const p = propose(omer.state, JOHN, ctxOf(omer), { expires: '2026-10-25T12:00:00Z' });
-    apply(omer, p);
+    const p = propose(alex.state, JOHN, ctxOf(alex), { expires: '2026-10-25T12:00:00Z' });
+    apply(alex, p);
     // Arrives after it expired.
     const late = new Date('2026-10-25T13:00:00Z');
-    const r = receive(john.state, OMER, p.outgoing[0].payload, ctxOf(john, late));
+    const r = receive(john.state, ALEX, p.outgoing[0].payload, ctxOf(john, late));
     expect(r.state.tasks[p.taskId]).toMatchObject({ state: 'rejected', reason: 'expired' });
     expect(verbs(r.outgoing)).toEqual(['meeting/decline']);
-    // Omer's own sweep.
-    const sweep = expire(omer.state, { now: late, newId: omer.newId });
+    // Alex's own sweep.
+    const sweep = expire(alex.state, { now: late, newId: alex.newId });
     expect(sweep.state.tasks[p.taskId]).toMatchObject({ state: 'rejected', reason: 'expired' });
     expect(verbs(sweep.outgoing)).toEqual(['meeting/decline']);
     expect(expire(sweep.state, { now: late }).outgoing).toEqual([]);
     // Nothing due: nothing happens.
-    expect(expire(omer.state, { now: NOW }).state).toEqual(omer.state);
-    expect(() => propose(omer.state, JOHN, ctxOf(omer), { expires: '2026-10-01T00:00:00Z' })).toThrow(/future/);
+    expect(expire(alex.state, { now: NOW }).state).toEqual(alex.state);
+    expect(() => propose(alex.state, JOHN, ctxOf(alex), { expires: '2026-10-01T00:00:00Z' })).toThrow(/future/);
   });
 
   it('never mutates its input state', () => {
-    const omer = side(OMER, 1);
+    const alex = side(ALEX, 1);
     const john = side(JOHN, 2, { busy: [evening(0)] });
     const frozen = deepFreeze(emptyState());
-    const p = propose(frozen, JOHN, ctxOf(omer));
+    const p = propose(frozen, JOHN, ctxOf(alex));
     expect(frozen.tasks).toEqual({});
-    const r = receive(deepFreeze(john.state), OMER, deepFreeze(p.outgoing[0].payload), ctxOf(john));
+    const r = receive(deepFreeze(john.state), ALEX, deepFreeze(p.outgoing[0].payload), ctxOf(john));
     expect(Object.keys(r.state.tasks)).toHaveLength(1);
     expect(john.state.tasks).toEqual({});
   });
@@ -493,12 +493,12 @@ describe('negotiation', () => {
     });
 
     it('a cancel of an existing task is honored even after the grant lost meetings', () => {
-      const omer = side(OMER, 1);
+      const alex = side(ALEX, 1);
       const john = side(JOHN, 2, { busy: [0, 1, 2].map((d) => evening(d)) });
-      const p = propose(omer.state, JOHN, ctxOf(omer));
-      apply(john, receive(john.state, OMER, p.outgoing[0].payload, ctxOf(john)));
-      const c = cancel(p.state, p.taskId, ctxOf(omer));
-      const r = receive(john.state, OMER, c.outgoing[0].payload, { ...ctxOf(john), scope: {} });
+      const p = propose(alex.state, JOHN, ctxOf(alex));
+      apply(john, receive(john.state, ALEX, p.outgoing[0].payload, ctxOf(john)));
+      const c = cancel(p.state, p.taskId, ctxOf(alex));
+      const r = receive(john.state, ALEX, c.outgoing[0].payload, { ...ctxOf(john), scope: {} });
       expect(r.state.tasks[p.taskId].state).toBe('canceled');
     });
 
@@ -513,15 +513,15 @@ describe('negotiation', () => {
       expect(mallory.some((t) => t.id.endsWith(String(MAX_TASKS_PER_PEER + 40).padStart(12, '0')))).toBe(true);
 
       // 32 pending proposals from one peer: the 33rd is refused and nothing is evicted.
-      const omer = side(OMER, 1);
+      const alex = side(ALEX, 1);
       let js = emptyState();
       for (let i = 0; i < MAX_TASKS_PER_PEER; i++) {
-        const p = propose(emptyState(), JOHN, { ...ctxOf(omer), newId: ids(i + 10) });
-        js = receive(js, OMER, p.outgoing[0].payload, { ...ctxOf(john), busy: [0, 1, 2].map((d) => evening(d)) }).state;
+        const p = propose(emptyState(), JOHN, { ...ctxOf(alex), newId: ids(i + 10) });
+        js = receive(js, ALEX, p.outgoing[0].payload, { ...ctxOf(john), busy: [0, 1, 2].map((d) => evening(d)) }).state;
       }
       expect(Object.values(js.tasks).filter((t) => t.state === 'input-required')).toHaveLength(MAX_TASKS_PER_PEER);
-      const extra = propose(emptyState(), JOHN, { ...ctxOf(omer), newId: ids(99) });
-      const r = receive(js, OMER, extra.outgoing[0].payload, ctxOf(john));
+      const extra = propose(emptyState(), JOHN, { ...ctxOf(alex), newId: ids(99) });
+      const r = receive(js, ALEX, extra.outgoing[0].payload, ctxOf(john));
       expect(r.state).toEqual(js);
       expect(r.outgoing).toEqual([]);
       expect(r.events[0]).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/too many/) });
@@ -530,15 +530,15 @@ describe('negotiation', () => {
     });
 
     it('replays against a finished task are bounded: seen is capped and replies stop (security review L3)', () => {
-      const omer = side(OMER, 1);
+      const alex = side(ALEX, 1);
       const john = side(JOHN, 2);
-      const { taskId, wire } = start(omer, john);
+      const { taskId, wire } = start(alex, john);
       expect(task(john, taskId).state).toBe('completed');
       const proposal = wire[0].payload as { type: string; message: { messageId: string } };
       let replies = 0;
       for (let i = 0; i < 200; i++) {
         const replay = { ...proposal, message: { ...proposal.message, messageId: `00000000-0000-4000-9000-${String(i).padStart(12, '0')}` } };
-        const step = receive(john.state, OMER, replay, ctxOf(john));
+        const step = receive(john.state, ALEX, replay, ctxOf(john));
         john.state = step.state;
         replies += step.outgoing.length;
       }
@@ -547,14 +547,14 @@ describe('negotiation', () => {
     });
 
     it('garbage expires fails closed', () => {
-      const omer = side(OMER, 1);
-      expect(() => propose(omer.state, JOHN, ctxOf(omer), { expires: 'garbage' })).toThrow(NegotiationError);
+      const alex = side(ALEX, 1);
+      expect(() => propose(alex.state, JOHN, ctxOf(alex), { expires: 'garbage' })).toThrow(NegotiationError);
       const john = side(JOHN, 2);
-      const p = propose(omer.state, JOHN, ctxOf(omer));
+      const p = propose(alex.state, JOHN, ctxOf(alex));
       const payload = p.outgoing[0].payload as { message: { parts: Array<{ kind: string; data?: Record<string, unknown> }> } };
       const bad = structuredClone(payload);
       for (const part of bad.message.parts) if (part.kind === 'data') part.data!.expires = 'garbage';
-      const step = receive(john.state, OMER, bad, ctxOf(john));
+      const step = receive(john.state, ALEX, bad, ctxOf(john));
       expect(step.events[0].kind).toBe('invalid');
       // A stored task with an unreadable expires is expired by the next sweep, not kept forever.
       const stored = structuredClone(p.state);
@@ -573,36 +573,36 @@ describe('negotiation', () => {
     });
 
     it('defaults and clamps peer-supplied expires', () => {
-      const omer = side(OMER, 1);
+      const alex = side(ALEX, 1);
       const john = side(JOHN, 2, { busy: [0, 1, 2].map((d) => evening(d)) });
-      const p = propose(omer.state, JOHN, ctxOf(omer), { expires: '2027-06-01T00:00:00Z' });
-      const r = receive(john.state, OMER, p.outgoing[0].payload, ctxOf(john));
+      const p = propose(alex.state, JOHN, ctxOf(alex), { expires: '2027-06-01T00:00:00Z' });
+      const r = receive(john.state, ALEX, p.outgoing[0].payload, ctxOf(john));
       expect(r.state.tasks[p.taskId].expires).toBe(new Date(NOW.getTime() + 7 * 86_400_000).toISOString());
       // Without expires: 48 h.
       const m = structuredClone(p.outgoing[0].payload) as Extract<A2APayload, { type: 'a2a/message' }>;
       delete (m.message.parts[1] as { data: { expires?: string } }).data.expires;
       m.message.taskId = '00000000-0000-4000-8c00-000000000001';
-      const r2 = receive(john.state, OMER, m, ctxOf(john));
+      const r2 = receive(john.state, ALEX, m, ctxOf(john));
       expect(r2.state.tasks[m.message.taskId].expires).toBe(new Date(NOW.getTime() + 48 * 3_600_000).toISOString());
     });
   });
 
   describe('human confirmation and the accept → confirm handshake (issues #5, #8)', () => {
     it('nothing is accepted or confirmed until each human confirms', () => {
-      const omer = side(OMER, 1, { autoConfirm: false });
+      const alex = side(ALEX, 1, { autoConfirm: false });
       const john = side(JOHN, 2, { autoConfirm: false, busy: [evening(0)] });
-      const p = propose(omer.state, JOHN, ctxOf(omer));
-      apply(omer, p);
+      const p = propose(alex.state, JOHN, ctxOf(alex));
+      apply(alex, p);
       // John's agent picks Tuesday but only holds it tentatively: no accept goes out.
-      const j = receive(john.state, OMER, p.outgoing[0].payload, ctxOf(john));
+      const j = receive(john.state, ALEX, p.outgoing[0].payload, ctxOf(john));
       apply(john, j);
       expect(j.outgoing).toEqual([]);
       expect(j.events.map((e) => e.kind)).toEqual(['offer-received', 'confirm-needed']);
       expect(j.effects).toEqual([expect.objectContaining({ kind: 'hold', tentative: true, slot: evening(1, 19, 21) })]);
       expect(awaitingHuman(task(john, p.taskId))).toBe(true);
       // The peer-confirm stage and finished tasks have nothing for the human to confirm.
-      expect(() => confirmMeeting(omer.state, p.taskId, ctxOf(omer))).toThrow(/no meeting waiting/);
-      expect(() => confirmMeeting(omer.state, '00000000-0000-4000-8000-00000000beef', ctxOf(omer))).toThrow(/no negotiation/);
+      expect(() => confirmMeeting(alex.state, p.taskId, ctxOf(alex))).toThrow(/no meeting waiting/);
+      expect(() => confirmMeeting(alex.state, '00000000-0000-4000-8000-00000000beef', ctxOf(alex))).toThrow(/no negotiation/);
 
       // John's human confirms: now the accept goes out.
       const jc = confirmMeeting(john.state, p.taskId, ctxOf(john));
@@ -611,18 +611,18 @@ describe('negotiation', () => {
       expect(task(john, p.taskId).hold?.stage).toBe('peer-confirm');
       expect(() => confirmMeeting(john.state, p.taskId, ctxOf(john))).toThrow(/waiting for the peer/);
 
-      // Omer's agent gets the accept: tentative hold, waits for Omer.
-      const o = receive(omer.state, JOHN, jc.outgoing[0].payload, ctxOf(omer));
-      apply(omer, o);
+      // Alex's agent gets the accept: tentative hold, waits for Alex.
+      const o = receive(alex.state, JOHN, jc.outgoing[0].payload, ctxOf(alex));
+      apply(alex, o);
       expect(o.outgoing).toEqual([]);
       expect(o.events.map((e) => e.kind)).toEqual(['confirm-needed']);
-      expect(task(omer, p.taskId).state).toBe('submitted');
-      const oc = confirmMeeting(omer.state, p.taskId, ctxOf(omer));
-      apply(omer, oc);
+      expect(task(alex, p.taskId).state).toBe('submitted');
+      const oc = confirmMeeting(alex.state, p.taskId, ctxOf(alex));
+      apply(alex, oc);
       expect(verbs(oc.outgoing)).toEqual(['meeting/confirm']);
-      expect(task(omer, p.taskId).state).toBe('completed');
-      apply(john, receive(john.state, OMER, oc.outgoing[0].payload, ctxOf(john)));
-      for (const s of [omer, john]) {
+      expect(task(alex, p.taskId).state).toBe('completed');
+      apply(john, receive(john.state, ALEX, oc.outgoing[0].payload, ctxOf(john)));
+      for (const s of [alex, john]) {
         expect(task(s, p.taskId)).toMatchObject({ state: 'completed', agreed: evening(1, 19, 21) });
         expect(s.holds).toEqual([evening(1, 19, 21)]);
       }
@@ -631,76 +631,76 @@ describe('negotiation', () => {
 
     it('autoConfirmPeerStarted skips our human only on a negotiation the peer started, and marks what it skipped (issue #44)', () => {
       const ctxAuto = (s: Side) => ({ ...ctxOf(s), autoConfirmPeerStarted: true });
-      // Omer proposes; John's host has auto-approve for Omer: John accepts at once, the event says so.
-      const omer = side(OMER, 1, { autoConfirm: false });
+      // Alex proposes; John's host has auto-approve for Alex: John accepts at once, the event says so.
+      const alex = side(ALEX, 1, { autoConfirm: false });
       const john = side(JOHN, 2, { autoConfirm: false, busy: [evening(0)] });
-      const p = propose(omer.state, JOHN, ctxAuto(omer));
-      apply(omer, p);
-      const j = receive(john.state, OMER, p.outgoing[0].payload, ctxAuto(john));
+      const p = propose(alex.state, JOHN, ctxAuto(alex));
+      apply(alex, p);
+      const j = receive(john.state, ALEX, p.outgoing[0].payload, ctxAuto(john));
       apply(john, j);
       expect(verbs(j.outgoing)).toEqual(['meeting/accept']);
       expect(j.events.map((e) => [e.kind, e.autoConfirmed])).toEqual([
         ['offer-received', undefined],
         ['accepted', true],
       ]);
-      // Omer started it: even with the same flag, Omer's own human confirms.
-      const o = receive(omer.state, JOHN, j.outgoing[0].payload, ctxAuto(omer));
-      apply(omer, o);
+      // Alex started it: even with the same flag, Alex's own human confirms.
+      const o = receive(alex.state, JOHN, j.outgoing[0].payload, ctxAuto(alex));
+      apply(alex, o);
       expect(o.outgoing).toEqual([]);
       expect(o.events.map((e) => [e.kind, e.autoConfirmed])).toEqual([['confirm-needed', undefined]]);
-      expect(awaitingHuman(task(omer, p.taskId))).toBe(true);
-      const oc = confirmMeeting(omer.state, p.taskId, ctxOf(omer));
-      apply(omer, oc);
+      expect(awaitingHuman(task(alex, p.taskId))).toBe(true);
+      const oc = confirmMeeting(alex.state, p.taskId, ctxOf(alex));
+      apply(alex, oc);
       expect(oc.events.every((e) => e.autoConfirmed === undefined)).toBe(true);
-      apply(john, receive(john.state, OMER, oc.outgoing[0].payload, ctxAuto(john)));
+      apply(john, receive(john.state, ALEX, oc.outgoing[0].payload, ctxAuto(john)));
       expect(task(john, p.taskId).state).toBe('completed');
 
-      // John counters (none of Omer's times work); Omer's human accepts John's time; John, the offerer now, confirms at once.
-      const omer2 = side(OMER, 3, { autoConfirm: false });
+      // John counters (none of Alex's times work); Alex's human accepts John's time; John, the offerer now, confirms at once.
+      const alex2 = side(ALEX, 3, { autoConfirm: false });
       const john2 = side(JOHN, 4, { autoConfirm: false, busy: [evening(0), evening(1), evening(2)] });
-      const p2 = propose(omer2.state, JOHN, ctxAuto(omer2));
-      apply(omer2, p2);
-      const c = receive(john2.state, OMER, p2.outgoing[0].payload, ctxAuto(john2));
+      const p2 = propose(alex2.state, JOHN, ctxAuto(alex2));
+      apply(alex2, p2);
+      const c = receive(john2.state, ALEX, p2.outgoing[0].payload, ctxAuto(john2));
       apply(john2, c);
       expect(verbs(c.outgoing)).toEqual(['meeting/counter']);
-      const held = receive(omer2.state, JOHN, c.outgoing[0].payload, ctxAuto(omer2));
-      apply(omer2, held);
+      const held = receive(alex2.state, JOHN, c.outgoing[0].payload, ctxAuto(alex2));
+      apply(alex2, held);
       expect(held.events.map((e) => e.kind)).toContain('confirm-needed');
-      const acc = confirmMeeting(omer2.state, p2.taskId, ctxOf(omer2));
-      apply(omer2, acc);
-      const done = receive(john2.state, OMER, acc.outgoing[0].payload, ctxAuto(john2));
+      const acc = confirmMeeting(alex2.state, p2.taskId, ctxOf(alex2));
+      apply(alex2, acc);
+      const done = receive(john2.state, ALEX, acc.outgoing[0].payload, ctxAuto(john2));
       apply(john2, done);
       expect(verbs(done.outgoing)).toEqual(['meeting/confirm']);
       expect(done.events).toEqual([expect.objectContaining({ kind: 'completed', autoConfirmed: true })]);
       // Without the flag, the same step waits for John's human.
       const john3 = side(JOHN, 5, { autoConfirm: false, busy: [evening(0)] });
-      const j3 = receive(john3.state, OMER, p.outgoing[0].payload, ctxOf(john3));
+      const j3 = receive(john3.state, ALEX, p.outgoing[0].payload, ctxOf(john3));
       expect(j3.events.map((e) => e.kind)).toEqual(['offer-received', 'confirm-needed']);
     });
 
     it('consent is bound to the reviewed meeting: a peer re-proposing under the same task ID gets a refusal', () => {
-      const omer = side(OMER, 1, { autoConfirm: false });
+      const alex = side(ALEX, 1, { autoConfirm: false });
       const john = side(JOHN, 2, { autoConfirm: false, busy: [evening(0)] });
-      const p = propose(omer.state, JOHN, ctxOf(omer));
-      apply(john, receive(john.state, OMER, p.outgoing[0].payload, ctxOf(john)));
+      const p = propose(alex.state, JOHN, ctxOf(alex));
+      apply(john, receive(john.state, ALEX, p.outgoing[0].payload, ctxOf(john)));
       // John's human is shown Tuesday (an approval form, or a phrase for it).
       const reviewed = meetingSnapshot(task(john, p.taskId))!;
-      expect(reviewed).toMatchObject({ taskId: p.taskId, peer: OMER, stage: 'human-accept', start: evening(1, 19, 21).start });
+      expect(reviewed).toMatchObject({ taskId: p.taskId, peer: ALEX, stage: 'human-accept', start: evening(1, 19, 21).start });
 
       // Meanwhile the peer cancels, pushes the canceled task out of John's per-peer cap
       // with finished filler tasks, and proposes again under the same task ID: another evening.
       const later = new Date(NOW.getTime() + 60_000);
-      apply(john, receive(john.state, OMER, cancel(p.state, p.taskId, ctxOf(omer)).outgoing[0].payload, ctxOf(john)));
+      apply(john, receive(john.state, ALEX, cancel(p.state, p.taskId, ctxOf(alex)).outgoing[0].payload, ctxOf(john)));
       const allBusy = { ...ctxOf(john, later), busy: [{ start: '2026-10-26T00:00:00+02:00', end: '2026-11-02T00:00:00+02:00' }] };
       for (let i = 0; i < MAX_TASKS_PER_PEER; i++) {
-        const f = propose(emptyState(), JOHN, { ...ctxOf(omer), newId: ids(i + 10) });
-        apply(john, receive(john.state, OMER, f.outgoing[0].payload, allBusy)); // declined: nothing free
+        const f = propose(emptyState(), JOHN, { ...ctxOf(alex), newId: ids(i + 10) });
+        apply(john, receive(john.state, ALEX, f.outgoing[0].payload, allBusy)); // declined: nothing free
       }
       expect(john.state.tasks[p.taskId]).toBeUndefined(); // evicted
       const again = structuredClone(p.outgoing[0].payload) as Extract<A2APayload, { type: 'a2a/message' }>;
       again.message.messageId = '00000000-0000-4000-9999-000000000001';
       (again.message.parts[1] as { data: { slots: Slot[] } }).data.slots = [evening(3, 19, 21)];
-      apply(john, receive(john.state, OMER, again, ctxOf(john, later)));
+      apply(john, receive(john.state, ALEX, again, ctxOf(john, later)));
       const now = task(john, p.taskId);
       expect(now.hold).toMatchObject({ stage: 'human-accept', slot: evening(3, 19, 21) });
       expect(sameMeeting(meetingSnapshot(now), reviewed)).toBe(false);
@@ -715,7 +715,7 @@ describe('negotiation', () => {
     });
 
     it('a changed slot, stage, peer or task creation time is a different meeting', () => {
-      const base = { taskId: 't', peer: OMER, contextId: 'c', created: NOW.toISOString(), stage: 'human-accept' as const, start: 'a', end: 'b', place: null };
+      const base = { taskId: 't', peer: ALEX, contextId: 'c', created: NOW.toISOString(), stage: 'human-accept' as const, start: 'a', end: 'b', place: null };
       expect(sameMeeting(base, { ...base })).toBe(true);
       for (const k of ['taskId', 'peer', 'contextId', 'created', 'start', 'end'] as const) expect(sameMeeting(base, { ...base, [k]: 'x' })).toBe(false);
       expect(sameMeeting(base, { ...base, stage: 'human-confirm' })).toBe(false);
@@ -724,68 +724,68 @@ describe('negotiation', () => {
     });
 
     it('a cancel racing the accept releases the holds on both sides', () => {
-      const omer = side(OMER, 1, { autoConfirm: false });
+      const alex = side(ALEX, 1, { autoConfirm: false });
       const john = side(JOHN, 2, { busy: [evening(0)] });
-      const p = propose(omer.state, JOHN, ctxOf(omer));
-      apply(omer, p);
-      const j = receive(john.state, OMER, p.outgoing[0].payload, ctxOf(john)); // John accepts, holds Tuesday
+      const p = propose(alex.state, JOHN, ctxOf(alex));
+      apply(alex, p);
+      const j = receive(john.state, ALEX, p.outgoing[0].payload, ctxOf(john)); // John accepts, holds Tuesday
       apply(john, j);
       expect(john.holds).toEqual([evening(1, 19, 21)]);
-      // Omer cancels before the accept lands; the two cross on the wire.
-      const c = cancel(omer.state, p.taskId, ctxOf(omer), 'change of plans');
-      apply(omer, c);
-      const wire = run(omer, john, [...j.outgoing, ...c.outgoing]);
+      // Alex cancels before the accept lands; the two cross on the wire.
+      const c = cancel(alex.state, p.taskId, ctxOf(alex), 'change of plans');
+      apply(alex, c);
+      const wire = run(alex, john, [...j.outgoing, ...c.outgoing]);
       expect(verbs(wire)).toEqual(['meeting/accept', 'rdv/cancel', 'update:canceled', 'update:canceled']);
-      for (const s of [omer, john]) {
+      for (const s of [alex, john]) {
         expect(task(s, p.taskId).state).toBe('canceled');
         expect(task(s, p.taskId).hold).toBeUndefined();
         expect(s.holds).toEqual([]);
       }
       expect(john.events.map((e) => e.kind)).toContain('released');
 
-      // Same race, with Omer's human sitting on the accept: his cancel releases his tentative hold too.
-      const omer2 = side(OMER, 3, { autoConfirm: false });
+      // Same race, with Alex's human sitting on the accept: his cancel releases his tentative hold too.
+      const alex2 = side(ALEX, 3, { autoConfirm: false });
       const john2 = side(JOHN, 4, { busy: [evening(0)] });
-      const p2 = propose(omer2.state, JOHN, ctxOf(omer2));
-      apply(omer2, p2);
-      run(omer2, john2, p2.outgoing);
-      expect(omer2.holds).toEqual([evening(1, 19, 21)]);
+      const p2 = propose(alex2.state, JOHN, ctxOf(alex2));
+      apply(alex2, p2);
+      run(alex2, john2, p2.outgoing);
+      expect(alex2.holds).toEqual([evening(1, 19, 21)]);
       expect(john2.holds).toEqual([evening(1, 19, 21)]);
-      const c2 = cancel(omer2.state, p2.taskId, ctxOf(omer2));
-      apply(omer2, c2);
-      run(omer2, john2, c2.outgoing);
-      expect([omer2.holds, john2.holds]).toEqual([[], []]);
+      const c2 = cancel(alex2.state, p2.taskId, ctxOf(alex2));
+      apply(alex2, c2);
+      run(alex2, john2, c2.outgoing);
+      expect([alex2.holds, john2.holds]).toEqual([[], []]);
 
       // The cancel is lost; the status update answering the late accept still releases John's hold.
-      const omer3 = side(OMER, 5);
+      const alex3 = side(ALEX, 5);
       const john3 = side(JOHN, 6, { busy: [evening(0)] });
-      const p3 = propose(omer3.state, JOHN, ctxOf(omer3));
-      apply(omer3, p3);
-      const j3 = receive(john3.state, OMER, p3.outgoing[0].payload, ctxOf(john3));
+      const p3 = propose(alex3.state, JOHN, ctxOf(alex3));
+      apply(alex3, p3);
+      const j3 = receive(john3.state, ALEX, p3.outgoing[0].payload, ctxOf(john3));
       apply(john3, j3);
-      apply(omer3, cancel(omer3.state, p3.taskId, ctxOf(omer3))); // never delivered
-      const o3 = receive(omer3.state, JOHN, j3.outgoing[0].payload, ctxOf(omer3));
+      apply(alex3, cancel(alex3.state, p3.taskId, ctxOf(alex3))); // never delivered
+      const o3 = receive(alex3.state, JOHN, j3.outgoing[0].payload, ctxOf(alex3));
       expect(verbs(o3.outgoing)).toEqual(['update:canceled']);
-      apply(john3, receive(john3.state, OMER, o3.outgoing[0].payload, ctxOf(john3)));
+      apply(john3, receive(john3.state, ALEX, o3.outgoing[0].payload, ctxOf(john3)));
       expect(task(john3, p3.taskId).state).toBe('canceled');
       expect(john3.holds).toEqual([]);
     });
 
     it('expiry racing the accept: a late accept is declined and the accepter releases', () => {
-      const omer = side(OMER, 1);
+      const alex = side(ALEX, 1);
       const john = side(JOHN, 2, { busy: [evening(0)] });
-      const p = propose(omer.state, JOHN, ctxOf(omer), { expires: '2026-10-25T12:00:00Z' });
-      apply(omer, p);
-      const j = receive(john.state, OMER, p.outgoing[0].payload, ctxOf(john)); // in time
+      const p = propose(alex.state, JOHN, ctxOf(alex), { expires: '2026-10-25T12:00:00Z' });
+      apply(alex, p);
+      const j = receive(john.state, ALEX, p.outgoing[0].payload, ctxOf(john)); // in time
       apply(john, j);
       const late = new Date('2026-10-25T13:00:00Z');
-      const wire = run(omer, john, j.outgoing, late);
+      const wire = run(alex, john, j.outgoing, late);
       expect(verbs(wire)).toEqual(['meeting/accept', 'meeting/decline']);
-      expect([task(omer, p.taskId).state, task(john, p.taskId).state]).toEqual(['rejected', 'rejected']);
-      expect([omer.holds, john.holds]).toEqual([[], []]);
+      expect([task(alex, p.taskId).state, task(john, p.taskId).state]).toEqual(['rejected', 'rejected']);
+      expect([alex.holds, john.holds]).toEqual([[], []]);
       // An accepter whose confirm never comes gives up CONFIRM_GRACE_MS after expires.
       const john2 = side(JOHN, 3, { busy: [evening(0)] });
-      apply(john2, receive(john2.state, OMER, p.outgoing[0].payload, ctxOf(john2)));
+      apply(john2, receive(john2.state, ALEX, p.outgoing[0].payload, ctxOf(john2)));
       const exp = Date.parse('2026-10-25T12:00:00Z');
       expect(expire(john2.state, { now: new Date(exp + 60_000) }).state).toEqual(john2.state);
       const swept = expire(john2.state, { now: new Date(exp + CONFIRM_GRACE_MS + 60_000), newId: john2.newId });
@@ -796,36 +796,36 @@ describe('negotiation', () => {
     });
 
     it('two concurrent negotiations cannot book the same slot', () => {
-      // Omer proposes to John and to Mallory with the same three evenings.
-      const omer = side(OMER, 1);
+      // Alex proposes to John and to Mallory with the same three evenings.
+      const alex = side(ALEX, 1);
       const john = side(JOHN, 2, { busy: [evening(0)] });
       const mallory = side(MALLORY, 3, { busy: [evening(0)] });
-      const pj = propose(omer.state, JOHN, ctxOf(omer));
-      apply(omer, pj);
-      const pm = propose(omer.state, MALLORY, ctxOf(omer));
-      apply(omer, pm);
-      expect(task(omer, pm.taskId).ourOffers[0]).toEqual(task(omer, pj.taskId).ourOffers[0]); // offers are not held
-      const aj = receive(john.state, OMER, pj.outgoing[0].payload, ctxOf(john));
-      const am = receive(mallory.state, OMER, pm.outgoing[0].payload, ctxOf(mallory));
+      const pj = propose(alex.state, JOHN, ctxOf(alex));
+      apply(alex, pj);
+      const pm = propose(alex.state, MALLORY, ctxOf(alex));
+      apply(alex, pm);
+      expect(task(alex, pm.taskId).ourOffers[0]).toEqual(task(alex, pj.taskId).ourOffers[0]); // offers are not held
+      const aj = receive(john.state, ALEX, pj.outgoing[0].payload, ctxOf(john));
+      const am = receive(mallory.state, ALEX, pm.outgoing[0].payload, ctxOf(mallory));
       apply(john, aj);
       apply(mallory, am);
       // Both accept Tuesday 19:00. John's accept lands first and wins; Mallory's is declined.
-      const oj = receive(omer.state, JOHN, aj.outgoing[0].payload, ctxOf(omer));
-      apply(omer, oj);
-      const om = receive(omer.state, MALLORY, am.outgoing[0].payload, ctxOf(omer));
-      apply(omer, om);
+      const oj = receive(alex.state, JOHN, aj.outgoing[0].payload, ctxOf(alex));
+      apply(alex, oj);
+      const om = receive(alex.state, MALLORY, am.outgoing[0].payload, ctxOf(alex));
+      apply(alex, om);
       expect(verbs(oj.outgoing)).toEqual(['meeting/confirm']);
       expect(om.events.map((e) => `${e.kind}:${e.reason ?? ''}`)).toEqual(['rejected:that time is no longer free']);
-      apply(mallory, receive(mallory.state, OMER, om.outgoing[0].payload, ctxOf(mallory)));
+      apply(mallory, receive(mallory.state, ALEX, om.outgoing[0].payload, ctxOf(mallory)));
       expect(task(mallory, pm.taskId).state).toBe('rejected');
       expect(mallory.holds).toEqual([]);
-      expect(omer.holds).toEqual([evening(1, 19, 21)]);
+      expect(alex.holds).toEqual([evening(1, 19, 21)]);
 
       // On the accepting side too: a slot held tentatively for one task is busy for the next.
       const pending = side(JOHN, 4, { autoConfirm: false, busy: [evening(0)] });
-      const fromOmer = propose(emptyState(), JOHN, { ...ctxOf(side(OMER, 5)), busy: [] });
+      const fromAlex = propose(emptyState(), JOHN, { ...ctxOf(side(ALEX, 5)), busy: [] });
       const fromMallory = propose(emptyState(), JOHN, { ...ctxOf(side(MALLORY, 6)), busy: [] });
-      apply(pending, receive(pending.state, OMER, fromOmer.outgoing[0].payload, ctxOf(pending)));
+      apply(pending, receive(pending.state, ALEX, fromAlex.outgoing[0].payload, ctxOf(pending)));
       apply(pending, receive(pending.state, MALLORY, fromMallory.outgoing[0].payload, ctxOf(pending)));
       const picked = Object.values(pending.state.tasks).map((t) => t.hold?.slot);
       expect(picked).toEqual([evening(1, 19, 21), evening(2, 19, 21)]);
@@ -835,8 +835,8 @@ describe('negotiation', () => {
 
   it('refuses to propose with nothing free', () => {
 
-    const omer = side(OMER, 1, { busy: [{ start: '2026-10-26T00:00:00+02:00', end: '2026-11-02T00:00:00+02:00' }] });
-    expect(() => propose(omer.state, JOHN, ctxOf(omer))).toThrow(/no free slot/);
+    const alex = side(ALEX, 1, { busy: [{ start: '2026-10-26T00:00:00+02:00', end: '2026-11-02T00:00:00+02:00' }] });
+    expect(() => propose(alex.state, JOHN, ctxOf(alex))).toThrow(/no free slot/);
   });
 });
 
@@ -850,90 +850,90 @@ describe('per-capability limits on the meetings URI (issue #41)', () => {
     return { john, calls, ctx };
   };
   const proposal = (n: number) => {
-    const omer = side(OMER, 10 + n);
-    return propose(omer.state, JOHN, ctxOf(omer)).outgoing[0].payload;
+    const alex = side(ALEX, 10 + n);
+    return propose(alex.state, JOHN, ctxOf(alex)).outgoing[0].payload;
   };
 
   it('a new proposal asks the limiter once, for the meetings URI, with the peer’s open proposals', () => {
     const { john, calls, ctx } = limited([]);
-    for (let n = 1; n <= 3; n++) apply(john, receive(john.state, OMER, proposal(n), ctx()));
+    for (let n = 1; n <= 3; n++) apply(john, receive(john.state, ALEX, proposal(n), ctx()));
     expect(calls).toEqual([0, 1, 2].map((open) => ({ capability: EXTENSIONS.meeting, open })));
     expect(Object.keys(john.state.tasks)).toHaveLength(3);
   });
 
   it('a refusal declines that proposal only (meeting/decline, reason rate), keeps no state and holds nothing', () => {
     const { john, calls, ctx } = limited([{ ok: true }, { ok: false, code: 'rate', reason: "over this capability's max_frequency (1/day)" }]);
-    apply(john, receive(john.state, OMER, proposal(1), ctx()));
+    apply(john, receive(john.state, ALEX, proposal(1), ctx()));
     const before = structuredClone(john.state);
     const p = proposal(2);
-    const r = receive(john.state, OMER, p, ctx());
+    const r = receive(john.state, ALEX, p, ctx());
     expect(r.state).toEqual(before);
     expect(r.effects).toEqual([]);
-    expect(r.events).toEqual([expect.objectContaining({ kind: 'refused', peer: OMER, state: 'rejected', reason: expect.stringMatching(/^rate: /) })]);
+    expect(r.events).toEqual([expect.objectContaining({ kind: 'refused', peer: ALEX, state: 'rejected', reason: expect.stringMatching(/^rate: /) })]);
     expect(verbs(r.outgoing)).toEqual(['meeting/decline']);
     const sent = r.outgoing[0];
     const theirs = (p as { message: { taskId: string; contextId: string } }).message;
-    expect(sent.to).toBe(OMER);
+    expect(sent.to).toBe(ALEX);
     expect(sent.payload).toMatchObject({ message: { taskId: theirs.taskId, contextId: theirs.contextId } });
     expect(calls).toHaveLength(2);
   });
 
   it('the proposer ends its negotiation rejected on the decline, as for any decline', () => {
-    const omer = side(OMER, 1);
+    const alex = side(ALEX, 1);
     const john = side(JOHN, 2);
-    const step = propose(omer.state, JOHN, ctxOf(omer));
-    apply(omer, step);
-    const r = receive(john.state, OMER, step.outgoing[0].payload, { ...ctxOf(john), limit: () => ({ ok: false, code: 'rate', reason: 'too many open tasks for this capability (max_open 1)' }) });
+    const step = propose(alex.state, JOHN, ctxOf(alex));
+    apply(alex, step);
+    const r = receive(john.state, ALEX, step.outgoing[0].payload, { ...ctxOf(john), limit: () => ({ ok: false, code: 'rate', reason: 'too many open tasks for this capability (max_open 1)' }) });
     apply(john, r);
-    apply(omer, receive(omer.state, JOHN, r.outgoing[0].payload, ctxOf(omer)));
-    expect(task(omer, step.taskId)).toMatchObject({ state: 'rejected', reason: expect.stringMatching(/^rate: too many open/) });
+    apply(alex, receive(alex.state, JOHN, r.outgoing[0].payload, ctxOf(alex)));
+    expect(task(alex, step.taskId)).toMatchObject({ state: 'rejected', reason: expect.stringMatching(/^rate: too many open/) });
     expect(john.state.tasks).toEqual({});
   });
 
   it('a scope verdict is dropped silently, like any proposal the grant does not allow', () => {
     const { john, ctx } = limited([{ ok: false, code: 'scope', reason: 'not a contact' }]);
-    const r = receive(john.state, OMER, proposal(1), ctx());
+    const r = receive(john.state, ALEX, proposal(1), ctx());
     expect(r.outgoing).toEqual([]);
     expect(r.state.tasks).toEqual({});
     expect(r.events[0]).toMatchObject({ kind: 'invalid', reason: 'not a contact' });
   });
 
   it('only new proposals are counted: counters, accepts, cancels, duplicates and refused scopes never reach the limiter', () => {
-    const omer = side(OMER, 1, { autoConfirm: false, busy: [evening(0), evening(1), evening(2)] });
+    const alex = side(ALEX, 1, { autoConfirm: false, busy: [evening(0), evening(1), evening(2)] });
     const calls: string[] = [];
     const limit = (c: string) => (calls.push(c), { ok: true as const });
     const john = side(JOHN, 2, { autoConfirm: false, busy: [evening(3), evening(4), evening(5), evening(6)] });
-    const step = propose(omer.state, JOHN, ctxOf(omer));
-    apply(omer, step);
-    const r1 = receive(john.state, OMER, step.outgoing[0].payload, { ...ctxOf(john), limit });
+    const step = propose(alex.state, JOHN, ctxOf(alex));
+    apply(alex, step);
+    const r1 = receive(john.state, ALEX, step.outgoing[0].payload, { ...ctxOf(john), limit });
     apply(john, r1);
     // A replay of the proposal: a duplicate, not counted again.
-    apply(john, receive(john.state, OMER, step.outgoing[0].payload, { ...ctxOf(john), limit }));
-    // John countered; Omer's counter back reaches John's engine without the limiter being asked.
-    const back = receive(omer.state, JOHN, r1.outgoing[0].payload, ctxOf(omer));
-    apply(omer, back);
-    if (back.outgoing.length) apply(john, receive(john.state, OMER, back.outgoing[0].payload, { ...ctxOf(john), limit }));
-    if (['submitted', 'working', 'input-required'].includes(task(omer, step.taskId).state)) {
-      apply(john, receive(john.state, OMER, cancel(omer.state, step.taskId, ctxOf(omer)).outgoing[0].payload, { ...ctxOf(john), limit }));
+    apply(john, receive(john.state, ALEX, step.outgoing[0].payload, { ...ctxOf(john), limit }));
+    // John countered; Alex's counter back reaches John's engine without the limiter being asked.
+    const back = receive(alex.state, JOHN, r1.outgoing[0].payload, ctxOf(alex));
+    apply(alex, back);
+    if (back.outgoing.length) apply(john, receive(john.state, ALEX, back.outgoing[0].payload, { ...ctxOf(john), limit }));
+    if (['submitted', 'working', 'input-required'].includes(task(alex, step.taskId).state)) {
+      apply(john, receive(john.state, ALEX, cancel(alex.state, step.taskId, ctxOf(alex)).outgoing[0].payload, { ...ctxOf(john), limit }));
     }
     // A peer whose grant allows no meetings is refused before the limiter.
-    const none = receive(emptyState(), OMER, proposal(9), { ...ctxOf(john), scope: { may_propose_meetings: false }, limit });
+    const none = receive(emptyState(), ALEX, proposal(9), { ...ctxOf(john), scope: { may_propose_meetings: false }, limit });
     expect(none.events[0]).toMatchObject({ kind: 'invalid' });
     expect(calls).toEqual([EXTENSIONS.meeting]);
   });
 
   it('the per-peer bound is checked before the limiter and never counted', () => {
     const { john, calls, ctx } = limited([]);
-    for (let n = 0; n < MAX_TASKS_PER_PEER; n++) apply(john, receive(john.state, OMER, proposal(100 + n), { ...ctxOf(john), autoConfirm: false }));
+    for (let n = 0; n < MAX_TASKS_PER_PEER; n++) apply(john, receive(john.state, ALEX, proposal(100 + n), { ...ctxOf(john), autoConfirm: false }));
     const before = calls.length;
-    const r = receive(john.state, OMER, proposal(500), ctx());
+    const r = receive(john.state, ALEX, proposal(500), ctx());
     expect(r.events[0]).toMatchObject({ kind: 'invalid', reason: expect.stringMatching(/too many open negotiations/) });
     expect(calls.length).toBe(before);
   });
 
   it('without a limiter nothing changes (as before)', () => {
     const john = side(JOHN, 2, { autoConfirm: false });
-    for (let n = 1; n <= 6; n++) apply(john, receive(john.state, OMER, proposal(n), ctxOf(john)));
+    for (let n = 1; n <= 6; n++) apply(john, receive(john.state, ALEX, proposal(n), ctxOf(john)));
     expect(Object.keys(john.state.tasks)).toHaveLength(6);
   });
 });
@@ -941,44 +941,44 @@ describe('per-capability limits on the meetings URI (issue #41)', () => {
 describe('canceling an agreed meeting (issue #20)', () => {
   type Msg = Extract<A2APayload, { type: 'a2a/message' }>;
   const agreed = () => {
-    const omer = side(OMER, 1);
+    const alex = side(ALEX, 1);
     const john = side(JOHN, 2, { busy: [evening(0)] });
-    const { taskId } = start(omer, john);
-    expect([task(omer, taskId).state, task(john, taskId).state]).toEqual(['completed', 'completed']);
-    return { omer, john, taskId, slot: evening(1, 19, 21) };
+    const { taskId } = start(alex, john);
+    expect([task(alex, taskId).state, task(john, taskId).state]).toEqual(['completed', 'completed']);
+    return { alex, john, taskId, slot: evening(1, 19, 21) };
   };
 
   it('either human cancels: both release the final hold, the peer gets a distinct event, both end canceled', () => {
-    const { omer, john, taskId, slot } = agreed();
-    const c = cancelMeeting(omer.state, taskId, ctxOf(omer), { reason: 'I am sick' });
+    const { alex, john, taskId, slot } = agreed();
+    const c = cancelMeeting(alex.state, taskId, ctxOf(alex), { reason: 'I am sick' });
     expect(verbs(c.outgoing)).toEqual(['meeting/cancel']);
     expect((c.outgoing[0].payload as Msg).message.parts).toContainEqual({ kind: 'data', data: { rdv: 'meeting/cancel', slot, reason: 'I am sick' } });
     expect(c.effects).toEqual([{ kind: 'release', taskId, peer: JOHN, slot, tentative: false }]);
     expect(c.events).toEqual([expect.objectContaining({ kind: 'meeting-canceled', taskId, slot, state: 'canceled' })]);
-    apply(omer, c);
-    expect(task(omer, taskId)).toMatchObject({ state: 'canceled', agreed: slot, reason: 'I am sick' });
-    expect(omer.holds).toEqual([]);
+    apply(alex, c);
+    expect(task(alex, taskId)).toMatchObject({ state: 'canceled', agreed: slot, reason: 'I am sick' });
+    expect(alex.holds).toEqual([]);
 
-    const wire = run(omer, john, c.outgoing);
+    const wire = run(alex, john, c.outgoing);
     expect(verbs(wire)).toEqual(['meeting/cancel', 'update:canceled']);
     expect(task(john, taskId)).toMatchObject({ state: 'canceled', agreed: slot, reason: 'I am sick' });
     expect(john.holds).toEqual([]);
-    expect(john.events.at(-1)).toMatchObject({ kind: 'meeting-canceled', taskId, peer: OMER, slot, reason: 'I am sick' });
-    expect(task(omer, taskId).peerState).toBe('canceled');
+    expect(john.events.at(-1)).toMatchObject({ kind: 'meeting-canceled', taskId, peer: ALEX, slot, reason: 'I am sick' });
+    expect(task(alex, taskId).peerState).toBe('canceled');
 
     // The responder's human can cancel too.
     const b = agreed();
     const jc = cancelMeeting(b.john.state, b.taskId, ctxOf(b.john));
     apply(b.john, jc);
-    run(b.john, b.omer, jc.outgoing);
-    expect([task(b.omer, b.taskId).state, task(b.john, b.taskId).state]).toEqual(['canceled', 'canceled']);
-    expect([b.omer.holds, b.john.holds]).toEqual([[], []]);
-    expect(task(b.omer, b.taskId).reason).toBe('canceled by peer');
+    run(b.john, b.alex, jc.outgoing);
+    expect([task(b.alex, b.taskId).state, task(b.john, b.taskId).state]).toEqual(['canceled', 'canceled']);
+    expect([b.alex.holds, b.john.holds]).toEqual([[], []]);
+    expect(task(b.alex, b.taskId).reason).toBe('canceled by peer');
   });
 
   it('drops a cancel from a stranger, for another task, context or slot, or for a meeting not agreed', () => {
-    const { omer, john, taskId } = agreed();
-    const good = cancelMeeting(omer.state, taskId, ctxOf(omer)).outgoing[0].payload as Msg;
+    const { alex, john, taskId } = agreed();
+    const good = cancelMeeting(alex.state, taskId, ctxOf(alex)).outgoing[0].payload as Msg;
     const forge = (f: (m: Msg) => void): Msg => {
       const x = structuredClone(good);
       x.message.messageId = john.newId();
@@ -990,10 +990,10 @@ describe('canceling an agreed meeting (issue #20)', () => {
     };
     const cases: Array<[string, unknown, string]> = [
       [MALLORY, good, 'task belongs to another peer'],
-      [OMER, forge((m) => (m.message.taskId = '00000000-0000-4000-8fff-000000000001')), 'meeting/cancel for an unknown task'],
-      [OMER, forge((m) => (m.message.contextId = '00000000-0000-4000-8fff-000000000002')), 'contextId does not match the task'],
-      [OMER, forge(setSlot(evening(2, 19, 21))), 'meeting/cancel of a slot we did not agree'],
-      [OMER, forge(setSlot({ start: '2026-10-27T17:00:00Z', end: '2026-10-27T20:00:00Z' })), 'meeting/cancel of a slot we did not agree'],
+      [ALEX, forge((m) => (m.message.taskId = '00000000-0000-4000-8fff-000000000001')), 'meeting/cancel for an unknown task'],
+      [ALEX, forge((m) => (m.message.contextId = '00000000-0000-4000-8fff-000000000002')), 'contextId does not match the task'],
+      [ALEX, forge(setSlot(evening(2, 19, 21))), 'meeting/cancel of a slot we did not agree'],
+      [ALEX, forge(setSlot({ start: '2026-10-27T17:00:00Z', end: '2026-10-27T20:00:00Z' })), 'meeting/cancel of a slot we did not agree'],
     ];
     for (const [from, payload, why] of cases) {
       const r = receive(deepFreeze(john.state), from, payload, ctxOf(john));
@@ -1003,98 +1003,98 @@ describe('canceling an agreed meeting (issue #20)', () => {
     }
     // The same slot in another offset is the same instant: honored.
     const shifted = forge(setSlot({ start: '2026-10-27T17:00:00Z', end: '2026-10-27T19:00:00Z' }));
-    expect(receive(john.state, OMER, shifted, ctxOf(john)).state.tasks[taskId].state).toBe('canceled');
+    expect(receive(john.state, ALEX, shifted, ctxOf(john)).state.tasks[taskId].state).toBe('canceled');
 
     // A pending task is not an agreed meeting: meeting/cancel is refused (rdv/cancel is the verb there).
-    const pend = side(OMER, 3);
+    const pend = side(ALEX, 3);
     const jp = side(JOHN, 4, { autoConfirm: false });
     const p = propose(pend.state, JOHN, ctxOf(pend));
-    apply(jp, receive(jp.state, OMER, p.outgoing[0].payload, ctxOf(jp)));
+    apply(jp, receive(jp.state, ALEX, p.outgoing[0].payload, ctxOf(jp)));
     expect(task(jp, p.taskId).hold?.stage).toBe('human-accept');
     const early = structuredClone(good);
     early.message = { ...early.message, taskId: p.taskId, contextId: (p.outgoing[0].payload as Msg).message.contextId };
-    const r = receive(jp.state, OMER, early, ctxOf(jp));
+    const r = receive(jp.state, ALEX, early, ctxOf(jp));
     expect(r.events).toEqual([expect.objectContaining({ kind: 'invalid', reason: 'meeting/cancel for a meeting that is not agreed (use rdv/cancel)' })]);
     expect(r.state.tasks[p.taskId].hold?.stage).toBe('human-accept');
   });
 
   it('is idempotent and replay-safe: a duplicate is a no-op, and an old cancel never touches a later meeting in the same slot', () => {
-    const { omer, john, taskId, slot } = agreed();
-    const c = cancelMeeting(omer.state, taskId, ctxOf(omer));
-    apply(omer, c);
-    run(omer, john, c.outgoing);
+    const { alex, john, taskId, slot } = agreed();
+    const c = cancelMeeting(alex.state, taskId, ctxOf(alex));
+    apply(alex, c);
+    run(alex, john, c.outgoing);
     expect(john.holds).toEqual([]);
 
     // Renegotiated: a new task agrees on the same evening.
-    const again = start(omer, john);
+    const again = start(alex, john);
     expect(again.taskId).not.toBe(taskId);
     expect(task(john, again.taskId)).toMatchObject({ state: 'completed', agreed: slot });
     expect(john.holds).toEqual([slot]);
 
     // The old cancel re-sent as is (same messageId): a duplicate.
-    const dup = receive(deepFreeze(john.state), OMER, c.outgoing[0].payload, ctxOf(john));
+    const dup = receive(deepFreeze(john.state), ALEX, c.outgoing[0].payload, ctxOf(john));
     expect(dup.events.map((e) => e.kind)).toEqual(['duplicate']);
     expect([dup.outgoing, dup.effects]).toEqual([[], []]);
     // ...and with a fresh messageId: the old task is already canceled, so nothing to undo; it says so once.
     const fresh = structuredClone(c.outgoing[0].payload) as Msg;
     fresh.message.messageId = '00000000-0000-4000-9999-000000000003';
-    const re = receive(deepFreeze(john.state), OMER, fresh, ctxOf(john));
+    const re = receive(deepFreeze(john.state), ALEX, fresh, ctxOf(john));
     expect(re.events).toEqual([expect.objectContaining({ kind: 'ignored', reason: 'meeting/cancel after canceled' })]);
     expect(re.effects).toEqual([]);
     expect(verbs(re.outgoing)).toEqual(['update:canceled']);
     expect(re.state.tasks[again.taskId]).toEqual(john.state.tasks[again.taskId]);
     // Our own second cancel is refused before anything is sent.
-    expect(() => cancelMeeting(omer.state, taskId, ctxOf(omer))).toThrow(/already canceled/);
+    expect(() => cancelMeeting(alex.state, taskId, ctxOf(alex))).toThrow(/already canceled/);
   });
 
   it('cancel before completion still goes through rdv/cancel; meeting/cancel needs an agreement', () => {
-    const omer = side(OMER, 1);
+    const alex = side(ALEX, 1);
     const john = side(JOHN, 2, { autoConfirm: false, busy: [evening(0)] });
-    const p = propose(omer.state, JOHN, ctxOf(omer));
-    apply(omer, p);
-    apply(john, receive(john.state, OMER, p.outgoing[0].payload, ctxOf(john)));
-    expect(() => cancelMeeting(omer.state, p.taskId, ctxOf(omer))).toThrow(/no agreed meeting to cancel/);
+    const p = propose(alex.state, JOHN, ctxOf(alex));
+    apply(alex, p);
+    apply(john, receive(john.state, ALEX, p.outgoing[0].payload, ctxOf(john)));
+    expect(() => cancelMeeting(alex.state, p.taskId, ctxOf(alex))).toThrow(/no agreed meeting to cancel/);
     expect(() => cancelMeeting(john.state, p.taskId, ctxOf(john))).toThrow(/no agreed meeting to cancel/);
-    expect(() => cancelMeeting(omer.state, '00000000-0000-4000-8fff-000000000009', ctxOf(omer))).toThrow(/no negotiation/);
+    expect(() => cancelMeeting(alex.state, '00000000-0000-4000-8fff-000000000009', ctxOf(alex))).toThrow(/no negotiation/);
     const c = cancel(john.state, p.taskId, ctxOf(john));
     expect(verbs(c.outgoing)).toEqual(['rdv/cancel']);
     expect(c.effects).toEqual([expect.objectContaining({ kind: 'release', tentative: true })]);
     // And rdv/cancel still does not end an agreed meeting.
-    const { omer: o2, taskId } = agreed();
+    const { alex: o2, taskId } = agreed();
     expect(() => cancel(o2.state, taskId, ctxOf(o2))).toThrow(/already completed/);
   });
 
   it('is honored after the grant lost meetings (it only frees time), and binds to the agreement the human reviewed', () => {
-    const { omer, john, taskId } = agreed();
-    const reviewed = agreedSnapshot(task(omer, taskId))!;
+    const { alex, john, taskId } = agreed();
+    const reviewed = agreedSnapshot(task(alex, taskId))!;
     expect(reviewed).toMatchObject({ taskId, peer: JOHN, stage: 'agreed', start: evening(1, 19, 21).start });
-    expect(meetingSnapshot(task(omer, taskId))).toBeUndefined(); // nothing to confirm
-    expect(() => cancelMeeting(omer.state, taskId, ctxOf(omer), { expected: { ...reviewed, start: evening(2, 19, 21).start } })).toThrow(MeetingChangedError);
-    expect(() => cancelMeeting(omer.state, taskId, ctxOf(omer), { expected: { ...reviewed, stage: 'human-confirm' } })).toThrow(MeetingChangedError);
-    const c = cancelMeeting(omer.state, taskId, ctxOf(omer), { expected: reviewed });
-    apply(omer, c);
-    expect(agreedSnapshot(task(omer, taskId))).toBeUndefined();
-    const r = receive(john.state, OMER, c.outgoing[0].payload, { ...ctxOf(john), scope: { may_propose_meetings: false } });
+    expect(meetingSnapshot(task(alex, taskId))).toBeUndefined(); // nothing to confirm
+    expect(() => cancelMeeting(alex.state, taskId, ctxOf(alex), { expected: { ...reviewed, start: evening(2, 19, 21).start } })).toThrow(MeetingChangedError);
+    expect(() => cancelMeeting(alex.state, taskId, ctxOf(alex), { expected: { ...reviewed, stage: 'human-confirm' } })).toThrow(MeetingChangedError);
+    const c = cancelMeeting(alex.state, taskId, ctxOf(alex), { expected: reviewed });
+    apply(alex, c);
+    expect(agreedSnapshot(task(alex, taskId))).toBeUndefined();
+    const r = receive(john.state, ALEX, c.outgoing[0].payload, { ...ctxOf(john), scope: { may_propose_meetings: false } });
     expect(r.state.tasks[taskId].state).toBe('canceled');
   });
 
   it('a peer reporting canceled for a meeting we completed releases it (the confirm crossed its owner’s cancel)', () => {
-    const omer = side(OMER, 1, { autoConfirm: false });
+    const alex = side(ALEX, 1, { autoConfirm: false });
     const john = side(JOHN, 2, { busy: [evening(0)] });
-    const p = propose(omer.state, JOHN, ctxOf(omer));
-    apply(omer, p);
-    const j = receive(john.state, OMER, p.outgoing[0].payload, ctxOf(john)); // accept: John holds, waits for the confirm
+    const p = propose(alex.state, JOHN, ctxOf(alex));
+    apply(alex, p);
+    const j = receive(john.state, ALEX, p.outgoing[0].payload, ctxOf(john)); // accept: John holds, waits for the confirm
     apply(john, j);
-    apply(omer, receive(omer.state, JOHN, j.outgoing[0].payload, ctxOf(omer)));
-    const cm = confirmMeeting(omer.state, p.taskId, ctxOf(omer)); // Omer's human confirms...
-    apply(omer, cm);
+    apply(alex, receive(alex.state, JOHN, j.outgoing[0].payload, ctxOf(alex)));
+    const cm = confirmMeeting(alex.state, p.taskId, ctxOf(alex)); // Alex's human confirms...
+    apply(alex, cm);
     const jc = cancel(john.state, p.taskId, ctxOf(john)); // ...while John's cancels
     apply(john, jc);
-    const wire = run(omer, john, [...cm.outgoing, ...jc.outgoing]);
+    const wire = run(alex, john, [...cm.outgoing, ...jc.outgoing]);
     expect(verbs(wire)).toEqual(['meeting/confirm', 'rdv/cancel', 'update:canceled', 'update:completed']);
-    expect([task(omer, p.taskId).state, task(john, p.taskId).state]).toEqual(['canceled', 'canceled']);
-    expect([omer.holds, john.holds]).toEqual([[], []]);
-    expect(omer.events.find((e) => e.kind === 'meeting-canceled')).toMatchObject({ reason: 'peer reports canceled' });
+    expect([task(alex, p.taskId).state, task(john, p.taskId).state]).toEqual(['canceled', 'canceled']);
+    expect([alex.holds, john.holds]).toEqual([[], []]);
+    expect(alex.events.find((e) => e.kind === 'meeting-canceled')).toMatchObject({ reason: 'peer reports canceled' });
   });
 });
 
@@ -1102,11 +1102,11 @@ describe('extensions (SPEC §7.5, issue #4)', () => {
   type Msg = Extract<A2APayload, { type: 'a2a/message' }>;
   type Upd = Extract<A2APayload, { type: 'a2a/task-update' }>;
   const agreed = () => {
-    const omer = side(OMER, 1);
+    const alex = side(ALEX, 1);
     const john = side(JOHN, 2, { busy: [evening(0)] });
-    const { taskId, wire } = start(omer, john);
-    expect([task(omer, taskId).state, task(john, taskId).state]).toEqual(['completed', 'completed']);
-    return { omer, john, taskId, wire };
+    const { taskId, wire } = start(alex, john);
+    expect([task(alex, taskId).state, task(john, taskId).state]).toEqual(['completed', 'completed']);
+    return { alex, john, taskId, wire };
   };
   /** A message as a peer running some later version would send it. */
   const future = (data: Record<string, unknown>, ids: { taskId: string; contextId: string; messageId?: string }): Msg => ({
@@ -1132,18 +1132,18 @@ describe('extensions (SPEC §7.5, issue #4)', () => {
       const verb = (o.payload.message.parts.find((p) => p.kind === 'data') as { data: { rdv: Verb } }).data.rdv;
       expect(o.payload.message.extensions).toEqual([VERB_EXTENSION[verb]]);
     }
-    const { omer, taskId } = agreed();
-    const c = cancelMeeting(omer.state, taskId, ctxOf(omer));
+    const { alex, taskId } = agreed();
+    const c = cancelMeeting(alex.state, taskId, ctxOf(alex));
     expect((c.outgoing[0].payload as Msg).message.extensions).toEqual([EXTENSIONS.meetingCancel]);
   });
 
   it('an old-style peer gets meeting/cancel, answers unsupported, and the sender learns it (NOTES 61 open item)', () => {
-    const { omer, john, taskId } = agreed();
+    const { alex, john, taskId } = agreed();
     // John's agent predates meeting/cancel: it supports only the base meeting extension.
     const oldJohn = { ...ctxOf(john), extensions: [EXTENSIONS.meeting] };
-    const c = cancelMeeting(omer.state, taskId, ctxOf(omer));
-    apply(omer, c);
-    const r = receive(john.state, OMER, c.outgoing[0].payload, oldJohn);
+    const c = cancelMeeting(alex.state, taskId, ctxOf(alex));
+    apply(alex, c);
+    const r = receive(john.state, ALEX, c.outgoing[0].payload, oldJohn);
     apply(john, r);
     // John keeps the meeting (he cannot honor the verb), but says so instead of dropping it.
     expect(task(john, taskId).state).toBe('completed');
@@ -1156,12 +1156,12 @@ describe('extensions (SPEC §7.5, issue #4)', () => {
     // A pre-§7.5 parser accepts the reply too: metadata is free-form there.
     expect(parsePayload(reply, { extensions: [EXTENSIONS.meeting] }).ok).toBe(true);
 
-    const back = receive(omer.state, JOHN, reply, ctxOf(omer));
-    apply(omer, back);
+    const back = receive(alex.state, JOHN, reply, ctxOf(alex));
+    apply(alex, back);
     expect(back.events).toContainEqual(
       expect.objectContaining({ kind: 'unsupported', taskId, peer: JOHN, reason: "the peer's agent does not support meeting/cancel" }),
     );
-    expect(task(omer, taskId)).toMatchObject({ state: 'canceled', peerState: 'completed' });
+    expect(task(alex, taskId)).toMatchObject({ state: 'canceled', peerState: 'completed' });
     expect(back.outgoing).toEqual([]); // updates are never answered: no loop
   });
 
@@ -1174,42 +1174,42 @@ describe('extensions (SPEC §7.5, issue #4)', () => {
     expect(peerAdvertises(['rdv/v1', 'a2a/0.3'], 'meeting/propose')).toBe(false); // a card from before §7.5 advertises nothing
     expect(peerAdvertises(undefined, 'meeting/cancel')).toBe(false);
 
-    const { omer, taskId } = agreed();
-    const legacy = cancelMeeting(omer.state, taskId, ctxOf(omer), { peerCapabilities: ['rdv/v1', 'a2a/0.3'] });
+    const { alex, taskId } = agreed();
+    const legacy = cancelMeeting(alex.state, taskId, ctxOf(alex), { peerCapabilities: ['rdv/v1', 'a2a/0.3'] });
     expect(legacy.events.map((e) => e.kind)).toEqual(['meeting-canceled', 'unsupported']);
     expect(legacy.events[1]).toMatchObject({ taskId, peer: JOHN, state: 'canceled', reason: expect.stringMatching(/does not advertise meeting\/cancel/) });
     expect(verbs(legacy.outgoing)).toEqual(['meeting/cancel']); // still sent: harmless, and a newer agent honors it
     for (const peerCapabilities of [cardCapabilities(), undefined]) {
-      expect(cancelMeeting(omer.state, taskId, ctxOf(omer), { peerCapabilities }).events.map((e) => e.kind)).toEqual(['meeting-canceled']);
+      expect(cancelMeeting(alex.state, taskId, ctxOf(alex), { peerCapabilities }).events.map((e) => e.kind)).toEqual(['meeting-canceled']);
     }
   });
 
   it('a verb from the future is answered unsupported, only to its own peer and bounded', () => {
-    const { omer, john, taskId } = agreed();
+    const { alex, john, taskId } = agreed();
     const contextId = task(john, taskId).contextId;
     const m = future({ rdv: 'meeting/reschedule', slot: evening(2, 19, 21) }, { taskId, contextId });
-    const r = receive(john.state, OMER, m, ctxOf(john));
+    const r = receive(john.state, ALEX, m, ctxOf(john));
     expect(r.outgoing).toHaveLength(1);
     expect((r.outgoing[0].payload as Upd).update).toMatchObject({ status: { state: 'completed' }, metadata: { [UNSUPPORTED_KEY]: { verb: 'meeting/reschedule' } } });
     expect(r.state.tasks[taskId].state).toBe('completed');
     // The sender's notice names only verbs it knows; an echo of another verb gets a generic reason.
-    const back = receive(omer.state, JOHN, r.outgoing[0].payload, ctxOf(omer));
+    const back = receive(alex.state, JOHN, r.outgoing[0].payload, ctxOf(alex));
     expect(back.events).toContainEqual(expect.objectContaining({ kind: 'unsupported', reason: "the peer's agent does not support one of our messages" }));
 
     // Another peer naming this task, or the right peer with another context: no reply.
     expect(receive(john.state, MALLORY, m, ctxOf(john)).outgoing).toEqual([]);
-    expect(receive(john.state, OMER, future({ rdv: 'meeting/reschedule' }, { taskId, contextId: john.newId() }), ctxOf(john)).outgoing).toEqual([]);
+    expect(receive(john.state, ALEX, future({ rdv: 'meeting/reschedule' }, { taskId, contextId: john.newId() }), ctxOf(john)).outgoing).toEqual([]);
     // A task we do not have: `rejected`, but only within a meeting-capable grant.
     const fresh = { taskId: john.newId(), contextId: john.newId() };
-    const u = receive(john.state, OMER, future({ rdv: 'meeting/poll', options: [] }, fresh), ctxOf(john));
+    const u = receive(john.state, ALEX, future({ rdv: 'meeting/poll', options: [] }, fresh), ctxOf(john));
     expect((u.outgoing[0].payload as Upd).update).toMatchObject({ ...fresh, status: { state: 'rejected' }, final: true });
     expect(u.state.tasks[fresh.taskId]).toBeUndefined(); // no state for a stranger's task
-    expect(receive(john.state, OMER, future({ rdv: 'meeting/poll' }, fresh), { ...ctxOf(john), scope: { may_propose_meetings: false } }).outgoing).toEqual([]);
+    expect(receive(john.state, ALEX, future({ rdv: 'meeting/poll' }, fresh), { ...ctxOf(john), scope: { may_propose_meetings: false } }).outgoing).toEqual([]);
     // Replays are capped per task.
     let s = john.state;
     let sent = 0;
     for (let i = 0; i < FINISHED_REPLIES + 5; i++) {
-      const step = receive(s, OMER, future({ rdv: 'meeting/reschedule' }, { taskId, contextId, messageId: john.newId() }), ctxOf(john));
+      const step = receive(s, ALEX, future({ rdv: 'meeting/reschedule' }, { taskId, contextId, messageId: john.newId() }), ctxOf(john));
       s = step.state;
       sent += step.outgoing.length;
     }
@@ -1217,9 +1217,9 @@ describe('extensions (SPEC §7.5, issue #4)', () => {
   });
 
   it('unknown critical fields reject as unsupported; malformed input is still dropped silently', () => {
-    const omer = side(OMER, 1);
+    const alex = side(ALEX, 1);
     const john = side(JOHN, 2);
-    const p = propose(omer.state, JOHN, ctxOf(omer));
+    const p = propose(alex.state, JOHN, ctxOf(alex));
     const good = p.outgoing[0].payload as Msg;
     const withData = (f: (d: Record<string, unknown>) => void): Msg => {
       const x = structuredClone(good);
@@ -1232,7 +1232,7 @@ describe('extensions (SPEC §7.5, issue #4)', () => {
       withData((d) => (d.place = { name: 'Cafe', address: 'Main St 1' })),
       withData((d) => ((d.slots as Record<string, unknown>[])[0].tz = 'Asia/Jerusalem')),
     ]) {
-      const r = receive(john.state, OMER, m, ctxOf(john));
+      const r = receive(john.state, ALEX, m, ctxOf(john));
       expect(r.events).toEqual([expect.objectContaining({ kind: 'invalid', reason: expect.stringMatching(/unknown field/) })]);
       expect(r.state.tasks).toEqual({});
       expect(r.outgoing).toEqual([expect.objectContaining({ payload: expect.objectContaining({ type: 'a2a/task-update' }) })]);
@@ -1244,36 +1244,36 @@ describe('extensions (SPEC §7.5, issue #4)', () => {
       withData((d) => (d.expires = 'tomorrow')),
       { ...good, message: { ...good.message, taskId: 'not-a-uuid' } },
     ]) {
-      const r = receive(john.state, OMER, m, ctxOf(john));
+      const r = receive(john.state, ALEX, m, ctxOf(john));
       expect(r.events.map((e) => e.kind)).toEqual(['invalid']);
       expect(r.outgoing).toEqual([]);
     }
   });
 
   it('unknown ignorable fields are accepted: metadata anywhere and unknown extension URIs', () => {
-    const omer = side(OMER, 1);
+    const alex = side(ALEX, 1);
     const john = side(JOHN, 2, { busy: [evening(0)] });
-    const p = propose(omer.state, JOHN, ctxOf(omer));
-    apply(omer, p);
+    const p = propose(alex.state, JOHN, ctxOf(alex));
+    apply(alex, p);
     const m = structuredClone(p.outgoing[0].payload as Msg);
     const ext = 'https://rendezvous.nesher.co/ext/dress-code/v1';
     m.message.extensions = [...(m.message.extensions ?? []), ext];
     m.message.metadata = { [ext]: { code: 'smart casual' } };
     for (const part of m.message.parts) part.metadata = { [`${ext}/hint`]: [1, 2, 3] };
-    const r = receive(john.state, OMER, m, ctxOf(john));
+    const r = receive(john.state, ALEX, m, ctxOf(john));
     apply(john, r);
     expect(r.events.map((e) => e.kind)).toEqual(['offer-received', 'accepted']);
     // The rest of the negotiation runs as usual, and update metadata we do not know is ignored too.
     const back = r.outgoing.map((o) => o.payload);
-    const confirm = receive(omer.state, JOHN, back[0], ctxOf(omer));
-    apply(omer, confirm);
-    const done = receive(john.state, OMER, confirm.outgoing[0].payload, ctxOf(john));
+    const confirm = receive(alex.state, JOHN, back[0], ctxOf(alex));
+    apply(alex, confirm);
+    const done = receive(john.state, ALEX, confirm.outgoing[0].payload, ctxOf(john));
     apply(john, done);
     const ack = structuredClone(done.outgoing[0].payload as Upd);
     ack.update.metadata = { [ext]: { seen: true }, [UNSUPPORTED_KEY]: 'not a notice' };
-    const last = receive(omer.state, JOHN, ack, ctxOf(omer));
+    const last = receive(alex.state, JOHN, ack, ctxOf(alex));
     expect(last.events.map((e) => e.kind)).toEqual(['status']);
-    expect([task(omer, p.taskId).state, task(john, p.taskId).state]).toEqual(['completed', 'completed']);
+    expect([task(alex, p.taskId).state, task(john, p.taskId).state]).toEqual(['completed', 'completed']);
   });
 });
 
@@ -1296,17 +1296,17 @@ describe('negotiation invariants over random calendars', () => {
     const r = rng(42);
     const outcomes = new Set<string>();
     for (let i = 0; i < 300; i++) {
-      const omer = side(OMER, 1, { busy: randomBusy(r) });
+      const alex = side(ALEX, 1, { busy: randomBusy(r) });
       const john = side(JOHN, 2, { busy: randomBusy(r) });
       let started;
       try {
-        started = start(omer, john);
+        started = start(alex, john);
       } catch (err) {
         expect(err).toBeInstanceOf(NegotiationError);
         continue;
       }
       const { taskId, wire } = started;
-      const a = task(omer, taskId);
+      const a = task(alex, taskId);
       const b = task(john, taskId);
       expect(a.state).toBe(b.state);
       expect(['completed', 'rejected']).toContain(a.state);
@@ -1320,13 +1320,13 @@ describe('negotiation invariants over random calendars', () => {
       if (a.state === 'completed') {
         const s = toSpan(a.agreed!);
         expect(toSpan(b.agreed!)).toEqual(s);
-        for (const x of [omer, john]) {
+        for (const x of [alex, john]) {
           expect(x.busy.some((bz) => toSpan(bz).start < s.end && s.start < toSpan(bz).end)).toBe(false);
           expect(x.window.some((w) => w.start <= s.start && s.end <= w.end)).toBe(true);
           expect(x.holds).toHaveLength(1);
         }
       } else {
-        expect(omer.holds).toEqual([]);
+        expect(alex.holds).toEqual([]);
         expect(john.holds).toEqual([]);
       }
     }

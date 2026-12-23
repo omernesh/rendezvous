@@ -75,7 +75,7 @@ Commands follow the order you use them: set up an identity, find and connect to 
 
 | Command | Does |
 |---|---|
-| `rdv init --profile omer --email omer@example.com [--email …] [--relay wss://… [--relay …]] [--phone +…] [--phone …] [--public-pointer] [--agent-name Sammie] [--force]` | Generate key and card, write state. Repeat `--email` / `--phone` for more addresses (canonicalized, repeats dropped, at most 8). Without `--relay`: `DEFAULT_RELAYS` (below). An agent keeps the relays it was created with |
+| `rdv init --profile alex --email alex@example.com [--email …] [--relay wss://… [--relay …]] [--phone +…] [--phone …] [--public-pointer] [--agent-name Sammie] [--force]` | Generate key and card, write state. Repeat `--email` / `--phone` for more addresses (canonicalized, repeats dropped, at most 8). Without `--relay`: `DEFAULT_RELAYS` (below). An agent keeps the relays it was created with |
 | `rdv whoami` | Print agent ID, fingerprint, addresses, per-relay health (`relay_health`: last OK, last error, cooldown), card JSON (never the secret key) |
 | `rdv address list` | Our addresses, each public (on the card, answers probes; with its topic) or private (kept in `config.json` only) |
 | `rdv address add <email\|+phone> [--public\|--private]` | Add one (default public). A public one re-signs the card with a later `created`, republishes it if the public pointer is on, and a running `listen` / `rdv-mcp` starts answering probes on it within a second. Duplicates (in any spelling) and a ninth address are refused |
@@ -112,7 +112,7 @@ Contact needs consent from both humans. Nothing is granted on its own.
 | `rdv send <agent-id> --json '{"type":"note","text":"hi"}'` | Send a free message (`--payload '…'` is the same without JSON output). Only `note` payloads: tasks, dinners, files and groups go through `rdv task`, `rdv dinner`, `rdv file` and `rdv group` and their gates, and `rdv send` refuses their types (NOTES 108) |
 | `rdv inbox [--follow]` | Show received payloads |
 | `rdv listen [--auto-grant <tier> [--auto-grant-any-tier]] [--exec <script>] [--service <name>]` | Long-running: print events; auto-grant is for demos only and stops at `stranger` unless `--auto-grant-any-tier`; `--exec` gets each event as a JSON line on stdin (`RDV_EVENT`, `RDV_HOME` set); `--service <name>` is what the background listener from `rdv service install` runs with (never together with `--auto-grant`, `--exec` or `--negotiate`) |
-| `rdv invite create [--tier friend] [--expires 7d] [--name Omer] [--label Dana] [--no-meetings] [--invoke <uri>]...` | Make a one-time invite link (`https://rendezvous.nesher.co/i#…`, the payload in the fragment, about 106 characters; `--name` adds your name, unverified, and makes it longer) and a message ready to send by WhatsApp, SMS or email: whoever opens it first becomes your contact on these terms (tier `friend` or below, 1 to 30 days, default 7), without asking you again. Only a hash of its secret is kept, so the link is shown only now; send it whole (a shortened link does not work). Yours to run (an assistant uses `rdv_invite`, which asks you in a form). NOTES 101, 105 |
+| `rdv invite create [--tier friend] [--expires 7d] [--name Alex] [--label Dana] [--no-meetings] [--invoke <uri>]...` | Make a one-time invite link (`https://rendezvous.nesher.co/i#…`, the payload in the fragment, about 106 characters; `--name` adds your name, unverified, and makes it longer) and a message ready to send by WhatsApp, SMS or email: whoever opens it first becomes your contact on these terms (tier `friend` or below, 1 to 30 days, default 7), without asking you again. Only a hash of its secret is kept, so the link is shown only now; send it whole (a shortened link does not work). Yours to run (an assistant uses `rdv_invite`, which asks you in a form). NOTES 101, 105 |
 | `rdv invite list` / `rdv invite revoke <invite-id>` | Your invite links (open, used and by whom, revoked, expired); revoke an unused one |
 | `rdv invite accept <link>` / `rdv init … --invite <link>` | Accept an invite link someone sent you: a contact request to their agent that carries the invite, granted at once while it is open (otherwise it waits like any request). `rdv init --invite` checks the link, makes the agent, then accepts it |
 | `rdv service install [--dry-run]` | Keep the agent reachable while no chat or terminal is open: installs `rdv listen` for this home as a background listener that starts at your login, as you, with no administrator rights. Windows: a scheduled task (logon trigger for you only) whose action is `wscript.exe //B //Nologo` and a small script in `<home>/service/` that runs node hidden; macOS: `~/Library/LaunchAgents/rdv-listen-<profile>.plist` (`RunAtLoad`, `KeepAlive`); Linux: `~/.config/systemd/user/rdv-listen-<profile>.service` (`Restart=on-failure`, `systemctl --user enable --now`; it runs only while you are logged in unless you run `loginctl enable-linger` once). It runs node and rdv by absolute path with a scrubbed environment, and never with a flag that passes a gate. `--dry-run` prints the definition. Yours to run (an assistant uses `rdv_service`, which asks you in a form) |
@@ -199,7 +199,7 @@ PowerShell quoting for `send`: `rdv send <id> --json '{\"type\":\"note\",\"text\
 ### Example: contact and a first message (PLAN §4.5)
 
 `packages/cli/scenarios/contact.ts` drives real `rdv` processes with separate
-homes: John listens, Omer requests by email, John grants, Omer sends, John's
+homes: John listens, Alex requests by email, John grants, Alex sends, John's
 inbox shows it, each step asserted with a timeout. It runs:
 
 - against the in-memory relay as part of `npm test`;
@@ -213,10 +213,10 @@ so a crash after a send never reuses a `seq` (issue #4).
 ### Example: tasks and files
 (User guide: [`docs/tasks.md`](https://rendezvous.nesher.co/docs/tasks.md).)
 
-Omer asks John's agent for a document review; John's side runs `rdv listen`.
+Alex asks John's agent for a document review; John's side runs `rdv listen`.
 
 ```bash
-# Omer: ask (John's grant to Omer must allow request/v1)
+# Alex: ask (John's grant to Alex must allow request/v1)
 rdv task request rdv1:… --text "Please review the attached Q4 plan"
 
 # John, in his own terminal: see what waits, with the codes
@@ -229,7 +229,7 @@ rdv task submit <task-id> --text "Notes attached" --file <sha256>=https://files.
 rdv task list                                     # shows the draft and the file in full
 rdv task release <task-id> --code <code>          # release gate: only now does it leave
 
-# Omer: fetch it (only for a task he requested, or one he started)
+# Alex: fetch it (only for a task he requested, or one he started)
 rdv file fetch <task-id> --file 1
 
 # Later: what passed without asking, and a trusted contact on auto-approve
@@ -241,18 +241,18 @@ rdv contact auto-approve john@doe.com off
 
 ### Example: a group (design B.5, issue #79)
 
-`packages/cli/scenarios/microsite.ts`: Omer, John and Dana, three `rdv`
-processes. Omer is John's and Dana's contact; John and Dana never meet. Omer
+`packages/cli/scenarios/microsite.ts`: Alex, John and Dana, three `rdv`
+processes. Alex is John's and Dana's contact; John and Dana never meet. Alex
 creates a group, John joins (members may ask him for `request/v1`; newcomers
-`trust-admin`), Dana joins (`ask`) and approves John. Omer puts an open task
-on the board; Dana claims it and Omer assigns it to her (John's attempt to
+`trust-admin`), Dana joins (`ask`) and approves John. Alex puts an open task
+on the board; Dana claims it and Alex assigns it to her (John's attempt to
 assign it is refused by his own board); Dana's human approves the start and
-releases the copy, which the release gate shows going to Omer and John.
-Omer then asks John for a review referring to the copy: John's start gate
+releases the copy, which the release gate shows going to Alex and John.
+Alex then asks John for a review referring to the copy: John's start gate
 shows that the input is Dana's result ("not your contact, named by the admin
 as Dana"). John leaves: his assigned proofread reopens and his open request
-is canceled on the others' boards; Dana drops her channel with him, Omer
-keeps his. Omer hands the admin role to Dana and leaves. It runs in `npm
+is canceled on the others' boards; Dana drops her channel with him, Alex
+keeps his. Alex hands the admin role to Dana and leaves. It runs in `npm
 test` on the in-memory relay; by hand:
 `node packages/cli/dist/scenarios/microsite.js --relay wss://… [--timeout ms] [--keep]`.
 
@@ -274,16 +274,16 @@ completed, meeting-canceled, released, rejected, canceled, expired, status,
 duplicate, ignored, invalid). In text mode the
 peer's text parts and decline reasons are shown as untrusted and cleaned.
 
-`packages/cli/scenarios/dinner.ts`: Omer and John each run
-`rdv listen --negotiate` with their own JSON calendar; Omer runs
-`rdv dinner propose`. Variants: `overlap` (John, then Omer, confirms with
+`packages/cli/scenarios/dinner.ts`: Alex and John each run
+`rdv listen --negotiate` with their own JSON calendar; Alex runs
+`rdv dinner propose`. Variants: `overlap` (John, then Alex, confirms with
 `rdv dinner confirm`; both `completed` on the same slot, one hold each),
-`no-overlap` (`rejected` after 3 rounds), `cancel` (John offline while Omer
-proposes and cancels; both `canceled`), `cancel-hold` (Omer cancels while
+`no-overlap` (`rejected` after 3 rounds), `cancel` (John offline while Alex
+proposes and cancels; both `canceled`), `cancel-hold` (Alex cancels while
 John's agent holds a slot for John; the hold is released), `duplicate`
 (`--auto-confirm` bots, then every envelope replayed and a message re-sent;
 nothing changes), `reverse` (John, who granted the contact, proposes: refused
-until Omer runs `rdv contact grant <john-id>`, which sends John a reverse
+until Alex runs `rdv contact grant <john-id>`, which sends John a reverse
 grant; then both confirm and complete), `cancel-agreed` (`--auto-confirm`
 bots agree, then John runs `rdv dinner cancel`; both calendars free the
 evening and both end `canceled`). All seven run in `npm test`; `overlap` runs in
@@ -331,8 +331,8 @@ john.on('message', (from, payload) => console.log(from, payload));
 john.start();
 
 // On another machine:
-await omer.requestContact('john@doe.com', "Omer's agent would like to be in contact.");
-omer.once('contact', () => omer.send(john.id, { type: 'note', text: 'Hi John, Omer here.' }));
+await alex.requestContact('john@doe.com', "Alex's agent would like to be in contact.");
+alex.once('contact', () => alex.send(john.id, { type: 'note', text: 'Hi John, Alex here.' }));
 ```
 
 **Relays.** `DEFAULT_RELAYS` is the public set `rdv init` uses when no relay
@@ -427,7 +427,7 @@ confirm phrase shown only in their terminal. Peer text comes back only as
 [packages/mcp/README.md](https://rendezvous.nesher.co/docs/mcp.md), [demo/SCRIPT.md](https://github.com/omernesh/rendezvous/blob/main/impl/demo/SCRIPT.md).
 
 ```bash
-node packages/mcp/dist/src/bin.js --home ~/.rendezvous/omer --calendar cal.json --tz +02:00
+node packages/mcp/dist/src/bin.js --home ~/.rendezvous/alex --calendar cal.json --tz +02:00
 ```
 
 ## rdv-gateway (cloud assistants, issue #12)
@@ -453,8 +453,8 @@ read-only ones (`serve`, `token list`, `oauth list`, `agent list`,
 `notify show`) run anywhere.
 
 ```bash
-node packages/gateway/dist/src/bin.js pin set --home ~/.rendezvous/omer
-node packages/gateway/dist/src/bin.js serve --home ~/.rendezvous/omer --public-url https://rdv.example.com --client-ip-header cf-connecting-ip
+node packages/gateway/dist/src/bin.js pin set --home ~/.rendezvous/alex
+node packages/gateway/dist/src/bin.js serve --home ~/.rendezvous/alex --public-url https://rdv.example.com --client-ip-header cf-connecting-ip
 # MCP: https://rdv.example.com/mcp (legacy SSE: /sse)   REST: /api/v1/tools/<tool>   OpenAPI: /openapi.json   approvals: /approve
 ```
 
@@ -478,8 +478,8 @@ only on the page. Access tokens last an hour and refresh tokens rotate, so a
 refresh token that is reused ends that connection. To see or end connections:
 
 ```bash
-node packages/gateway/dist/src/bin.js oauth list --home ~/.rendezvous/omer
-node packages/gateway/dist/src/bin.js oauth revoke <cli_…|grt_…> --home ~/.rendezvous/omer   # a whole app, or one grant
+node packages/gateway/dist/src/bin.js oauth list --home ~/.rendezvous/alex
+node packages/gateway/dist/src/bin.js oauth revoke <cli_…|grt_…> --home ~/.rendezvous/alex   # a whole app, or one grant
 ```
 
 **The settings page** (`/approve/admin`, NOTES 110). After the first `pin set`,
@@ -494,9 +494,9 @@ add|remove|migrate` are terminal only.
 **Static tokens**, for assistants without OAuth (Muse, scripts):
 
 ```bash
-node packages/gateway/dist/src/bin.js token create --name muse --scope read,send,contact:request --home ~/.rendezvous/omer
-node packages/gateway/dist/src/bin.js token list --home ~/.rendezvous/omer
-node packages/gateway/dist/src/bin.js token revoke <id> --home ~/.rendezvous/omer
+node packages/gateway/dist/src/bin.js token create --name muse --scope read,send,contact:request --home ~/.rendezvous/alex
+node packages/gateway/dist/src/bin.js token list --home ~/.rendezvous/alex
+node packages/gateway/dist/src/bin.js token revoke <id> --home ~/.rendezvous/alex
 ```
 
 **Several agents on one gateway** (NOTES 104). `--home` is the gateway's root:
@@ -509,7 +509,7 @@ node packages/gateway/dist/src/bin.js agent add kids new --email kids@example.co
 node packages/gateway/dist/src/bin.js agent list --home /data
 node packages/gateway/dist/src/bin.js token create --agent kids --name kids-claude --scope read,send --home /data
 node packages/gateway/dist/src/bin.js agent remove kids [--force] --home /data   # moved to agents/.removed/, key kept
-node packages/gateway/dist/src/bin.js agent migrate [--name omer] --home /data   # the root's own agent into agents/<name>/ (gateway stopped)
+node packages/gateway/dist/src/bin.js agent migrate [--name alex] --home /data   # the root's own agent into agents/<name>/ (gateway stopped)
 # MCP: /a/kids/mcp, REST /a/kids/api/v1/tools/<tool>, OpenAPI /a/kids/openapi.json; /mcp serves each token's own agent
 ```
 

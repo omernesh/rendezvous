@@ -22,9 +22,9 @@ describe('rdv contact request <rdv1:…> with no prior lookup', () => {
 
   it('fetches the card by ID, the peer grants, and they exchange a message', async () => {
     const johnHome = join(root, 'john');
-    const omerHome = join(root, 'omer');
+    const alexHome = join(root, 'alex');
     await rdv(['init', '--profile', 'john', '--email', 'john@doe.com', '--relay', relay.url, '--public-pointer'], johnHome);
-    await rdv(['init', '--profile', 'omer', '--email', 'omer@example.com', '--relay', relay.url], omerHome);
+    await rdv(['init', '--profile', 'alex', '--email', 'alex@example.com', '--relay', relay.url], alexHome);
     const johnId = (await rdv(['whoami'], johnHome)).lines[0].id as string;
 
     const pub = await rdv(['card', 'publish'], johnHome);
@@ -32,25 +32,25 @@ describe('rdv contact request <rdv1:…> with no prior lookup', () => {
     expect(pub.lines[0].topics[1]).toBe(idtopic(johnId));
 
     const johnL = new Listener('john', johnHome, ['--auto-grant', 'stranger']);
-    const omerL = new Listener('omer', omerHome);
+    const alexL = new Listener('alex', alexHome);
     try {
       await johnL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
-      await omerL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
-      // Nothing cached: Omer only has the ID John pasted him (in any case, with stray space).
-      expect(existsSync(join(omerHome, 'cards.json')) && JSON.parse(readFileSync(join(omerHome, 'cards.json'), 'utf8'))[johnId]).toBeFalsy();
+      await alexL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
+      // Nothing cached: Alex only has the ID John pasted him (in any case, with stray space).
+      expect(existsSync(join(alexHome, 'cards.json')) && JSON.parse(readFileSync(join(alexHome, 'cards.json'), 'utf8'))[johnId]).toBeFalsy();
       const pasted = ` rdv1:${johnId.slice(5).toUpperCase()} `;
-      const req = await rdv(['contact', 'request', pasted, '--greeting', 'hi by ID'], omerHome);
+      const req = await rdv(['contact', 'request', pasted, '--greeting', 'hi by ID'], alexHome);
       expect(req.lines[0]).toMatchObject({ event: 'request-sent', to: johnId, via: 'card', binding: 'claimed', fetched: true });
       expect(req.lines[0].label).toBeUndefined(); // a contact made by ID has no local_label
-      expect(JSON.parse(readFileSync(join(omerHome, 'cards.json'), 'utf8'))[johnId].id).toBe(johnId);
+      expect(JSON.parse(readFileSync(join(alexHome, 'cards.json'), 'utf8'))[johnId].id).toBe(johnId);
 
       await johnL.waitFor((l) => l.event === 'contact', 'john grants', 10_000);
-      await omerL.waitFor((l) => l.event === 'contact' && l.peer === johnId, 'omer contact', 10_000);
-      await rdv(['send', johnId, '--json', '{"type":"note","text":"found you by ID"}'], omerHome);
+      await alexL.waitFor((l) => l.event === 'contact' && l.peer === johnId, 'alex contact', 10_000);
+      await rdv(['send', johnId, '--json', '{"type":"note","text":"found you by ID"}'], alexHome);
       const msg = await johnL.waitFor((l) => l.event === 'message', 'john gets the message', 10_000);
       expect(msg.payload).toMatchObject({ type: 'note', text: 'found you by ID' });
     } finally {
-      await Promise.all([johnL.stop(), omerL.stop()]);
+      await Promise.all([johnL.stop(), alexL.stop()]);
     }
   }, 60_000);
 

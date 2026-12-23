@@ -8,8 +8,8 @@ const relays = relaysFromEnv();
 describe.skipIf(relays.length === 0)('live relays: dinner', () => {
   it(`overlap scenario completes on ${relays.join(', ') || '(none)'}`, async () => {
     const r = await runDinnerScenario({ relays, variant: 'overlap', stepTimeoutMs: 45_000, log: (l) => console.log(l) });
-    expect(r.omer.state).toBe('completed');
-    expect(r.john.agreed).toEqual(r.omer.agreed);
-    console.log(`agreed: ${JSON.stringify(r.omer.agreed)}; steps: ${JSON.stringify(r.steps)}`);
+    expect(r.alex.state).toBe('completed');
+    expect(r.john.agreed).toEqual(r.alex.agreed);
+    console.log(`agreed: ${JSON.stringify(r.alex.agreed)}; steps: ${JSON.stringify(r.steps)}`);
   });
 });

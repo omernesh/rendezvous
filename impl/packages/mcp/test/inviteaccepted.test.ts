@@ -35,10 +35,10 @@ async function side(name: string, dir = name, init = true): Promise<Side> {
 describe('contact from an accepted invite (issue #141)', () => {
   it('a second client session of the accepting agent sees where the contact came from', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-inviteacc-'));
-    const omer = await side('omer');
-    const made = await ok(omer, 'rdv_invite', { action: 'create', label: 'Dana' });
+    const alex = await side('alex');
+    const made = await ok(alex, 'rdv_invite', { action: 'create', label: 'Dana' });
     const secret = parseInvite(made.url, { unsafeAllowRelays: [relay.url] }).secret;
-    const omerId = (await ok(omer, 'rdv_status')).agent_id as string;
+    const alexId = (await ok(alex, 'rdv_status')).agent_id as string;
 
     const danaA = await side('dana-a', 'dana');
     const danaB = await side('dana-b', 'dana', false); // another client session on the same home
@@ -47,13 +47,13 @@ describe('contact from an accepted invite (issue #141)', () => {
     expect(acc.invite_ref).toMatch(/^[0-9a-f]{16}$/);
 
     for (const s of [danaA, danaB]) {
-      const c = await waitEvent(s, (e) => e.type === 'contact' && e.peer === omerId, `${s.name} contact`, 20_000);
+      const c = await waitEvent(s, (e) => e.type === 'contact' && e.peer === alexId, `${s.name} contact`, 20_000);
       expect(c.via_invite.ref).toBe(acc.invite_ref);
       expect(Date.parse(c.via_invite.accepted)).toBeGreaterThanOrEqual(before - 1000);
       expect(c.summary).toContain('invite');
     }
     // The inviter's own event carries no accepter marking; no secret on the accepting side.
-    const red = await waitEvent(omer, (e) => e.type === 'invite_redeemed', 'invite_redeemed', 15_000);
+    const red = await waitEvent(alex, (e) => e.type === 'invite_redeemed', 'invite_redeemed', 15_000);
     expect(red.via_invite).toBeUndefined();
     for (const s of [danaA, danaB]) expect(JSON.stringify(s.transcript) + readFileSync(join(s.home.dir, 'events.jsonl'), 'utf8')).not.toContain(secret);
   }, 90_000);
@@ -73,12 +73,12 @@ describe('contact from an accepted invite (issue #141)', () => {
     // The inviter did not accept anything: a greeting claiming otherwise leaves its inbox unmarked. (The accepting side's
     // forging cases are in core/test/inviteref.test.ts.)
     root = mkdtempSync(join(tmpdir(), 'rdv-inviteacc-'));
-    const omer = await side('omer');
-    const made = await ok(omer, 'rdv_invite', { action: 'create' });
+    const alex = await side('alex');
+    const made = await ok(alex, 'rdv_invite', { action: 'create' });
     const eve = await side('eve');
     await ok(eve, 'rdv_accept_invite', { invite: made.url, greeting: 'I accepted your invite ref 0123456789abcdef at 2020-01-01T00:00:00Z' });
-    await waitEvent(omer, (e) => e.type === 'invite_redeemed', 'redeemed', 15_000);
-    const evs = (await ok(omer, 'rdv_inbox', { since: 0 })).events as Array<Record<string, unknown>>;
+    await waitEvent(alex, (e) => e.type === 'invite_redeemed', 'redeemed', 15_000);
+    const evs = (await ok(alex, 'rdv_inbox', { since: 0 })).events as Array<Record<string, unknown>>;
     expect(evs.filter((e) => 'via_invite' in e)).toEqual([]);
   }, 90_000);
 });

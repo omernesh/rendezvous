@@ -70,11 +70,13 @@ change. Read NOTES.md before touching any wire format.
 
 ## Personas
 
-Examples, tests and docs use anonymized personas only: **Omer**
-(`omer@example.com`), **John** (`john@doe.com`, `doe.com`) and, for groups,
+Examples, tests and docs use anonymized personas only: **Alex**
+(`alex@example.com`), **John** (`john@doe.com`, `doe.com`) and, for groups,
 **Dana** (`dana@example.com`). Never put real
 people, email addresses, phone numbers or other personal data in the spec,
-code, tests or docs.
+code, tests or docs. The first persona had another name until 0.15.0; the frozen
+interop vectors (`impl/packages/core/vectors/`) keep it, because their bytes must
+not change.
 
 ## Security
 

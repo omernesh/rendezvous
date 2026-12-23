@@ -42,7 +42,7 @@ function code(fn: () => unknown): string | undefined {
 }
 
 describe('file encryption and verification', () => {
-  const plain = text("Omer's Q4 plan, draft 3");
+  const plain = text("Alex's Q4 plan, draft 3");
 
   it('round-trips: encrypt, then verify and decrypt', () => {
     const { ciphertext, ref } = encryptFile(plain);

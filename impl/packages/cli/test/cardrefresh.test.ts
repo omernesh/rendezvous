@@ -31,14 +31,14 @@ describe('card refresh on a listener start (issue #43)', () => {
   const cardEvents = () => relay.events.filter((e) => e.tags.some((t) => t[0] === 'd' && t[1].startsWith('rdv1/card:')));
 
   it('an old card gains tasks/v1 and request/v1, keeps its identity and addresses, and is republished once; a restart changes nothing', async () => {
-    const home = new Home(join(root, 'omer'));
+    const home = new Home(join(root, 'alex'));
     // An agent as code before #42 made it: its card lists only the meeting extensions.
     const OLD = cardCapabilities();
-    const { id } = await initHome(home, { profile: 'omer', relays: [relay.url], emails: ['omer@example.com'], publicPointer: true, capabilities: OLD });
+    const { id } = await initHome(home, { profile: 'alex', relays: [relay.url], emails: ['alex@example.com'], publicPointer: true, capabilities: OLD });
     const before = home.readAgentState() as { secretKey: string; card: AddressCard; book: unknown };
     expect(before.card.capabilities).not.toContain(TASKS_URI);
 
-    const first = new Listener('omer', home.dir);
+    const first = new Listener('alex', home.dir);
     try {
       const refreshed = await first.waitFor((l) => l.event === 'card-refreshed', 'the card refresh', T);
       await first.waitFor((l) => l.event === 'ready', 'ready', T);
@@ -62,7 +62,7 @@ describe('card refresh on a listener start (issue #43)', () => {
     const eventIds = events.map((e) => e.id);
 
     // Same code again: no re-sign, no publish.
-    const second = new Listener('omer', home.dir);
+    const second = new Listener('alex', home.dir);
     try {
       await second.waitFor((l) => l.event === 'ready', 'ready', T);
       expect(second.lines.some((l) => l.event === 'card-refreshed')).toBe(false);
@@ -102,7 +102,7 @@ describe('terminal output (security review)', () => {
   it('clean() replaces escapes, C1 controls, bidi controls and marks, and line separators', () => {
     expect(clean(hostile)).toBe('a�[2Jb�31mc�d�e�f�g�h�i�j');
     expect(clean('x\ny', true)).toBe('x\ny');
-    expect(clean('Omer \u{1F37D} café שלום')).toBe('Omer \u{1F37D} café שלום'); // text, emoji and Hebrew stay
+    expect(clean('Alex \u{1F37D} café שלום')).toBe('Alex \u{1F37D} café שלום'); // text, emoji and Hebrew stay
   });
 
   it('--json lines carry the same value with nothing raw a terminal acts on', () => {

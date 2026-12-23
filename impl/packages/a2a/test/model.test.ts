@@ -185,7 +185,7 @@ describe('parseTaskPayload: tasks/v1 is strict (issue #22)', () => {
       taskId: U(2),
       contextId: U(3),
       role: 'agent',
-      parts: parts ?? [{ kind: 'data', data }, { kind: 'text', text: 'Could Omer look over the Q4 plan?' }],
+      parts: parts ?? [{ kind: 'data', data }, { kind: 'text', text: 'Could Alex look over the Q4 plan?' }],
       extensions: [TASKS_URI, REVIEW],
       ...over,
     },
@@ -208,7 +208,7 @@ describe('parseTaskPayload: tasks/v1 is strict (issue #22)', () => {
     const r = parseTaskPayload(
       tmsg(req, {}, [
         { kind: 'data', data: req },
-        { kind: 'text', text: 'Could Omer look over the Q4 plan before Wednesday?' },
+        { kind: 'text', text: 'Could Alex look over the Q4 plan before Wednesday?' },
         { kind: 'file', file: { uri: 'https://files.example.com/q4/3f9a', mimeType: 'application/pdf', name: 'q4-plan.pdf' }, metadata: { x: 1 } },
       ]),
     );

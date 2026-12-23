@@ -28,7 +28,7 @@ afterEach(async () => {
 
 async function setup(): Promise<{ g: TestGateway; token: string; b: Browser; dana: Side; danaId: string }> {
   root = mkdtempSync(join(tmpdir(), 'rdv-gw-box-'));
-  const g = await startGateway(join(root, 'omer'), { relays: [relay.url], email: `omer.${process.pid}.${Date.now()}@example.com` });
+  const g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: `alex.${process.pid}.${Date.now()}@example.com` });
   cleanup.push(() => g.gw.close());
   const dana = await makeSide('dana', join(root, 'dana'), { unsafeInviteRelays: [relay.url] });
   cleanup.push(() => dana.close());
@@ -146,12 +146,12 @@ describe('the box on the gateway page', () => {
     expect(admin.text).toContain('dinners they propose');
     expect(admin.text).toContain('action="/approve/admin/auto-approve/off"');
     const csrf = hidden(admin.text, 'csrf');
-    const form = { agent: 'omer', peer: s.danaId, csrf };
+    const form = { agent: 'alex', peer: s.danaId, csrf };
 
     // No bearer, with or without the owner's session; no CSRF token, no change; no route turns it on.
     const all = await s.g.token(['read', 'send', 'contact:request', 'negotiate'], 'all');
     expect((await s.b.post('/approve/admin/auto-approve/off', form, { authorization: `Bearer ${all}` })).status).toBe(403);
-    expect((await s.b.post('/approve/admin/auto-approve/off', { agent: 'omer', peer: s.danaId, csrf: 'nope' })).status).toBeGreaterThanOrEqual(400);
+    expect((await s.b.post('/approve/admin/auto-approve/off', { agent: 'alex', peer: s.danaId, csrf: 'nope' })).status).toBeGreaterThanOrEqual(400);
     expect((await new Browser(s.g.base).post('/approve/admin/auto-approve/off', form)).status).toBeGreaterThanOrEqual(400);
     expect((await s.b.post('/approve/admin/auto-approve/on', form)).status).toBe(404);
     expect((await api(s.g.base, all, 'rdv_auto_approve', { action: 'on', agent_id: s.danaId })).status).not.toBe(200);
@@ -229,7 +229,7 @@ describe('the box on the gateway page', () => {
     expect(admin.text).toContain('dinners they propose');
     expect(admin.text).not.toContain(link.split('#')[1]);
     expect(admin.text).not.toContain('rendezvous.nesher.co/i#');
-    const form = { agent: 'omer', id: ev.result.invite_id as string, csrf: hidden(admin.text, 'csrf') };
+    const form = { agent: 'alex', id: ev.result.invite_id as string, csrf: hidden(admin.text, 'csrf') };
 
     const all = await s.g.token(['read', 'send', 'contact:request', 'negotiate'], 'all');
     expect((await s.b.post('/approve/admin/invite/disarm', form, { authorization: `Bearer ${all}` })).status).toBe(403);

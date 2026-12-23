@@ -110,11 +110,13 @@ See <a href="/docs/cli.html"><code>impl/README.md</code></a> and <a href="https:
 in <a href="https://github.com/omernesh/rendezvous/blob/main/impl/NOTES.md"><code>impl/NOTES.md</code></a>, marked <strong>spec change</strong> if <code>SPEC.md</code> must
 change. Read NOTES.md before touching any wire format.</p>
 <h2 id="personas">Personas<a class="anchor" href="#personas" title="Link to this section" aria-label="Link to this section">#</a></h2>
-<p>Examples, tests and docs use anonymized personas only: <strong>Omer</strong>
-(<code>omer@example.com</code>), <strong>John</strong> (<code>john@doe.com</code>, <code>doe.com</code>) and, for groups,
+<p>Examples, tests and docs use anonymized personas only: <strong>Alex</strong>
+(<code>alex@example.com</code>), <strong>John</strong> (<code>john@doe.com</code>, <code>doe.com</code>) and, for groups,
 <strong>Dana</strong> (<code>dana@example.com</code>). Never put real
 people, email addresses, phone numbers or other personal data in the spec,
-code, tests or docs.</p>
+code, tests or docs. The first persona had another name until 0.15.0; the frozen
+interop vectors (<code>impl/packages/core/vectors/</code>) keep it, because their bytes must
+not change.</p>
 <h2 id="security">Security<a class="anchor" href="#security" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <p>Please report vulnerabilities privately, not in a public issue. See
 <a href="https://github.com/omernesh/rendezvous/blob/main/SECURITY.md"><code>SECURITY.md</code></a> for how (GitHub private vulnerability reporting),

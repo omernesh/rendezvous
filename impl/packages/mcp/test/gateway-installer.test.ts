@@ -38,7 +38,7 @@ function lib(snippet: string) {
 const ok = (fn: string, value: string) => lib(`if ${fn} '${value.replace(/'/g, `'\\''`)}'; then echo yes; else echo no; fi`).out === 'yes';
 
 const DIR = '/nonexistent-rdv-gateway-test/gw';
-const BASE = ['--dry-run', '--dir', DIR, '--runtime', 'docker', '--agent', 'new', '--email', 'omer@example.com'];
+const BASE = ['--dry-run', '--dir', DIR, '--runtime', 'docker', '--agent', 'new', '--email', 'alex@example.com'];
 
 describe('install-gateway.sh: the file', () => {
   it.skipIf(noSh !== null)(`parses (sh -n)${noSh ? ` (SKIPPED: ${noSh})` : ''}`, () => {
@@ -104,9 +104,9 @@ describe.skipIf(noSh !== null)('install-gateway.sh: helpers', () => {
     ['valid_port', '8787', true],
     ['valid_port', '0', false],
     ['valid_port', '70000', false],
-    ['valid_email', 'omer@example.com', true],
-    ['valid_email', 'omer@example', false],
-    ['valid_email', 'omer@example.com --public-pointer', false],
+    ['valid_email', 'alex@example.com', true],
+    ['valid_email', 'alex@example', false],
+    ['valid_email', 'alex@example.com --public-pointer', false],
     ['valid_relay', 'wss://relay.nesher.co', true],
     ['valid_relay', 'wss://relay.example.com:7777/nostr', true],
     ['valid_relay', 'ws://relay.example.com', false],
@@ -122,7 +122,7 @@ describe.skipIf(noSh !== null)('install-gateway.sh: helpers', () => {
     ['valid_path', '/srv/gw:/etc', false],
     ['valid_path', '/srv//gw', false],
     ['valid_path', '/srv/./gw', false],
-    ['valid_path', '/home/omer/../../etc', false],
+    ['valid_path', '/home/alex/../../etc', false],
     ['valid_path', '/srv/gw/.', false],
     ['valid_path', '/srv/gw/..', false],
     ['valid_path', '/srv/gw.d/x..y', true],
@@ -139,9 +139,9 @@ describe.skipIf(noSh !== null)('install-gateway.sh: helpers', () => {
     ['system_dir', '/volume1/homes', true],
     ['system_dir', '/volume1/@appstore', true],
     ['system_dir', '/srv/rendezvous-gateway', false],
-    ['valid_path', '/home/omer/rendezvous-gateway', true],
-    ['valid_path', '/home/omer/my gateway', false],
-    ['valid_path', '/home/omer/$(x)', false],
+    ['valid_path', '/home/alex/rendezvous-gateway', true],
+    ['valid_path', '/home/alex/my gateway', false],
+    ['valid_path', '/home/alex/$(x)', false],
     ['valid_path', 'relative/dir', false],
     ['valid_token', 'eyJhIjoiMTIzNDU2Nzg5MCIsInQiOiJhYmNkZWYiLCJzIjoiWFlaIn0=xxxxxxxxxx', true],
     ['valid_token', 'short', false],
@@ -154,7 +154,7 @@ describe.skipIf(noSh !== null)('install-gateway.sh: helpers', () => {
   });
 
   it('expands ~ and relative paths, and trims a trailing slash', () => {
-    expect(lib('HOME=/home/omer; abs_path "~/gw/"').out).toBe('/home/omer/gw');
+    expect(lib('HOME=/home/alex; abs_path "~/gw/"').out).toBe('/home/alex/gw');
     expect(lib('cd /; abs_path "srv/gw"').out).toBe('/srv/gw');
     expect(lib('trim_url "https://gw.example.com/"').out).toBe('https://gw.example.com');
   });
@@ -167,7 +167,7 @@ describe.skipIf(noSh !== null)('install-gateway.sh: helpers', () => {
   });
 
   it('never takes your home, or anything above it, as the install folder', () => {
-    expect(lib('HOME=/home/omer; if system_dir /home/omer; then echo yes; fi; if system_dir /home/omer/; then echo yes; fi; if system_dir /home/omer/gw; then echo no; fi').out).toBe('yes\nyes');
+    expect(lib('HOME=/home/alex; if system_dir /home/alex; then echo yes; fi; if system_dir /home/alex/; then echo yes; fi; if system_dir /home/alex/gw; then echo no; fi').out).toBe('yes\nyes');
   });
 
   it('refuses a folder with other files in it, a symlinked folder, and writing through a symlink', () => {
@@ -214,7 +214,7 @@ describe.skipIf(noSh !== null)('install-gateway.sh: helpers', () => {
     expect(yes('others_can_write', fake('drwx------'))).toBe('no');
     // Group write: refused for a shared group, fine for a user private group (group named like you, your gid).
     expect(yes('others_can_write', `${fake('drwxrwx---', '$(id -u)', '4242')}`)).toBe('yes');
-    expect(yes('others_can_write', `${fake('drwxrwx---')}; id() { case "$1" in -gn | -un) echo omer ;; -g) command id -g ;; -u) command id -u ;; esac; }; getent() { echo "omer:x:$(command id -g):"; }`)).toBe('no');
+    expect(yes('others_can_write', `${fake('drwxrwx---')}; id() { case "$1" in -gn | -un) echo alex ;; -g) command id -g ;; -u) command id -u ;; esac; }; getent() { echo "alex:x:$(command id -g):"; }`)).toBe('no');
     // DSM: synoacltool -get lists entries for a folder with an ACL, and says "Linux mode" for one without.
     const tool = `syno_acl_tool() { echo synofake; }; synofake() { printf '%s\\n' 'ACL version: 1' '	 [0] group:administrators:allow:rwxpdDaARWc--:fd-- (level:0)'; }`;
     expect(yes('has_acl', `${fake('drwx------')}; ${tool}`)).toBe('yes');
@@ -352,10 +352,10 @@ describe.skipIf(noSh !== null)('install-gateway.sh: helpers', () => {
 
   it('a user private group counts only with no other members (getent)', () => {
     const yes = (getent: string) =>
-      lib(`ls() { echo "drwxrwx--- 1 $(command id -u) $(command id -g) 1 x"; }; id() { case "$1" in -gn | -un) echo omer ;; *) command id "$@" ;; esac; }; getent() { ${getent}; }; if others_can_write /x; then echo yes; else echo no; fi`).out;
-    expect(yes(`echo "omer:x:$(command id -g):"`)).toBe('no');
-    expect(yes(`echo "omer:x:$(command id -g):omer"`)).toBe('no');
-    expect(yes(`echo "omer:x:$(command id -g):omer,eve"`)).toBe('yes');
+      lib(`ls() { echo "drwxrwx--- 1 $(command id -u) $(command id -g) 1 x"; }; id() { case "$1" in -gn | -un) echo alex ;; *) command id "$@" ;; esac; }; getent() { ${getent}; }; if others_can_write /x; then echo yes; else echo no; fi`).out;
+    expect(yes(`echo "alex:x:$(command id -g):"`)).toBe('no');
+    expect(yes(`echo "alex:x:$(command id -g):alex"`)).toBe('no');
+    expect(yes(`echo "alex:x:$(command id -g):alex,eve"`)).toBe('yes');
     expect(yes('return 2')).toBe('yes'); // no getent: not assumed private
   });
 
@@ -433,7 +433,7 @@ describe.concurrent.skipIf(noSh !== null)('install-gateway.sh: --dry-run', () =>
     expect(mine('drwx------+')).toBe('no');
     // The owner-only steps read the terminal themselves; the installer never handles the PIN.
     expect(r.out).toMatch(/\$ compose run --rm --no-deps gateway node packages\/gateway\/dist\/src\/bin\.js pin set --home \/data/);
-    expect(r.out).toContain('init --email omer@example.com --relay wss://relay.nesher.co');
+    expect(r.out).toContain('init --email alex@example.com --relay wss://relay.nesher.co');
     expect(r.out).not.toContain('--public-pointer');
     expect(r.out).toContain('https://gw.example.com/mcp');
     expect(r.out).toContain('claude mcp add --transport http rendezvous https://gw.example.com/mcp');
@@ -446,7 +446,7 @@ describe.concurrent.skipIf(noSh !== null)('install-gateway.sh: --dry-run', () =>
     const r = await install([...BASE, '--public-pointer', '--relay', 'wss://relay.example.com', '--tunnel', 'own-url', '--public-url', 'https://gw.example.com', '--client-ip-header', 'x-real-ip']);
     expect(r.status, r.out).toBe(0);
     expect(r.out).toContain('GW_CLIENT_IP_HEADER=x-real-ip');
-    expect(r.out).toContain('init --email omer@example.com --relay wss://relay.example.com --public-pointer --home /data');
+    expect(r.out).toContain('init --email alex@example.com --relay wss://relay.example.com --public-pointer --home /data');
     expect(r.out).toContain('card publish --home /data');
     expect(r.out).not.toMatch(/^ {2}tunnel:/m);
   });

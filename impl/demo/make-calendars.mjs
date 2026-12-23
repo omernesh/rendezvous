@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Write the demo calendars for next week (PLAN §6.2), relative to today so they
-// never go stale. Omer is busy Monday evening, John Monday and Tuesday:
-// Omer's agent offers Tue/Wed/Thu 19:00, John's accepts Wednesday 19:00–21:00.
+// never go stale. Alex is busy Monday evening, John Monday and Tuesday:
+// Alex's agent offers Tue/Wed/Thu 19:00, John's accepts Wednesday 19:00–21:00.
 // Event titles are private and must never show up on the other side.
 //
 //   node demo/make-calendars.mjs [--out demo/calendars] [--tz +02:00]
@@ -20,7 +20,7 @@ const at = (d, from, to) => ({
   start: evenings[d].start.replace('T19:', `T${from}:`),
   end: evenings[d].end.replace('T23:', `T${to}:`),
 });
-const omer = {
+const alex = {
   timezone: values.tz,
   busy: [
     { ...at(0, '19', '23'), title: 'Parents evening at school' },
@@ -35,7 +35,7 @@ const john = {
   ],
 };
 mkdirSync(values.out, { recursive: true });
-writeFileSync(join(values.out, 'omer.json'), JSON.stringify(omer, null, 2) + '\n');
+writeFileSync(join(values.out, 'alex.json'), JSON.stringify(alex, null, 2) + '\n');
 writeFileSync(join(values.out, 'john.json'), JSON.stringify(john, null, 2) + '\n');
-console.log(`wrote ${join(values.out, 'omer.json')} and ${join(values.out, 'john.json')} for the week of ${evenings[0].start.slice(0, 10)}`);
+console.log(`wrote ${join(values.out, 'alex.json')} and ${join(values.out, 'john.json')} for the week of ${evenings[0].start.slice(0, 10)}`);
 console.log(`expected agreement: ${at(2, '19', '21').start} – ${at(2, '19', '21').end}`);

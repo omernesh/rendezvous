@@ -1,6 +1,6 @@
 {
   "saved_by": "main c9a76ae (rev 3, before scope.invoke)",
-  "omer": {
+  "alex": {
     "secretKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
     "card": {
       "v": 1,
@@ -262,7 +262,7 @@
           },
           "grantedTier": "friend",
           "outboundTs": "2026-10-25T18:38:59.976Z",
-          "label": "omer@example.com",
+          "label": "alex@example.com",
           "binding": "claimed",
           "grantId": "2a7a1f6a-b977-4da4-b816-1ff3dad6fec3",
           "expires": null,

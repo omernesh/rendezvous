@@ -20,7 +20,7 @@ or `attached`). See impl/README.md.
 
 ```bash
 npm run build                              # from impl/
-node packages/mcp/dist/src/bin.js --home ~/.rendezvous/omer --calendar cal.json --tz +02:00
+node packages/mcp/dist/src/bin.js --home ~/.rendezvous/alex --calendar cal.json --tz +02:00
 ```
 
 Options: `--home <dir>` or `--profile <name>` (same resolution as `rdv`:
@@ -58,7 +58,7 @@ for other agents that load SKILL.md files: `npx skills add omernesh/rendezvous`.
 Per-agent setup, skill install and a check that it works for eleven agents: [`docs/agents.md`](https://rendezvous.nesher.co/docs/agents.md).
 
 Register `rdv-mcp` as a stdio server; the installer puts it on PATH. Pass
-options (`--profile omer`, `--calendar cal.json`, …) in `args`.
+options (`--profile alex`, `--calendar cal.json`, …) in `args`.
 
 Claude Desktop (`claude_desktop_config.json`) or Cursor (`~/.cursor/mcp.json`
 or `.cursor/mcp.json`):
@@ -66,7 +66,7 @@ or `.cursor/mcp.json`):
 ```json
 {
   "mcpServers": {
-    "rendezvous": { "command": "rdv-mcp", "args": ["--profile", "omer"] }
+    "rendezvous": { "command": "rdv-mcp", "args": ["--profile", "alex"] }
   }
 }
 ```
@@ -76,16 +76,16 @@ Codex (`~/.codex/config.toml`):
 ```toml
 [mcp_servers.rendezvous]
 command = "rdv-mcp"
-args = ["--profile", "omer"]
+args = ["--profile", "alex"]
 ```
 
 On Windows `rdv-mcp` is a `.cmd` shim, which most clients can't spawn
-directly: use `"command": "cmd", "args": ["/c", "rdv-mcp", "--profile", "omer"]`,
+directly: use `"command": "cmd", "args": ["/c", "rdv-mcp", "--profile", "alex"]`,
 or `"command": "node"` with the built file
 (`%USERPROFILE%\.rendezvous\src\impl\packages\mcp\dist\src\bin.js`) as the
 first argument. Claude Code without the plugin:
-`claude mcp add rendezvous -- rdv-mcp --profile omer` (Windows:
-`claude mcp add rendezvous -- cmd /c rdv-mcp --profile omer`).
+`claude mcp add rendezvous -- rdv-mcp --profile alex` (Windows:
+`claude mcp add rendezvous -- cmd /c rdv-mcp --profile alex`).
 
 Approval forms need a client that supports MCP elicitation; Claude Code does in
 interactive sessions (not in `-p`). Elsewhere approvals use the confirm phrase
@@ -420,7 +420,7 @@ run as. Revoking and declining need no confirmation: they only reduce access.
 
 ## Tests
 
-`npm test -w @rendezvous/mcp`: two servers (Omer, John) driven by the SDK's
+`npm test -w @rendezvous/mcp`: two servers (Alex, John) driven by the SDK's
 `Client` over an in-memory MCP transport against the in-memory relay, covering
 init → discover → request → refused grant → human approval (confirm phrase,
 and elicitation accept / decline) → negotiate → refused model-only dinner

@@ -80,7 +80,7 @@ the marker (CLI behavior, live-run logs, calendar settings) stay here only.
     scenario: `ws://<relay-host>:7777` (own strfry on relay-host) pass;
     `nos.lol` + `relay.primal.net` together pass; `nos.lol`,
     `relay.primal.net`, `nostr.mom` each alone pass (about 5 s each). Two
-    machines (John on relay-host, Omer on Windows) via the relay-host relay: pass twice
+    machines (John on relay-host, Alex on Windows) via the relay-host relay: pass twice
     (`packages/cli/scenarios/two-machine.md`). Raw survey data and script were
     kept outside the repo.
 
@@ -750,7 +750,7 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
     - **A label is part of what the human approves** (security review of
       the first version, which took the label from the model or from
       discovery and applied it unseen; the model could approve John's
-      request as `omer-bank@example.com`, or confirm an impostor as John).
+      request as `alex-bank@example.com`, or confirm an impostor as John).
       A label gets onto a contact only through:
       - the approval form of `rdv_grant` (request or probe answer): it
         shows the label next to the fingerprint as an editable field,
@@ -1949,7 +1949,7 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       decrypted text can be checked. (c) The requester-side release is
       John's own terminal: `rdv file prepare`, an upload to the store, `rdv
       task request --file` (held, #53), `rdv task release <hold> --code`;
-      a wrong code sends nothing and Omer sees nothing before it (the MCP
+      a wrong code sends nothing and Alex sees nothing before it (the MCP
       `request` takes no files, item 77).
     - **Human gates go through the human paths.** CLI: the codes `rdv task
       list` shows (`approve --code`, `release --code`; a wrong code and the
@@ -1973,11 +1973,11 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       one get different codes and nothing reaches John before the release;
       John gets the edited text and the data, then `completed`; audit
       `start`/`release` by `human`; the relay sees no plaintext. decline:
-      `rejected`, store untouched. cancel: John cancels after Omer read the
-      code; the code is refused, nothing starts, nothing saved. rate: Omer's
+      `rejected`, store untouched. cancel: John cancels after Alex read the
+      code; the code is refused, nothing starts, nothing saved. rate: Alex's
       grant has `max_frequency: "5/day"`; five reviews declined; the sixth
       is refused by John's own agent (outbound limit), and the same request
-      sent raw (`rdv send`) is rejected by Omer's agent with code `rate`,
+      sent raw (`rdv send`) is rejected by Alex's agent with code `rate`,
       no `start-needed`, `dropped.rate` 1, no state. auto: no
       `start-needed`, the draft leaves at once, audit `auto-approve set`,
       `start`, `release` by `auto-approve`; the fetch is still the agent's.
@@ -2257,7 +2257,7 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       the new relay; the issue's repro: a contact holding the pre-tasks card
       gets the new one at John's next listener start, after which `rdv task
       request` goes out; a second start sends nothing); MCP `tasks.test.ts`
-      (John's server restarts on code that routes one more capability; Omer
+      (John's server restarts on code that routes one more capability; Alex
       sees `card_updated` and the task its old card refused is submitted).
 
 ## Contact by agent ID (issue #62)
@@ -2425,7 +2425,7 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       bound to the exact limits; the form's fields, the human's answer
       winning, a bad entry approving nothing, unticked meetings dropping
       theirs; `request_id` by phrase; and through the real host, a second
-      proposal on `1/day` is `refused` on Omer's side and `rejected` with a
+      proposal on `1/day` is `refused` on Alex's side and `rejected` with a
       quarantined `rate` reason on John's).
 
 ## Auto-approve: meeting confirms, and on/off from MCP (v0.3)
@@ -2530,7 +2530,7 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       a passphrase change while the form is open, a timeout, a client
       without forms with the passphrase passed as an argument; the
       passphrase in no result, event or log; and two hosts: John auto-
-      accepts Omer's dinner, audited, while Omer, who started it, is still
+      accepts Alex's dinner, audited, while Alex, who started it, is still
       asked; off brings John's confirm back); `plugin.test.ts` (the guard
       still refuses the shell command and names the tool).
 
@@ -2834,8 +2834,8 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       Verbs that are not the requester's name it (`requester` in claim,
       assign, release; `…/groups/v1/requester` in update metadata).
       (b) **Messages ahead of their task wait.** Members are not ordered
-      across senders: Dana's claim can reach John before Omer's request, or
-      Dana's status before Omer's assign. They are kept (16 per board, 4 per
+      across senders: Dana's claim can reach John before Alex's request, or
+      Dana's status before Alex's assign. They are kept (16 per board, 4 per
       sender, 10 minutes) and tried again after each change, so boards that
       received the same messages agree in any order. Nothing in them counts
       until the rule holds.
@@ -2867,11 +2867,11 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       (the human's; no MCP action). The last admin's leave error names it.
       (i) **The scenario.** B.5 step 2 lets John allow `review/v1`; hosts
       implement `request/v1` only, so both tasks use it (the review refers to
-      the copy). B.5 step 8 (Omer restores a backup) is core's
+      the copy). B.5 step 8 (Alex restores a backup) is core's
       `groupmsg.test.ts`: a real restore trips the pairwise rollback check
       (§6.4) first, so through `rdv` processes it shows layer 1, not the
       group layers. The scenario adds a proofread assigned to John and an
-      open request of his, to show (c) when he leaves, and ends with Omer
+      open request of his, to show (c) when he leaves, and ends with Alex
       promoting Dana and leaving.
     - **Gate decisions.**
       - The start and release gates of a group task are the pairwise ones
@@ -3743,7 +3743,7 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
     `prev` null, for a receipt only (outside every chain); the receipts URI on
     the card; the echo event (kind 20417, ephemeral, NIP-40 `expiration`).
     The test vectors gained one sample (`ack_envelope`: John's receipt for
-    Omer's seq 1, `seq` 0, `prev` null), added deliberately with
+    Alex's seq 1, `seq` 0, `prev` null), added deliberately with
     `npm run test:vectors:update`; every other value is unchanged.
     Choices:
     - **Negotiated by card.** `RECEIPTS_EXTENSION` on the card
@@ -4525,7 +4525,7 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       PIN-locked page like `rdv_label`, with the assistant's name only a
       suggestion beside an empty field, scope `contact:request`). A change re-signs the card, republishes
       it where it is public and sends it to contacts (`rdv/card-update`).
-      The default greeting of a contact request names it: "Sammie, omer's
+      The default greeting of a contact request names it: "Sammie, alex's
       agent, would like to get in touch."
 
 ## Several agents on one gateway

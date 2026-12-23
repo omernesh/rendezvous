@@ -132,23 +132,23 @@ describe('discovery topics', () => {
   });
 
   it('parses, canonicalizes, dedupes and caps an address list', () => {
-    expect(parseAddress(' Omer@Work.Example.com ')).toEqual({ type: 'email', value: 'omer@work.example.com' });
+    expect(parseAddress(' Alex@Work.Example.com ')).toEqual({ type: 'email', value: 'alex@work.example.com' });
     expect(parseAddress('+1 (555) 555-0123')).toEqual({ type: 'phone', value: '+15555550123' });
-    expect(() => parseAddress('omer')).toThrow(/not an email address or \+phone/);
+    expect(() => parseAddress('alex')).toThrow(/not an email address or \+phone/);
     expect(() => parseAddress('+12')).toThrow(/E\.164/);
     const list = normalizeAddresses([
-      { type: 'email', value: 'omer@example.com' },
-      { type: 'email', value: 'OMER@example.com' },
+      { type: 'email', value: 'alex@example.com' },
+      { type: 'email', value: 'ALEX@example.com' },
       { type: 'phone', value: '+1-555-555-0123' },
       { type: 'phone', value: '+15555550123' },
-      { type: 'email', value: 'omer@work.example.com' },
+      { type: 'email', value: 'alex@work.example.com' },
     ]);
     expect(list).toEqual([
-      { type: 'email', value: 'omer@example.com' },
+      { type: 'email', value: 'alex@example.com' },
       { type: 'phone', value: '+15555550123' },
-      { type: 'email', value: 'omer@work.example.com' },
+      { type: 'email', value: 'alex@work.example.com' },
     ]);
-    const many = Array.from({ length: MAX_ADDRESSES + 1 }, (_, i) => ({ type: 'email' as const, value: `omer+${i}@example.com` }));
+    const many = Array.from({ length: MAX_ADDRESSES + 1 }, (_, i) => ({ type: 'email' as const, value: `alex+${i}@example.com` }));
     expect(normalizeAddresses(many.slice(0, MAX_ADDRESSES))).toHaveLength(MAX_ADDRESSES);
     expect(() => normalizeAddresses(many)).toThrow(/too many addresses/);
   });
@@ -156,12 +156,12 @@ describe('discovery topics', () => {
   it('a reissued card is newer, re-signed, keeps everything but the addresses', () => {
     const k = generateKey();
     const now = new Date('2026-10-25T10:00:00.000Z');
-    const card = createCard(k, { rendezvous: hints, discovery: { addresses: [{ type: 'email', value: 'omer@example.com' }], public_pointer: true }, policy: { public: true }, now });
+    const card = createCard(k, { rendezvous: hints, discovery: { addresses: [{ type: 'email', value: 'alex@example.com' }], public_pointer: true }, policy: { public: true }, now });
     // Even with a clock that has not moved, created moves forward by a second.
-    const next = reissueCard(k, card, { addresses: [{ type: 'email', value: 'omer@work.example.com' }], public_pointer: true }, now);
+    const next = reissueCard(k, card, { addresses: [{ type: 'email', value: 'alex@work.example.com' }], public_pointer: true }, now);
     expect(verifyCard(next).ok).toBe(true);
     expect(next.created).toBe('2026-10-25T10:00:01.000Z');
-    expect(next.discovery).toEqual({ addresses: [{ type: 'email', value: 'omer@work.example.com' }], public_pointer: true });
+    expect(next.discovery).toEqual({ addresses: [{ type: 'email', value: 'alex@work.example.com' }], public_pointer: true });
     expect({ ...next, created: card.created, discovery: card.discovery, sig: card.sig }).toEqual(card);
     expect(newerCard(card, next)).toBe(next);
     expect(newerCard(next, card)).toBe(next);
@@ -279,22 +279,22 @@ describe('envelope', () => {
 });
 
 describe('peer rollback (issue #13)', () => {
-  const omer = generateKey();
+  const alex = generateKey();
   const john = generateKey();
   const t0 = Date.parse('2026-10-25T10:00:00Z');
-  /** Omer's sending side; `at(i)` puts envelope i one second after the previous one. */
+  /** Alex's sending side; `at(i)` puts envelope i one second after the previous one. */
   function sender() {
     const ch = new Channels();
     let clock = t0;
     const send = (n: number, now = new Date((clock += 1000))) => {
       const { seq, prev } = ch.nextOutbound(john.id);
-      const e = sealEnvelope(omer, john.id, { type: 'note', n }, { seq, prev, now });
+      const e = sealEnvelope(alex, john.id, { type: 'note', n }, { seq, prev, now });
       ch.commitOutbound(john.id, e);
       return e;
     };
     return { ch, send };
   }
-  /** John accepts `count` envelopes from Omer; returns them plus Omer's state after each. */
+  /** John accepts `count` envelopes from Alex; returns them plus Alex's state after each. */
   function history(count: number) {
     const s = sender();
     const states: string[] = [JSON.stringify(s.ch.state)];
@@ -308,11 +308,11 @@ describe('peer rollback (issue #13)', () => {
     }
     return { sent, states, inn, s };
   }
-  /** Omer restores his state from `k` envelopes ago and sends again, later than anything before. */
+  /** Alex restores his state from `k` envelopes ago and sends again, later than anything before. */
   function rolledBack(states: string[], k: number, at = t0 + 10_000_000) {
     const ch = new Channels(JSON.parse(states[states.length - 1 - k]));
     const { seq, prev } = ch.nextOutbound(john.id);
-    const e = sealEnvelope(omer, john.id, { type: 'note', forked: true }, { seq, prev, now: new Date(at) });
+    const e = sealEnvelope(alex, john.id, { type: 'note', forked: true }, { seq, prev, now: new Date(at) });
     ch.commitOutbound(john.id, e);
     return { ch, e };
   }
@@ -323,41 +323,41 @@ describe('peer rollback (issue #13)', () => {
       const { e } = rolledBack(states, k);
       expect(e.seq).toBe(80 - k + 1);
       expect(inn.acceptInbound(e)).toEqual({ kind: 'rollback', seq: 80 - k + 1, accepted: 80 });
-      expect(inn.refused(omer.id)).toMatchObject({ kind: 'rollback', seq: 80 - k + 1, accepted: 80 });
-      // A relay replay of the forking envelope stays silent; anything else from Omer is refused.
+      expect(inn.refused(alex.id)).toMatchObject({ kind: 'rollback', seq: 80 - k + 1, accepted: 80 });
+      // A relay replay of the forking envelope stays silent; anything else from Alex is refused.
       expect(inn.acceptInbound(structuredClone(e)).kind).toBe('duplicate');
-      const next = sealEnvelope(omer, john.id, { type: 'note' }, { seq: 81, prev: inn.state[omer.id].inPrev, now: new Date(t0 + 20_000_000) });
+      const next = sealEnvelope(alex, john.id, { type: 'note' }, { seq: 81, prev: inn.state[alex.id].inPrev, now: new Date(t0 + 20_000_000) });
       expect(inn.acceptInbound(next).kind).toBe('refused');
-      expect(inn.state[omer.id].inSeq).toBe(80); // the forked chain was never accepted
+      expect(inn.state[alex.id].inSeq).toBe(80); // the forked chain was never accepted
     });
   }
 
   it('ignores a relay replay of every envelope already accepted (identical bytes)', () => {
     const { sent, inn } = history(80);
     for (const e of sent) expect(inn.acceptInbound(structuredClone(e)).kind).toBe('duplicate');
-    expect(inn.refused(omer.id)).toBeUndefined();
-    expect(inn.state[omer.id].inRecent).toHaveLength(8); // bounded, not a hash per seq
+    expect(inn.refused(alex.id)).toBeUndefined();
+    expect(inn.state[alex.id].inRecent).toHaveLength(8); // bounded, not a hash per seq
   });
 
   it('detects the same seq with different content inside the window, whatever its clock says', () => {
     const { sent, inn } = history(10);
     const old = sent[6]; // seq 7, within the last 8
-    const twin = sealEnvelope(omer, john.id, { type: 'note', other: true }, { seq: old.seq, prev: old.prev, now: new Date(t0) }); // older clock
+    const twin = sealEnvelope(alex, john.id, { type: 'note', other: true }, { seq: old.seq, prev: old.prev, now: new Date(t0) }); // older clock
     expect(inn.acceptInbound(twin)).toEqual({ kind: 'rollback', seq: 7, accepted: 10 });
   });
 
   it('treats an old, unknown envelope below the window as a duplicate (cannot tell; NOTES 56)', () => {
     const { inn } = history(20);
-    const stale = sealEnvelope(omer, john.id, { type: 'note' }, { seq: 2, prev: null, now: new Date(t0 + 500) });
+    const stale = sealEnvelope(alex, john.id, { type: 'note' }, { seq: 2, prev: null, now: new Date(t0 + 500) });
     expect(inn.acceptInbound(stale).kind).toBe('duplicate');
-    expect(inn.refused(omer.id)).toBeUndefined();
+    expect(inn.refused(alex.id)).toBeUndefined();
   });
 
   it('reports a fork past our head and refuses the peer', () => {
     const { inn } = history(3);
-    const rogue = sealEnvelope(omer, john.id, { type: 'note' }, { seq: 4, prev: 'deadbeef', now: new Date(t0 + 9_000) });
+    const rogue = sealEnvelope(alex, john.id, { type: 'note' }, { seq: 4, prev: 'deadbeef', now: new Date(t0 + 9_000) });
     expect(inn.acceptInbound(rogue)).toEqual({ kind: 'fork', seq: 4, accepted: 3 });
-    const gap = sealEnvelope(omer, john.id, { type: 'note' }, { seq: 9, prev: null, now: new Date(t0 + 9_500) });
+    const gap = sealEnvelope(alex, john.id, { type: 'note' }, { seq: 9, prev: null, now: new Date(t0 + 9_500) });
     expect(inn.acceptInbound(gap).kind).toBe('refused'); // no resend dance for a refused channel
   });
 
@@ -366,15 +366,15 @@ describe('peer rollback (issue #13)', () => {
     const { ch, e } = rolledBack(states, 5);
     expect(inn.acceptInbound(e).kind).toBe('rollback');
     expect(() => inn.resync(john.id)).toThrow(/not refused/);
-    inn.resync(omer.id);
+    inn.resync(alex.id);
     // Relay replays of the old chain cannot become the head: none is newer.
     for (const old of sent.slice(-10)) expect(inn.acceptInbound(structuredClone(old)).kind).toBe('duplicate');
     // The forked envelope (newer than all we accepted) becomes the head, and the chain goes on from it.
     expect(inn.acceptInbound(structuredClone(e)).kind).toBe('in-order');
-    expect(inn.state[omer.id]).toMatchObject({ inSeq: 76, inPrev: envelopeHash(e) });
-    expect(inn.state[omer.id].resync).toBeUndefined();
+    expect(inn.state[alex.id]).toMatchObject({ inSeq: 76, inPrev: envelopeHash(e) });
+    expect(inn.state[alex.id].resync).toBeUndefined();
     const { seq, prev } = ch.nextOutbound(john.id);
-    const after = sealEnvelope(omer, john.id, { type: 'note' }, { seq, prev, now: new Date(t0 + 11_000_000) });
+    const after = sealEnvelope(alex, john.id, { type: 'note' }, { seq, prev, now: new Date(t0 + 11_000_000) });
     expect(inn.acceptInbound(after).kind).toBe('in-order');
     expect(inn.acceptInbound(structuredClone(e)).kind).toBe('duplicate');
   });
@@ -383,25 +383,25 @@ describe('peer rollback (issue #13)', () => {
     const { sent, states, inn } = history(80);
     const { ch, e } = rolledBack(states, 5); // seq 76
     expect(inn.acceptInbound(e).kind).toBe('rollback');
-    inn.resync(omer.id);
+    inn.resync(alex.id);
     expect(inn.acceptInbound(structuredClone(e)).kind).toBe('in-order');
     // Old 77 has a prev that isn't our head (fork path); old 78..80 are past it (gap path).
     for (const old of sent.slice(76)) expect(inn.acceptInbound(structuredClone(old)).kind).toBe('duplicate');
-    expect(inn.refused(omer.id)).toBeUndefined();
+    expect(inn.refused(alex.id)).toBeUndefined();
     const restarted = new Channels(JSON.parse(JSON.stringify(inn.state)));
     for (const old of sent) expect(restarted.acceptInbound(structuredClone(old)).kind).toBe('duplicate');
-    expect(restarted.refused(omer.id)).toBeUndefined();
+    expect(restarted.refused(alex.id)).toBeUndefined();
     const { seq, prev } = ch.nextOutbound(john.id);
-    const next = sealEnvelope(omer, john.id, { type: 'note' }, { seq, prev, now: new Date(t0 + 11_000_000) });
+    const next = sealEnvelope(alex, john.id, { type: 'note' }, { seq, prev, now: new Date(t0 + 11_000_000) });
     expect(restarted.acceptInbound(next).kind).toBe('in-order');
   });
 
   it('a re-sync of state saved before inNewest existed still never adopts the old chain', () => {
     const { sent, inn } = history(5);
-    const legacy = new Channels({ [omer.id]: { outSeq: 0, outPrev: null, inSeq: 5, inPrev: inn.state[omer.id].inPrev } });
-    const twin = sealEnvelope(omer, john.id, { type: 'note' }, { seq: 5, prev: sent[4].prev, now: new Date(t0 + 60_000) });
+    const legacy = new Channels({ [alex.id]: { outSeq: 0, outPrev: null, inSeq: 5, inPrev: inn.state[alex.id].inPrev } });
+    const twin = sealEnvelope(alex, john.id, { type: 'note' }, { seq: 5, prev: sent[4].prev, now: new Date(t0 + 60_000) });
     expect(legacy.acceptInbound(twin).kind).toBe('rollback');
-    legacy.resync(omer.id);
+    legacy.resync(alex.id);
     for (const old of sent) expect(legacy.acceptInbound(structuredClone(old)).kind).toBe('duplicate');
     expect(legacy.acceptInbound(structuredClone(twin)).kind).toBe('in-order');
   });
@@ -411,22 +411,22 @@ describe('peer rollback (issue #13)', () => {
     const { e } = rolledBack(states, 70);
     expect(inn.acceptInbound(e).kind).toBe('rollback');
     const saved = new Channels(JSON.parse(JSON.stringify(inn.state)));
-    expect(saved.refused(omer.id)).toMatchObject({ kind: 'rollback', seq: 11 });
+    expect(saved.refused(alex.id)).toMatchObject({ kind: 'rollback', seq: 11 });
     expect(saved.acceptInbound(structuredClone(e)).kind).toBe('duplicate');
     const later = rolledBack(states, 70, t0 + 12_000_000).e;
     expect(saved.acceptInbound(later).kind).toBe('refused');
-    saved.resync(omer.id);
+    saved.resync(alex.id);
     const again = new Channels(JSON.parse(JSON.stringify(saved.state)));
     expect(again.acceptInbound(later).kind).toBe('in-order');
-    expect(again.state[omer.id].inSeq).toBe(11);
+    expect(again.state[alex.id].inSeq).toBe(11);
   });
 
   it('upgrades channel state saved before the window existed', () => {
     const { sent, inn } = history(5);
-    const legacy = new Channels({ [omer.id]: { outSeq: 0, outPrev: null, inSeq: 5, inPrev: inn.state[omer.id].inPrev } });
+    const legacy = new Channels({ [alex.id]: { outSeq: 0, outPrev: null, inSeq: 5, inPrev: inn.state[alex.id].inPrev } });
     expect(legacy.acceptInbound(structuredClone(sent[4])).kind).toBe('duplicate');
     expect(legacy.acceptInbound(structuredClone(sent[1])).kind).toBe('duplicate'); // too old to tell without a window
-    const twin = sealEnvelope(omer, john.id, { type: 'note' }, { seq: 5, prev: sent[4].prev, now: new Date(t0) });
+    const twin = sealEnvelope(alex, john.id, { type: 'note' }, { seq: 5, prev: sent[4].prev, now: new Date(t0) });
     expect(legacy.acceptInbound(twin).kind).toBe('rollback');
   });
 });
@@ -529,28 +529,28 @@ describe('contact book', () => {
 
 describe('grant acceptance (security regression)', () => {
   const setup = () => {
-    const omer = generateKey();
+    const alex = generateKey();
     const john = generateKey();
     const mallory = generateKey();
     const card = (k: ReturnType<typeof generateKey>) => createCard(k, { rendezvous: hints });
-    const req = createContactRequest(omer, card(omer), { toHint: john.id, greeting: 'hi' });
+    const req = createContactRequest(alex, card(alex), { toHint: john.id, greeting: 'hi' });
     const scope = { may_initiate: true };
     const grantFrom = (k: ReturnType<typeof generateKey>) => createGrant(k, card(k), req, { tier: 'friend', scope });
-    return { omer, john, mallory, req, grantFrom };
+    return { alex, john, mallory, req, grantFrom };
   };
 
   it('rejects a grant from anyone but the agent a card request was sent to', () => {
-    const { omer, john, mallory, req, grantFrom } = setup();
+    const { alex, john, mallory, req, grantFrom } = setup();
     const book = new ContactBook();
     book.trackOutstanding(req, 'in-person', john.id);
     const forged = grantFrom(mallory);
-    expect(book.receiveGrant(forged, omer.id)).toBeNull();
+    expect(book.receiveGrant(forged, alex.id)).toBeNull();
     // Rejected before any state was touched.
     expect(book.state.outstanding[req.id]).toBeDefined();
     expect(book.state.seenIds).not.toContain(forged.id);
     expect(book.state.contacts).toEqual({});
 
-    const real = book.receiveGrant(grantFrom(john), omer.id);
+    const real = book.receiveGrant(grantFrom(john), alex.id);
     expect(real && 'contact' in real && real.contact.peer).toBe(john.id);
     expect(real && 'contact' in real && real.contact.binding).toBe('in-person');
   });
@@ -756,15 +756,15 @@ describe('bounded peer-driven state (security review M1)', () => {
 
 describe('document ids (security regression)', () => {
   it('rejects request and grant ids that are not UUIDs, e.g. with an ESC sequence', () => {
-    const omer = generateKey();
+    const alex = generateKey();
     const john = generateKey();
     const evilId = '\u001b[2J\u001b]0;pwned\u0007';
     const req = signDoc(
-      { ...createContactRequest(omer, createCard(omer, { rendezvous: hints }), { toHint: 'x', greeting: 'hi' }), sig: undefined, id: evilId },
-      omer,
+      { ...createContactRequest(alex, createCard(alex, { rendezvous: hints }), { toHint: 'x', greeting: 'hi' }), sig: undefined, id: evilId },
+      alex,
     );
     expect(verifyContactRequest(req)).toBe(false);
-    const good = createContactRequest(omer, createCard(omer, { rendezvous: hints }), { toHint: 'x', greeting: 'hi' });
+    const good = createContactRequest(alex, createCard(alex, { rendezvous: hints }), { toHint: 'x', greeting: 'hi' });
     expect(verifyContactRequest(good)).toBe(true);
     const grant = createGrant(john, createCard(john, { rendezvous: hints }), good, { tier: 'friend', scope: {} });
     expect(verifyGrant(grant)).toBe(true);
@@ -777,99 +777,99 @@ describe('reverse grants (issue #14, NOTES 60)', () => {
   const card = (k: ReturnType<typeof generateKey>) => createCard(k, { rendezvous: hints });
   const meet = { may_initiate: true, may_propose_meetings: true, max_frequency: '100/day' };
   const loud = { may_initiate: true, may_propose_meetings: true, may_access_calendar: 'full' as const };
-  /** Omer requested John by card and John granted: both books hold the contact under John's grant id. */
+  /** Alex requested John by card and John granted: both books hold the contact under John's grant id. */
   const setup = () => {
-    const omer = generateKey();
+    const alex = generateKey();
     const john = generateKey();
     const mallory = generateKey();
-    const req = createContactRequest(omer, card(omer), { toHint: john.id, greeting: 'hi' });
-    const omerBook = new ContactBook();
+    const req = createContactRequest(alex, card(alex), { toHint: john.id, greeting: 'hi' });
+    const alexBook = new ContactBook();
     const johnBook = new ContactBook();
-    omerBook.trackOutstanding(req, 'claimed', john.id);
+    alexBook.trackOutstanding(req, 'claimed', john.id);
     expect(johnBook.receiveRequest(req, 'claimed').status).toBe('pending');
     const grant = createGrant(john, card(john), req, { tier: 'friend', scope: { may_initiate: true, may_propose_meetings: true } });
     johnBook.recordIssuedGrant(grant, req, 'claimed');
-    expect(omerBook.receiveGrant(grant, omer.id)).not.toBeNull();
+    expect(alexBook.receiveGrant(grant, alex.id)).not.toBeNull();
     const reverse = (opts: { from?: ReturnType<typeof generateKey>; scope?: object; ts?: Date; expires?: string | null; ref?: string } = {}) =>
-      createReverseGrant(opts.from ?? omer, card(opts.from ?? omer), { peer: john.id, grantId: opts.ref ?? grant.id }, {
+      createReverseGrant(opts.from ?? alex, card(opts.from ?? alex), { peer: john.id, grantId: opts.ref ?? grant.id }, {
         tier: 'friend',
         scope: opts.scope ?? meet,
         now: opts.ts,
         expires: opts.expires,
       });
-    return { omer, john, mallory, req, grant, omerBook, johnBook, reverse };
+    return { alex, john, mallory, req, grant, alexBook, johnBook, reverse };
   };
 
   it('the grantor applies it to its outbound scope only, and can then propose meetings', () => {
-    const { john, omer, johnBook, reverse } = setup();
-    const before = structuredClone(johnBook.contact(omer.id)!);
+    const { john, alex, johnBook, reverse } = setup();
+    const before = structuredClone(johnBook.contact(alex.id)!);
     expect(before.outboundScope?.may_propose_meetings).not.toBe(true); // the gap issue #14 closes
     const rev = reverse({ scope: loud });
     expect(verifyReverseGrant(rev)).toBe(true);
     expect(verifyGrant(rev)).toBe(false); // never mistaken for a forward grant
     const got = johnBook.receiveReverseGrant(rev, john.id);
     expect('contact' in got && got.contact.outboundScope).toEqual(loud);
-    const c = johnBook.contact(omer.id)!;
+    const c = johnBook.contact(alex.id)!;
     expect(c).toMatchObject({ grantedTier: 'friend', reverseGrantId: rev.id, grantId: before.grantId });
-    // What Omer may do towards John is still John's own grant: a received grant never sets it.
+    // What Alex may do towards John is still John's own grant: a received grant never sets it.
     expect([c.tier, c.inboundScope, c.inboundGranted]).toEqual([before.tier, before.inboundScope, true]);
   });
 
   it('works the other way too, and never widens the receiver’s inbound default', () => {
-    const { john, omer, omerBook, grant } = setup();
-    // John's human re-grants Omer: Omer applies it to outbound; its inbound for John stays the local default.
-    const rev = createReverseGrant(john, card(john), { peer: omer.id, grantId: grant.id }, { tier: 'spouse', scope: loud });
-    const got = omerBook.receiveReverseGrant(rev, omer.id);
+    const { john, alex, alexBook, grant } = setup();
+    // John's human re-grants Alex: Alex applies it to outbound; its inbound for John stays the local default.
+    const rev = createReverseGrant(john, card(john), { peer: alex.id, grantId: grant.id }, { tier: 'spouse', scope: loud });
+    const got = alexBook.receiveReverseGrant(rev, alex.id);
     expect('contact' in got && got.contact.outboundScope).toEqual(loud);
-    expect(omerBook.contact(john.id)).toMatchObject({ tier: 'stranger', inboundGranted: false, inboundScope: DEFAULT_INBOUND_SCOPE });
+    expect(alexBook.contact(john.id)).toMatchObject({ tier: 'stranger', inboundGranted: false, inboundScope: DEFAULT_INBOUND_SCOPE });
   });
 
   it('rejects reverse grants from non-contacts or for another relationship', () => {
-    const { john, mallory, johnBook, reverse, omer } = setup();
+    const { john, mallory, johnBook, reverse, alex } = setup();
     const seen = johnBook.state.seenIds.length;
     // Mallory is no contact of John's, even naming the real grant id.
     expect(johnBook.receiveReverseGrant(reverse({ from: mallory }), john.id)).toEqual({ rejected: 'not-contact' });
-    // Omer's, but naming a grant that did not found this contact.
+    // Alex's, but naming a grant that did not found this contact.
     expect(johnBook.receiveReverseGrant(reverse({ ref: crypto.randomUUID() }), john.id)).toEqual({ rejected: 'not-contact' });
     // Addressed to someone else.
-    const toOther = createReverseGrant(omer, card(omer), { peer: mallory.id, grantId: johnBook.contact(omer.id)!.grantId }, { tier: 'friend', scope: meet });
+    const toOther = createReverseGrant(alex, card(alex), { peer: mallory.id, grantId: johnBook.contact(alex.id)!.grantId }, { tier: 'friend', scope: meet });
     expect(johnBook.receiveReverseGrant(toOther, john.id)).toEqual({ rejected: 'invalid' });
     // A blocked contact.
     const blocked = new ContactBook(structuredClone(johnBook.state));
-    blocked.state.blocked.push(omer.id);
+    blocked.state.blocked.push(alex.id);
     expect(blocked.receiveReverseGrant(reverse(), john.id)).toEqual({ rejected: 'not-contact' });
     // A book with no contacts at all.
     expect(new ContactBook().receiveReverseGrant(reverse(), john.id)).toEqual({ rejected: 'not-contact' });
-    expect(johnBook.contact(omer.id)?.outboundScope?.may_propose_meetings).not.toBe(true);
+    expect(johnBook.contact(alex.id)?.outboundScope?.may_propose_meetings).not.toBe(true);
     expect(johnBook.state.seenIds.length).toBe(seen); // refused grants leave no trace
   });
 
   it('rejects forged and malformed reverse grants', () => {
-    const { john, mallory, johnBook, reverse, omer } = setup();
+    const { john, mallory, johnBook, reverse, alex } = setup();
     const rev = reverse();
     expect(johnBook.receiveReverseGrant({ ...rev, scope: loud }, john.id)).toEqual({ rejected: 'invalid' }); // tampered
-    // Signed by Mallory but claiming to be from Omer.
+    // Signed by Mallory but claiming to be from Alex.
     expect(johnBook.receiveReverseGrant(signDoc({ ...rev, sig: undefined }, mallory), john.id)).toEqual({ rejected: 'invalid' });
     // Both refs, or a grant_ref that is not a UUID: ambiguous, refused by both verifiers.
-    const both = signDoc({ ...rev, sig: undefined, request_ref: crypto.randomUUID() }, omer);
+    const both = signDoc({ ...rev, sig: undefined, request_ref: crypto.randomUUID() }, alex);
     expect([verifyReverseGrant(both), verifyGrant(both)]).toEqual([false, false]);
-    expect(verifyReverseGrant(signDoc({ ...rev, sig: undefined, grant_ref: '\u001b[2J' }, omer))).toBe(false);
-    expect(verifyReverseGrant(signDoc({ ...rev, sig: undefined, tier: 'overlord' }, omer))).toBe(false);
-    expect(verifyReverseGrant(signDoc({ ...rev, sig: undefined, scope: [] }, omer))).toBe(false);
-    expect(johnBook.contact(omer.id)?.outboundScope?.may_propose_meetings).not.toBe(true);
+    expect(verifyReverseGrant(signDoc({ ...rev, sig: undefined, grant_ref: '\u001b[2J' }, alex))).toBe(false);
+    expect(verifyReverseGrant(signDoc({ ...rev, sig: undefined, tier: 'overlord' }, alex))).toBe(false);
+    expect(verifyReverseGrant(signDoc({ ...rev, sig: undefined, scope: [] }, alex))).toBe(false);
+    expect(johnBook.contact(alex.id)?.outboundScope?.may_propose_meetings).not.toBe(true);
   });
 
   it('rejects replayed, stale, future-dated and expired reverse grants', () => {
-    const { john, johnBook, reverse, omer } = setup();
+    const { john, johnBook, reverse, alex } = setup();
     const t0 = Date.now();
     const old = reverse({ scope: loud, ts: new Date(t0 - 60_000) });
     const narrow = reverse({ scope: { may_initiate: true }, ts: new Date(t0) });
     expect('contact' in johnBook.receiveReverseGrant(narrow, john.id)).toBe(true);
     expect(johnBook.receiveReverseGrant(narrow, john.id)).toMatchObject({ rejected: expect.stringMatching(/stale|replay/) });
-    // An older, wider grant can't undo Omer's narrowing, even once its id has left seenIds.
+    // An older, wider grant can't undo Alex's narrowing, even once its id has left seenIds.
     for (let i = 0; i < 5001; i++) johnBook.markSeen(crypto.randomUUID());
     expect(johnBook.receiveReverseGrant(old, john.id)).toEqual({ rejected: 'stale' });
-    expect(johnBook.contact(omer.id)?.outboundScope).toEqual({ may_initiate: true });
+    expect(johnBook.contact(alex.id)?.outboundScope).toEqual({ may_initiate: true });
     // Too far ahead of our clock (it would make every later update stale).
     const future = reverse({ ts: new Date(t0 + REVERSE_GRANT_SKEW_MS + 60_000) });
     expect(johnBook.receiveReverseGrant(future, john.id)).toEqual({ rejected: 'stale' });
@@ -877,31 +877,31 @@ describe('reverse grants (issue #14, NOTES 60)', () => {
     // A replay that is not stale (same doc, outboundTs gone) is still caught by seenIds.
     const fresh = reverse({ ts: new Date(t0 + 1000) });
     expect('contact' in johnBook.receiveReverseGrant(fresh, john.id)).toBe(true);
-    delete johnBook.state.contacts[omer.id].outboundTs;
+    delete johnBook.state.contacts[alex.id].outboundTs;
     expect(johnBook.receiveReverseGrant(fresh, john.id)).toEqual({ rejected: 'replay' });
   });
 
   it('an expiring reverse grant can shorten the contact, never extend it', () => {
-    const { john, johnBook, reverse, omer } = setup();
+    const { john, johnBook, reverse, alex } = setup();
     const soon = new Date(Date.now() + 3_600_000).toISOString();
     expect('contact' in johnBook.receiveReverseGrant(reverse({ expires: soon }), john.id)).toBe(true);
-    expect(johnBook.contact(omer.id)?.expires).toBe(soon);
+    expect(johnBook.contact(alex.id)?.expires).toBe(soon);
     const later = new Date(Date.now() + 7 * 86_400_000).toISOString();
     expect('contact' in johnBook.receiveReverseGrant(reverse({ expires: later, ts: new Date(Date.now() + 1000) }), john.id)).toBe(true);
-    expect(johnBook.contact(omer.id)?.expires).toBe(soon);
+    expect(johnBook.contact(alex.id)?.expires).toBe(soon);
   });
 
   it('revocation removes what a reverse grant set, and the reverse grant cannot bring it back', () => {
-    const { john, johnBook, reverse, omer, grant } = setup();
+    const { john, johnBook, reverse, alex, grant } = setup();
     expect('contact' in johnBook.receiveReverseGrant(reverse(), john.id)).toBe(true);
-    expect(johnBook.receiveRevoke(createRevoke(omer, john.id, grant.id), john.id)).toBe(true);
-    expect(johnBook.contact(omer.id)).toBeUndefined();
+    expect(johnBook.receiveRevoke(createRevoke(alex, john.id, grant.id), john.id)).toBe(true);
+    expect(johnBook.contact(alex.id)).toBeUndefined();
     expect(johnBook.receiveReverseGrant(reverse({ ts: new Date(Date.now() + 1000) }), john.id)).toEqual({ rejected: 'not-contact' });
     // Our own revoke too.
     const s2 = setup();
     expect('contact' in s2.johnBook.receiveReverseGrant(s2.reverse(), s2.john.id)).toBe(true);
-    s2.johnBook.revoke(s2.omer.id);
-    expect(s2.johnBook.contact(s2.omer.id)).toBeUndefined();
+    s2.johnBook.revoke(s2.alex.id);
+    expect(s2.johnBook.contact(s2.alex.id)).toBeUndefined();
   });
 });
 
@@ -940,15 +940,15 @@ describe('scope.invoke: capability-scoped grants and the migration rule (issue #
   });
 
   it('a received grant with a malformed invoke is invalid; a well-formed one, or none, verifies', () => {
-    const omer = generateKey();
+    const alex = generateKey();
     const john = generateKey();
-    const req = createContactRequest(omer, card(omer), { toHint: john.id, greeting: 'hi' });
+    const req = createContactRequest(alex, card(alex), { toHint: john.id, greeting: 'hi' });
     const grant = (scope: object) => createGrant(john, card(john), req, { tier: 'friend', scope });
     expect(verifyGrant(grant({ may_initiate: true }))).toBe(true);
     expect(verifyGrant(grant({ may_initiate: true, invoke: { [REVIEW]: { max_open: 2 } } }))).toBe(true);
     expect(verifyGrant(grant({ may_initiate: true, invoke: { '*': {} } }))).toBe(false);
     expect(verifyGrant(grant({ may_initiate: true, invoke: [REVIEW] }))).toBe(false);
-    const rev = createReverseGrant(john, card(john), { peer: omer.id, grantId: crypto.randomUUID() }, { tier: 'friend', scope: { invoke: { [REVIEW]: 1 } } });
+    const rev = createReverseGrant(john, card(john), { peer: alex.id, grantId: crypto.randomUUID() }, { tier: 'friend', scope: { invoke: { [REVIEW]: 1 } } });
     expect(verifyReverseGrant(rev)).toBe(false);
   });
 
@@ -1017,12 +1017,12 @@ describe('scope.invoke: capability-scoped grants and the migration rule (issue #
   });
 
   it('ContactBook.mayInvoke reads the direction asked, and only for an active contact', () => {
-    const omer = generateKey();
+    const alex = generateKey();
     const john = generateKey();
-    const req = createContactRequest(john, card(john), { toHint: omer.id, greeting: 'hi' });
+    const req = createContactRequest(john, card(john), { toHint: alex.id, greeting: 'hi' });
     const book = new ContactBook();
     expect(book.receiveRequest(req, 'claimed').status).toBe('pending');
-    const g = createGrant(omer, card(omer), req, { tier: 'friend', scope: grantScope({ invoke: { [REVIEW]: {} } }) });
+    const g = createGrant(alex, card(alex), req, { tier: 'friend', scope: grantScope({ invoke: { [REVIEW]: {} } }) });
     book.recordIssuedGrant(g, req, 'claimed');
     expect(book.mayInvoke(john.id, REVIEW)).toBe(true);
     expect(book.mayInvoke(john.id, MEETINGS_CAPABILITY)).toBe(false);
@@ -1041,7 +1041,7 @@ describe('scope.invoke: capability-scoped grants and the migration rule (issue #
 
   it('agent state saved by main (rev 3) loads unchanged and is read through the rule, widening nothing', () => {
     const fixture = JSON.parse(readFileSync(new URL('./fixtures/agent-main-rev3.json', import.meta.url), 'utf8')) as {
-      omer: AgentState;
+      alex: AgentState;
       john: AgentState;
     };
     const noTransport = (): Transport => ({
@@ -1052,32 +1052,32 @@ describe('scope.invoke: capability-scoped grants and the migration rule (issue #
       fetchTopic: async () => [],
       close() {},
     });
-    const omer = Agent.fromJSON(structuredClone(fixture.omer), noTransport);
+    const alex = Agent.fromJSON(structuredClone(fixture.alex), noTransport);
     const john = Agent.fromJSON(structuredClone(fixture.john), noTransport);
     const byLabel = (a: Agent, l: string) => a.contacts().find((c) => c.label === l)!.peer;
-    const johnId = byLabel(omer, 'john@example.com');
-    const danaId = byLabel(omer, 'dana@example.com');
+    const johnId = byLabel(alex, 'john@example.com');
+    const danaId = byLabel(alex, 'dana@example.com');
     // Nothing is rewritten: the saved state round-trips byte for byte.
-    expect(JSON.stringify(omer.toJSON().book)).toBe(JSON.stringify(fixture.omer.book));
+    expect(JSON.stringify(alex.toJSON().book)).toBe(JSON.stringify(fixture.alex.book));
     expect(JSON.stringify(john.toJSON().book)).toBe(JSON.stringify(fixture.john.book));
-    for (const c of [...omer.contacts(), ...john.contacts()]) {
+    for (const c of [...alex.contacts(), ...john.contacts()]) {
       expect(c.inboundScope?.invoke).toBeUndefined(); // main never wrote invoke
       expect(c.outboundScope?.invoke).toBeUndefined();
     }
-    // Omer's human granted John meetings (main's default grant): still meetings, nothing else.
-    expect(omer.book.mayInvoke(johnId, MEETINGS_CAPABILITY)).toBe(true);
-    expect(omer.book.mayInvoke(johnId, MEETING_CANCEL_CAPABILITY)).toBe(true);
-    expect(omer.book.mayInvoke(johnId, REVIEW)).toBe(false);
-    // Dana granted Omer meetings; Omer's inbound for Dana is main's local default: no meetings, nothing else.
-    expect(omer.book.mayInvoke(danaId, MEETINGS_CAPABILITY, 'outbound')).toBe(true);
-    expect(omer.book.mayInvoke(danaId, MEETINGS_CAPABILITY)).toBe(false);
-    expect(omer.book.mayInvoke(danaId, REVIEW)).toBe(false);
-    expect(omer.book.mayInvoke(danaId, REVIEW, 'outbound')).toBe(false);
-    // John's side: Omer's grant lets John propose; John's own default for Omer does not.
-    expect(john.book.mayInvoke(omer.id, MEETINGS_CAPABILITY, 'outbound')).toBe(true);
-    expect(john.book.mayInvoke(omer.id, MEETINGS_CAPABILITY)).toBe(false);
+    // Alex's human granted John meetings (main's default grant): still meetings, nothing else.
+    expect(alex.book.mayInvoke(johnId, MEETINGS_CAPABILITY)).toBe(true);
+    expect(alex.book.mayInvoke(johnId, MEETING_CANCEL_CAPABILITY)).toBe(true);
+    expect(alex.book.mayInvoke(johnId, REVIEW)).toBe(false);
+    // Dana granted Alex meetings; Alex's inbound for Dana is main's local default: no meetings, nothing else.
+    expect(alex.book.mayInvoke(danaId, MEETINGS_CAPABILITY, 'outbound')).toBe(true);
+    expect(alex.book.mayInvoke(danaId, MEETINGS_CAPABILITY)).toBe(false);
+    expect(alex.book.mayInvoke(danaId, REVIEW)).toBe(false);
+    expect(alex.book.mayInvoke(danaId, REVIEW, 'outbound')).toBe(false);
+    // John's side: Alex's grant lets John propose; John's own default for Alex does not.
+    expect(john.book.mayInvoke(alex.id, MEETINGS_CAPABILITY, 'outbound')).toBe(true);
+    expect(john.book.mayInvoke(alex.id, MEETINGS_CAPABILITY)).toBe(false);
     // The allowlist entry (no meetings) grants exactly that when it is used.
-    const [allowed] = Object.values(omer.book.state.allowlist);
+    const [allowed] = Object.values(alex.book.state.allowlist);
     expect(grantScope(allowed.scope)).toMatchObject({ may_propose_meetings: false, invoke: {} });
   });
 });
@@ -1090,9 +1090,9 @@ describe('per-capability task limits and the gross-abuse threshold (issue #28)',
   const at = (ms: number) => new Date(T0.getTime() + ms);
   const MIN = 60_000;
   const DAY = 86_400_000;
-  const omer = generateKey();
+  const alex = generateKey();
   const john = generateKey();
-  const omerCard = createCard(omer, { rendezvous: hints });
+  const alexCard = createCard(alex, { rendezvous: hints });
   const johnCard = createCard(john, { rendezvous: hints });
   const MEETING_INVOKE = Object.fromEntries(MEETING_CAPABILITIES.map((u) => [u, {}]));
   const INVOKE = {
@@ -1111,13 +1111,13 @@ describe('per-capability task limits and the gross-abuse threshold (issue #28)',
     close() {},
   });
 
-  /** Omer's book, with John a contact our human granted `invoke` (and the grant-wide limit). */
+  /** Alex's book, with John a contact our human granted `invoke` (and the grant-wide limit). */
   function book(invoke: Record<string, unknown> = INVOKE, maxFrequency = '100/day'): ContactBook {
     const b = new ContactBook();
-    const req = createContactRequest(john, johnCard, { toHint: omer.id, greeting: 'hi' });
+    const req = createContactRequest(john, johnCard, { toHint: alex.id, greeting: 'hi' });
     b.receiveRequest(req, 'claimed');
     const scope = grantScope({ may_initiate: true, max_frequency: maxFrequency, invoke: { ...MEETING_INVOKE, ...invoke } as GrantScope['invoke'] });
-    b.recordIssuedGrant(createGrant(omer, omerCard, req, { tier: 'friend', scope }), req, 'claimed');
+    b.recordIssuedGrant(createGrant(alex, alexCard, req, { tier: 'friend', scope }), req, 'claimed');
     return b;
   }
   /** Admit `n` tasks one minute apart from `start`. */
@@ -1235,7 +1235,7 @@ describe('per-capability task limits and the gross-abuse threshold (issue #28)',
     admitN(c, REVIEW, 5);
     expect(restart(c).admitTask(john.id, REVIEW, { open: 0 }, at(10 * MIN))).toMatchObject({ ok: false, limit: 'max_frequency' });
     // And through the agent's own state.
-    const agent = new Agent(omer, omerCard, noTransport(), { book: c.toJSON() });
+    const agent = new Agent(alex, alexCard, noTransport(), { book: c.toJSON() });
     const reloaded = Agent.fromJSON(JSON.parse(JSON.stringify(agent.toJSON())), () => noTransport());
     expect(reloaded.book.admitTask(john.id, REVIEW, { open: 0 }, at(10 * MIN))).toMatchObject({ ok: false, limit: 'max_frequency' });
   });
@@ -1292,14 +1292,14 @@ describe('per-capability task limits and the gross-abuse threshold (issue #28)',
     admitN(b, REVIEW, 5);
     b.allowInbound(john.id, { tier: 'friend', scope: { may_initiate: true, invoke: { ...MEETING_INVOKE, ...INVOKE } as GrantScope['invoke'] } });
     expect(b.admitTask(john.id, REVIEW, { open: 0 }, at(10 * MIN))).toEqual({ ok: true });
-    expect(b.receiveRevoke(createRevoke(john, omer.id, null), omer.id)).toBe(true);
+    expect(b.receiveRevoke(createRevoke(john, alex.id, null), alex.id)).toBe(true);
     expect(b.state.taskRate?.[john.id]).toBeUndefined();
   });
 
   it('Agent.admitTask revokes for gross abuse through the revoke path: state saved, rdv/revoke sent, task-abuse emitted', async () => {
     const sent: unknown[] = [];
     const saved: string[] = [];
-    const agent = new Agent(omer, omerCard, noTransport(sent), { book: book().toJSON() });
+    const agent = new Agent(alex, alexCard, noTransport(sent), { book: book().toJSON() });
     agent.beforeSend = (a) => void saved.push(JSON.stringify(a.toJSON().book));
     const abuses: TaskAbuse[] = [];
     agent.on('task-abuse', (a) => abuses.push(a));
@@ -1340,27 +1340,27 @@ describe('card refresh: capabilities the code now supports (issue #43)', () => {
   });
 
   it('a card saved by main before tasks/v1 is re-signed with them: same identity, contacts and hints, a later created', () => {
-    const fixture = JSON.parse(readFileSync(new URL('./fixtures/agent-main-rev3.json', import.meta.url), 'utf8')) as { omer: AgentState };
-    const before = structuredClone(fixture.omer);
-    const omer = Agent.fromJSON(structuredClone(fixture.omer), recording);
+    const fixture = JSON.parse(readFileSync(new URL('./fixtures/agent-main-rev3.json', import.meta.url), 'utf8')) as { alex: AgentState };
+    const before = structuredClone(fixture.alex);
+    const alex = Agent.fromJSON(structuredClone(fixture.alex), recording);
     expect(before.card.capabilities).toEqual(['rdv/v1', 'a2a/0.3']); // what main wrote
     const now = new Date(Date.parse(before.card.created) - 60_000); // a clock behind the card: created still moves forward
-    expect(omer.refreshCapabilities(NOW_CAPS, { now })).toBe(true);
-    const card = omer.card;
+    expect(alex.refreshCapabilities(NOW_CAPS, { now })).toBe(true);
+    const card = alex.card;
     expect(verifyCard(card).ok).toBe(true);
     expect(card.capabilities).toEqual(NOW_CAPS);
     expect(Date.parse(card.created) - Date.parse(before.card.created)).toBeGreaterThanOrEqual(1000);
     expect(newerCard(before.card, card)).toBe(card);
     expect({ ...card, capabilities: before.card.capabilities, created: before.card.created, sig: before.card.sig }).toEqual(before.card);
-    const after = omer.toJSON();
+    const after = alex.toJSON();
     expect(after.secretKey).toBe(before.secretKey);
     expect(JSON.stringify(after.book)).toBe(JSON.stringify(before.book));
     expect(JSON.stringify(after.channels)).toBe(JSON.stringify(before.channels));
     // Idempotent: the same code again changes nothing.
     const sig = card.sig;
-    expect(omer.refreshCapabilities(NOW_CAPS)).toBe(false);
-    expect(omer.refreshCapabilities([...NOW_CAPS].reverse())).toBe(false); // order alone is no change
-    expect(omer.card.sig).toBe(sig);
+    expect(alex.refreshCapabilities(NOW_CAPS)).toBe(false);
+    expect(alex.refreshCapabilities([...NOW_CAPS].reverse())).toBe(false); // order alone is no change
+    expect(alex.card.sig).toBe(sig);
   });
 
   it('adds only what is missing, keeps what the card listed besides, and stays within the card limit', () => {
@@ -1382,7 +1382,7 @@ describe('card refresh: capabilities the code now supports (issue #43)', () => {
   it('the refreshed card replaces the old one on each public address topic, dated a second later', async () => {
     published.length = 0;
     const k = generateKey();
-    const discovery = { addresses: [{ type: 'email' as const, value: 'omer@example.com' }, { type: 'phone' as const, value: '+15550100' }], public_pointer: true };
+    const discovery = { addresses: [{ type: 'email' as const, value: 'alex@example.com' }, { type: 'phone' as const, value: '+15550100' }], public_pointer: true };
     const old = createCard(k, { rendezvous: hints, capabilities: ['rdv/v1', 'a2a/0.3'], discovery, policy: { public: true }, now: new Date('2026-10-25T10:00:00Z') });
     const a = new Agent(k, old, recording());
     expect(a.refreshCapabilities(NOW_CAPS)).toBe(true);

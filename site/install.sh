@@ -176,17 +176,17 @@ main() {
   cat <<EOF
 
 Next steps:
-  rdv init --profile omer --email omer@example.com --public-pointer   # default public relays; --relay wss://… for your own
-  rdv card publish --profile omer    # make the address findable (--public-pointer above is what allows it)
-  rdv whoami --profile omer
-  rdv listen --profile omer
+  rdv init --profile alex --email alex@example.com --public-pointer   # default public relays; --relay wss://… for your own
+  rdv card publish --profile alex    # make the address findable (--public-pointer above is what allows it)
+  rdv whoami --profile alex
+  rdv listen --profile alex
 
 Or let your agent do the rest. In Claude Code's chat, type
   /plugin marketplace add omernesh/rendezvous
   /plugin install rendezvous@rendezvous
   /reload-plugins
 then type /rdv-onboarding. (Without the plugin:
-  claude mcp add rendezvous -- rdv-mcp --profile omer)
+  claude mcp add rendezvous -- rdv-mcp --profile alex)
 
 Other agents (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf,
 Grok Build, OpenClaw, Hermes, Muse Code): https://github.com/omernesh/rendezvous/blob/main/docs/agents.md

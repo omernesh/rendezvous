@@ -40,7 +40,7 @@ afterEach(async () => {
 let n = 0;
 async function gateway(opts: Parameters<typeof startGateway>[1] = {}): Promise<TestGateway & { local: string }> {
   root = mkdtempSync(join(tmpdir(), 'rdv-gw-oauth-'));
-  const g = await startGateway(join(root, 'omer'), { relays: [relay.url], email: `omer.o${process.pid}.${++n}@example.com`, ...opts });
+  const g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: `alex.o${process.pid}.${++n}@example.com`, ...opts });
   gws.push(g);
   return { ...g, local: localUrl(g.gw) };
 }
@@ -394,7 +394,7 @@ describe('OAuth: PKCE, redirect URIs, codes', () => {
     const other = await register(g.local, { client_name: 'other' });
     expect((await exchange(g, f, { client_id: other.body.client_id })).body.error).toBe('invalid_grant');
     expect((await exchange(g, f, { client_id: 'cli_nonexistent00' })).status).toBe(401);
-    expect((await token(g.local, { grant_type: 'password', username: 'omer', password: PIN, client_id: f.clientId })).body.error).toBe('unsupported_grant_type');
+    expect((await token(g.local, { grant_type: 'password', username: 'alex', password: PIN, client_id: f.clientId })).body.error).toBe('unsupported_grant_type');
     expect((await token(g.local, { grant_type: 'client_credentials', client_id: f.clientId })).body.error).toBe('unsupported_grant_type');
     expect((await exchange(g, f)).status).toBe(200); // not spent by the other client's attempt
   });

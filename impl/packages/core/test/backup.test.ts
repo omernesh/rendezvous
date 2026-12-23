@@ -158,22 +158,22 @@ describe('restore without a fork (rdv/restored)', () => {
     return a;
   };
 
-  /** Omer and John, contacts, after a first exchange. */
+  /** Alex and John, contacts, after a first exchange. */
   async function pair() {
-    const omer = start(Agent.create(transport, card()));
+    const alex = start(Agent.create(transport, card()));
     const john = start(Agent.create(transport, card()));
-    const om = watch(omer);
+    const om = watch(alex);
     const jo = watch(john);
     await new Promise((r) => setTimeout(r, 150));
     const pending = new Promise<{ request: { id: string } }>((res) => john.once('request', res));
-    await omer.requestContact(john.card, 'hi');
-    const gotContact = new Promise((res) => omer.once('contact', res));
+    await alex.requestContact(john.card, 'hi');
+    const gotContact = new Promise((res) => alex.once('contact', res));
     await john.grant((await pending).request.id);
     await gotContact;
-    await omer.send(john.id, { type: 'note', text: 'o1' });
-    await john.send(omer.id, { type: 'note', text: 'j1' });
+    await alex.send(john.id, { type: 'note', text: 'o1' });
+    await john.send(alex.id, { type: 'note', text: 'j1' });
     await until(() => jo.texts.includes('o1') && om.texts.includes('j1'));
-    return { omer, john, om, jo };
+    return { alex, john, om, jo };
   }
 
   async function restoreFrom(saved: AgentState, backupCreated: string): Promise<Agent> {
@@ -183,38 +183,38 @@ describe('restore without a fork (rdv/restored)', () => {
   }
 
   it('peers re-base the restored chain: both directions go on without a resync, and missed messages come again', { timeout: 30_000 }, async () => {
-    const { omer, john, om, jo } = await pair();
-    const saved = JSON.parse(JSON.stringify(omer.toJSON())) as AgentState;
+    const { alex, john, om, jo } = await pair();
+    const saved = JSON.parse(JSON.stringify(alex.toJSON())) as AgentState;
     const backupCreated = new Date().toISOString();
     // The old copy goes on after the backup, then its disk dies.
-    await omer.send(john.id, { type: 'note', text: 'o2' });
-    await omer.send(john.id, { type: 'note', text: 'o3' });
-    await john.send(omer.id, { type: 'note', text: 'j2' });
+    await alex.send(john.id, { type: 'note', text: 'o2' });
+    await alex.send(john.id, { type: 'note', text: 'o3' });
+    await john.send(alex.id, { type: 'note', text: 'j2' });
     await until(() => jo.texts.includes('o3') && om.texts.includes('j2'));
-    omer.close();
-    agents = agents.filter((a) => a !== omer);
+    alex.close();
+    agents = agents.filter((a) => a !== alex);
 
-    const omer2 = await restoreFrom(saved, backupCreated);
-    const o2 = watch(omer2);
-    start(omer2);
-    expect(omer2.restoreStatus()?.notice_due).toEqual([john.id]);
-    const report = await omer2.sendRestoredNotices();
+    const alex2 = await restoreFrom(saved, backupCreated);
+    const o2 = watch(alex2);
+    start(alex2);
+    expect(alex2.restoreStatus()?.notice_due).toEqual([john.id]);
+    const report = await alex2.sendRestoredNotices();
     expect(report.sent).toEqual([john.id]);
     await until(() => jo.restored.length === 1 && o2.confirmed.length === 1);
-    expect(jo.restored[0]).toMatchObject({ peer: omer.id, backup_created: backupCreated });
-    expect(omer2.restoreStatus()).toMatchObject({ notice_due: [], awaiting_ack: [] });
+    expect(jo.restored[0]).toMatchObject({ peer: alex.id, backup_created: backupCreated });
+    expect(alex2.restoreStatus()).toMatchObject({ notice_due: [], awaiting_ack: [] });
 
     // John's reply the lost copy had received comes again from his outbox.
     await until(() => o2.texts.includes('j2'));
-    await omer2.send(john.id, { type: 'note', text: 'o4' });
-    await john.send(omer2.id, { type: 'note', text: 'j3' });
+    await alex2.send(john.id, { type: 'note', text: 'o4' });
+    await john.send(alex2.id, { type: 'note', text: 'j3' });
     await until(() => jo.texts.includes('o4') && o2.texts.includes('j3'));
     expect(o2.texts).toEqual(['j2', 'j3']);
     expect(jo.texts).toEqual(['o1', 'o2', 'o3', 'o4']);
     expect(jo.drops).toEqual([]);
     expect(o2.drops).toEqual([]);
     expect(john.refusedChannels()).toEqual([]);
-    expect(omer2.refusedChannels()).toEqual([]);
+    expect(alex2.refusedChannels()).toEqual([]);
 
     // A restart replays everything on the relay, the notice included: nothing is re-based twice, nothing forks.
     const johnState = JSON.parse(JSON.stringify(john.toJSON()));
@@ -223,7 +223,7 @@ describe('restore without a fork (rdv/restored)', () => {
     const john2 = start(Agent.fromJSON(johnState, transport));
     const j2 = watch(john2);
     await new Promise((r) => setTimeout(r, 600));
-    await omer2.send(john2.id, { type: 'note', text: 'o5' });
+    await alex2.send(john2.id, { type: 'note', text: 'o5' });
     await until(() => j2.texts.includes('o5'));
     expect(j2.restored).toEqual([]);
     expect(j2.drops).toEqual([]);
@@ -231,38 +231,38 @@ describe('restore without a fork (rdv/restored)', () => {
   });
 
   it('sends the notice before anything else, even without sendRestoredNotices', async () => {
-    const { omer, john, jo } = await pair();
-    const saved = JSON.parse(JSON.stringify(omer.toJSON())) as AgentState;
-    await omer.send(john.id, { type: 'note', text: 'o2' });
+    const { alex, john, jo } = await pair();
+    const saved = JSON.parse(JSON.stringify(alex.toJSON())) as AgentState;
+    await alex.send(john.id, { type: 'note', text: 'o2' });
     await until(() => jo.texts.includes('o2'));
-    omer.close();
-    agents = agents.filter((a) => a !== omer);
-    const omer2 = start(await restoreFrom(saved, new Date().toISOString()));
-    watch(omer2);
-    await omer2.send(john.id, { type: 'note', text: 'o3' });
+    alex.close();
+    agents = agents.filter((a) => a !== alex);
+    const alex2 = start(await restoreFrom(saved, new Date().toISOString()));
+    watch(alex2);
+    await alex2.send(john.id, { type: 'note', text: 'o3' });
     await until(() => jo.texts.includes('o3'));
     expect(jo.restored).toHaveLength(1);
     expect(jo.drops).toEqual([]);
   });
 
   it("skips the peer's envelopes nobody holds any more (the ack), instead of waiting for a gap forever", { timeout: 30_000 }, async () => {
-    const { omer, john, om, jo } = await pair();
-    const saved = JSON.parse(JSON.stringify(omer.toJSON())) as AgentState;
-    await john.send(omer.id, { type: 'note', text: 'j2' });
-    await john.send(omer.id, { type: 'note', text: 'j3' });
+    const { alex, john, om, jo } = await pair();
+    const saved = JSON.parse(JSON.stringify(alex.toJSON())) as AgentState;
+    await john.send(alex.id, { type: 'note', text: 'j2' });
+    await john.send(alex.id, { type: 'note', text: 'j3' });
     await until(() => om.texts.includes('j3'));
-    omer.close();
-    agents = agents.filter((a) => a !== omer);
+    alex.close();
+    agents = agents.filter((a) => a !== alex);
     // The relay kept nothing, and John's outbox no longer holds j2 (it keeps the last 64).
     relay.events.length = 0;
-    const box = (john as unknown as { outbox: Record<string, Array<{ seq: number }>> }).outbox[omer.id];
+    const box = (john as unknown as { outbox: Record<string, Array<{ seq: number }>> }).outbox[alex.id];
     box.splice(0, box.length - 1);
-    const omer2 = start(await restoreFrom(saved, new Date().toISOString()));
-    const o2 = watch(omer2);
-    await omer2.sendRestoredNotices();
+    const alex2 = start(await restoreFrom(saved, new Date().toISOString()));
+    const o2 = watch(alex2);
+    await alex2.sendRestoredNotices();
     await until(() => o2.confirmed.length === 1 && o2.texts.includes('j3'));
     expect(o2.confirmed[0]).toEqual({ peer: john.id, skipped: 1 });
-    await john.send(omer2.id, { type: 'note', text: 'j4' });
+    await john.send(alex2.id, { type: 'note', text: 'j4' });
     await until(() => o2.texts.includes('j4'));
     expect(o2.texts).toEqual(['j3', 'j4']);
     expect(o2.drops).toEqual([]);
@@ -282,40 +282,40 @@ describe('restore without a fork (rdv/restored)', () => {
   const DAYS3 = 3 * 86_400_000;
 
   it('never resends an expired envelope in the ack: the restored side skips to the oldest live one (review of #92)', { timeout: 30_000 }, async () => {
-    const { omer, john, jo } = await pair();
-    const saved = JSON.parse(JSON.stringify(omer.toJSON())) as AgentState;
-    omer.close();
-    agents = agents.filter((a) => a !== omer);
-    // While Omer is down: j2 was sealed three days ago (its 48h ttl is gone), j3 now.
-    const { seq, prev } = john.channels.nextOutbound(omer.id);
-    const j2 = sealEnvelope(john.key, omer.id, { type: 'a2a/message', text: 'j2' }, { seq, prev, now: new Date(Date.now() - DAYS3) });
-    john.channels.commitOutbound(omer.id, j2);
-    (john as unknown as { outbox: Record<string, unknown[]> }).outbox[omer.id].push(j2);
+    const { alex, john, jo } = await pair();
+    const saved = JSON.parse(JSON.stringify(alex.toJSON())) as AgentState;
+    alex.close();
+    agents = agents.filter((a) => a !== alex);
+    // While Alex is down: j2 was sealed three days ago (its 48h ttl is gone), j3 now.
+    const { seq, prev } = john.channels.nextOutbound(alex.id);
+    const j2 = sealEnvelope(john.key, alex.id, { type: 'a2a/message', text: 'j2' }, { seq, prev, now: new Date(Date.now() - DAYS3) });
+    john.channels.commitOutbound(alex.id, j2);
+    (john as unknown as { outbox: Record<string, unknown[]> }).outbox[alex.id].push(j2);
     await john.transport.sendEnvelope(j2, [relay.url]);
-    await john.send(omer.id, { type: 'note', text: 'j3' });
-    const omer2 = start(await restoreFrom(saved, new Date().toISOString()));
-    const o2 = watch(omer2);
-    await omer2.sendRestoredNotices();
+    await john.send(alex.id, { type: 'note', text: 'j3' });
+    const alex2 = start(await restoreFrom(saved, new Date().toISOString()));
+    const o2 = watch(alex2);
+    await alex2.sendRestoredNotices();
     await until(() => o2.confirmed.length === 1 && o2.texts.includes('j3'));
-    await john.send(omer2.id, { type: 'note', text: 'j4' });
+    await john.send(alex2.id, { type: 'note', text: 'j4' });
     await until(() => o2.texts.includes('j4'));
     expect(o2.texts).toEqual(['j3', 'j4']);
     expect(jo.drops).toEqual([]);
   });
 
   it('a notice that expired unanswered is sent afresh: before the next envelope, and when the peer asks for it again (review of #92)', { timeout: 30_000 }, async () => {
-    const { omer, john, jo } = await pair();
-    const saved = JSON.parse(JSON.stringify(omer.toJSON())) as AgentState;
-    omer.close();
-    agents = agents.filter((a) => a !== omer);
+    const { alex, john, jo } = await pair();
+    const saved = JSON.parse(JSON.stringify(alex.toJSON())) as AgentState;
+    alex.close();
+    agents = agents.filter((a) => a !== alex);
     // The notice goes out while John is away long enough for it to expire (here: sealed three days ago).
-    const omer2 = start(await restoreFrom(saved, new Date().toISOString()));
-    watch(omer2);
-    await inThePast(DAYS3, () => omer2.sendRestoredNotices());
+    const alex2 = start(await restoreFrom(saved, new Date().toISOString()));
+    watch(alex2);
+    await inThePast(DAYS3, () => alex2.sendRestoredNotices());
     await new Promise((r) => setTimeout(r, 300));
     expect(jo.restored).toEqual([]);
-    expect(omer2.restoreStatus()?.notice_due).toEqual([john.id]);
-    await omer2.send(john.id, { type: 'note', text: 'o2' });
+    expect(alex2.restoreStatus()?.notice_due).toEqual([john.id]);
+    await alex2.send(john.id, { type: 'note', text: 'o2' });
     await until(() => jo.texts.includes('o2'));
     expect(jo.restored).toHaveLength(1);
     expect(jo.drops).toEqual([]);
@@ -323,8 +323,8 @@ describe('restore without a fork (rdv/restored)', () => {
     // The resend path: another restore whose notice expired; John asks for the range again (a gap), and gets a fresh one.
     const again = start(Agent.fromJSON(restoredAgentState(backupAgentState(saved), { backupCreated: new Date().toISOString() }), transport));
     watch(again);
-    omer2.close();
-    agents = agents.filter((a) => a !== omer2);
+    alex2.close();
+    agents = agents.filter((a) => a !== alex2);
     await inThePast(DAYS3, () => again.sendRestoredNotices());
     const notice = again.channels.state[john.id];
     const { seq, prev } = john.channels.nextOutbound(again.id);
@@ -335,31 +335,31 @@ describe('restore without a fork (rdv/restored)', () => {
   });
 
   it('a copy that still runs after the restore forks the chain again: refused, as any fork', async () => {
-    const { omer, john, jo } = await pair();
-    const saved = JSON.parse(JSON.stringify(omer.toJSON())) as AgentState;
-    const omer2 = start(await restoreFrom(saved, new Date().toISOString()));
-    watch(omer2);
-    await omer2.sendRestoredNotices();
+    const { alex, john, jo } = await pair();
+    const saved = JSON.parse(JSON.stringify(alex.toJSON())) as AgentState;
+    const alex2 = start(await restoreFrom(saved, new Date().toISOString()));
+    watch(alex2);
+    await alex2.sendRestoredNotices();
     await until(() => jo.restored.length === 1);
-    await omer.send(john.id, { type: 'note', text: 'from the old copy' });
+    await alex.send(john.id, { type: 'note', text: 'from the old copy' });
     await until(() => jo.drops.length > 0);
     expect(jo.drops[0]).toMatch(/envelope chain fork/);
     expect(jo.texts).not.toContain('from the old copy');
-    expect(john.refusedChannels().map((c) => c.peer)).toEqual([omer.id]);
+    expect(john.refusedChannels().map((c) => c.peer)).toEqual([alex.id]);
     // Another notice from the key does not lift the refusal: that is the human's resync. They are told.
-    const omer3 = start(Agent.fromJSON(restoredAgentState(backupAgentState(saved), { backupCreated: new Date().toISOString() }), transport));
-    watch(omer3);
-    await omer3.sendRestoredNotices();
+    const alex3 = start(Agent.fromJSON(restoredAgentState(backupAgentState(saved), { backupCreated: new Date().toISOString() }), transport));
+    watch(alex3);
+    await alex3.sendRestoredNotices();
     await until(() => jo.restored.length === 2);
-    expect(jo.restored[1]).toMatchObject({ peer: omer.id, pending_resync: true, was_refused: expect.any(String) });
-    expect(john.refusedChannels().map((c) => c.peer)).toEqual([omer.id]);
+    expect(jo.restored[1]).toMatchObject({ peer: alex.id, pending_resync: true, was_refused: expect.any(String) });
+    expect(john.refusedChannels().map((c) => c.peer)).toEqual([alex.id]);
   });
 
   it('rate-limits notices per peer, and ignores one from a stranger', async () => {
-    const { omer, john, jo } = await pair();
-    const saved = JSON.parse(JSON.stringify(omer.toJSON())) as AgentState;
-    omer.close();
-    agents = agents.filter((a) => a !== omer);
+    const { alex, john, jo } = await pair();
+    const saved = JSON.parse(JSON.stringify(alex.toJSON())) as AgentState;
+    alex.close();
+    agents = agents.filter((a) => a !== alex);
     for (let i = 0; i < 4; i++) {
       const again = start(Agent.fromJSON(restoredAgentState(backupAgentState(saved), { backupCreated: new Date().toISOString() }), transport));
       watch(again);

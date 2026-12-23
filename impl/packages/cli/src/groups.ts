@@ -82,7 +82,7 @@ export function memberViews(agent: Agent, members: Array<{ id: string; role: 'ad
   });
 }
 
-/** One member in words: "rdv1:ab12…cd34 (admin), your contact "Omer"" or "…, not your contact, named by the admin as "John"". */
+/** One member in words: "rdv1:ab12…cd34 (admin), your contact "Alex"" or "…, not your contact, named by the admin as "John"". */
 export function memberText(m: MemberView, me: string): string {
   const who =
     m.id === me

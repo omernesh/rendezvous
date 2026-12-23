@@ -826,33 +826,33 @@ describe('rdv contact auto-approve and rdv audit', () => {
     expect(existsSync(new Home(join(root, 'init-spawned')).ownerSecretPath)).toBe(false);
   });
 
-  it('needs the owner’s terminal and passphrase; then John’s agent works and answers Omer’s task without asking, and off restores the gates', async () => {
-    const omerHome = join(root, 'omer');
+  it('needs the owner’s terminal and passphrase; then John’s agent works and answers Alex’s task without asking, and off restores the gates', async () => {
+    const alexHome = join(root, 'alex');
     const johnHome = join(root, 'john');
-    await rdv(['init', '--profile', 'omer', '--email', 'omer@example.com', '--relay', relay.url], omerHome);
+    await rdv(['init', '--profile', 'alex', '--email', 'alex@example.com', '--relay', relay.url], alexHome);
     await rdv(['init', '--profile', 'john', '--email', 'john@doe.com', '--relay', relay.url], johnHome);
     const cardFile = join(root, 'john-card.json');
     writeFileSync(cardFile, JSON.stringify((await rdv(['whoami'], johnHome)).lines[0].card));
     const johnL = new Listener('john', johnHome, ['--auto-grant', 'friend', '--auto-grant-any-tier']);
-    const omerL = new Listener('omer', omerHome);
+    const alexL = new Listener('alex', alexHome);
     const john = new Home(johnHome);
     const ctx = (positionals: string[], t?: Tty, values: Record<string, string> = {}) => ({ home: john, out: new Output(true), values, positionals, ...(t ? { tty: t } : {}) });
     try {
       await johnL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
-      await omerL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
-      await rdv(['contact', 'request', cardFile], omerHome);
-      const johnId = (await omerL.waitFor((l) => l.event === 'contact', 'omer contact', 10_000)).peer as string;
-      const omerId = (await rdv(['whoami'], omerHome)).lines[0].id as string;
-      await rdv(['contact', 'grant', omerId, '--invoke', REQUEST_URI], johnHome);
-      await omerL.waitFor((l) => l.event === 'reverse-grant', 'omer gets the reverse grant', 10_000);
+      await alexL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
+      await rdv(['contact', 'request', cardFile], alexHome);
+      const johnId = (await alexL.waitFor((l) => l.event === 'contact', 'alex contact', 10_000)).peer as string;
+      const alexId = (await rdv(['whoami'], alexHome)).lines[0].id as string;
+      await rdv(['contact', 'grant', alexId, '--invoke', REQUEST_URI], johnHome);
+      await alexL.waitFor((l) => l.event === 'reverse-grant', 'alex gets the reverse grant', 10_000);
 
       // Not a terminal (an assistant's shell, a script, a pipe): refused, nothing set.
-      const piped = await rdv(['contact', 'auto-approve', omerId, 'all'], johnHome, { check: false });
+      const piped = await rdv(['contact', 'auto-approve', alexId, 'all'], johnHome, { check: false });
       expect([piped.code, piped.stderr]).toEqual([1, expect.stringContaining('interactive terminal')]);
-      await expect(contactAutoApprove(ctx([omerId, 'all'], tty(PASS, false)))).rejects.toThrow(/interactive terminal/);
+      await expect(contactAutoApprove(ctx([alexId, 'all'], tty(PASS, false)))).rejects.toThrow(/interactive terminal/);
       // No owner passphrase yet: refused before anything is asked (issue #47).
-      const unset = tty(fingerprint(omerId));
-      await expect(contactAutoApprove(ctx([omerId, 'all'], unset))).rejects.toThrow(/rdv owner-secret set/);
+      const unset = tty(fingerprint(alexId));
+      await expect(contactAutoApprove(ctx([alexId, 'all'], unset))).rejects.toThrow(/rdv owner-secret set/);
       expect(unset.secrets).toBe(0);
       // Setting it: an interactive terminal only (spawned rdv has none), typed twice, not too short.
       const pipedSet = await rdv(['owner-secret', 'set'], johnHome, { check: false });
@@ -869,38 +869,38 @@ describe('rdv contact auto-approve and rdv audit', () => {
       // Changing it needs the current one.
       await expect(ownerSecretSet(ctx([], tty(['not the current one', 'NEW-PASS 12345', 'NEW-PASS 12345'])))).rejects.toThrow(/wrong owner passphrase/);
       // The warning comes first; the prompt holds no answer; the old answer (the fingerprint it used to print) and a wrong passphrase set nothing.
-      const wrong = tty(fingerprint(omerId));
-      await expect(contactAutoApprove(ctx([omerId, 'all'], wrong))).rejects.toThrow(/wrong owner passphrase/);
+      const wrong = tty(fingerprint(alexId));
+      await expect(contactAutoApprove(ctx([alexId, 'all'], wrong))).rejects.toThrow(/wrong owner passphrase/);
       expect(wrong.shown[0]).toMatch(/WARNING: auto-approve-all/);
       expect(wrong.shown[0]).toMatch(/prompt injection/);
       expect(wrong.shown[0]).toContain(REQUEST_URI);
-      expect(wrong.shown[0]).toContain(`rdv contact auto-approve ${omerId} off`);
+      expect(wrong.shown[0]).toContain(`rdv contact auto-approve ${alexId} off`);
       expect(wrong.shown.join('\n')).not.toContain(PASS);
-      expect(wrong.shown.at(-1)).not.toContain(fingerprint(omerId));
+      expect(wrong.shown.at(-1)).not.toContain(fingerprint(alexId));
       expect(wrong.secrets).toBe(1);
       expect(john.readAutoApprove()).toEqual({});
-      await expect(contactAutoApprove(ctx([omerId, 'all'], tty('')))).rejects.toThrow(/canceled/);
-      await expect(contactAutoApprove(ctx([omerId, 'sometimes'], tty('x')))).rejects.toThrow(/"all"/);
-      await expect(contactAutoApprove(ctx([omerId, 'all'], tty(PASS), { until: 'yesterday' }))).rejects.toThrow(/--until/);
+      await expect(contactAutoApprove(ctx([alexId, 'all'], tty('')))).rejects.toThrow(/canceled/);
+      await expect(contactAutoApprove(ctx([alexId, 'sometimes'], tty('x')))).rejects.toThrow(/"all"/);
+      await expect(contactAutoApprove(ctx([alexId, 'all'], tty(PASS), { until: 'yesterday' }))).rejects.toThrow(/--until/);
 
       const right = tty(PASS);
-      await contactAutoApprove(ctx([omerId, 'all'], right, { until: '7d' }));
+      await contactAutoApprove(ctx([alexId, 'all'], right, { until: '7d' }));
       expect(right.shown.join('\n')).not.toContain(PASS);
       const listed = (await rdv(['contact', 'list'], johnHome)).lines[0];
       expect(listed.auto_approve).toMatchObject({ mode: 'all', until: expect.any(String) });
 
-      // Omer asks; John's agent starts it without asking, and its result leaves without asking.
-      const req = await rdv(['task', 'request', johnId, '--text', PEER_TEXT], omerHome);
+      // Alex asks; John's agent starts it without asking, and its result leaves without asking.
+      const req = await rdv(['task', 'request', johnId, '--text', PEER_TEXT], alexHome);
       const taskId = req.lines.find((l) => l.kind === 'requested')!.task as string;
       const started = await johnL.waitFor((l) => l.event === 'task' && l.task === taskId && l.kind === 'started' && l.auto_approved === true, 'auto start (john)', 10_000);
       expect(started.auto_approved).toBe(true);
       expect(johnL.lines.some((l) => l.task === taskId && l.kind === 'start-needed')).toBe(false);
       const sub = await rdv(['task', 'submit', taskId, '--text', RESULT, '--complete'], johnHome);
       expect(sub.lines.some((l) => l.event === 'task-auto-released')).toBe(true);
-      const got = await omerL.waitFor((l) => l.event === 'task' && l.task === taskId && l.kind === 'artifact', 'the result (omer)', 10_000);
+      const got = await alexL.waitFor((l) => l.event === 'task' && l.task === taskId && l.kind === 'artifact', 'the result (alex)', 10_000);
       expect(got.peer_text).toEqual([RESULT]);
 
-      const log = (await rdv(['audit', '--contact', omerId], johnHome)).lines;
+      const log = (await rdv(['audit', '--contact', alexId], johnHome)).lines;
       expect(log.map((a) => [a.gate, a.action ?? a.by])).toEqual([
         ['auto-approve', 'set'],
         ['start', 'auto-approve'],
@@ -911,9 +911,9 @@ describe('rdv contact auto-approve and rdv audit', () => {
       expect((await rdv(['audit', '--since', 'soon'], johnHome, { check: false })).code).toBe(2);
 
       // Off, from any terminal (reduce-only): the next task waits for John again.
-      const off = await rdv(['contact', 'auto-approve', omerId, 'off'], johnHome);
+      const off = await rdv(['contact', 'auto-approve', alexId, 'off'], johnHome);
       expect(off.lines[0]).toMatchObject({ auto_approve: 'off', was_on: true });
-      const req2 = await rdv(['task', 'request', johnId, '--text', 'another'], omerHome);
+      const req2 = await rdv(['task', 'request', johnId, '--text', 'another'], alexHome);
       const t2 = req2.lines.find((l) => l.kind === 'requested')!.task as string;
       await johnL.waitFor((l) => l.event === 'task' && l.task === t2 && l.kind === 'start-needed', 'gated again (john)', 10_000);
       expect((await rdv(['audit'], johnHome)).lines.at(-1)).toMatchObject({ gate: 'auto-approve', action: 'off', reason: 'owner' });
@@ -926,9 +926,9 @@ describe('rdv contact auto-approve and rdv audit', () => {
       // Reset: your own terminal only; turns every contact's auto-approve off first, forgets it, offers a new one.
       const pipedReset = await rdv(['owner-secret', 'reset'], johnHome, { check: false });
       expect([pipedReset.code, pipedReset.stderr]).toEqual([1, expect.stringContaining('interactive terminal')]);
-      await contactAutoApprove(ctx([omerId, 'all'], tty(PASS)));
+      await contactAutoApprove(ctx([alexId, 'all'], tty(PASS)));
       await expect(ownerSecretReset(ctx([], tty('no')))).rejects.toThrow(/canceled/);
-      expect(Object.keys(john.readAutoApprove())).toEqual([omerId]);
+      expect(Object.keys(john.readAutoApprove())).toEqual([alexId]);
       // Reset only clears: it never asks for a new one (a reset is no way around the current passphrase).
       const resetTty = tty(['RESET', PASS, PASS]);
       await ownerSecretReset(ctx([], resetTty));
@@ -941,7 +941,7 @@ describe('rdv contact auto-approve and rdv audit', () => {
       ]);
       // A banner in whoami (first line) and its JSON, until a new one is set.
       expect((await rdv(['whoami'], johnHome)).lines[0].owner_passphrase).toMatchObject({ set: null, reset: expect.any(String), note: expect.stringMatching(/OWNER PASSPHRASE RESET .*someone with access/) });
-      await expect(contactAutoApprove(ctx([omerId, 'all'], tty(PASS)))).rejects.toThrow(/rdv owner-secret set/);
+      await expect(contactAutoApprove(ctx([alexId, 'all'], tty(PASS)))).rejects.toThrow(/rdv owner-secret set/);
       await expect(ownerSecretReset(ctx([], tty('RESET')))).rejects.toThrow(/nothing to reset/);
       // A new passphrase only after the cooldown, in a separate run of set.
       await expect(ownerSecretSet(ctx([], tty(PASS)))).rejects.toThrow(/reset: a new one can be set after/);
@@ -953,14 +953,14 @@ describe('rdv contact auto-approve and rdv audit', () => {
         ['owner-secret', 'set'],
       ]);
       // Reset is refused while the passphrase is locked after wrong answers.
-      for (let i = 0; i < 3; i++) await expect(contactAutoApprove(ctx([omerId, 'all'], tty('wrong wrong')))).rejects.toThrow(/wrong owner passphrase/);
+      for (let i = 0; i < 3; i++) await expect(contactAutoApprove(ctx([alexId, 'all'], tty('wrong wrong')))).rejects.toThrow(/wrong owner passphrase/);
       await expect(ownerSecretReset(ctx([], tty('RESET')))).rejects.toThrow(/too many wrong/);
       expect(hasOwnerSecret(john)).toBe(true);
       const unlocked = JSON.parse(readFileSync(john.ownerSecretPath, 'utf8'));
       writeFileSync(john.ownerSecretPath, JSON.stringify({ ...unlocked, failures: 0, locked_until: undefined }));
 
       // Changing the passphrase ends auto-approve set under the old one; set says which, and it stays off.
-      await contactAutoApprove(ctx([omerId, 'all'], tty(PASS)));
+      await contactAutoApprove(ctx([alexId, 'all'], tty(PASS)));
       await ownerSecretSet(ctx([], tty([PASS, 'NEW-PASS 12345', 'NEW-PASS 12345'])));
       expect(john.readAutoApprove()).toEqual({});
       expect(john.readAudit().slice(-2).map((a) => [a.gate, a.action, a.reason ?? null])).toEqual([
@@ -969,8 +969,8 @@ describe('rdv contact auto-approve and rdv audit', () => {
       ]);
 
       // Revoking the contact also ends it, audited when the command saves.
-      await contactAutoApprove(ctx([omerId, 'all'], tty('NEW-PASS 12345')));
-      await rdv(['contact', 'revoke', omerId], johnHome);
+      await contactAutoApprove(ctx([alexId, 'all'], tty('NEW-PASS 12345')));
+      await rdv(['contact', 'revoke', alexId], johnHome);
       expect(john.readAutoApprove()).toEqual({});
       expect(john.readAudit().at(-1)).toMatchObject({ action: 'off', reason: 'revoked' });
       // A logged line is not output of `audit`'s own terminal: text mode works too.
@@ -985,75 +985,75 @@ describe('rdv contact auto-approve and rdv audit', () => {
       const banner = (await rdv(['whoami'], johnHome)).lines[0].owner_passphrase;
       expect(banner).toMatchObject({ set: null, missing: true, note: expect.stringMatching(/OWNER PASSPHRASE FILE DELETED/) });
       await expect(ownerSecretSet(ctx([], tty(PASS)))).rejects.toThrow(/reset: a new one can be set after/);
-      await expect(contactAutoApprove(ctx([omerId, 'all'], tty(PASS)))).rejects.toThrow(/rdv owner-secret set/);
+      await expect(contactAutoApprove(ctx([alexId, 'all'], tty(PASS)))).rejects.toThrow(/rdv owner-secret set/);
       // A marker not MACed by this agent (written by hand, or copied from another home) says nothing.
       rmSync(john.ownerSecretPath);
       writeFileSync(john.ownerSecretMarkerPath, JSON.stringify({ v: 1, first: new Date().toISOString(), mac: 'ab'.repeat(32) }));
       expect(hasOwnerSecret(john)).toBe(false);
       expect(existsSync(john.ownerSecretPath)).toBe(false);
     } finally {
-      await Promise.all([johnL.stop(), omerL.stop()]);
+      await Promise.all([johnL.stop(), alexL.stop()]);
     }
   });
 
   it('rdv contact grant keeps it for what it still covers (issue #93): widened, narrowed, re-granted; the peer’s own grant changes nothing', async () => {
     const MORE = 'https://example.com/ext/more/v1';
-    const omerHome = join(root, 'omer-keep');
+    const alexHome = join(root, 'alex-keep');
     const johnHome = join(root, 'john-keep');
-    await rdv(['init', '--profile', 'omer', '--email', 'omer-keep@example.com', '--relay', relay.url], omerHome);
+    await rdv(['init', '--profile', 'alex', '--email', 'alex-keep@example.com', '--relay', relay.url], alexHome);
     await rdv(['init', '--profile', 'john', '--email', 'john-keep@doe.com', '--relay', relay.url], johnHome);
     const cardFile = join(root, 'john-keep-card.json');
     writeFileSync(cardFile, JSON.stringify((await rdv(['whoami'], johnHome)).lines[0].card));
     const johnL = new Listener('john', johnHome, ['--auto-grant', 'friend', '--auto-grant-any-tier']);
-    const omerL = new Listener('omer', omerHome);
+    const alexL = new Listener('alex', alexHome);
     const john = new Home(johnHome);
     const ctx = (positionals: string[], t?: Tty) => ({ home: john, out: new Output(true), values: {}, positionals, ...(t ? { tty: t } : {}) });
     try {
       await johnL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
-      await omerL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
-      await rdv(['contact', 'request', cardFile], omerHome);
-      const johnId = (await omerL.waitFor((l) => l.event === 'contact', 'omer contact', 10_000)).peer as string;
-      const omerId = (await rdv(['whoami'], omerHome)).lines[0].id as string;
-      await rdv(['contact', 'grant', omerId, '--invoke', REQUEST_URI], johnHome);
+      await alexL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
+      await rdv(['contact', 'request', cardFile], alexHome);
+      const johnId = (await alexL.waitFor((l) => l.event === 'contact', 'alex contact', 10_000)).peer as string;
+      const alexId = (await rdv(['whoami'], alexHome)).lines[0].id as string;
+      await rdv(['contact', 'grant', alexId, '--invoke', REQUEST_URI], johnHome);
       await ownerSecretSet(ctx([], tty(PASS)));
-      await contactAutoApprove(ctx([omerId, 'all'], tty(PASS)));
+      await contactAutoApprove(ctx([alexId, 'all'], tty(PASS)));
       const covers = (j: Record<string, unknown>) => (j.auto_approve as { covers: string[] }).covers;
 
       // Widened: meetings and the request capability stay covered; the new one is not, and the output says so in one line.
-      const wide = await rdv(['contact', 'grant', omerId, '--invoke', REQUEST_URI, '--invoke', MORE], johnHome);
+      const wide = await rdv(['contact', 'grant', alexId, '--invoke', REQUEST_URI, '--invoke', MORE], johnHome);
       expect(wide.lines[0].auto_approve).toEqual({ covers: [MEETINGS_CAPABILITY, REQUEST_URI], not_covered: [MORE] });
       const listed = (await rdv(['contact', 'list'], johnHome)).lines[0];
       expect(listed.auto_approve).toMatchObject({ mode: 'all', covers: [MEETINGS_CAPABILITY, REQUEST_URI], not_covered: [MORE] });
-      expect((await rdv(['audit', '--contact', omerId], johnHome)).lines.filter((a) => a.action === 'keep').at(-1)).toMatchObject({ by: 'human', via: 'cli', uncovered: [MORE] });
+      expect((await rdv(['audit', '--contact', alexId], johnHome)).lines.filter((a) => a.action === 'keep').at(-1)).toMatchObject({ by: 'human', via: 'cli', uncovered: [MORE] });
 
       // A task under a covered capability still starts without asking.
-      const req = await rdv(['task', 'request', johnId, '--text', PEER_TEXT], omerHome);
+      const req = await rdv(['task', 'request', johnId, '--text', PEER_TEXT], alexHome);
       const taskId = req.lines.find((l) => l.kind === 'requested')!.task as string;
       await johnL.waitFor((l) => l.event === 'task' && l.task === taskId && l.kind === 'started' && l.auto_approved === true, 'auto start (john)', 10_000);
 
-      // Omer's own grant to John (a reverse grant): what John may do towards Omer; John's auto-approve is untouched.
-      const entry = john.readAutoApprove()[omerId];
-      await rdv(['contact', 'grant', johnId, '--invoke', MORE], omerHome);
+      // Alex's own grant to John (a reverse grant): what John may do towards Alex; John's auto-approve is untouched.
+      const entry = john.readAutoApprove()[alexId];
+      await rdv(['contact', 'grant', johnId, '--invoke', MORE], alexHome);
       await johnL.waitFor((l) => l.event === 'reverse-grant', 'john gets the reverse grant', 10_000);
-      expect(john.readAutoApprove()[omerId]).toEqual(entry);
+      expect(john.readAutoApprove()[alexId]).toEqual(entry);
 
       // Narrowed (no meetings): just the request capability.
-      const narrow = await rdv(['contact', 'grant', omerId, '--no-meetings', '--invoke', REQUEST_URI], johnHome);
+      const narrow = await rdv(['contact', 'grant', alexId, '--no-meetings', '--invoke', REQUEST_URI], johnHome);
       expect(covers(narrow.lines[0])).toEqual([REQUEST_URI]);
       // Meetings granted back: not covered again until the owner turns it on for them.
-      const back = await rdv(['contact', 'grant', omerId, '--invoke', REQUEST_URI], johnHome);
+      const back = await rdv(['contact', 'grant', alexId, '--invoke', REQUEST_URI], johnHome);
       expect(back.lines[0].auto_approve).toEqual({ covers: [REQUEST_URI], not_covered: [MEETINGS_CAPABILITY] });
       // The same grant again: still on, nothing new in the audit log.
       const lines = john.readAudit().length;
-      expect(covers((await rdv(['contact', 'grant', omerId, '--invoke', REQUEST_URI], johnHome)).lines[0])).toEqual([REQUEST_URI]);
+      expect(covers((await rdv(['contact', 'grant', alexId, '--invoke', REQUEST_URI], johnHome)).lines[0])).toEqual([REQUEST_URI]);
       expect(john.readAudit().length).toBe(lines);
       // Narrowed to nothing it covered: off, audited.
-      const none = await rdv(['contact', 'grant', omerId, '--no-meetings', '--invoke', MORE], johnHome);
+      const none = await rdv(['contact', 'grant', alexId, '--no-meetings', '--invoke', MORE], johnHome);
       expect(none.lines[0].auto_approve).toBe('off');
       expect(john.readAutoApprove()).toEqual({});
       expect(john.readAudit().at(-1)).toMatchObject({ action: 'off', reason: 'grant-changed' });
     } finally {
-      await Promise.all([johnL.stop(), omerL.stop()]);
+      await Promise.all([johnL.stop(), alexL.stop()]);
     }
   });
 });

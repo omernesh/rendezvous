@@ -15,7 +15,7 @@ import { type ElicitHandler, makeSide, ok, type Side, waitEvent } from './flow.j
 import { quickReason } from '../src/server.js';
 
 const T = 15_000;
-const NAME = 'rdv-listen-omer';
+const NAME = 'rdv-listen-alex';
 const ROLE = `rdv service ${NAME}`;
 
 let relay: TestRelay;
@@ -56,11 +56,11 @@ function human(...answers: Answer[]) {
  */
 function fakeOs(dir: string) {
   const platform = process.platform as ServicePlatform;
-  const env: ServiceEnv = { platform, node: process.execPath, bin: join(dir, 'bin.js'), userHome: join(dir, 'user'), uid: 501, systemRoot: 'C:\\Windows', user: 'HOST\\omer' };
+  const env: ServiceEnv = { platform, node: process.execPath, bin: join(dir, 'bin.js'), userHome: join(dir, 'user'), uid: 501, systemRoot: 'C:\\Windows', user: 'HOST\\alex' };
   const calls: string[][] = [];
   const tasks = new Map<string, string>();
   const os = { env, calls, tasks, regOverride: undefined as string | undefined, home: undefined as Home | undefined, held: undefined as (() => void) | undefined, took: false, noTake: false };
-  const registered = () => os.regOverride ?? serviceDefinition(os.home!.dir, 'omer', env).registered;
+  const registered = () => os.regOverride ?? serviceDefinition(os.home!.dir, 'alex', env).registered;
   const take = () => {
     os.regOverride = undefined; // (re)installing registers the real definition again
     if (os.noTake) return;
@@ -107,14 +107,14 @@ function fakeOs(dir: string) {
 /** The OS commands that change something (status only asks). */
 const mutating = (calls: string[][]) => calls.filter((c) => !/^(\/Query|print|is-active)$/.test(c[0] === 'systemctl' ? c[2] : c[1]));
 
-async function omer(opts: { elicit?: ElicitHandler; formWaitMs?: number } = {}) {
+async function alex(opts: { elicit?: ElicitHandler; formWaitMs?: number } = {}) {
   root = mkdtempSync(join(tmpdir(), 'rdv-service-'));
   const os = fakeOs(root);
-  const s = await makeSide('omer', join(root, 'omer home'), { ...opts, service: { env: os.env, run: os.run, waitMs: 2_000 } });
+  const s = await makeSide('alex', join(root, 'alex home'), { ...opts, service: { env: os.env, run: os.run, waitMs: 2_000 } });
   sides.push(s);
   os.home = s.home;
-  await ok(s, 'rdv_init', { profile: 'omer', email: `omer.${process.pid}.${Date.now()}@example.com`, relays: [relay.url] });
-  return { s, os, def: serviceDefinition(s.home.dir, 'omer', os.env) };
+  await ok(s, 'rdv_init', { profile: 'alex', email: `alex.${process.pid}.${Date.now()}@example.com`, relays: [relay.url] });
+  return { s, os, def: serviceDefinition(s.home.dir, 'alex', os.env) };
 }
 
 const inbound = async (s: Side) => (await ok(s, 'rdv_status')).inbound;
@@ -128,7 +128,7 @@ async function until(fn: () => Promise<boolean> | boolean, what: string, ms = 5_
 
 describe('rdv_service', () => {
   it('without an approval form, install is refused with no confirm phrase and names the terminal command; status and remove work', { timeout: 60_000 }, async () => {
-    const { s, os, def } = await omer();
+    const { s, os, def } = await alex();
     const r = await s.call('rdv_service', { action: 'install' });
     expect(r.isError, r.text).toBe(true);
     expect(r.text).toContain('rdv service install');
@@ -139,7 +139,7 @@ describe('rdv_service', () => {
     expect(Object.keys(s.home.readConsent())).toEqual([]);
     expect(await inbound(s)).toBe('consumer');
     const st = await ok(s, 'rdv_service', { action: 'status' });
-    expect(st).toMatchObject({ name: NAME, installed: false, running: false, profile: 'omer', home: s.home.dir, service_holds_listener_lock: false, this_server: 'consumer' });
+    expect(st).toMatchObject({ name: NAME, installed: false, running: false, profile: 'alex', home: s.home.dir, service_holds_listener_lock: false, this_server: 'consumer' });
     expect(st.listener_lock).toMatchObject({ held_by: 'rdv-mcp' });
     expect(await ok(s, 'rdv_service', { action: 'remove' })).toMatchObject({ removed: false });
     expect(mutating(os.calls)).toEqual([]);
@@ -150,7 +150,7 @@ describe('rdv_service', () => {
 
   it('install shows exactly what is installed, applies only with a yes, and hands listener.lock to the service', { timeout: 60_000 }, async () => {
     const h = human(no, yes);
-    const { s, os, def } = await omer({ elicit: h.handler });
+    const { s, os, def } = await alex({ elicit: h.handler });
     expect(await inbound(s)).toBe('consumer');
 
     expect(await ok(s, 'rdv_service', { action: 'install' })).toMatchObject({ approved: false, answer: 'declined' });
@@ -164,7 +164,7 @@ describe('rdv_service', () => {
     // What, the exact command line, the profile and home, when and as whom, how to remove it.
     expect(msg).toContain(def.kind);
     expect(msg).toContain(def.platform === 'win32' ? def.commandLine : def.launcherLine);
-    expect(msg).toContain(`Profile:   omer`);
+    expect(msg).toContain(`Profile:   alex`);
     expect(msg).toContain(`Home:      ${s.home.dir}`);
     expect(msg).toMatch(/at every login of this user, as you, with your user's privileges only \(no administrator rights\)/);
     expect(msg).toContain(`rdv service remove --home "${s.home.dir}"`);
@@ -202,7 +202,7 @@ describe('rdv_service', () => {
   it('a yes to a form whose service changed meanwhile installs nothing', { timeout: 60_000 }, async () => {
     const forms: Array<(r: ElicitResult) => void> = [];
     const handler: ElicitHandler = () => new Promise<ElicitResult>((answer) => forms.push(answer));
-    const { s, os, def } = await omer({ elicit: handler, formWaitMs: 0 });
+    const { s, os, def } = await alex({ elicit: handler, formWaitMs: 0 });
     const installs = () => os.calls.filter((c) => def.install.some((i) => i.join(' ') === c.join(' ')));
 
     // The definition changes after the form was shown (node upgraded to another path): the yes does nothing.
@@ -221,7 +221,7 @@ describe('rdv_service', () => {
     // Meanwhile a service of the same name is installed for another home (another agent with this profile name): refused.
     const second = await ok(s, 'rdv_service', { action: 'install' });
     await until(() => forms.length === 2, 'the second form');
-    const other = serviceDefinition(`${s.home.dir}-other`, 'omer', os.env);
+    const other = serviceDefinition(`${s.home.dir}-other`, 'alex', os.env);
     for (const f of other.files) {
       mkdirSync(join(f.path, '..'), { recursive: true });
       writeFileSync(f.path, f.encoding === 'utf16le' ? Buffer.from(`\uFEFF${f.content}`, 'utf16le') : f.content);
@@ -240,7 +240,7 @@ describe('rdv_service', () => {
 
   it('a service changed outside Rendezvous is reported (status, the human log, an event) and the install form says so', { timeout: 60_000 }, async () => {
     const h = human(yes);
-    const { s: side, def } = await omer({ elicit: h.handler });
+    const { s: side, def } = await alex({ elicit: h.handler });
     await ok(side, 'rdv_service', { action: 'install' });
     const f = def.files[0];
     const now = readFileSync(f.path);
@@ -249,7 +249,7 @@ describe('rdv_service', () => {
     expect(st).toMatchObject({ installed: true, state: 'tampered', tampered: true, current: false });
     expect(st.tamper_reasons.join('\n')).toContain(`${f.path} was changed`);
     expect(st.tamper_note).toMatch(/changed outside Rendezvous/);
-    expect(side.humanLog.join('\n')).toMatch(/WARNING: the background listener rdv-listen-omer was changed outside Rendezvous/);
+    expect(side.humanLog.join('\n')).toMatch(/WARNING: the background listener rdv-listen-alex was changed outside Rendezvous/);
     const ev = await waitEvent(side, (e) => e.type === 'service_tampered', 'the warning event', T);
     expect(ev.name).toBe(NAME);
     // Reported once per change, not on every status.
@@ -262,10 +262,10 @@ describe('rdv_service', () => {
   });
 
   it('a registration-only change is warned once across quick and full checks; restored, then changed again, it warns again (issue #118)', { timeout: 60_000 }, async () => {
-    const { s: side, os } = await omer({ elicit: human(yes).handler });
+    const { s: side, os } = await alex({ elicit: human(yes).handler });
     await ok(side, 'rdv_service', { action: 'install' });
     let clock = 1_000_000_000_000;
-    const timed = await makeSide('omer-clock', side.home.dir, { service: { env: os.env, run: os.run, waitMs: 500, now: () => clock } });
+    const timed = await makeSide('alex-clock', side.home.dir, { service: { env: os.env, run: os.run, waitMs: 500, now: () => clock } });
     sides.push(timed);
     const check = (timed.server as unknown as { checkService(force: boolean): Promise<void> }).checkService.bind(timed.server);
     const warnings = () => timed.humanLog.filter((l) => l.includes('WARNING: the background listener')).length;
@@ -295,9 +295,9 @@ describe('rdv_service', () => {
   });
 
   it('a reinstall or a remove forgets reported tampering: the same change afterwards warns again (issue #118)', { timeout: 60_000 }, async () => {
-    const { s: side, os } = await omer({ elicit: human(yes).handler });
+    const { s: side, os } = await alex({ elicit: human(yes).handler });
     await ok(side, 'rdv_service', { action: 'install' });
-    const timed = await makeSide('omer-clock2', side.home.dir, { elicit: human(yes).handler, service: { env: os.env, run: os.run, waitMs: 500 } });
+    const timed = await makeSide('alex-clock2', side.home.dir, { elicit: human(yes).handler, service: { env: os.env, run: os.run, waitMs: 500 } });
     sides.push(timed);
     const warnings = () => timed.humanLog.filter((l) => l.includes('WARNING: the background listener')).length;
     const orig = os.tasks.get(NAME);
@@ -328,7 +328,7 @@ describe('rdv_service', () => {
   });
 
   it('a profile that cannot name a service is refused at rdv_init, and an existing one at install', { timeout: 60_000 }, async () => {
-    const { s: side } = await omer({ elicit: human(yes).handler });
+    const { s: side } = await alex({ elicit: human(yes).handler });
     const bad = await side.call('rdv_init', { replace: true, profile: "x)\nExecStartPre=/bin/sh -c 'id'\n#" });
     expect(bad.isError).toBe(true);
     side.home.writeConfig({ ...side.home.readConfig(), profile: 'bad profile/name' });
@@ -337,8 +337,8 @@ describe('rdv_service', () => {
   });
 
   it('every rdv-mcp on the home leaves listener.lock to the starting service (listener.yield)', { timeout: 60_000 }, async () => {
-    const { s: first, os } = await omer({ elicit: human(yes).handler });
-    const second = await makeSide('omer-2', first.home.dir, { service: { env: os.env, run: os.run, waitMs: 500 } });
+    const { s: first, os } = await alex({ elicit: human(yes).handler });
+    const second = await makeSide('alex-2', first.home.dir, { service: { env: os.env, run: os.run, waitMs: 500 } });
     sides.push(second);
     expect(await inbound(second)).toBe('attached');
     os.noTake = true; // the service is slow to start: nobody holds the lock for a while
@@ -353,16 +353,16 @@ describe('rdv_service', () => {
   });
 
   it('a changed service is flagged without anyone asking: at start, and on the tick', { timeout: 60_000 }, async () => {
-    const { s: side, os, def } = await omer({ elicit: human(yes).handler });
+    const { s: side, os, def } = await alex({ elicit: human(yes).handler });
     await ok(side, 'rdv_service', { action: 'install' });
     const f = def.files[0];
     writeFileSync(f.path, Buffer.concat([readFileSync(f.path), Buffer.from('\n')]));
     // A server started on this home now says so at once.
-    const later = await makeSide('omer-later', side.home.dir, { service: { env: os.env, run: os.run, waitMs: 500 } });
+    const later = await makeSide('alex-later', side.home.dir, { service: { env: os.env, run: os.run, waitMs: 500 } });
     sides.push(later);
-    await until(() => later.humanLog.some((l) => l.includes('WARNING: the background listener rdv-listen-omer was changed outside Rendezvous')), 'the warning at start');
+    await until(() => later.humanLog.some((l) => l.includes('WARNING: the background listener rdv-listen-alex was changed outside Rendezvous')), 'the warning at start');
     // A running one notices on its tick (checkMs shortened for the test).
-    const ticking = await makeSide('omer-tick', side.home.dir, { service: { env: os.env, run: os.run, waitMs: 500, checkMs: 100 } });
+    const ticking = await makeSide('alex-tick', side.home.dir, { service: { env: os.env, run: os.run, waitMs: 500, checkMs: 100 } });
     sides.push(ticking);
     await until(() => ticking.humanLog.some((l) => l.includes('WARNING')), 'its first warning');
     await ok(side, 'rdv_service', { action: 'install' }); // put back

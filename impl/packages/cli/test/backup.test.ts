@@ -69,12 +69,12 @@ describe('rdv backup and rdv restore', () => {
 
   it('writes an encrypted bundle only from a terminal (or --stdin), never over a file or into a home; restores only what the passphrase opens', { timeout: 60_000 }, async () => {
     const srcDir = join(root, 'src');
-    await rdv(['init', '--profile', 'omer', '--email', 'omer@example.com', '--relay', relay.url], srcDir);
+    await rdv(['init', '--profile', 'alex', '--email', 'alex@example.com', '--relay', relay.url], srcDir);
     const src = new Home(srcDir);
     await storeOwnerSecret(src, OWNER);
     writeFileSync(src.consentPath, JSON.stringify({ 'request:x': { salt: 'SALT-NEVER-IN-BUNDLE', hash: 'h', action: 'request', created: 'now', attempts: 0 } }));
     const id = src.readAgentState().card.id;
-    const file = join(root, 'omer.rdvbackup');
+    const file = join(root, 'alex.rdvbackup');
 
     // Not a terminal: refused, nothing written. A spawned rdv has none.
     const piped = await rdv(['backup', file], srcDir, { check: false });
@@ -177,30 +177,30 @@ describe('rdv backup and rdv restore', () => {
   });
 
   it('after a restore, the contact goes on without a resync, and its auto-approve still holds: its task starts without asking', { timeout: 120_000 }, async () => {
-    const omerHome = join(root, 'omer2');
+    const alexHome = join(root, 'alex2');
     const johnHome = join(root, 'john2');
-    await rdv(['init', '--profile', 'omer', '--email', 'omer2@example.com', '--relay', relay.url], omerHome);
+    await rdv(['init', '--profile', 'alex', '--email', 'alex2@example.com', '--relay', relay.url], alexHome);
     await rdv(['init', '--profile', 'john', '--email', 'john2@doe.com', '--relay', relay.url], johnHome);
     const cardFile = join(root, 'john2-card.json');
     writeFileSync(cardFile, JSON.stringify((await rdv(['whoami'], johnHome)).lines[0].card));
     const john = new Home(johnHome);
     let johnL = new Listener('john', johnHome, ['--auto-grant', 'friend', '--auto-grant-any-tier']);
-    const omerL = new Listener('omer', omerHome);
+    const alexL = new Listener('alex', alexHome);
     const fresh = new Home(join(root, 'john2-new-machine'));
     let johnL2: Listener | undefined;
     try {
       await johnL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
-      await omerL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
-      await rdv(['contact', 'request', cardFile], omerHome);
-      const johnId = (await omerL.waitFor((l) => l.event === 'contact', 'omer contact', 10_000)).peer as string;
-      const omerId = (await rdv(['whoami'], omerHome)).lines[0].id as string;
-      await rdv(['contact', 'grant', omerId, '--invoke', REQUEST_URI], johnHome);
-      await omerL.waitFor((l) => l.event === 'reverse-grant', 'reverse grant', 10_000);
-      // John puts Omer on auto-approve, in his own terminal.
+      await alexL.waitFor((l) => l.event === 'ready', 'ready', 10_000);
+      await rdv(['contact', 'request', cardFile], alexHome);
+      const johnId = (await alexL.waitFor((l) => l.event === 'contact', 'alex contact', 10_000)).peer as string;
+      const alexId = (await rdv(['whoami'], alexHome)).lines[0].id as string;
+      await rdv(['contact', 'grant', alexId, '--invoke', REQUEST_URI], johnHome);
+      await alexL.waitFor((l) => l.event === 'reverse-grant', 'reverse grant', 10_000);
+      // John puts Alex on auto-approve, in his own terminal.
       await storeOwnerSecret(john, OWNER);
-      await contactAutoApprove({ home: john, out: capture().out, values: {}, positionals: [omerId, 'all'], tty: tty(OWNER) });
+      await contactAutoApprove({ home: john, out: capture().out, values: {}, positionals: [alexId, 'all'], tty: tty(OWNER) });
       // A first task: auto-started on the old machine.
-      const first = await rdv(['task', 'request', johnId, '--text', 'before'], omerHome);
+      const first = await rdv(['task', 'request', johnId, '--text', 'before'], alexHome);
       const firstId = first.lines.find((l) => l.kind === 'requested')!.task as string;
       await johnL.waitFor((l) => l.event === 'task' && l.task === firstId && l.auto_approved === true, 'auto start before', 10_000);
 
@@ -210,36 +210,36 @@ describe('rdv backup and rdv restore', () => {
       await johnL.stop();
       const restoredOut = capture();
       await restoreCmd({ home: fresh, out: restoredOut.out, values: {}, positionals: [file], tty: tty(PASS) });
-      expect(Object.keys(fresh.readAutoApprove())).toEqual([omerId]);
+      expect(Object.keys(fresh.readAutoApprove())).toEqual([alexId]);
       // The standing decisions that came back are shown to the human.
-      expect(restoredOut.lines[0]).toMatchObject({ auto_approve: [omerId], owner_passphrase_set: expect.any(String) });
+      expect(restoredOut.lines[0]).toMatchObject({ auto_approve: [alexId], owner_passphrase_set: expect.any(String) });
       expect(existsSync(fresh.ownerSecretMarkerPath)).toBe(true);
 
       johnL2 = new Listener('john-restored', fresh.dir);
       const told = await johnL2.waitFor((l) => l.event === 'restore-notified', 'notices sent', 10_000);
-      expect(told.sent).toEqual([omerId]);
-      const seen = await omerL.waitFor((l) => l.event === 'contact-restored', 'omer told', 10_000);
+      expect(told.sent).toEqual([alexId]);
+      const seen = await alexL.waitFor((l) => l.event === 'contact-restored', 'alex told', 10_000);
       expect(seen).toMatchObject({ peer: johnId, backup_created: expect.any(String) });
-      await johnL2.waitFor((l) => l.event === 'restore-confirmed' && l.peer === omerId, 'confirmed', 10_000);
+      await johnL2.waitFor((l) => l.event === 'restore-confirmed' && l.peer === alexId, 'confirmed', 10_000);
 
-      // A task from Omer starts without asking: the restore is no fork, and the entry verifies on the new machine.
-      const req = await rdv(['task', 'request', johnId, '--text', 'after the restore'], omerHome);
+      // A task from Alex starts without asking: the restore is no fork, and the entry verifies on the new machine.
+      const req = await rdv(['task', 'request', johnId, '--text', 'after the restore'], alexHome);
       const taskId = req.lines.find((l) => l.kind === 'requested')!.task as string;
       const started = await johnL2.waitFor((l) => l.event === 'task' && l.task === taskId && l.kind === 'started' && l.auto_approved === true, 'auto start after', 15_000);
       expect(started.auto_approved).toBe(true);
       expect(johnL2.lines.some((l) => l.task === taskId && l.kind === 'start-needed')).toBe(false);
       expect(johnL2.lines.some((l) => l.event === 'auto-approve-off')).toBe(false);
       expect(johnL2.lines.some((l) => l.event === 'dropped' && /fork/.test(String(l.reason)))).toBe(false);
-      expect(omerL.lines.some((l) => l.event === 'dropped' && /fork/.test(String(l.reason)))).toBe(false);
+      expect(alexL.lines.some((l) => l.event === 'dropped' && /fork/.test(String(l.reason)))).toBe(false);
       const who = capture();
       await whoami({ home: fresh, out: who.out, values: {}, positionals: [] });
       expect(who.lines[0].restored).toMatchObject({ notice_due: [], awaiting_ack: [] });
-      // The old machine's audit and Omer's contact list are untouched; John's new audit shows the restore and the auto start.
+      // The old machine's audit and Alex's contact list are untouched; John's new audit shows the restore and the auto start.
       expect(fresh.readAudit().map((a) => a.gate)).toEqual(expect.arrayContaining(['backup', 'start']));
     } finally {
       await johnL2?.stop();
       await johnL.stop().catch(() => {});
-      await omerL.stop();
+      await alexL.stop();
       johnL = undefined as never;
     }
   });

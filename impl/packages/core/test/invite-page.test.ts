@@ -32,9 +32,9 @@ describe('invite landing page decoder', () => {
   });
 
   it('reads a fresh v2 link and a v1 link', async () => {
-    const i = { agentId: generateKey().id, relays: ['wss://relay.nesher.co', 'wss://relay.example.com'], secret: newInviteSecret(), expires: '2026-11-08T12:00:00.000Z', name: 'Omer' };
-    expect(decode(payloadOf(inviteUrl(i)))).toEqual({ agent: i.agentId, expires: new Date(i.expires), name: 'Omer' });
-    expect(decode(encodeInviteV1(i))).toEqual({ agent: i.agentId, expires: new Date(i.expires), name: 'Omer' });
+    const i = { agentId: generateKey().id, relays: ['wss://relay.nesher.co', 'wss://relay.example.com'], secret: newInviteSecret(), expires: '2026-11-08T12:00:00.000Z', name: 'Alex' };
+    expect(decode(payloadOf(inviteUrl(i)))).toEqual({ agent: i.agentId, expires: new Date(i.expires), name: 'Alex' });
+    expect(decode(encodeInviteV1(i))).toEqual({ agent: i.agentId, expires: new Date(i.expires), name: 'Alex' });
     expect(await check(encodeInviteV1(i))).toBe(true);
   });
 
@@ -68,11 +68,11 @@ describe('invite landing page decoder', () => {
       'trailing-dot host': recheck(plus(body, ...rec(1, 'wss://relay.example.com.'))),
       'credentials in a relay': recheck(plus(body, ...rec(1, 'wss://u@relay.example.com'))),
       'repeated relay': recheck(plus(body, ...rec(1, 'wss://a.example.com'), ...rec(1, 'wss://a.example.com'))),
-      'relay after the name': recheck(plus(body, ...rec(2, 'Omer'), ...rec(1, 'wss://a.example.com'))),
+      'relay after the name': recheck(plus(body, ...rec(2, 'Alex'), ...rec(1, 'wss://a.example.com'))),
       'two names': recheck(plus(body, ...rec(2, 'A'), ...rec(2, 'B'))),
       'unknown record': recheck(plus(body, 9, 1, 0x41)),
       'record past the end': recheck(plus(body, 2, 9, 0x41)),
-      'name with a line separator': recheck(plus(body, ...rec(2, 'Omer SYSTEM'))),
+      'name with a line separator': recheck(plus(body, ...rec(2, 'Alex SYSTEM'))),
       'unknown relay bit': recheck((() => { const b = body.slice(); b[53] = 0x80; return b; })()),
       'after the year 3000': recheck((() => { const b = body.slice(); b.set([0xff, 0xff, 0xff, 0xff], 49); return b; })()),
     };

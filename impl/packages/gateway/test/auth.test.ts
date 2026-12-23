@@ -25,7 +25,7 @@ afterEach(async () => {
 
 async function gateway(opts: Parameters<typeof startGateway>[1] = {}): Promise<TestGateway> {
   root = mkdtempSync(join(tmpdir(), 'rdv-gw-'));
-  const g = await startGateway(join(root, 'omer'), { relays: [relay.url], ...opts });
+  const g = await startGateway(join(root, 'alex'), { relays: [relay.url], ...opts });
   gws.push(g);
   return g;
 }
@@ -191,7 +191,7 @@ describe('startup and the listener lock', () => {
 
   it('attaches when another process receives for the home (one inbound consumer, issue #9)', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-gw-'));
-    const dir = join(root, 'omer');
+    const dir = join(root, 'alex');
     const g0 = await startGateway(dir, { relays: [relay.url] });
     await g0.gw.close();
     const held = tryLongLock(new Home(dir).listenerLockPath, 'rdv listen');
