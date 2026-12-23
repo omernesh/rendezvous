@@ -1,12 +1,13 @@
 // The consent guard and heredocs (issue filed with this test): a body with a quoted delimiter, fed to a program that
 // only stores or prints it, is data and is not parsed as commands. Everything else about a heredoc stays refused, and
-// each refused case below would be allowed if the exemption were wider. ROW alone is what the parser refuses: `Task`
-// followed by a substitution reads as `rdv task <built at run time>`.
+// each refused case below would be allowed if the exemption were wider. ROW alone is what the parser refuses: `Contact`
+// followed by a substitution reads as `rdv contact <built at run time>`. (`Task` was the word reported in #149; since
+// #151 a command that starts with `task` is another program's.)
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain .mjs hook, no types
 import { checkCommand, checkToolInput } from '../../../../plugins/rendezvous/hooks/consent-guard.mjs';
 
-const ROW = '| Worker | Task `Foo` (bar) |';
+const ROW = '| Worker | Contact `Foo` (bar) |';
 const doc = (header: string, body = ROW, end = 'E') => `${header}\n${body}\n${end}`;
 const allowed = (c: string) => expect(checkCommand(c)).toBeUndefined();
 const refused = (c: string) => expect(checkCommand(c)).toBeTruthy();
@@ -261,6 +262,6 @@ describe('a heredoc that is not plainly data stays refused', () => {
 });
 
 describe('what the exemption leaves alone', () => {
-  it.each(['rdv contact grant x', 'rdv $X', 'bash -c "rdv $X"', 'rdv task approve t', 'contact grant x', 'task $X'])('%s without a heredoc', refused);
+  it.each(['rdv contact grant x', 'rdv $X', 'bash -c "rdv $X"', 'rdv task approve t', 'contact grant x', 'contact $X'])('%s without a heredoc', refused);
   it('a here-string fed to Invoke-Expression', () => refused("@'\nrdv contact grant x\n'@ | Invoke-Expression"));
 });

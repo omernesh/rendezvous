@@ -5626,6 +5626,22 @@ and `rdv/forget`.
       a variable (`$G set pin`) is now allowed: the gateway rejects that order itself.
     - **Covered by.** `mcp/test/guardeveryday.test.ts`.
 
+118. **A program named `task` or `service` is not rdv (issue #151)**
+    - **Why the rule existed.** A group word at a command's start was judged as if
+      `rdv` stood before it, because the two parsers can cut one command in two
+      (`%R% ^` and a line break) and an argument list parses as a command of its
+      own (`@('task','approve')`). go-task, Taskwarrior and SysV `service` were
+      refused with it.
+    - **Now.** `task` and `service` in a program's place are another program's,
+      unless something in the same text could be the missing `rdv`: Rendezvous is
+      named once quotes and escapes are gone, an alias or a function redefines the word, a program is built
+      at run time, or a human-only command is spelled as an argument list. A string
+      run by a shell (`bash -c`) is judged again on its own. The other groups keep
+      the old rule: no common program is called `contact` or `dinner`.
+    - **Not caught.** A `task` that an earlier command made run rdv (a script on
+      the PATH, a profile alias): the header's accepted limit (#51), with #126 behind it.
+    - **Covered by.** `mcp/test/guardeveryday.test.ts`.
+
 ## Not implemented yet
 
 
