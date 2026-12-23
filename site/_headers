@@ -1,9 +1,9 @@
 # Response headers for the static host (Cloudflare Pages reads this file; it is not served).
-# Keep in step with impl/deploy/site/nginx.conf and security-headers.conf (site.test.ts checks the CSP).
+# Keep in step with impl/deploy/site/nginx.conf and security-headers.conf (site.test.ts checks the CSPs).
 # Pages merges every matching rule, so a narrower rule removes ("! Name") what it replaces.
 
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; manifest-src 'self'; connect-src https://rendezvous.nesher.co/cdn-cgi/rum; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
@@ -12,6 +12,25 @@
   Strict-Transport-Security: max-age=31536000
   Cache-Control: no-cache
   ! Access-Control-Allow-Origin
+
+# Cloudflare Web Analytics counts visits: the policy above allows its script and its reporting address, nothing else.
+# Never on the pages whose address holds an invite. They (and 404.html, for a mistyped one) also carry the strict
+# script and connection rules in a <meta>, so they hold on any host.
+/i
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+/i.html
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+/qr
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+/qr.html
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 
 # The installers are read by curl/irm and by people: plain text, never cached for long.
 /install.sh

@@ -140,13 +140,39 @@ describe('site CSP', () => {
     expect(csp).not.toMatch(/unsafe-inline|unsafe-eval/);
   });
 
-  it('site/_headers (the static host) sends the same CSP and serves the installers as text', () => {
+  it('site/_headers (the static host) sends the same CSP plus analytics, and serves the installers as text', () => {
     const csp = headers.match(/Content-Security-Policy "([^"]+)"/)?.[1];
     const pages = text(join(SITE, '_headers'));
-    expect(pages.match(/^\/\*\n(?: {2}.*\n)*? {2}Content-Security-Policy: (.+)$/m)?.[1]).toBe(csp);
+    // The one difference: Cloudflare Web Analytics, its script and its reporting address (NOTES 125).
+    expect(pages.match(/^\/\*\n(?: {2}.*\n)*? {2}Content-Security-Policy: (.+)$/m)?.[1]).toBe(
+      csp!.replace("script-src 'self'", "script-src 'self' https://static.cloudflareinsights.com").replace("connect-src 'none'", 'connect-src https://rendezvous.nesher.co/cdn-cgi/rum'),
+    );
     for (const f of ['install\\.sh', 'install\\.ps1']) {
       expect(pages, f).toMatch(new RegExp(`^/${f}\\n(?: {2}.*\\n)*? {2}Content-Type: text/plain; charset=utf-8$`, 'm'));
     }
+  });
+
+  it('no third-party script or connection where the address can hold an invite: /i, /qr and the 404 page', () => {
+    const csp = headers.match(/Content-Security-Policy "([^"]+)"/)?.[1];
+    const rules = text(join(SITE, '_headers')).split(/\n(?=\/)/);
+    for (const path of ['/i', '/i.html', '/qr', '/qr.html']) {
+      const rule = rules.find((r) => r.split('\n')[0] === path);
+      expect(rule, path).toContain(`  ! Content-Security-Policy\n  Content-Security-Policy: ${csp}\n`);
+    }
+    // Every page that reads the fragment for an invite, and the page a mistyped link lands on.
+    const reads = PAGES.filter((p) => /src="\/invite\.js/.test(text(join(SITE, p))));
+    expect(reads.sort()).toEqual(['i.html', 'qr.html']);
+    for (const page of [...reads, '404.html']) {
+      const html = text(join(SITE, page));
+      const meta = html.indexOf(`<meta http-equiv="Content-Security-Policy" content="script-src 'self'; connect-src 'none'">`);
+      expect(meta, page).toBeGreaterThan(0);
+      expect(meta, `${page}: the policy comes before anything it must stop`).toBeLessThan(html.search(/<(script|link)\b/));
+    }
+  });
+
+  it('the site says what it counts: no page claims to have no trackers', () => {
+    for (const page of PAGES) expect(text(join(SITE, page)), page).not.toMatch(/No trackers, no third-party code/);
+    expect(text(join(SITE, 'index.html'))).toContain('Cloudflare Web Analytics');
   });
 
   it('every page names its scripts and styles by content, so an old copy in a cache is never used', () => {

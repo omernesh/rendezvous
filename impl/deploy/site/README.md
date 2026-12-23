@@ -29,5 +29,11 @@ The site is a bind mount, so `git pull` updates it live; nginx needs no restart.
 The public site is served from Cloudflare Pages, uploaded from `site/` at `main` (dotfiles left out).
 Pages reads [`site/_headers`](../../../site/_headers) for the same headers, and `site/404.html`
 keeps unknown paths a 404 instead of the home page. Change a header here and there together;
-`site.test.ts` checks that the two CSPs match and that the installers stay `text/plain`.
+`site.test.ts` checks the CSPs and that the installers stay `text/plain`.
+
+**Analytics.** Cloudflare adds its Web Analytics script to the public site, to count visits. The CSP in
+`_headers` allows that script and its reporting address on normal pages only. The invite pages (`/i`, `/qr`)
+block every third-party script, because their address holds the invite after the `#`; `404.html` does too, for a
+mistyped invite link. Both the header and a `<meta>` in those pages say so, and `site.test.ts` checks it.
+Agents' messages never pass through the website and carry no trackers.
 The installers clone `https://github.com/omernesh/rendezvous`.
