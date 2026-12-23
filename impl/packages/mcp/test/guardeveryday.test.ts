@@ -174,3 +174,60 @@ describe('human-only commands under a built name stay refused', () => {
     'rdv --home h $X',
   ])('%s', refused);
 });
+
+describe('programs named task and service are not rdv (issue #151)', () => {
+  it.each([
+    'task $X',
+    'task "$X"',
+    'task list',
+    'task approve',
+    'task release v1',
+    'task request $X',
+    'service $X restart',
+    'service "$X" restart',
+    'service install',
+    'sudo service $X restart',
+    'sudo task list',
+    'FOO=1 task $X',
+    'FOO=1 task list',
+    'cd app && task list',
+    'X=$(date +%F); task $X',
+    'for t in a b; do task $t; done',
+    'if [ -n "$X" ]; then task list; fi',
+    '$x = 5; task $x',
+    'bash -lc "task list"',
+    'pwsh -c "task list"',
+    'Task `Foo`',
+  ])('allows %s', allowed);
+
+  // Each could be rdv's subcommand: rdv is named somewhere, or something on the line could turn out to be rdv.
+  it.each([
+    'rdv task $X',
+    'rdv task list',
+    'rdv \\\n service install',
+    'npx rdv service install',
+    'npm run rdv -- task approve t',
+    'cd app; rdv task list',
+    'task list; rdv task approve t',
+    'task $(rdv task list)',
+    'X=rdv; $X task list',
+    '$R task list',
+    '$R task $X',
+    '$R `\n task approve t',
+    '%R% ^\n task list',
+    'task list; $R task approve t',
+    '{ $R; } task list',
+    "$a = @('task','approve','t'); & $R @a",
+    "$a = @('task',$s); & $R @a",
+    'task() { $R task "$@"; }; task approve t',
+    `task() { r'd'v task "$@"; }; task approve t`,
+    'alias task="$R task"\ntask approve t',
+    'task() { eval "$(echo cmR2IHRhc2s= | base64 -d) $@"; }; task approve t',
+    'function task { eval $x }; task approve t',
+    "bash -c '$R task approve t'",
+    `node -e "run('rdv',['task','approve'])"`,
+    'service $(cat ~/.rendezvous/default/agent.json)',
+  ])('refuses %j', refused);
+
+  it.each(['contact $X', 'contact grant x', 'dinner confirm x', 'group $X', 'relays list', 'invite create'])('keeps %s refused: no common program has that name', refused);
+});

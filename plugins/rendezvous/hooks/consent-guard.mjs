@@ -891,6 +891,32 @@ function builtGatewayCommand(words, cwd) {
   return undefined;
 }
 
+/** Human-only groups that are also common programs: go-task and Taskwarrior's `task`, SysV's `service` (issue #151). */
+const OTHER_PROGRAMS = new Set(['task', 'service']);
+/** Words that may stand before the program a command runs (`-c`, `-command`: the rest of a `pwsh -c …`). */
+const PROGRAM_PREFIXES = new Set(['sudo', 'env', 'command', 'exec', 'nohup', 'time', 'then', 'do', 'else', 'if', 'while', 'until', '&', '.', 'call', '{', '!', '-c', '-command']);
+/** An alias, or a function named like one of OTHER_PROGRAMS: what it runs can be built in any way. */
+const REDEFINES_PROGRAM = /alias|\b(task|service)\s*\(\s*\)|\bfunction\s+(\w+:)?(task|service)\b/i;
+/** Index of the program a command runs, after assignments and PROGRAM_PREFIXES, or -1. */
+const programAt = (words) => words.findIndex((w) => !/^[A-Za-z_]\w*=/.test(w) && !PROGRAM_PREFIXES.has(w.toLowerCase()));
+
+/**
+ * Does `task` or `service` as a command's program mean another program in all of `src`, and not rdv's subcommand cut
+ * off from its `rdv` (issue #151)? Only when nothing in the text could be that `rdv`: it isn't named once quotes and
+ * escapes are gone, no alias or function redefines the word, no program is built at run time (`$R @a`), and no argument list spells a
+ * human-only command (`@('task','approve')`). Anything else keeps the refusal.
+ */
+function runsOtherPrograms(src, depth) {
+  if (HD_NAMES.test(src.replace(/['"`\\^+]/g, '')) || REDEFINES_PROGRAM.test(src) || HD_ARGV_PAIR.test(src)) return false;
+  return ['sh', 'ps'].every((mode) =>
+    parseCommands(src, mode, depth).every((words) => {
+      const w = words[programAt(words)];
+      // `$x = 5` is a PowerShell assignment, and `[ … ]` the test command (marked SUB in PowerShell's reading).
+      return w === undefined || !opaqueWord(w) || words[1] === '=' || w === '[' || w === `${SUB}[`;
+    }),
+  );
+}
+
 function checkWords(words, ctx, depth) {
   if (depth > MAX_DEPTH) throw new Refusal(NESTED);
   words = splitCommandRuns(words);
@@ -952,9 +978,12 @@ function checkWords(words, ctx, depth) {
 
   // The subcommands themselves. rdv dispatches on its first two arguments, so
   // they are two adjacent words, after any wrapper (npx, pnpm, npm run rdv --, …).
+  const progAt = programAt(words);
+  const otherAt = ctx.others && progAt >= 0 && OTHER_PROGRAMS.has(lw[progAt]) ? progAt : -1;
   for (let i = 0; i + 1 < words.length; i++) {
     const [a, b] = [words[i], words[i + 1]];
     for (const [cmd, subs] of HUMAN_GROUPS) {
+      if (i === otherAt) continue; // another program named `task` or `service`
       const named = couldBe(a, cmd, ctx.cwd);
       for (const [s, why] of Object.entries(subs)) {
         // `rdv service install --dry-run` only prints the definition (issue #102): let it through when nothing else follows.
@@ -1083,7 +1112,7 @@ function checkWords(words, ctx, depth) {
   // `rdv task request … --file|--inline`: the owner's files in a request we send (issue #53). The CLI holds it for
   // the human's release; the guard keeps the model from even making one. `--file=x`, `--inline=x`, and a word built at
   // run time where a flag could be (it could expand to one), count.
-  const taskReqAt = words.findIndex((w, k) => k + 1 < words.length && couldBe(w, 'task', ctx.cwd) && couldBe(words[k + 1], 'request', ctx.cwd));
+  const taskReqAt = words.findIndex((w, k) => k !== otherAt && k + 1 < words.length && couldBe(w, 'task', ctx.cwd) && couldBe(words[k + 1], 'request', ctx.cwd));
   if (taskReqAt >= 0) {
     for (let k = taskReqAt + 2; k < words.length; k++) {
       const w = words[k];
@@ -1275,8 +1304,10 @@ function check(src, ctx, depth) {
   // Parse it both ways: the hook can't be sure which shell runs it, and a word
   // hidden from one parser (a backtick, a backslash) is plain to the other.
   const commands = depth === 0 ? dropDataHeredocs(src) : src;
+  // Judged again for each string a shell runs (`bash -c`, an encoded command), and never regained once lost.
+  const others = (depth === 0 || ctx.others === true) && runsOtherPrograms(commands, depth);
   for (const mode of ['sh', 'ps']) {
-    const c = { cwd: ctx.cwd, mode };
+    const c = { cwd: ctx.cwd, mode, others };
     for (const words of parseCommands(commands, mode, depth)) checkWords(words, c, depth);
   }
 }
