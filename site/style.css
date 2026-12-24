@@ -1776,6 +1776,23 @@ a.invite-button {
   text-decoration: none;
   cursor: pointer;
 }
+.app-pick[hidden] {
+  display: none;
+}
+.app-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.app-pick select {
+  min-height: 44px;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg, Canvas);
+  color: inherit;
+  font: inherit;
+}
 /* ---- the invite as a QR code (/qr#…): always dark on white, or cameras miss it ---- */
 .qr-code {
   display: block;

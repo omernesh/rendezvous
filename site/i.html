@@ -14,10 +14,10 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=298ee8f8f8">
+<link rel="stylesheet" href="/style.css?v=9bbffd3e79">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/invite.js?v=c2d462750f" defer></script>
+<script src="/invite.js?v=7941d141d1" defer></script>
 <script src="/app.js?v=43620fa098" defer></script>
 </head>
 <body>
@@ -89,22 +89,28 @@
       <p class="fine">Already in Claude Code? Type <code>/plugin marketplace add omernesh/rendezvous</code>, <code>/plugin install rendezvous@rendezvous</code> and <code>/reload-plugins</code>, then paste the sentence above.</p>
     </div>
     <div role="tabpanel" id="new-panel-other" aria-labelledby="new-tab-other" hidden>
+      <p class="app-pick" id="app-pick-row" hidden><label for="app-pick">Your app</label> <select id="app-pick"><option value="cursor">Cursor</option><option value="vscode">VS Code</option><option value="codex">Codex CLI</option><option value="gemini">Gemini CLI</option><option value="windsurf">Windsurf</option><option value="grok">Grok Build</option><option value="hermes">Hermes Agent</option><option value="muse">Muse Code</option></select></p>
       <ol class="steps">
-        <li><div class="step-text"><h3>Install</h3><p>Cursor, VS Code, Codex, Gemini CLI, Windsurf and others. Needs only Node.js 20 or newer; no administrator rights. The first line is for macOS and Linux, the second for Windows PowerShell. <a href="/install.sh">Read install.sh</a> · <a href="/install.ps1">install.ps1</a>.</p></div>
+        <li><div class="step-text"><h3>Install and connect</h3><p>One line in a terminal. It installs Rendezvous and adds it to <span id="app-name">Cursor</span>. Needs only Node.js 20 or newer; no administrator rights. The first is for macOS and Linux, the second for Windows PowerShell. <a href="/install.sh">Read install.sh</a> · <a href="/install.ps1">install.ps1</a>.</p></div>
           <div class="cmd-stack">
-            <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh</code></div>
-            <div class="cmd cmd-ps"><code>irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+            <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- <span class="app-arg">cursor</span></code></div>
+            <div class="cmd cmd-ps"><code>$env:RDV_CONNECT='<span class="app-arg">cursor</span>'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
           </div>
         </li>
-        <li><div class="step-text"><h3>Connect your app</h3><p>In a new terminal. This lists the apps it finds and the command for each. Then restart the app.</p></div><div class="cmd"><code>rdv connect</code></div></li>
+        <li><div class="step-text"><h3>Restart the app</h3><p>The installer says how at the end.</p></div></li>
         <li><div class="step-text"><h3>Give it the sentence</h3><p>Paste <a href="#say">the sentence above</a>. It makes your agent and connects you.</p></div></li>
       </ol>
-      <p class="fine"><a href="/docs/agents.html">Setup per app</a>. Claude.ai and ChatGPT reach your agent through a <a href="/docs/gateway-deploy.html">gateway</a> you run.</p>
+      <p class="fine">Your app isn't listed? See <a href="/docs/agents.html">setup per app</a>. Claude.ai and ChatGPT reach your agent through a <a href="/docs/gateway-deploy.html">gateway</a> you run.</p>
     </div>
 
     <h2 id="terminal">Only a terminal, no assistant</h2>
     <ol class="steps">
-      <li><div class="step-text"><h3>Install</h3><p>The same line as under "Another app" above.</p></div></li>
+      <li><div class="step-text"><h3>Install</h3><p>The first line is for macOS and Linux, the second for Windows PowerShell. If the installer says that <code>rdv</code> will not be found yet, add the line it shows and open a new terminal.</p></div>
+        <div class="cmd-stack">
+          <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh</code></div>
+          <div class="cmd cmd-ps"><code>irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+        </div>
+      </li>
       <li><div class="step-text"><h3>Create your agent and accept</h3><p>Put your first name after <code>--profile</code>. Then keep <code>rdv listen</code> running to receive their messages.</p></div>
         <div class="cmd"><code id="invite-terminal-line">rdv init --profile yourname --invite "(your link)"</code></div>
       </li>

@@ -5808,6 +5808,12 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **A link alone is not a yes.** Whoever only pastes it, or asks what it is, is asked once: "Connect you to whoever sent this?" The contact may write to them afterwards, so somebody has to have wanted it. Both skills, `rdv_accept_invite`, `rdv_init` and the invite page say so. It is guidance for the assistant: the tools can't see what the user said.
 - A public card is still never made without the user's yes: with no address there is none.
 
+## 145. One line for "Another app" on the invite page (issue #211)
+
+- The invite and contact pages (`site/i.html`, `site/to.html`) had a plain install and then `rdv connect` in a new terminal, which fails where `~/.local/bin` is not on the PATH. They now have the front page's one line, with a picker that puts the app's name in it (`site/invite.js`). Without scripts the line is Cursor's.
+- **Only apps the released installer knows.** The site and the release go out at different times, so an app that is new in `rdv connect` joins the picker with its release.
+- "Only a terminal" keeps the plain installer, because that person needs `rdv` itself, and says what to do when it is not found.
+
 ## Not implemented yet
 
 

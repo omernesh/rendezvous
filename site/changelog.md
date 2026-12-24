@@ -6,6 +6,9 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Changed
+- The page behind an invite or contact link lets you pick your app and shows one line that installs Rendezvous and connects it. Before, "Another app" could end in "rdv: command not found" ([#211](https://github.com/omernesh/rendezvous/issues/211)).
+
 ## 0.18.0 - 2026-12-24 {#v0-18-0}
 
 ### Changed
