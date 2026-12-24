@@ -1828,3 +1828,13 @@ a.invite-button {
     gap: 2px;
   }
 }
+
+/* Setup tabs: the config for people who prefer to add it themselves. */
+.by-hand {
+  margin-top: 1rem;
+}
+.by-hand summary {
+  cursor: pointer;
+  width: fit-content;
+  padding: 0.35rem 0;
+}
