@@ -5817,6 +5817,8 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **`rdv connect antigravity`:** Google moved the free users of Gemini CLI to Antigravity. Its app, IDE and CLI read `~/.gemini/config/mcp_config.json`, says its documentation; not tried in the app.
 - **Tried** in Gemini CLI 0.74.1 with a stand-in model: it installs, lists the tools, calls `rdv_status`, and the guard stops `rdv contact grant`. **Not tried** in Cursor, whose manifests pass its published schema, nor on Windows.
 
+- **The Add buttons on Windows:** `npx -y rdv-mcp@0.18.0` starts through `cmd /c npx` and through `cross-spawn` (tried from npm). With Node's own `spawn` it fails with ENOENT, so a button works only in an app that finds `npx.cmd` itself. The buttons have not been tried in Cursor or VS Code there.
+
 ## 143. A call waits for the human's answer (issue #209)
 
 - **Why.** We played the first five minutes of two new users. After the inviter approved the invite, the app stayed silent: the call had returned `awaiting_human` before the answer, so the link needed a question and a second call. This replaces the "at once" of 96.
