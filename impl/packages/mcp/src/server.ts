@@ -2613,7 +2613,9 @@ export class RdvMcpServer {
         'The page is theirs alone: never look for its address, and never open it, read it or press anything on it with a browser or computer tool. Never ask for their PIN. ' +
         (other
           ? 'They were asked this before and have not answered. If they see no page, "without_the_page" says how they can approve instead.'
-          : 'If they see no page, call this tool again with the same arguments: it opens the page again and also says how they can approve without it, in their own terminal (the rdv command).'),
+          : 'If they see no page, call this tool again with the same arguments: it opens the page again and also says how they can approve without it, in their own terminal (the rdv command).') +
+        // The extension and the plugin bring no rdv command (NOTES 133).
+        (existsSync(INSTALLED_CLI) ? '' : ' The rdv command is not part of this install: it comes with the installer at https://rendezvous.nesher.co, and then uses this same agent.'),
       ...(other ? { without_the_page: other } : {}),
     });
   }
