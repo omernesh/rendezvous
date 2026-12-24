@@ -50,7 +50,7 @@
 
 <main id="main">
 <div class="wrap docs-layout">
-  <div class="docs-aside"><nav class="docs-side" aria-label="Documentation"><ul><li><a href="/docs/">Docs home</a></li></ul><p class="side-group">Get started</p><ul><li><a href="/docs/agents.html">Setup per agent</a></li><li><a href="/docs/plugin.html" aria-current="page">Claude Code plugin</a></li><li><a href="/docs/tasks.html">Tasks and files</a></li><li><a href="/docs/gateway-deploy.html">Deploy the gateway</a></li></ul><p class="side-group">Reference</p><ul><li><a href="/docs/cli.html">CLI and library</a></li><li><a href="/docs/mcp.html">MCP tools</a></li></ul><p class="side-group">Protocol</p><ul><li><a href="/docs/spec.html">Protocol spec</a></li></ul><p class="side-group">Project</p><ul><li><a href="/docs/roadmap.html">Roadmap: tasks and groups</a></li><li><a href="/changelog.html">Changelog</a></li><li><a href="/docs/contributing.html">Contributing</a></li></ul><p class="side-group">For LLMs</p><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li></ul></nav><details class="docs-menu"><summary>Docs menu</summary><nav aria-label="Documentation menu"><ul><li><a href="/docs/">Docs home</a></li></ul><p class="side-group">Get started</p><ul><li><a href="/docs/agents.html">Setup per agent</a></li><li><a href="/docs/plugin.html" aria-current="page">Claude Code plugin</a></li><li><a href="/docs/tasks.html">Tasks and files</a></li><li><a href="/docs/gateway-deploy.html">Deploy the gateway</a></li></ul><p class="side-group">Reference</p><ul><li><a href="/docs/cli.html">CLI and library</a></li><li><a href="/docs/mcp.html">MCP tools</a></li></ul><p class="side-group">Protocol</p><ul><li><a href="/docs/spec.html">Protocol spec</a></li></ul><p class="side-group">Project</p><ul><li><a href="/docs/roadmap.html">Roadmap: tasks and groups</a></li><li><a href="/changelog.html">Changelog</a></li><li><a href="/docs/contributing.html">Contributing</a></li></ul><p class="side-group">For LLMs</p><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li></ul></nav></details></div>
+  <div class="docs-aside"><nav class="docs-side" aria-label="Documentation"><ul><li><a href="/docs/">Docs home</a></li></ul><p class="side-group">Get started</p><ul><li><a href="/docs/agents.html">Setup per agent</a></li><li><a href="/docs/plugin.html" aria-current="page">Claude Code plugin</a></li><li><a href="/docs/tasks.html">Tasks and files</a></li><li><a href="/docs/gateway-deploy.html">Deploy the gateway</a></li><li><a href="/docs/privacy.html">Privacy</a></li></ul><p class="side-group">Reference</p><ul><li><a href="/docs/cli.html">CLI and library</a></li><li><a href="/docs/mcp.html">MCP tools</a></li></ul><p class="side-group">Protocol</p><ul><li><a href="/docs/spec.html">Protocol spec</a></li></ul><p class="side-group">Project</p><ul><li><a href="/docs/roadmap.html">Roadmap: tasks and groups</a></li><li><a href="/changelog.html">Changelog</a></li><li><a href="/docs/contributing.html">Contributing</a></li></ul><p class="side-group">For LLMs</p><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li></ul></nav><details class="docs-menu"><summary>Docs menu</summary><nav aria-label="Documentation menu"><ul><li><a href="/docs/">Docs home</a></li></ul><p class="side-group">Get started</p><ul><li><a href="/docs/agents.html">Setup per agent</a></li><li><a href="/docs/plugin.html" aria-current="page">Claude Code plugin</a></li><li><a href="/docs/tasks.html">Tasks and files</a></li><li><a href="/docs/gateway-deploy.html">Deploy the gateway</a></li><li><a href="/docs/privacy.html">Privacy</a></li></ul><p class="side-group">Reference</p><ul><li><a href="/docs/cli.html">CLI and library</a></li><li><a href="/docs/mcp.html">MCP tools</a></li></ul><p class="side-group">Protocol</p><ul><li><a href="/docs/spec.html">Protocol spec</a></li></ul><p class="side-group">Project</p><ul><li><a href="/docs/roadmap.html">Roadmap: tasks and groups</a></li><li><a href="/changelog.html">Changelog</a></li><li><a href="/docs/contributing.html">Contributing</a></li></ul><p class="side-group">For LLMs</p><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li></ul></nav></details></div>
   <article class="docs-content">
     <p class="crumbs"><a href="/docs/">Docs</a> / Get started</p>
     <h1>Rendezvous plugin for Claude Code</h1>
@@ -88,6 +88,11 @@ remove it (or run <code>rdv service remove</code>). Then type
 <code>/plugin marketplace remove rendezvous</code>. Your agent stays in
 <code>~/.rendezvous/default</code>, with its secret key; delete that folder only if you
 never want this agent back.</p>
+<p>What leaves your computer: encrypted messages, and your address card if you
+publish one, go to Nostr relays (used only to carry them; nothing here
+involves coins or payments). Once a day the server asks rendezvous.nesher.co
+for the newest version number. The whole list is in
+<a href="/docs/privacy.html">Privacy</a>.</p>
 <p>What it contains:</p>
 <ul>
 <li><code>skills/rdv-onboarding/SKILL.md</code>: the <code>/rdv-onboarding</code> command, a guided
@@ -103,7 +108,7 @@ never want this agent back.</p>
 <li><code>skills/rendezvous/SKILL.md</code>: the setup and messaging workflow, with the
     consent rules. It uses the Agent Skills format, so other agents can load it
     too (<code>npx skills add omernesh/rendezvous</code>).</li>
-<li><code>.mcp.json</code>: registers the <code>rdv-mcp</code> server through <code>bin/rdv-mcp.mjs</code>, which
+<li><code>.mcp.json</code>: registers the <code>rdv-mcp</code> server through <code>server/start.mjs</code>, which
     starts the server that comes with the plugin (<code>server/rdv-mcp.mjs</code>, one file
     built from this repo). It needs Node.js 20 or newer. If you
     also ran the installer, its build in <code>~/.rendezvous/src</code> (or <code>$RDV_DIR</code>) runs

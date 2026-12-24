@@ -1,7 +1,8 @@
 // Makes the ready-made files the installers download, and pins them there (NOTES 131).
 //
 //   npm run release        build, write impl/release/, and pin its version and SHA-256 sums in site/install.sh and install.ps1
-//                          It also writes rendezvous.mcpb, the Claude Desktop extension (mcpb.mjs).
+//                          It also writes rendezvous.mcpb, the Claude Desktop extension (mcpb.mjs), and the npm package
+//                          and MCP registry entry (npm.mjs).
 //
 // The sums are served by the project's site and the files by GitHub, so changing what people install takes both.
 // Publishing is by hand (CONTRIBUTING.md, "Releasing"): the files must be on GitHub before the site carries their sums.
@@ -11,6 +12,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { bundle, impl, licenses } from './bundle.mjs';
 import { mcpb } from './mcpb.mjs';
+import { NPM_LIVE, npmFiles, pinButtons, registryEntry, writePackage } from './npm.mjs';
 
 const FILES = ['rdv.mjs', 'rdv-mcp.mjs', 'THIRD-PARTY-LICENSES.txt'];
 const INSTALLERS = [
@@ -67,7 +69,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   writeFileSync(join(out, 'rendezvous.mcpb'), extension);
   console.log(`${sha256(extension)}  rendezvous.mcpb (${Math.round(extension.length / 1024)} KB)`);
   const index = join(impl, '..', 'site', 'index.html');
-  writeFileSync(index, pinSum(readFileSync(index, 'utf8'), VERSION, sha256(extension)));
+  writeFileSync(index, pinButtons(pinSum(readFileSync(index, 'utf8'), VERSION, sha256(extension)), VERSION));
+  writePackage(join(out, 'npm'), npmFiles(VERSION, files));
+  writeFileSync(join(out, 'server.json'), registryEntry(VERSION, sha256(extension)));
+  console.log(`npm/ and server.json: the npm package and its registry entry (docs/listings.md)${NPM_LIVE ? '' : '; the site shows no Add buttons yet (NPM_LIVE in npm.mjs)'}`);
   for (const { path, text } of pinned) writeFileSync(path, text);
   console.log(`\nWrote impl/release/ and pinned ${VERSION} in site/install.sh, site/install.ps1 and site/index.html.`);
   console.log('Next: CONTRIBUTING.md, "Releasing". The site must not be deployed before the files are on GitHub.');

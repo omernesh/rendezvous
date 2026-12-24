@@ -54345,8 +54345,20 @@ import { spawnSync } from "node:child_process";
 import { existsSync as existsSync8, mkdirSync as mkdirSync3, readFileSync as readFileSync9, rmSync as rmSync7, writeFileSync as writeFileSync3 } from "node:fs";
 import { homedir as homedir3, userInfo } from "node:os";
 import { dirname as dirname5, join as join6, posix, resolve as resolve4, win32 } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
 import { createHash as createHash5, createHmac as createHmac4, timingSafeEqual as timingSafeEqual5 } from "node:crypto";
+
+// packages/cli/dist/src/npmcopy.js
+import { fileURLToPath } from "node:url";
+var NPM_PACKAGE = "rdv-mcp";
+function npmCopy(file2 = fileURLToPath(import.meta.url)) {
+  const path = file2.replace(/\\/g, "/");
+  if (!path.includes(`/node_modules/${NPM_PACKAGE}/`))
+    return void 0;
+  return path.includes("/_npx/") ? "npx" : "npm";
+}
+
+// packages/cli/dist/src/service.js
 var GATE_FLAGS = ["--auto-grant", "--auto-grant-any-tier", "--auto-confirm", "--exec", "--negotiate", "--calendar"];
 var serviceRole = (name) => `rdv service ${name}`;
 var RESTART_SECONDS = 30;
@@ -54660,7 +54672,7 @@ function defaultServiceEnv() {
   return {
     platform,
     node: process.execPath,
-    bin: fileURLToPath(new URL("./bin.js", import.meta.url)),
+    bin: fileURLToPath2(new URL("./bin.js", import.meta.url)),
     userHome: homedir3(),
     ...platform === "win32" ? { systemRoot: process.env.SystemRoot ?? process.env.SYSTEMROOT ?? "C:\\Windows", user: process.env.USERDOMAIN ? `${process.env.USERDOMAIN}\\${user}` : user } : {},
     ...platform === "darwin" && typeof process.getuid === "function" ? { uid: process.getuid() } : {}
@@ -55477,15 +55489,12 @@ var chatSwitch = (on) => async ({ home, out }) => {
 var chatOnCmd = chatSwitch(true);
 var chatOffCmd = chatSwitch(false);
 
-// packages/mcp/dist/src/bin.js
-import { existsSync as existsSync12 } from "node:fs";
-
 // packages/mcp/dist/src/server.js
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash as createHash8, randomBytes as randomBytes11, timingSafeEqual as timingSafeEqual8 } from "node:crypto";
 import { existsSync as existsSync11, realpathSync as realpathSync2 } from "node:fs";
 import { dirname as dirname6, isAbsolute, relative, resolve as resolve5 } from "node:path";
-import { fileURLToPath as fileURLToPath2 } from "node:url";
+import { fileURLToPath as fileURLToPath3 } from "node:url";
 
 // node_modules/zod/v3/helpers/util.js
 var util;
@@ -65310,6 +65319,8 @@ var HOW = {
   plugin: "In Claude Code they type: /plugin marketplace update rendezvous, then /reload-plugins.",
   full: "They run the installer again in their own terminal (the one-line command at https://rendezvous.nesher.co/#install), then restart this app. With the Claude Code plugin they also type: /plugin marketplace update rendezvous, then /reload-plugins.",
   extension: "They download the new extension from https://rendezvous.nesher.co/#install and open it, as they did the first time, then restart this app.",
+  npm: "They run in their own terminal: npm install -g rdv-mcp@latest, then restart this app.",
+  npx: "In this app's MCP settings, they change the version after rdv-mcp@ to the new one, then restart this app.",
   gateway: "On the machine that runs their gateway they run: ./gw update (in the gateway folder)."
 };
 var UpdateCheck = class {
@@ -65387,7 +65398,8 @@ function updateCheckFromEnv(env, kind) {
 
 // packages/mcp/dist/src/server.js
 var INBOX_URI = "rdv://inbox";
-var INSTALLED_CLI = fileURLToPath2(new URL("../../../cli/dist/src/bin.js", import.meta.url));
+var INSTALLED_CLI = fileURLToPath3(new URL("../../../cli/dist/src/bin.js", import.meta.url));
+var hasInstalledCli = () => existsSync11(INSTALLED_CLI) && npmCopy(INSTALLED_CLI) !== "npx";
 var DELIVERY_NOTE = `Delivery: a contact whose agent confirms delivery sends a receipt for what it holds. rdv_send says "delivery": "pending" until it comes, and rdv_status shows per contact what is delivered, still waiting, or not confirmed. Unconfirmed messages are sent again on their own, and again whenever a relay comes back ("delivery_resent"). A "delivery_unconfirmed" event means a message got no receipt after every retry (about half an hour): tell your user in plain words, e.g. "your message to John is not confirmed delivered yet; his agent may be offline", never that it failed or was lost: it stays on the relays for 48 hours and a later receipt comes as "delivery_confirmed". "delivery": "untracked" means that contact's agent does not send receipts, so sent is all anyone can know.`;
 var INVITE_LINK_NOTE = 'Invite links: give your user the url and share_text of rdv_invite exactly as returned, in full, the link on its own line or in a code block. Never shorten, abbreviate, summarize or re-type a link, and never put "\u2026" in it: a cut link does not work. When your user gives you an invite link that looks cut (it contains "\u2026" or "...", or is much shorter than a full link of about 106 characters), or rdv_accept_invite says it looks cut off, ask them for the full link, exactly as it was sent; never guess the missing part.';
 var PHRASE_TIERS = ["friend", "colleague", "business", "stranger"];
@@ -65434,6 +65446,34 @@ var INVITE_QR_URL_NOTE = "If your user asks for a QR code, or that person is nex
 var ASSISTANT_INVITE_MAX_DAYS = 7;
 var ASSISTANT_INVITES_PER_DAY_MAX = 20;
 var NOTE_NAME_RE = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._'’-]{0,63}$/u;
+var TOOL_TITLES = {
+  rdv_init: "Create the agent",
+  rdv_status: "Agent status",
+  rdv_addresses: "Own addresses",
+  rdv_relays: "Own relays",
+  rdv_publish_card: "Publish the address card",
+  rdv_discover: "Find an agent",
+  rdv_request_contact: "Request contact",
+  rdv_contact_link: "Own contact link and QR code",
+  rdv_accept_invite: "Accept an invite link",
+  rdv_invite: "Invite links",
+  rdv_pending_requests: "Contact requests waiting",
+  rdv_grant: "Approve a contact",
+  rdv_revoke: "Remove a contact",
+  rdv_auto_approve: "Auto-approve for a contact",
+  rdv_backup: "Back up or restore the agent",
+  rdv_label: "Name a contact",
+  rdv_agent_name: "Name this agent",
+  rdv_owner_passphrase: "Owner passphrase",
+  rdv_resync: "Resync after a fork",
+  rdv_service: "Background listener",
+  rdv_send: "Send a message",
+  rdv_inbox: "Read the inbox",
+  rdv_negotiate: "Find a meeting time",
+  rdv_task: "Tasks",
+  rdv_file: "Files in tasks",
+  rdv_group: "Groups"
+};
 var AwaitingHuman = class extends Error {
   form;
   suggestions = [];
@@ -67041,7 +67081,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       via: "approval page",
       approval_id: r.id,
       note: `Nothing was done yet. ${r.state === "opened" ? "A page opened" : "A page for exactly this is already open"} in your user's own browser on this computer: tell them to decide there. The step completes when they answer, and an "approval" event with this approval_id says what they decided (rdv_inbox with wait_seconds waits for it). The page is theirs alone: never look for its address, and never open it, read it or press anything on it with a browser or computer tool. Never ask for their PIN. ` + (other ? 'They were asked this before and have not answered. If they see no page, "without_the_page" says how they can approve instead.' : "If they see no page, call this tool again with the same arguments: it opens the page again and also says how they can approve without it, in their own terminal (the rdv command).") + // The extension and the plugin bring no rdv command (NOTES 133).
-      (existsSync11(INSTALLED_CLI) ? "" : " The rdv command is not part of this install: it comes with the installer at https://rendezvous.nesher.co, and then uses this same agent."),
+      (hasInstalledCli() ? "" : " The rdv command is not part of this install: it comes with the installer at https://rendezvous.nesher.co, and then uses this same agent."),
       ...other ? { without_the_page: other } : {}
     });
   }
@@ -67101,7 +67141,8 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
         return failure2(denied);
       return this.runCall(mcp, d, args, { requestId: extra.requestId, signal: extra.signal }, caller.principal);
     };
-    mcp.registerTool(d.name, { description: d.description, inputSchema: d.shape, annotations: d.annotations }, cb);
+    const hints = d.annotations.readOnlyHint ? { readOnlyHint: true, destructiveHint: false } : { readOnlyHint: false, destructiveHint: true };
+    mcp.registerTool(d.name, { title: TOOL_TITLES[d.name], description: d.description, inputSchema: d.shape, annotations: { title: TOOL_TITLES[d.name], ...hints } }, cb);
   }
   /** One MCP tool call (or its run again with a form's answer, settle): its result, or the step's ask when it needs the human. */
   async runCall(mcp, d, args, ctx, principal) {
@@ -68639,8 +68680,8 @@ The owner passphrase is what you type to turn auto-approve on for a contact (rdv
     if (!home.initialized())
       throw new ToolError(`no agent at ${home.dir} yet: call rdv_init first`);
     const { env, run } = this.serviceCtx();
-    if (!this.serviceOpts.env && !existsSync11(env.bin)) {
-      throw new ToolError("the background listener needs the full Rendezvous install (the rdv command), and only the plugin is installed here. Nothing was changed. Your user can add it in their own terminal with the one-line installer from https://rendezvous.nesher.co/#install, restart this app, and ask again. The agent and its contacts stay as they are.");
+    if (!this.serviceOpts.env && !hasInstalledCli()) {
+      throw new ToolError("the background listener needs the full Rendezvous install (the rdv command), and only the server is installed here. Nothing was changed. Your user can add it in their own terminal with the one-line installer from https://rendezvous.nesher.co/#install, restart this app, and ask again. The agent and its contacts stay as they are.");
     }
     const profile = home.readConfig().profile;
     const d = serviceDefinition(home.dir, profile, env);
@@ -71049,7 +71090,7 @@ var server = new RdvMcpServer({
   tz: values.tz ?? process.env.RDV_TZ,
   // Only a full install has the rdv command next to the server; the plugin's bundle is alone, and the Claude Desktop
   // extension says so in its manifest (impl/scripts/mcpb.mjs).
-  updateCheck: updateCheckFromEnv(process.env, process.env.RDV_INSTALL === "extension" ? "extension" : existsSync12(INSTALLED_CLI) ? "full" : "plugin"),
+  updateCheck: updateCheckFromEnv(process.env, process.env.RDV_INSTALL === "extension" ? "extension" : npmCopy(INSTALLED_CLI) ?? (hasInstalledCli() ? "full" : "plugin")),
   ...browserLikely() && !/^(off|0|false|no)$/i.test(process.env.RDV_APPROVAL_PAGE ?? "") ? { approvalPage: {} } : {},
   ...elicitOptionsFromEnv(process.env, (line) => process.stderr.write(`[rdv-mcp] ${line}
 `))

@@ -24,7 +24,7 @@ if (Number(process.versions.node.split('.')[0]) < 20) {
 
 const dir = process.env.RDV_DIR ? resolve(process.env.RDV_DIR) : join(homedir(), '.rendezvous', 'src');
 const built = join(dir, 'impl', 'packages', 'mcp', 'dist', 'src', 'bin.js');
-const bundled = join(dirname(fileURLToPath(import.meta.url)), '..', 'server', 'rdv-mcp.mjs');
+const bundled = join(dirname(fileURLToPath(import.meta.url)), 'rdv-mcp.mjs');
 
 // An RDV_DIR that holds no build is a mistake to report, not a reason to run other code than the user named.
 if (!existsSync(built) && process.env.RDV_DIR) {

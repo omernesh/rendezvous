@@ -5753,6 +5753,14 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       `rdv-mcp` fails on Windows and in apps without the terminal's PATH. They
       become useful with an npm package (issue #173).
 
+## 136. The npm package, the registry entry and the Add buttons (issue #173)
+
+- **One package, `rdv-mcp`, with both programs.** They lie in it as they do in a full install (`mcp/dist/src/bin.js` beside `cli/dist/src/bin.js`), so the server and `rdv connect` find each other without a second set of paths. It is written by `npm run release` from the same bundles as the installer's files; no dependencies, no scripts. The names `rendezvous`, `rdv` and `rendezvous-mcp` belong to others.
+- **Entries and buttons name an exact version** (`npx -y rdv-mcp@1.2.3`). npm never changes a published version, so a program that holds a key is not replaced without the owner, and it starts from npm's cache without a network. The price is that updating means changing the number, which the update notice says.
+- **A copy that `npx` fetched is not an install.** npm may delete it, so `rdv connect` from there writes an `npx` entry instead of a path, `rdv service install` and `rdv_service` refuse, and the server doesn't claim that the owner has an `rdv` command. On Windows the entry is `cmd /c npx …`, because `npx` is a `.cmd` file there. The buttons hold plain `npx`: one link serves every system, and Cursor and VS Code start it themselves (**not tried on Windows yet**).
+- **The buttons wait for `NPM_LIVE`** in `scripts/npm.mjs`: before the package is published they would fail for everyone.
+- **For the Claude directory:** the plugin has an icon, every tool a title and both hints, and the launcher moved from `bin/` to `server/start.mjs`, since claude.ai refuses plugins with a `bin/` folder.
+
 ## Not implemented yet
 
 

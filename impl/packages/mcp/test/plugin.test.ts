@@ -16,7 +16,7 @@ const PLUGIN = join(REPO, 'plugins', 'rendezvous');
 const SKILLS = join(PLUGIN, 'skills');
 const SKILL_DIR = join(SKILLS, 'rendezvous');
 const ONBOARDING = join(SKILLS, 'rdv-onboarding', 'SKILL.md');
-const LAUNCHER = join(PLUGIN, 'bin', 'rdv-mcp.mjs');
+const LAUNCHER = join(PLUGIN, 'server', 'start.mjs');
 const GUARD = join(PLUGIN, 'hooks', 'consent-guard.mjs');
 const json = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
 
@@ -100,7 +100,7 @@ describe('plugin manifests', () => {
 
   it('.mcp.json starts the launcher with node, and the hook runs the guard', () => {
     const mcp = json(join(PLUGIN, '.mcp.json'));
-    expect(mcp.mcpServers.rendezvous).toEqual({ command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/bin/rdv-mcp.mjs'] });
+    expect(mcp.mcpServers.rendezvous).toEqual({ command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/server/start.mjs'] });
     const hooks = json(join(PLUGIN, 'hooks', 'hooks.json')).hooks.PreToolUse;
     // Every tool, so Grep, Glob, Edit, Write, MultiEdit, NotebookEdit and MCP file tools can't reach the home either.
     const matcher = new RegExp(`^(?:${hooks[0].matcher})$`);

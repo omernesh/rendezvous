@@ -6,9 +6,11 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSy
 import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { VERSION } from '@rendezvous/core';
 import type { Ctx } from './commands.js';
 import { writeAtomic } from './fsutil.js';
 import { CliError } from './home.js';
+import { NPM_PACKAGE, npmCopy } from './npmcopy.js';
 
 /** How a client starts the server. */
 export interface ServerEntry {
@@ -168,6 +170,12 @@ export function snippet(client: Client, entry: ServerEntry): string {
  * PATH names it: Homebrew's real path carries a version and is gone after an upgrade.
  */
 export function serverEntry(p: Places, args: string[], server = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'mcp', 'dist', 'src', 'bin.js'), node = process.execPath): ServerEntry {
+  // Run through npx, this copy may be gone tomorrow, so the entry runs npx too, for exactly this version.
+  if (npmCopy(server) === 'npx') {
+    const npx = ['npx', '-y', `${NPM_PACKAGE}@${VERSION}`, ...args];
+    // On Windows npx is a .cmd file, which not every app can start.
+    return p.platform === 'win32' ? { command: 'cmd', args: ['/c', ...npx] } : { command: npx[0], args: npx.slice(1) };
+  }
   if (!existsSync(server)) throw new CliError('rdv-mcp is not installed next to this rdv. Run the installer again: https://rendezvous.nesher.co/#install');
   const real = realpathSync(node);
   const exe = p.platform === 'win32' ? 'node.exe' : 'node';

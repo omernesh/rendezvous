@@ -43,6 +43,12 @@ remove it (or run `rdv service remove`). Then type
 `~/.rendezvous/default`, with its secret key; delete that folder only if you
 never want this agent back.
 
+What leaves your computer: encrypted messages, and your address card if you
+publish one, go to Nostr relays (used only to carry them; nothing here
+involves coins or payments). Once a day the server asks rendezvous.nesher.co
+for the newest version number. The whole list is in
+[Privacy](../../docs/privacy.md).
+
 What it contains:
 
 - `skills/rdv-onboarding/SKILL.md`: the `/rdv-onboarding` command, a guided
@@ -58,7 +64,7 @@ What it contains:
 - `skills/rendezvous/SKILL.md`: the setup and messaging workflow, with the
   consent rules. It uses the Agent Skills format, so other agents can load it
   too (`npx skills add omernesh/rendezvous`).
-- `.mcp.json`: registers the `rdv-mcp` server through `bin/rdv-mcp.mjs`, which
+- `.mcp.json`: registers the `rdv-mcp` server through `server/start.mjs`, which
   starts the server that comes with the plugin (`server/rdv-mcp.mjs`, one file
   built from this repo). It needs Node.js 20 or newer. If you
   also ran the installer, its build in `~/.rendezvous/src` (or `$RDV_DIR`) runs

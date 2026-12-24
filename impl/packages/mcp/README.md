@@ -43,7 +43,7 @@ The repo is also a Claude Code plugin marketplace. In Claude Code's chat:
 ```
 
 The plugin ([`plugins/rendezvous`](../../../plugins/rendezvous)) registers this
-server through a small launcher (`bin/rdv-mcp.mjs`, run with `node`, so it
+server through a small launcher (`server/start.mjs`, run with `node`, so it
 works on Windows too). It loads the server the installer put in
 `~/.rendezvous/src` (or `$RDV_DIR`) if there is one, and otherwise the bundled
 server in the plugin (`server/rdv-mcp.mjs`; after a source change, rebuild it

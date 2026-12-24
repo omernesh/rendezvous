@@ -2,7 +2,7 @@
   "mcpServers": {
     "rendezvous": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/bin/rdv-mcp.mjs"]
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/start.mjs"]
     }
   }
 }

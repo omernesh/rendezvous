@@ -30,6 +30,7 @@ import { longLockHolder } from './fsutil.js';
 import { b64decode } from '@rendezvous/core';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { CliError, type Home, PROFILE_RE } from './home.js';
+import { NPM_PACKAGE, npmCopy } from './npmcopy.js';
 
 export type ServicePlatform = 'win32' | 'darwin' | 'linux';
 
@@ -914,6 +915,7 @@ export async function serviceStatusCmd({ home, out }: Ctx): Promise<void> {
 }
 
 export async function serviceInstallCmd({ home, out, values }: Ctx): Promise<void> {
+  if (npmCopy() === 'npx') throw new CliError(`npx keeps this copy only for a while, so a service can't run it. Install it first: npm install -g ${NPM_PACKAGE}. Then: rdv service install`);
   home.requireInit();
   const env = defaultServiceEnv();
   const d = homeService(home, env);

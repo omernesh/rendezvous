@@ -315,5 +315,6 @@ export {
   setListenerYield,
 } from './service.js';
 export { longLockHolder } from './fsutil.js';
+export { NPM_PACKAGE, npmCopy } from './npmcopy.js';
 // The human-only commands' terminal boundary (issue #126), shared with rdv-gateway.
 export { processIsInteractive, terminalRefusal } from './humanonly.js';
