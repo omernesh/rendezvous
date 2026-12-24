@@ -66959,6 +66959,8 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
     if (fa.kind === "unanswered") {
       this.humanLog(`an approval form ${fa.expired ? "got no answer in time and was withdrawn" : "was closed without an answer"}; nothing was approved. Your assistant can ask with a confirm phrase instead, shown here and in your own terminal.`);
     }
+    if (fa.kind === "no" && fa.why === "declined")
+      await this.voidPhrases(d.name, args);
     return this.runCall(mcp, d, args, { ...ctx, approval: { digest: form.digest, answer: fa } });
   }
   /**
@@ -66983,6 +66985,8 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
     }
     if (fa.kind === "accept")
       return void await this.rerun(d, ask, { digest: open2.form.digest, answer: fa }, open2.id, true);
+    if (fa.kind === "no" && fa.why === "declined")
+      await this.voidPhrases(open2.tool, open2.args).catch((err) => this.humanLog(`error: ${err.message}`));
     const action = typeof open2.args.action === "string" ? open2.args.action : "";
     if (fa.kind === "no" && fa.why === "declined" && DECLINE_RUNS.has(`${open2.tool}/${action}`)) {
       return void await this.rerun(d, ask, { digest: open2.form.digest, answer: fa }, open2.id, true);
@@ -67056,7 +67060,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
     return this.saidNo(item.tool, item.id);
   }
   /**
-   * A no on the page also ends the confirm phrase for the same thing, on whatever terms it was issued: one the user
+   * A no, on the page or in the client's form, also ends the confirm phrase for the same thing, on whatever terms it was issued: one the user
    * read before must not approve it afterwards. What still waits gets a new phrase, shown to the user only.
    */
   async voidPhrases(tool, args) {

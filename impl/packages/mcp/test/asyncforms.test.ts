@@ -174,6 +174,47 @@ describe('approval forms that do not block the tool call (issue #103)', () => {
     expect(c.john.home.readAudit().filter((x) => x.task === a && x.gate === 'start')).toEqual([]);
   }, 90_000);
 
+  it('a no in the form ends the confirm phrase too; an unticked box or a dismissal keeps it', async () => {
+    const c = await connected();
+    const phrase = () => phraseFromHumanLog(c.john, c.requestId);
+    const answer = async (r: ElicitResult, outcome: string) => {
+      const asked = await ok(c.john, 'rdv_grant', { request_id: c.requestId });
+      (await c.h.next()).answer(r);
+      await waitEvent(c.john, approval(asked.approval_id, outcome), outcome, T);
+    };
+    await answer({ action: 'cancel' }, 'dismissed');
+    const first = phrase();
+    await answer({ action: 'accept', content: { approve: false } }, 'declined');
+    expect(phrase()).toBe(first);
+    await answer({ action: 'decline' }, 'declined');
+    const refused = await c.john.call('rdv_grant', { request_id: c.requestId, confirm_phrase: first });
+    expect(refused.isError).toBe(true);
+    expect((await ok(c.john, 'rdv_status')).contacts).toEqual([]);
+    expect(phrase()).not.toBe(first);
+    expect(await ok(c.john, 'rdv_grant', { request_id: c.requestId, confirm_phrase: phrase() })).toMatchObject({ granted: true });
+  }, 60_000);
+
+  it('a no answered while the call still waits ends the phrase as well', async () => {
+    root = mkdtempSync(join(tmpdir(), 'rdv-async-'));
+    let next: ElicitResult = { action: 'cancel' };
+    const alex = await makeSide('alex', join(root, 'alex'));
+    const john = await makeSide('john', join(root, 'john'), { elicit: async () => next, formWaitMs: 10_000 });
+    sides.push(alex, john);
+    await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex.quick@example.com', relays: [relay.url] });
+    const j = await ok(john, 'rdv_init', { profile: 'john', email: 'john.quick@doe.com', relays: [relay.url], public_pointer: true });
+    await ok(john, 'rdv_publish_card');
+    await new Promise((r) => setTimeout(r, 300));
+    await ok(alex, 'rdv_discover', { address: 'john.quick@doe.com' });
+    await ok(alex, 'rdv_request_contact', { target: j.agent_id });
+    const id = (await waitEvent(john, (e) => e.type === 'contact_request', 'the request', T)).request_id as string;
+    await john.call('rdv_grant', { request_id: id });
+    const phrase = phraseFromHumanLog(john, id);
+    next = { action: 'decline' };
+    expect(await ok(john, 'rdv_grant', { request_id: id })).toMatchObject({ approved: false, answer: 'declined' });
+    expect((await john.call('rdv_grant', { request_id: id, confirm_phrase: phrase })).isError).toBe(true);
+    expect(phraseFromHumanLog(john, id)).not.toBe(phrase);
+  }, 60_000);
+
   it('a stale answer to a form whose item changed does nothing (changed); a form left open expires', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-async-'));
     const h = human();

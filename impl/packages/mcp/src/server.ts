@@ -2518,6 +2518,7 @@ export class RdvMcpServer {
         `an approval form ${fa.expired ? 'got no answer in time and was withdrawn' : 'was closed without an answer'}; nothing was approved. Your assistant can ask with a confirm phrase instead, shown here and in your own terminal.`,
       );
     }
+    if (fa.kind === 'no' && fa.why === 'declined') await this.voidPhrases(d.name, args);
     return this.runCall(mcp, d, args, { ...ctx, approval: { digest: form.digest, answer: fa } });
   }
 
@@ -2540,6 +2541,7 @@ export class RdvMcpServer {
       return void (await event('failed', { error: 'the approval form could not be completed; nothing was approved.' }));
     }
     if (fa.kind === 'accept') return void (await this.rerun(d, ask, { digest: open.form.digest, answer: fa }, open.id, true));
+    if (fa.kind === 'no' && fa.why === 'declined') await this.voidPhrases(open.tool, open.args).catch((err) => this.humanLog(`error: ${(err as Error).message}`));
     const action = typeof open.args.action === 'string' ? open.args.action : '';
     if (fa.kind === 'no' && fa.why === 'declined' && DECLINE_RUNS.has(`${open.tool}/${action}`)) {
       return void (await this.rerun(d, ask, { digest: open.form.digest, answer: fa }, open.id, true));
@@ -2633,7 +2635,7 @@ export class RdvMcpServer {
   }
 
   /**
-   * A no on the page also ends the confirm phrase for the same thing, on whatever terms it was issued: one the user
+   * A no, on the page or in the client's form, also ends the confirm phrase for the same thing, on whatever terms it was issued: one the user
    * read before must not approve it afterwards. What still waits gets a new phrase, shown to the user only.
    */
   private async voidPhrases(tool: string, args: Record<string, unknown>): Promise<void> {

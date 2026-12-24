@@ -5641,7 +5641,8 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
     folder for every user whose name is not plain English. `install.ps1`
     writes such a path as `%USERPROFILE%\...`, and a folder elsewhere gets a
     file that switches to code page 65001 for its run and back. npm's answer
-    to `npm prefix -g` is read as UTF-8 for the same reason.
+    to `npm prefix -g` is read as UTF-8 for the same reason. A no in the client's
+      own form ends it too; a form left unticked, closed or expired doesn't.
     - A profile without an agent names the ones that have one: chat setup
       always uses `default`, whatever the owner is called, and `rdv init`
       under the person's name made a second identity.
