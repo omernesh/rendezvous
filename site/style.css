@@ -372,6 +372,7 @@ pre {
   user-select: none;
 }
 /* typed into the agent's chat, not a shell */
+.cmd-ps code::before { content: 'PS> '; }
 .cmd-chat code::before {
   content: '\203A  ';
 }
