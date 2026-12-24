@@ -5914,6 +5914,16 @@ Issue #223. `max_frequency` counted a message when it arrived. After two days of
 - **Not changed:** the group terms (`admitGroupInvoke`: `max_open`, `max_frequency` over all members together) count by arrival. Over them one task is refused and its sender told; nobody is muted or loses contact.
 - An older version's count is dropped once, at the update.
 
+## 152. An invite link with line breaks in it is read (**spec change**, follows 105)
+
+Issue #214. A link copied from a terminal comes with a line break and spaces in it, and was refused as cut although every character was there.
+
+- **Join, then check.** Only when the first piece does not read alone, the runs of base64url after it are added one by one, separated by nothing but whitespace, until the whole reads. Spaces count too: a one-line input field turns a line break into one.
+- **A cut link stays refused.** The two check bytes must fit, and every field after them: words after a cut link pass by chance 1 time in 65,536 for each piece tried (32 at most). A piece that is not pure base64url (another link) or has "…" after it ends the search, so a cut link is still never skipped for another one (105).
+- **Version 2 only.** Version 1 has no check, and nothing makes it any more.
+- **A break between "/" and "i#"** is read too. The page drops whitespace from the address before its own check.
+- **Not changed:** contact links (`/to#`, 78 characters) and a link with a break that is typed into a shell without quotes, which the shell splits.
+
 ## Not implemented yet
 
 

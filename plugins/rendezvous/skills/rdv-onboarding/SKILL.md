@@ -162,7 +162,8 @@ with the link before they agree. This also holds when they already have an
 agent.
 
 1. **The link.** Keep it; never ask for it twice.
-   Use it exactly as pasted, in full. If it looks cut (it contains "…" or
+   Use it exactly as pasted, in full; line breaks inside it are fine.
+   If it looks cut (it contains "…" or
    "...", or ends early: a full link is about 106 characters), or a tool says
    it looks cut off or changed, ask for the full link, exactly as it was
    sent; never guess or repair the missing part.

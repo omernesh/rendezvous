@@ -299,7 +299,9 @@ const PAYLOAD_KEYS = new Set(['v', 'a', 'r', 's', 'e', 'n']);
  * shortened with "…", or with a character changed (v2's check bytes) throws
  * `INVITE_CUT_MESSAGE`, which tells the user to ask for the full link. It does not
  * check the expiry (`inviteExpired`): an expired link still parses, so the
- * invitee can be told why it no longer works.
+ * invitee can be told why it no longer works. A link that line breaks or
+ * spaces went through (copied from a terminal) reads when its pieces together
+ * pass the check (`parseUnbroken`).
  */
 export function parseInvite(text: string, opts: { unsafeAllowRelays?: readonly string[] } = {}): Invite {
   if (typeof text !== 'string') throw new Error('not an invite link');
@@ -311,7 +313,7 @@ export function parseInvite(text: string, opts: { unsafeAllowRelays?: readonly s
   for (const c of inviteCandidates(text)) {
     // Another "#" (a hashtag, "#12", a page's "#section"): an invite only if it has an invite's shape, or "…" after it.
     if (!c.strong && !(c.run.length >= 8 && CUT_AFTER.test(c.rest)) && !looksLikePayload(c.run)) continue;
-    const inv = parsePayload(c);
+    const inv = parseUnbroken(c);
     checkInviteRelays(inv, opts.unsafeAllowRelays);
     found.push(inv);
   }
@@ -341,12 +343,19 @@ function looksLikePayload(run: string): boolean {
 const CUT_AFTER = /^(…|\.\.\.|%E2%80%A6)/iu;
 const B64_RUN = /[A-Za-z0-9_-]*/y;
 
-/** A payload candidate: its base64url run, the few characters after it, and whether it is surely meant as an invite. */
+/** A payload candidate: its base64url run, the few characters after it, whether it is surely meant as an invite, and the whitespace-separated runs that follow it. */
 interface Candidate {
   run: string;
   rest: string;
   strong: boolean;
+  more: () => Array<{ run: string; rest: string }>;
 }
+/** How base64url of a first byte 2 (v2) begins. */
+const V2_START = /^A[g-v]/;
+/** Pieces a broken link is read from, at most: a payload of the longest kind on a narrow screen. */
+const PIECES_MAX = 32;
+/** "/i" right before the "#", also with a break between them. */
+const BEFORE_HASH = /\/\s*i\s*$/u;
 
 /**
  * The base64url run after each "/i#" (strong), after every other "#" (only
@@ -357,10 +366,23 @@ function inviteCandidates(text: string): Candidate[] {
   const at = (i: number, strong: boolean): Candidate => {
     B64_RUN.lastIndex = i;
     const run = B64_RUN.exec(text)![0];
-    return { run, rest: text.slice(i + run.length, i + run.length + 9), strong };
+    const restAt = (j: number) => text.slice(j, j + 9);
+    const more = () => {
+      const pieces: Array<{ run: string; rest: string }> = [];
+      for (let j = i + run.length; pieces.length < PIECES_MAX && j < text.length && /\s/u.test(text[j]); ) {
+        while (j < text.length && /\s/u.test(text[j])) j++;
+        B64_RUN.lastIndex = j;
+        const piece = B64_RUN.exec(text)![0];
+        if (!piece) break;
+        j += piece.length;
+        pieces.push({ run: piece, rest: restAt(j) });
+      }
+      return pieces;
+    };
+    return { run, rest: restAt(i + run.length), strong, more };
   };
   const out: Candidate[] = [];
-  for (let i = text.indexOf('#'); i >= 0; i = text.indexOf('#', i + 1)) out.push(at(i + 1, i >= 2 && text[i - 2] === '/' && text[i - 1] === 'i'));
+  for (let i = text.indexOf('#'); i >= 0; i = text.indexOf('#', i + 1)) out.push(at(i + 1, BEFORE_HASH.test(text.slice(Math.max(0, i - 24), i))));
   const tag = text.toLowerCase().indexOf('rdv-invite:');
   if (tag >= 0) {
     let i = tag + 'rdv-invite:'.length;
@@ -377,8 +399,35 @@ function inviteCandidates(text: string): Candidate[] {
   return out;
 }
 
-/** One candidate: an ellipsis right after it or a cut says so. */
-function parsePayload(c: Candidate): Invite {
+/**
+ * One candidate, or, when it does not read alone, it and the pieces after it
+ * (issue #214): a link copied from a terminal comes with a line break and
+ * spaces in it. Only v2, whose check says whether the pieces are one link; a
+ * link that really is cut fails with any words after it, and says so.
+ */
+function parseUnbroken(c: Candidate): Invite {
+  try {
+    return parsePayload(c);
+  } catch (err) {
+    let run = c.run;
+    if (!CUT_AFTER.test(c.rest)) {
+      for (const p of c.more()) {
+        run += p.run;
+        if (run.length > INVITE_PAYLOAD_MAX || CUT_AFTER.test(p.rest)) break;
+        if (run.length > 1 && !V2_START.test(run)) break;
+        try {
+          return parsePayload({ run, rest: p.rest });
+        } catch {
+          // Not the whole link yet, or not a link: the next piece decides.
+        }
+      }
+    }
+    throw err;
+  }
+}
+
+/** One payload: an ellipsis right after it or a cut says so. */
+function parsePayload(c: Pick<Candidate, 'run' | 'rest'>): Invite {
   if (CUT_AFTER.test(c.rest)) throw new Error(INVITE_CUT_MESSAGE);
   const s = c.run;
   if (s.length === 0) throw new Error('not an invite link: the part after "#" is missing. Ask the person who sent it for the full link, exactly as it was sent');

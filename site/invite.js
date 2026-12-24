@@ -345,6 +345,8 @@
   });
   var onQr = !!byId('qr-code'), contact = onQr ? /^to\./.test(hash) : !!byId('contact-page');
   if (contact) hash = hash.replace(/^to\./, '');
+  // Pasted from a terminal, a link comes with line breaks and spaces in it. The check below tells whether it is whole.
+  else hash = hash.replace(/(?:%20|%0[9AD]|\s)+/gi, '');
   var render = contact ? (onQr ? showContactQr : showContact) : onQr ? showQr : show;
   var inv = contact ? decodeTo(hash) : decode(hash);
   if (!inv) {
