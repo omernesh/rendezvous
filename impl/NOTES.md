@@ -5742,6 +5742,10 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       the entry printed: JSON with comments, inline TOML tables, YAML flow maps.
       TOML and YAML are edited as text, so comments and order stay. JSON is
       parsed and written again with its indent and line ends.
+    - Claude Desktop's Windows installer makes a packaged app (MSIX). Such an app
+      sees its private copy of a file under `%LOCALAPPDATA%\Packages` first, so
+      that folder is used when it is there, and an older config in `%APPDATA%`
+      is named but not changed.
     - A copy is made next to the file first, with the same permissions, since
       these files can hold other servers' keys. A symlinked file stays a link.
     - No Add buttons yet: an install link holds one fixed command, and a bare

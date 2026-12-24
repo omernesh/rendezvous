@@ -2,7 +2,7 @@
 // app, by adding one entry to its config file. The file is the owner's: an
 // entry that is there stays as it is, a file we can't read for certain is
 // left alone (the entry is printed instead), and a copy is made first.
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +34,8 @@ interface Client {
   /** Fields VS Code and Muse Code want beside ours. */
   extra?: { entry?: object; root?: object };
   after?: string;
+  /** Something to add about the file that was chosen. */
+  note?: (p: Places) => string | undefined;
   how?: string;
 }
 
@@ -45,6 +47,31 @@ function appData(p: Places, mac = true): string {
   return p.env.XDG_CONFIG_HOME || join(p.home, '.config');
 }
 
+/**
+ * Claude Desktop's folder. Its Windows installer makes a packaged app (MSIX), which keeps a private copy of its
+ * settings and reads that first: an entry in %APPDATA% would do nothing.
+ */
+function claudeDir(p: Places): string {
+  const usual = join(appData(p), 'Claude');
+  if (p.platform !== 'win32') return usual;
+  const packages = join(p.env.LOCALAPPDATA || join(p.home, 'AppData', 'Local'), 'Packages');
+  try {
+    const own = readdirSync(packages)
+      .filter((d) => /^Claude_/i.test(d))
+      .map((d) => join(packages, d, 'LocalCache', 'Roaming', 'Claude'))
+      .find((d) => existsSync(d));
+    return own ?? usual;
+  } catch {
+    return usual;
+  }
+}
+/** Said when both of its folders hold a config, so the owner knows which one counts. */
+function claudeNote(p: Places): string | undefined {
+  const other = join(appData(p), 'Claude', CLAUDE_CONFIG);
+  return claudeDir(p) !== dirname(other) && existsSync(other) ? `Claude Desktop also has ${other}, but this version of the app reads the file above, so that one was not changed.` : undefined;
+}
+const CLAUDE_CONFIG = 'claude_desktop_config.json';
+
 /** The places are those in docs/agents.md, with the source for each. */
 export const CLIENTS: readonly Client[] = [
   {
@@ -53,7 +80,7 @@ export const CLIENTS: readonly Client[] = [
     dir: under('.claude'),
     how: 'claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Set up Rendezvous"',
   },
-  { name: 'claude-desktop', title: 'Claude Desktop', file: (p) => join(appData(p), 'Claude', 'claude_desktop_config.json'), format: 'json', key: 'mcpServers', after: 'Quit Claude Desktop completely and open it again. If you installed the Rendezvous extension there, keep only one of the two.' },
+  { name: 'claude-desktop', title: 'Claude Desktop', file: (p) => join(claudeDir(p), CLAUDE_CONFIG), note: claudeNote, format: 'json', key: 'mcpServers', after: 'Quit Claude Desktop completely and open it again. If you installed the Rendezvous extension there, keep only one of the two.' },
   { name: 'cursor', title: 'Cursor', file: under('.cursor', 'mcp.json'), format: 'json', key: 'mcpServers', after: 'Restart Cursor.' },
   { name: 'vscode', title: 'VS Code', file: (p) => join(appData(p), 'Code', 'User', 'mcp.json'), format: 'json', key: 'servers', extra: { entry: { type: 'stdio' } }, after: 'Restart VS Code, then use Copilot chat in Agent mode.' },
   { name: 'codex', title: 'Codex CLI', file: (p) => join(p.env.CODEX_HOME || join(p.home, '.codex'), 'config.toml'), format: 'toml', key: 'mcp_servers', after: 'Start a new Codex session.' },
@@ -228,6 +255,8 @@ export async function connectCmd({ out, values, positionals }: Ctx): Promise<voi
   }
 
   const file = client.file(p);
+  const note = client.note?.(p);
+  const more = note ? { note } : {};
   const manual = `Add this yourself to ${file}:\n\n${snippet(client, entry)}`;
   let before = '';
   try {
@@ -237,17 +266,17 @@ export async function connectCmd({ out, values, positionals }: Ctx): Promise<voi
   }
   const r = addEntry(client, before, entry);
   if ('already' in r) {
-    out.emit({ event: 'connect', client: client.name, file, changed: false }, `${client.title} already has Rendezvous (${file}). Nothing was changed.\nTo write the entry again, take it out of that file first.`);
+    out.emit({ event: 'connect', client: client.name, file, changed: false, ...more }, `${client.title} already has Rendezvous (${file}). Nothing was changed.\n${note ? `${note}\n` : ''}To write the entry again, take it out of that file first.`);
     return;
   }
   if ('unsure' in r) throw new CliError(`${file} was not changed: ${r.unsure}. ${manual}`);
   if (values['dry-run'] === true) {
-    out.emit({ event: 'connect', client: client.name, file, changed: false, entry }, `Would add this to ${file}, and change nothing else in it:\n\n${snippet(client, entry)}`);
+    out.emit({ event: 'connect', client: client.name, file, changed: false, entry, ...more }, `Would add this to ${file}, and change nothing else in it:\n\n${snippet(client, entry)}${note ? `\n\n${note}` : ''}`);
     return;
   }
   const backup = write(file, r.text, new Date());
   out.emit(
-    { event: 'connect', client: client.name, file, changed: true, ...(backup ? { backup } : {}) },
-    [`Added Rendezvous to ${client.title}: ${file}`, ...(backup ? [`The file as it was: ${backup}`] : []), '', `Now: ${client.after}`, 'Then ask it: "Set up Rendezvous"'].join('\n'),
+    { event: 'connect', client: client.name, file, changed: true, ...(backup ? { backup } : {}), ...more },
+    [`Added Rendezvous to ${client.title}: ${file}`, ...(backup ? [`The file as it was: ${backup}`] : []), ...(note ? [note] : []), '', `Now: ${client.after}`, 'Then ask it: "Set up Rendezvous"'].join('\n'),
   );
 }

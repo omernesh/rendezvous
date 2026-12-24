@@ -192,8 +192,10 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
   `Get-FileHash rendezvous.mcpb` (PowerShell) shows yours.
 - **Update:** download the file again and open it. Your agent and contacts stay.
 - **MCP config, without the extension:** `~/Library/Application Support/Claude/claude_desktop_config.json`
-  (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows); in the app,
-  Settings, Developer, Edit Config. Restart Claude Desktop completely after saving.
+  (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows). The current
+  Windows installer makes a packaged app, which reads its own copy instead:
+  `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\claude_desktop_config.json`.
+  If that folder is there, use it. Restart Claude Desktop completely after saving.
 
   ```json
   { "mcpServers": { "rendezvous": { "command": "rdv-mcp", "args": [] } } }
@@ -204,7 +206,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
 - **Skill:** none to install here; the MCP tools carry their own instructions.
   Claude Desktop's own skill upload is not covered by this page.
 - **Verify:** ask "What's my rendezvous status?". Logs: `~/Library/Logs/Claude`
-  or `%APPDATA%\Claude\logs` (`mcp-server-rendezvous.log`).
+  or the `logs` folder next to the Windows config (`mcp-server-rendezvous.log`).
 - **Consent:** a page opens in your browser. You choose a PIN the first time and are not asked for it again in that browser.
 - Docs: [Connect to local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
 

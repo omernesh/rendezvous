@@ -29,7 +29,7 @@ const text = (name: string, before: string) => {
 
 /** The real command, with a home of its own. */
 function rdv(home: string, ...args: string[]) {
-  const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: join(home, 'AppData', 'Roaming'), XDG_CONFIG_HOME: '', CODEX_HOME: '' };
+  const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: join(home, 'AppData', 'Roaming'), LOCALAPPDATA: join(home, 'AppData', 'Local'), XDG_CONFIG_HOME: '', CODEX_HOME: '' };
   const r = spawnSync(process.execPath, [RDV, 'connect', ...args], { env, encoding: 'utf8' });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
@@ -105,6 +105,30 @@ describe('the paths in the entry', () => {
     expect(at(`/nowhere:${join(d, 'bin')}`)).toEqual({ command: join(d, 'bin', 'node'), args: [SERVER, '--profile', 'alex'] });
     expect(at('/nowhere').command).toBe(real);
     expect(() => serverEntry({ platform: 'linux', home: d, env: {} }, [], join(d, 'none.js'))).toThrow('not installed next to');
+  });
+});
+
+describe('Claude Desktop on Windows', () => {
+  const at = (home: string) => {
+    const p = { platform: 'win32' as const, home, env: { APPDATA: join(home, 'R'), LOCALAPPDATA: join(home, 'L') } };
+    return { file: client('claude-desktop').file!(p), note: client('claude-desktop').note!(p) };
+  };
+  it('uses the packaged app\'s own folder when there is one, and says so when both have a config', () => {
+    const home = temp();
+    const usual = join(home, 'R', 'Claude');
+    const own = join(home, 'L', 'Packages', 'Claude_abc123', 'LocalCache', 'Roaming', 'Claude');
+    const config = 'claude_desktop_config.json';
+    expect(at(home)).toEqual({ file: join(usual, config), note: undefined });
+    // Another app's package, and one of Claude's that has no settings of its own yet.
+    mkdirSync(join(home, 'L', 'Packages', 'Other_1', 'LocalCache', 'Roaming', 'Claude'), { recursive: true });
+    mkdirSync(join(home, 'L', 'Packages', 'Claude_abc123'));
+    expect(at(home).file).toBe(join(usual, config));
+    mkdirSync(own, { recursive: true });
+    expect(at(home)).toEqual({ file: join(own, config), note: undefined });
+    mkdirSync(usual, { recursive: true });
+    writeFileSync(join(usual, config), '{}');
+    expect(at(home).file).toBe(join(own, config));
+    expect(at(home).note).toContain(join(usual, config));
   });
 });
 
