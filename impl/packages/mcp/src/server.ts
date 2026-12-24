@@ -317,6 +317,7 @@ import {
   createInviteIn,
   inviteListView,
   inviteTier,
+  npmCopy,
   readInvite,
 } from '@rendezvous/cli/lib';
 import { type AgentLabel, LocalApprovals, type LocalPageOptions, type PendingApproval } from './page/index.js';
@@ -370,6 +371,8 @@ export const INBOX_URI = 'rdv://inbox';
  * server is a file next to the server.
  */
 export const INSTALLED_CLI = fileURLToPath(new URL('../../../cli/dist/src/bin.js', import.meta.url));
+/** Whether that command is there for the owner. One that npx fetched is not: it has no `rdv` in their terminal, and npm may delete it. */
+export const hasInstalledCli = (): boolean => existsSync(INSTALLED_CLI) && npmCopy(INSTALLED_CLI) !== 'npx';
 
 /** How the model describes delivery (issue #104, NOTES 98); the gateway's instructions say the same. */
 export const DELIVERY_NOTE =
@@ -526,6 +529,36 @@ export interface ToolDef {
   fn: (args: Record<string, unknown>) => Promise<unknown>;
   annotations: { readOnlyHint?: boolean; destructiveHint?: boolean };
 }
+
+/** What clients show a person instead of the tool's name. */
+export const TOOL_TITLES: Record<string, string> = {
+  rdv_init: 'Create the agent',
+  rdv_status: 'Agent status',
+  rdv_addresses: 'Own addresses',
+  rdv_relays: 'Own relays',
+  rdv_publish_card: 'Publish the address card',
+  rdv_discover: 'Find an agent',
+  rdv_request_contact: 'Request contact',
+  rdv_contact_link: 'Own contact link and QR code',
+  rdv_accept_invite: 'Accept an invite link',
+  rdv_invite: 'Invite links',
+  rdv_pending_requests: 'Contact requests waiting',
+  rdv_grant: 'Approve a contact',
+  rdv_revoke: 'Remove a contact',
+  rdv_auto_approve: 'Auto-approve for a contact',
+  rdv_backup: 'Back up or restore the agent',
+  rdv_label: 'Name a contact',
+  rdv_agent_name: 'Name this agent',
+  rdv_owner_passphrase: 'Owner passphrase',
+  rdv_resync: 'Resync after a fork',
+  rdv_service: 'Background listener',
+  rdv_send: 'Send a message',
+  rdv_inbox: 'Read the inbox',
+  rdv_negotiate: 'Find a meeting time',
+  rdv_task: 'Tasks',
+  rdv_file: 'Files in tasks',
+  rdv_group: 'Groups',
+};
 
 /** Who calls through rdv-gateway: its name (shown on the approval page) and its scope check per call (a message refuses). */
 export interface Caller {
@@ -2617,7 +2650,7 @@ export class RdvMcpServer {
           ? 'They were asked this before and have not answered. If they see no page, "without_the_page" says how they can approve instead.'
           : 'If they see no page, call this tool again with the same arguments: it opens the page again and also says how they can approve without it, in their own terminal (the rdv command).') +
         // The extension and the plugin bring no rdv command (NOTES 133).
-        (existsSync(INSTALLED_CLI) ? '' : ' The rdv command is not part of this install: it comes with the installer at https://rendezvous.nesher.co, and then uses this same agent.'),
+        (hasInstalledCli() ? '' : ' The rdv command is not part of this install: it comes with the installer at https://rendezvous.nesher.co, and then uses this same agent.'),
       ...(other ? { without_the_page: other } : {}),
     });
   }
@@ -2688,7 +2721,9 @@ export class RdvMcpServer {
       if (denied) return failure(denied);
       return this.runCall(mcp, d, args, { requestId: extra.requestId, signal: extra.signal }, caller.principal);
     }) as never;
-    mcp.registerTool(d.name, { description: d.description, inputSchema: d.shape, annotations: d.annotations }, cb);
+    // Both hints said out loud: a tool that is not read-only counts as one that may change something for good, which is also what a client assumes when nothing is said.
+    const hints = d.annotations.readOnlyHint ? { readOnlyHint: true, destructiveHint: false } : { readOnlyHint: false, destructiveHint: true };
+    mcp.registerTool(d.name, { title: TOOL_TITLES[d.name], description: d.description, inputSchema: d.shape, annotations: { title: TOOL_TITLES[d.name], ...hints } }, cb);
   }
 
   /** One MCP tool call (or its run again with a form's answer, settle): its result, or the step's ask when it needs the human. */
@@ -4668,9 +4703,9 @@ export class RdvMcpServer {
     if (!home.initialized()) throw new ToolError(`no agent at ${home.dir} yet: call rdv_init first`);
     const { env, run } = this.serviceCtx();
     // The plugin's own server is one file, in a folder that goes away with the next plugin update: no `rdv` for a service to run (NOTES 119).
-    if (!this.serviceOpts.env && !existsSync(env.bin)) {
+    if (!this.serviceOpts.env && !hasInstalledCli()) {
       throw new ToolError(
-        'the background listener needs the full Rendezvous install (the rdv command), and only the plugin is installed here. Nothing was changed. ' +
+        'the background listener needs the full Rendezvous install (the rdv command), and only the server is installed here. Nothing was changed. ' +
           'Your user can add it in their own terminal with the one-line installer from https://rendezvous.nesher.co/#install, restart this app, and ask again. The agent and its contacts stay as they are.',
       );
     }

@@ -95,7 +95,7 @@ describe('the installer with a release', () => {
     expect(made.status).toBe(0);
 
     // The plugin's launcher finds these files as it finds a build, and the server sees the same agent.
-    const launcher = join(REPO, 'plugins', 'rendezvous', 'bin', 'rdv-mcp.mjs');
+    const launcher = join(REPO, 'plugins', 'rendezvous', 'server', 'start.mjs');
     const transport = new StdioClientTransport({ command: process.execPath, args: [launcher], env: env(), cwd: user, stderr: 'pipe' });
     const client = new Client({ name: 'installer-test', version: '0' });
     await client.connect(transport);

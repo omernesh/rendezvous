@@ -10,9 +10,8 @@
 import '@rendezvous/core/safe-console';
 import { parseArgs } from 'node:util';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { Home } from '@rendezvous/cli/lib';
-import { existsSync } from 'node:fs';
-import { elicitOptionsFromEnv, INSTALLED_CLI, RdvMcpServer } from './server.js';
+import { Home, npmCopy } from '@rendezvous/cli/lib';
+import { elicitOptionsFromEnv, hasInstalledCli, INSTALLED_CLI, RdvMcpServer } from './server.js';
 import { browserLikely } from './page/browser.js';
 import { updateCheckFromEnv } from './updates.js';
 
@@ -50,7 +49,7 @@ const server = new RdvMcpServer({
   tz: values.tz ?? process.env.RDV_TZ,
   // Only a full install has the rdv command next to the server; the plugin's bundle is alone, and the Claude Desktop
   // extension says so in its manifest (impl/scripts/mcpb.mjs).
-  updateCheck: updateCheckFromEnv(process.env, process.env.RDV_INSTALL === 'extension' ? 'extension' : existsSync(INSTALLED_CLI) ? 'full' : 'plugin'),
+  updateCheck: updateCheckFromEnv(process.env, process.env.RDV_INSTALL === 'extension' ? 'extension' : (npmCopy(INSTALLED_CLI) ?? (hasInstalledCli() ? 'full' : 'plugin'))),
   ...(browserLikely() && !/^(off|0|false|no)$/i.test(process.env.RDV_APPROVAL_PAGE ?? '') ? { approvalPage: {} } : {}),
   ...elicitOptionsFromEnv(process.env, (line) => process.stderr.write(`[rdv-mcp] ${line}\n`)),
 });

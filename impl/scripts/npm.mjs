@@ -1,0 +1,103 @@
+// The npm package `rdv-mcp`, its entry in the MCP registry, and the site's Add buttons (issue #173, NOTES 136).
+// release.mjs writes them to impl/release/. Publishing is by hand (docs/listings.md).
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { impl } from './bundle.mjs';
+
+/** Set to true in the first release that is also on npm: the buttons start the package, so before that they would fail. */
+export const NPM_LIVE = false;
+
+const PACKAGE = 'rdv-mcp';
+/** The registry checks that the npm package names this entry (`mcpName`), and that the GitHub account is this one. */
+const REGISTRY_NAME = 'io.github.omernesh/rendezvous';
+const REPO = 'https://github.com/omernesh/rendezvous';
+const SITE = 'https://rendezvous.nesher.co';
+// At most 100 characters in the registry.
+const DESCRIPTION = "Encrypted messages, tasks and files between people's AI agents. You approve every contact.";
+
+const json = (v) => `${JSON.stringify(v, null, 2)}\n`;
+const lf = (path) => readFileSync(join(impl, path), 'utf8').replace(/\r\n/g, '\n');
+
+/**
+ * The package's files, by path. The two programs lie as they do in a full install, so the server finds `rdv` beside it.
+ * No dependencies and no install scripts: what npm unpacks is what was built.
+ */
+export function npmFiles(version, files) {
+  const manifest = {
+    name: PACKAGE,
+    version,
+    description: DESCRIPTION,
+    mcpName: REGISTRY_NAME,
+    keywords: ['mcp', 'mcp-server', 'agents', 'a2a', 'messaging', 'encrypted', 'nostr'],
+    homepage: SITE,
+    bugs: `${REPO}/issues`,
+    repository: { type: 'git', url: `git+${REPO}.git` },
+    license: 'Apache-2.0',
+    type: 'module',
+    bin: { 'rdv-mcp': 'mcp/dist/src/bin.js', rdv: 'cli/dist/src/bin.js' },
+    files: ['mcp', 'cli', 'THIRD-PARTY-LICENSES.txt'],
+    engines: { node: '>=20' },
+  };
+  return {
+    'package.json': json(manifest),
+    'README.md': lf('scripts/npm-README.md').replaceAll('{version}', version),
+    LICENSE: lf('../LICENSE'),
+    'THIRD-PARTY-LICENSES.txt': files['THIRD-PARTY-LICENSES.txt'],
+    'mcp/dist/src/bin.js': files['rdv-mcp.mjs'],
+    'cli/dist/src/bin.js': files['rdv.mjs'],
+  };
+}
+
+/** The entry for the MCP registry (server.json). `mcpbSum` is the Claude Desktop extension's SHA-256. */
+export function registryEntry(version, mcpbSum) {
+  const transport = { type: 'stdio' };
+  return json({
+    $schema: 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json',
+    name: REGISTRY_NAME,
+    title: 'Rendezvous',
+    description: DESCRIPTION,
+    websiteUrl: SITE,
+    icons: [{ src: `${SITE}/icon-512.png`, mimeType: 'image/png', sizes: ['512x512'] }],
+    repository: { url: REPO, source: 'github' },
+    version,
+    packages: [
+      { registryType: 'npm', identifier: PACKAGE, version, runtimeHint: 'npx', transport },
+      { registryType: 'mcpb', identifier: `${REPO}/releases/download/v${version}/rendezvous.mcpb`, fileSha256: mcpbSum, transport },
+    ],
+  });
+}
+
+/**
+ * The links behind "Add to Cursor" and "Add to VS Code". The version is exact: npm never changes a published version,
+ * so what a button starts stays what was reviewed, and an update is the owner's step.
+ */
+export function addLinks(version) {
+  const server = { command: 'npx', args: ['-y', `${PACKAGE}@${version}`] };
+  const cursor = Buffer.from(JSON.stringify(server)).toString('base64');
+  return {
+    cursor: `cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=${encodeURIComponent(cursor)}`,
+    vscode: `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: 'rendezvous', type: 'stdio', ...server }))}`,
+  };
+}
+
+/** The site's page with the Add buttons for `version`, or without them while the package is not on npm. */
+export function pinButtons(page, version, live = NPM_LIVE) {
+  const links = addLinks(version);
+  return Object.entries({ cursor: 'Cursor', vscode: 'VS Code' }).reduce((text, [key, title]) => {
+    const place = new RegExp(`(<!-- add-${key} -->)[^]*?(<!-- /add-${key} -->)`);
+    if (!place.test(text)) throw new Error(`site/index.html has no place for the ${title} button`);
+    const button =
+      `<p><a class="invite-button" href="${links[key]}">Add to ${title}</a></p>` +
+      `<p class="fine">${title} shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p>`;
+    return text.replace(place, (_, a, b) => a + (live ? button : '') + b);
+  }, page);
+}
+
+/** Writes the package to `dir`, and nothing else stays there. */
+export function writePackage(dir, contents) {
+  rmSync(dir, { recursive: true, force: true });
+  for (const [name, text] of Object.entries(contents)) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), text);
+  }
+}

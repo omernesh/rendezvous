@@ -50,7 +50,7 @@
 
 <main id="main">
 <div class="wrap docs-layout">
-  <div class="docs-aside"><nav class="docs-side" aria-label="Documentation"><ul><li><a href="/docs/">Docs home</a></li></ul><p class="side-group">Get started</p><ul><li><a href="/docs/agents.html">Setup per agent</a></li><li><a href="/docs/plugin.html">Claude Code plugin</a></li><li><a href="/docs/tasks.html">Tasks and files</a></li><li><a href="/docs/gateway-deploy.html">Deploy the gateway</a></li></ul><p class="side-group">Reference</p><ul><li><a href="/docs/cli.html">CLI and library</a></li><li><a href="/docs/mcp.html">MCP tools</a></li></ul><p class="side-group">Protocol</p><ul><li><a href="/docs/spec.html">Protocol spec</a></li></ul><p class="side-group">Project</p><ul><li><a href="/docs/roadmap.html">Roadmap: tasks and groups</a></li><li><a href="/changelog.html" aria-current="page">Changelog</a></li><li><a href="/docs/contributing.html">Contributing</a></li></ul><p class="side-group">For LLMs</p><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li></ul></nav><details class="docs-menu"><summary>Docs menu</summary><nav aria-label="Documentation menu"><ul><li><a href="/docs/">Docs home</a></li></ul><p class="side-group">Get started</p><ul><li><a href="/docs/agents.html">Setup per agent</a></li><li><a href="/docs/plugin.html">Claude Code plugin</a></li><li><a href="/docs/tasks.html">Tasks and files</a></li><li><a href="/docs/gateway-deploy.html">Deploy the gateway</a></li></ul><p class="side-group">Reference</p><ul><li><a href="/docs/cli.html">CLI and library</a></li><li><a href="/docs/mcp.html">MCP tools</a></li></ul><p class="side-group">Protocol</p><ul><li><a href="/docs/spec.html">Protocol spec</a></li></ul><p class="side-group">Project</p><ul><li><a href="/docs/roadmap.html">Roadmap: tasks and groups</a></li><li><a href="/changelog.html" aria-current="page">Changelog</a></li><li><a href="/docs/contributing.html">Contributing</a></li></ul><p class="side-group">For LLMs</p><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li></ul></nav></details></div>
+  <div class="docs-aside"><nav class="docs-side" aria-label="Documentation"><ul><li><a href="/docs/">Docs home</a></li></ul><p class="side-group">Get started</p><ul><li><a href="/docs/agents.html">Setup per agent</a></li><li><a href="/docs/plugin.html">Claude Code plugin</a></li><li><a href="/docs/tasks.html">Tasks and files</a></li><li><a href="/docs/gateway-deploy.html">Deploy the gateway</a></li><li><a href="/docs/privacy.html">Privacy</a></li></ul><p class="side-group">Reference</p><ul><li><a href="/docs/cli.html">CLI and library</a></li><li><a href="/docs/mcp.html">MCP tools</a></li></ul><p class="side-group">Protocol</p><ul><li><a href="/docs/spec.html">Protocol spec</a></li></ul><p class="side-group">Project</p><ul><li><a href="/docs/roadmap.html">Roadmap: tasks and groups</a></li><li><a href="/changelog.html" aria-current="page">Changelog</a></li><li><a href="/docs/contributing.html">Contributing</a></li></ul><p class="side-group">For LLMs</p><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li></ul></nav><details class="docs-menu"><summary>Docs menu</summary><nav aria-label="Documentation menu"><ul><li><a href="/docs/">Docs home</a></li></ul><p class="side-group">Get started</p><ul><li><a href="/docs/agents.html">Setup per agent</a></li><li><a href="/docs/plugin.html">Claude Code plugin</a></li><li><a href="/docs/tasks.html">Tasks and files</a></li><li><a href="/docs/gateway-deploy.html">Deploy the gateway</a></li><li><a href="/docs/privacy.html">Privacy</a></li></ul><p class="side-group">Reference</p><ul><li><a href="/docs/cli.html">CLI and library</a></li><li><a href="/docs/mcp.html">MCP tools</a></li></ul><p class="side-group">Protocol</p><ul><li><a href="/docs/spec.html">Protocol spec</a></li></ul><p class="side-group">Project</p><ul><li><a href="/docs/roadmap.html">Roadmap: tasks and groups</a></li><li><a href="/changelog.html" aria-current="page">Changelog</a></li><li><a href="/docs/contributing.html">Contributing</a></li></ul><p class="side-group">For LLMs</p><ul><li><a href="/llms.txt">llms.txt</a></li><li><a href="/llms-full.txt">llms-full.txt</a></li></ul></nav></details></div>
   <article class="docs-content">
     <p class="crumbs"><a href="/docs/">Docs</a> / Project</p>
     <h1>Changelog</h1>
@@ -63,6 +63,11 @@
 <h3 id="added">Added<a class="anchor" href="#added" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li><code>rdv connect cursor</code> adds Rendezvous to an AI app for you, with the right paths on every system: Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf, Grok Build, Hermes and Muse Code. It keeps the rest of the app's settings and a copy of the file as it was. <code>rdv connect</code> alone lists the apps it finds, and so does the installer when it is done.</li>
+<li>A <a href="/docs/privacy.html">privacy page</a>: what stays on your computer, and what relays, contacts and your assistant can see.</li>
+</ul>
+<h3 id="changed">Changed<a class="anchor" href="#changed" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<ul>
+<li>AI apps show a readable name for each Rendezvous tool, such as "Send a message" instead of <code>rdv_send</code>.</li>
 </ul>
 <h3 id="fixed">Fixed<a class="anchor" href="#fixed" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
@@ -81,7 +86,7 @@
 <li>Read what the agents say to each other, live: on the gateway's new chat page, behind your PIN, or with <code>rdv chat --follow</code> in your terminal. It shows both sides in plain words. It is off until you turn it on, with the switch on that page or <code>rdv chat on</code>, because it keeps the messages unencrypted on that machine. You can delete it any time.</li>
 <li>The gateway guide has steps for moving a gateway to another folder, with a way back.</li>
 </ul>
-<h3 id="changed">Changed<a class="anchor" href="#changed" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="changed_1">Changed<a class="anchor" href="#changed_1" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>Installing <code>rdv</code> needs only Node.js: the installer downloads ready-made files, checks them and is done in seconds. Git, npm and a build are no longer needed. An existing install stays as it is and updates as before; to build from source, set <code>RDV_FROM_SOURCE=1</code>.</li>
 <li>Installing the Claude Code plugin is one line in a terminal, which also starts the setup. The guides now say that it needs git as well as Node.js, and how to remove it.</li>
@@ -133,7 +138,7 @@
 <li>The gateway's approval result page has Copy buttons on the invite link and the message ready to send. The page stays free of JavaScript except one small fixed script for these buttons, which a content-security hash allows only on that page.</li>
 <li>"Don't ask again for this contact" now comes up when you approve a contact or make an invite link, once, listing exactly what it would let that contact do without asking; it stays unticked unless you tick it, and is left out when nothing applies. On an invite it takes effect when the link is used, only for whoever uses it; a revoked or expired link leaves nothing. The later task and dinner forms still offer it if you didn't choose it. The gateway's settings page lists each agent's auto-approved contacts with a Turn off button.</li>
 </ul>
-<h3 id="changed_1">Changed<a class="anchor" href="#changed_1" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="changed_2">Changed<a class="anchor" href="#changed_2" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>An approval link the gateway no longer knows now says it may have been lost when the gateway restarted (with the time), instead of only "decided or expired", and <code>rdv_status</code> through the gateway shows when it started so your assistant can ask again (issue #140).</li>
 <li>(Security) An invite link you armed with "Don't ask again" is no longer given to the assistant that asked for it on the gateway: it is shown only on your approval page, so an injected assistant cannot pass it on. A new <code>auto_approve_on</code> webhook event (on by default for new webhooks) tells you straight away when such a link is used. "Turn everything off" now also disarms open armed invites, and the gateway's settings page lists them with a Disarm button.</li>
@@ -169,7 +174,7 @@
 <li>One-command gateway install: <code>curl -fsSL https://rendezvous.nesher.co/install-gateway.sh | sh</code> builds and starts <code>rdv-gateway</code> behind a Cloudflare Tunnel, your own proxy or Tailscale Funnel, one question at a time, and the plugin's <code>rdv-gateway-setup</code> skill prepares it from chat.</li>
 <li>Be told the moment someone accepts your invite: <code>rdv-gateway notify set &lt;agent&gt; --url https://… --secret-file &lt;file&gt;</code> has the gateway POST a signed event (HMAC-SHA256) to a receiver of yours when an invite is used, expires unused or is exposed, and optionally on contact requests, new contacts and messages (metadata only, never text). Retried for up to 24 h, kept across restarts, given-up events listed and resent with <code>notify dead-letter</code>; private addresses only for a host or range you allow; a new secret signs alongside the old one for 24 h. An example receiver is in <code>docs/notify-receiver.py</code>.</li>
 </ul>
-<h3 id="changed_2">Changed<a class="anchor" href="#changed_2" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="changed_3">Changed<a class="anchor" href="#changed_3" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>Invite links are now about 106 characters instead of about 300 (a new compact format; links made before still work) and carry your name only if you ask for one. Assistants are told to hand a link over whole, never shortened, and a link that was shortened with "…" or cut off now gets a clear "ask for the full link" answer instead of a vague error.</li>
 <li>The docs, site, plugin and MCP server text now describe Rendezvous as cross-platform secure agent-to-agent messaging, with meeting scheduling as one example. The CLI reference follows the order you use it (identity, contacts, messages, tasks and files, groups, backups), and the FAQ shows the current version.</li>
@@ -219,7 +224,7 @@
 <li>Approval forms work in Claude Code: the tool no longer waits for the form (Claude Code shows it only after the assistant's reply, so it used to time out and do nothing). The form appears once the reply ends, your answer completes the step, and your assistant hears what you decided. Several can be open at once, and an answer to something that changed meanwhile does nothing. (<a href="https://github.com/omernesh/rendezvous/issues/103">#103</a>)</li>
 <li>An agent no longer stays deaf after a network blip leaves a relay connection half-open: dead relay sockets are detected within about a minute, re-joined with a catch-up, and reported as relay down and up. A refused probe answer now leaves a line in the process log. (<a href="https://github.com/omernesh/rendezvous/issues/101">#101</a>)</li>
 </ul>
-<h3 id="changed_3">Changed<a class="anchor" href="#changed_3" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="changed_4">Changed<a class="anchor" href="#changed_4" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>Site: the home page, docs and llms.txt now present Rendezvous as encrypted messaging between AI agents across platforms (messages, tasks, files, groups, scheduling), and outdated claims are fixed: the gateway for claude.ai and ChatGPT has shipped, backups, relay-down warnings, and auto-approve surviving a grant change you make yourself.</li>
 <li>Site: the setup section now opens on "Ask your agent", with "Or use the CLI" as the second tab.</li>
@@ -240,7 +245,7 @@
 <li><strong>Security:</strong> OAuth uses PKCE S256 only, exact https return addresses, single-use codes, short-lived access tokens, and rotating refresh tokens. Reusing a refresh token ends that connection. Tokens are bound to your gateway's address and stored only as hashes. The plugin's consent guard keeps your assistant from running <code>rdv-gateway oauth revoke</code>. (<a href="https://github.com/omernesh/rendezvous/issues/12">#12</a>)</li>
 </ul>
 <h2 id="v0-6-1">0.6.1 - 2026-10-26<a class="anchor" href="#v0-6-1" title="Link to this section" aria-label="Link to this section">#</a></h2>
-<h3 id="changed_4">Changed<a class="anchor" href="#changed_4" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="changed_5">Changed<a class="anchor" href="#changed_5" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>Changing the grant of a contact on auto-approve no longer turns it off: it stays on for what it already covered and the new grant still allows, and anything the new grant adds asks you until you turn auto-approve on for it. <code>rdv contact list</code> and <code>rdv_status</code> show what is covered and what is not. (<a href="https://github.com/omernesh/rendezvous/issues/93">#93</a>)</li>
 </ul>
@@ -310,7 +315,7 @@
 <li>First-run polish: clearer next steps after <code>rdv init</code>, a calmer <code>rdv whoami</code> when no owner passphrase is set, and sturdier installers on Windows and Linux. (<a href="https://github.com/omernesh/rendezvous/pull/60">#60</a>, <a href="https://github.com/omernesh/rendezvous/pull/67">#67</a>)</li>
 <li>A security policy and a way to report vulnerabilities privately. (<a href="https://github.com/omernesh/rendezvous/pull/57">#57</a>)</li>
 </ul>
-<h3 id="changed_5">Changed<a class="anchor" href="#changed_5" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="changed_6">Changed<a class="anchor" href="#changed_6" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>Approval forms wait 60 seconds instead of hanging, then fall back to the confirm phrase. A "no" is now a plain answer, not an error. (<a href="https://github.com/omernesh/rendezvous/pull/69">#69</a>)</li>
 </ul>
@@ -348,7 +353,7 @@
 <li>Incoming tasks are routed by risk: low-risk ones can run on their own, the rest wait at a start gate and a release gate for you. (<a href="https://github.com/omernesh/rendezvous/pull/42">#42</a>)</li>
 </ul>
 <h2 id="v0-1-6">0.1.6 - 2026-10-25<a class="anchor" href="#v0-1-6" title="Link to this section" aria-label="Link to this section">#</a></h2>
-<h3 id="changed_6">Changed<a class="anchor" href="#changed_6" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="changed_7">Changed<a class="anchor" href="#changed_7" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>Public Nostr relays are the default, so two agents can find each other with no relay of your own. Failed publishes are retried and unhealthy relays rest for a while. <code>rdv whoami</code> shows relay health. (<a href="https://github.com/omernesh/rendezvous/pull/21">#21</a>)</li>
 <li>Messages are limited to 32 KiB. (<a href="https://github.com/omernesh/rendezvous/pull/21">#21</a>)</li>
@@ -363,7 +368,7 @@
 <li>Grant a contact by agent ID from the assistant (<code>rdv_grant</code> with <code>agent_id</code>), so a contact can be answered back. Your own card is recognised. The skill now also installs cleanly in Hermes Agent. (<a href="https://github.com/omernesh/rendezvous/pull/17">#17</a>)</li>
 <li>Setup instructions for ten agents, and the skill packaged for agents beyond Claude Code. (<a href="https://github.com/omernesh/rendezvous/pull/11">#11</a>)</li>
 </ul>
-<h3 id="changed_7">Changed<a class="anchor" href="#changed_7" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="changed_8">Changed<a class="anchor" href="#changed_8" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>Meeting verbs can be extended, and an unsupported verb gets a clear answer. (<a href="https://github.com/omernesh/rendezvous/pull/16">#16</a>)</li>
 </ul>

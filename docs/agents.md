@@ -143,7 +143,7 @@ model: [`impl/packages/mcp/README.md`](../impl/packages/mcp/README.md#consent-th
   one question, your first name and email, and publishes a card with the email so people can
   find you ("no email": invite links only). The server comes with the plugin, so you need Node.js 20+ and git (Claude Code fetches the plugin with it), and no
   installer; run the installer too if you want the `rdv` command or a background listener. The plugin starts the
-  server through `bin/rdv-mcp.mjs` under `node`, so Windows needs nothing special.
+  server through `server/start.mjs` under `node`, so Windows needs nothing special.
 - **Without the plugin:** `claude mcp add rendezvous -- rdv-mcp` (Windows:
   `claude mcp add rendezvous -- cmd /c rdv-mcp`).
 - **Verify:** ask "What's my rendezvous status?".

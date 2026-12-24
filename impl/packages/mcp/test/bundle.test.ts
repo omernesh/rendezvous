@@ -32,7 +32,7 @@ function env(extra: Record<string, string> = {}): Record<string, string> {
   const e = Object.fromEntries(Object.entries(process.env).filter(([k, v]) => v !== undefined && !k.startsWith('RDV_'))) as Record<string, string>;
   return { ...e, HOME: user, USERPROFILE: user, RDV_UPDATE_CHECK: 'off', ...extra };
 }
-const launcher = () => join(plugin, 'bin', 'rdv-mcp.mjs');
+const launcher = () => join(plugin, 'server', 'start.mjs');
 
 async function withServer<T>(fn: (call: (tool: string, args?: Record<string, unknown>) => Promise<{ isError: boolean; text: string }>, client: Client) => Promise<T>): Promise<T> {
   const transport = new StdioClientTransport({ command: process.execPath, args: [launcher()], env: env(), cwd: user, stderr: 'pipe' });

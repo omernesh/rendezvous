@@ -165,7 +165,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
   one question, your first name and email, and publishes a card with the email so people can
   find you ("no email": invite links only). The server comes with the plugin, so you need Node.js 20+ and git (Claude Code fetches the plugin with it), and no
   installer; run the installer too if you want the `rdv` command or a background listener. The plugin starts the
-  server through `bin/rdv-mcp.mjs` under `node`, so Windows needs nothing special.
+  server through `server/start.mjs` under `node`, so Windows needs nothing special.
 - **Without the plugin:** `claude mcp add rendezvous -- rdv-mcp` (Windows:
   `claude mcp add rendezvous -- cmd /c rdv-mcp`).
 - **Verify:** ask "What's my rendezvous status?".
@@ -488,6 +488,12 @@ remove it (or run `rdv service remove`). Then type
 `~/.rendezvous/default`, with its secret key; delete that folder only if you
 never want this agent back.
 
+What leaves your computer: encrypted messages, and your address card if you
+publish one, go to Nostr relays (used only to carry them; nothing here
+involves coins or payments). Once a day the server asks rendezvous.nesher.co
+for the newest version number. The whole list is in
+[Privacy](https://rendezvous.nesher.co/docs/privacy.md).
+
 What it contains:
 
 - `skills/rdv-onboarding/SKILL.md`: the `/rdv-onboarding` command, a guided
@@ -503,7 +509,7 @@ What it contains:
 - `skills/rendezvous/SKILL.md`: the setup and messaging workflow, with the
   consent rules. It uses the Agent Skills format, so other agents can load it
   too (`npx skills add omernesh/rendezvous`).
-- `.mcp.json`: registers the `rdv-mcp` server through `bin/rdv-mcp.mjs`, which
+- `.mcp.json`: registers the `rdv-mcp` server through `server/start.mjs`, which
   starts the server that comes with the plugin (`server/rdv-mcp.mjs`, one file
   built from this repo). It needs Node.js 20 or newer. If you
   also ran the installer, its build in `~/.rendezvous/src` (or `$RDV_DIR`) runs
@@ -2018,7 +2024,7 @@ The repo is also a Claude Code plugin marketplace. In Claude Code's chat:
 ```
 
 The plugin ([`plugins/rendezvous`](https://github.com/omernesh/rendezvous/tree/main/plugins/rendezvous)) registers this
-server through a small launcher (`bin/rdv-mcp.mjs`, run with `node`, so it
+server through a small launcher (`server/start.mjs`, run with `node`, so it
 works on Windows too). It loads the server the installer put in
 `~/.rendezvous/src` (or `$RDV_DIR`) if there is one, and otherwise the bundled
 server in the plugin (`server/rdv-mcp.mjs`; after a source change, rebuild it
@@ -5295,6 +5301,10 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Added
 - `rdv connect cursor` adds Rendezvous to an AI app for you, with the right paths on every system: Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf, Grok Build, Hermes and Muse Code. It keeps the rest of the app's settings and a copy of the file as it was. `rdv connect` alone lists the apps it finds, and so does the installer when it is done.
+- A [privacy page](https://rendezvous.nesher.co/docs/privacy.md): what stays on your computer, and what relays, contacts and your assistant can see.
+
+### Changed
+- AI apps show a readable name for each Rendezvous tool, such as "Send a message" instead of `rdv_send`.
 
 ### Fixed
 - **Security:** when you say No in your AI app's own approval form, a confirm phrase you got earlier for the same thing stops working too. The approval page already did this.
@@ -5702,9 +5712,13 @@ sums on our site, so changing what people install takes access to both.
    `site/install.sh` and `site/install.ps1`, and the extension's sum into
    `site/index.html`. Then `python site/build_docs.py`. Commit and merge.
 3. Tag that commit `v<version>` and create the GitHub release with the four
-   files of `impl/release/`. Building the tag again gives the same files. Put the SHA-256 of
+   files directly in `impl/release/` (not `npm/` or `server.json`). Building the tag again gives the same files. Put the SHA-256 of
    `rendezvous.mcpb`, which `npm run release` prints, in the release notes.
-4. Only then deploy the site. Before the files are on GitHub, an installer that
+4. Once Rendezvous is on npm, the owner also publishes `impl/release/npm/`
+   and then `impl/release/server.json` for the MCP registry
+   ([docs/listings.md](https://github.com/omernesh/rendezvous/blob/main/docs/listings.md)), before the site: its Add buttons
+   start exactly this version from npm.
+5. Only then deploy the site. Before the files are on GitHub, an installer that
    pins them fails, and so does the site's Claude Desktop download, which always
    takes `rendezvous.mcpb` from the latest release (not a pre-release).
 
