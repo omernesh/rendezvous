@@ -2,6 +2,7 @@
 // message is pending, rdv_status shows it delivered once the contact's
 // listener confirms it, and a contact that stays away is reported as "not
 // confirmed" in rdv_inbox, then "delivered after all" when it comes back.
+import { toModelEvent } from '../src/events.js';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -92,4 +93,14 @@ describe('rdv-mcp delivery receipts (issue #104)', () => {
     expect(late).toMatchObject({ peer: johnId, messages: 1 });
     expect((await deliveryOf(alex, johnId)).state).toBe('delivered');
   }, 90_000);
+});
+
+describe('a message that expired on its way (issue #220)', () => {
+  const peer = `rdv1:${'a'.repeat(52)}`;
+  it('the model hears that it never arrived, or that one of theirs is lost, and what to do', () => {
+    expect(toModelEvent({ event: 'delivery-expired', peer, label: 'John', seqs: [4, 5] }, false)).toMatchObject({ type: 'delivery_expired', peer, local_label: 'John', messages: 2 });
+    const lost = toModelEvent({ event: 'message-expired', peer, label: 'John', messages: 1, sent: '2026-12-01T10:00:00.000Z' }, false)!;
+    expect(lost).toMatchObject({ type: 'message_expired', messages: 1, sent: '2026-12-01T10:00:00.000Z' });
+    expect(lost.next_step).toContain('ask for it again');
+  });
 });

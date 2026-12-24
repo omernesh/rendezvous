@@ -287,6 +287,9 @@ Only when the user asks ("use my own relay", "drop nostr.example.com",
    sends no receipts. A later `delivery_unconfirmed` event: tell the user
    the message is not confirmed delivered yet (their agent may be offline),
    never that it failed; `delivery_confirmed` means it arrived after all.
+   `delivery_expired` means it never arrived: tell the user and offer to send
+   it again. `message_expired`: one of the contact's messages is lost, so the
+   user can ask for it again.
    **No answer to the request yet** (`unanswered_requests` in `rdv_status`)?
    `rdv_send` with `agent_id` keeps the message on this computer
    (`kept: true`) and sends it by itself once they are connected

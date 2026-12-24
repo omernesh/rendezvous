@@ -31,7 +31,7 @@ import {
   verifyContactRequest,
 } from '@rendezvous/core';
 import { cardSyncText, cardUpdateText, cardUpdateView, contactRestoredText, contactRestoredView, restoredSyncText, sendRestoredNotices, syncContactCards } from './cardupdate.js';
-import { confirmedText, confirmedView, contactFilter, DeliveryClock, receiptsOff, receiptTiming, resentText, resentView, unconfirmedText, unconfirmedView } from './delivery.js';
+import { confirmedText, confirmedView, contactFilter, DeliveryClock, messageExpiredText, messageExpiredView, neverArrivedText, neverArrivedView, receiptsOff, receiptTiming, resentText, resentView, unconfirmedText, unconfirmedView } from './delivery.js';
 import { recordChat } from './chat.js';
 import { appendEvents } from './events.js';
 import { LockTimeoutError, tryLongLock } from './fsutil.js';
@@ -401,6 +401,8 @@ async function handleLocked(
       agent.on('delivery-resent', (r) => events.push({ obj: resentView(r, labelOf(r.peer)), human: resentText(r, labelOf(r.peer)) }));
       agent.on('delivery-unconfirmed', (u) => events.push({ obj: unconfirmedView(u, labelOf(u.peer)), human: unconfirmedText(u, labelOf(u.peer)) }));
       agent.on('delivery-confirmed', (c) => events.push({ obj: confirmedView(c, labelOf(c.peer)), human: confirmedText(c, labelOf(c.peer)) }));
+      agent.on('delivery-expired', (x) => events.push({ obj: neverArrivedView(x, labelOf(x.peer)), human: neverArrivedText(x, labelOf(x.peer)) }));
+      agent.on('message-expired', (x) => events.push({ obj: messageExpiredView(x, labelOf(x.peer)), human: messageExpiredText(x, labelOf(x.peer)) }));
       // Groups (SPEC §7.8, issue #77): an invite and each newcomer wait for the human (rdv group pending); nothing joins or approves here.
       agent.on('group-invite', (i) =>
         events.push({ obj: inviteView(agent, i), human: `group invite: ${describeInvite(agent, i)}\n  your decision: rdv group pending` }),

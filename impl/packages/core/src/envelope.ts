@@ -100,9 +100,14 @@ export function sealEnvelope(
   );
 }
 
-export type OpenResult = { ok: true; payload: Payload; envelope: Envelope } | { ok: false; reason: string };
+export type OpenResult = { ok: true; payload: Payload; envelope: Envelope; expired?: true } | { ok: false; reason: string };
 
-export function openEnvelope(recipient: AgentKey, input: unknown, now: Date = new Date()): OpenResult {
+/**
+ * Verify and decrypt. An expired envelope is refused, unless `allowExpired`:
+ * then it opens with `expired` set, so the caller can move the chain past it
+ * (SPEC §7, NOTES 147). Its content is never a message then.
+ */
+export function openEnvelope(recipient: AgentKey, input: unknown, now: Date = new Date(), opts: { allowExpired?: boolean } = {}): OpenResult {
   const e = input as Envelope;
   if (!e || e.v !== 1 || !isAgentId(e.from) || !Number.isSafeInteger(e.seq) || e.seq < 0) return { ok: false, reason: 'malformed' };
   // `seq` 0 is outside every chain (a receipt, SPEC §6.4.2): it has no predecessor.
@@ -116,7 +121,8 @@ export function openEnvelope(recipient: AgentKey, input: unknown, now: Date = ne
   if (!verifyDoc(e, e.from)) return { ok: false, reason: 'bad signature' };
   const created = parseTimestamp(e.created);
   if (created === null) return { ok: false, reason: 'bad created' };
-  if (isExpired(e, now)) return { ok: false, reason: 'expired' };
+  const late = isExpired(e, now);
+  if (late && !(opts.allowExpired && validTtl(e.ttl))) return { ok: false, reason: 'expired' };
   // Replay protection must not rest on seq alone (security review L5).
   if (parseTtl(e.ttl) > MAX_TTL_MS) return { ok: false, reason: 'ttl too long' };
   if (created > now.getTime() + MAX_CLOCK_SKEW_MS) return { ok: false, reason: 'created in the future' };
@@ -132,7 +138,7 @@ export function openEnvelope(recipient: AgentKey, input: unknown, now: Date = ne
     if (!payload || typeof payload.type !== 'string') return { ok: false, reason: 'payload without type' };
     // Only a receipt lives outside the chains (SPEC §6.4.2): anything else at seq 0 is malformed.
     if (e.seq === 0 && payload.type !== ACK_TYPE) return { ok: false, reason: 'malformed' };
-    return { ok: true, payload, envelope: e };
+    return { ok: true, payload, envelope: e, ...(late ? { expired: true as const } : {}) };
   } catch {
     return { ok: false, reason: 'decryption failed' };
   }
@@ -151,6 +157,10 @@ export function parseTtl(ttl: string): number {
   const m = /^(\d+)([smhd])$/.exec(ttl);
   if (!m) throw new Error(`bad ttl: ${ttl}`);
   return Number(m[1]) * { s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 }[m[2] as 's' | 'm' | 'h' | 'd'];
+}
+
+function validTtl(ttl: unknown): boolean {
+  return typeof ttl === 'string' && /^\d+[smhd]$/.test(ttl);
 }
 
 export function isExpired(e: EnvelopeHeader, now: Date): boolean {
@@ -191,6 +201,8 @@ export interface ChannelState {
    * `rdv/restored-ack` for it arrives.
    */
   restoreNotice?: 'due' | string;
+  /** Seqs in the gap buffer that had expired when they came: they keep the chain whole, their content is not shown (NOTES 147). */
+  inLate?: number[];
 }
 
 export interface RefusedChannel {
@@ -317,6 +329,22 @@ export class Channels {
     const created = parseTimestamp(e.created);
     c.refused = { kind, seq: e.seq, hash, accepted: c.inSeq, ...(created === null ? {} : { created }) };
     return { kind, seq: e.seq, accepted: c.inSeq };
+  }
+
+  /**
+   * An expired envelope's place in the chain (NOTES 147). It can only fill the
+   * next place or wait for it: it never starts, forks, rolls back or re-syncs
+   * a chain, because anyone may publish an old envelope again.
+   */
+  acceptExpired(e: Envelope): 'in-order' | 'gap' | 'ignored' {
+    const c = Object.hasOwn(this.state, e.from) ? this.state[e.from] : undefined;
+    const created = parseTimestamp(e.created);
+    if (!c || c.refused || c.resync || created === null || e.seq <= c.inSeq) return 'ignored';
+    if (c.inFloor !== undefined && !(created > c.inFloor)) return 'ignored';
+    if (e.seq > c.inSeq + 1) return 'gap';
+    if (e.prev !== c.inPrev) return 'ignored';
+    this.advance(c, e, envelopeHash(e), created);
+    return 'in-order';
   }
 
   /** Drop all state for `peer` (a sender we no longer keep a channel for, NOTES 64). */

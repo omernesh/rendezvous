@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { RECEIPTS_EXTENSION } from '@rendezvous/core';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initHome, withAgent } from '../src/commands.js';
 import { Home } from '../src/home.js';
 import { handleInbound } from '../src/listen.js';
@@ -177,6 +177,27 @@ describe('messages kept until the other side answers', () => {
     expect(await withAgent(c.john, (a) => sendWaiting(c.john, a))).toMatchObject([{ event: 'kept-sent', messages: 2 }]);
     await receive(c.alex, to(c.peer));
     expect(texts(c.alex)).toEqual(['one', 'two']);
+  });
+
+  it('no relay for more than 48 hours: they expired, what is written next arrives, and both sides are told (issue #220)', async () => {
+    const c = await connected();
+    expect(await down(c.john)).toMatchObject([{ event: 'kept-sent', messages: 2 }]); // tracked from here on, like any message
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 49 * 3600_000 });
+    try {
+      const has = relay.events.length;
+      await withAgent(c.john, (a) => a.send(c.peer, note('three')));
+      const fresh = (id: string, from: number) => relay.events.slice(from).map((e) => e.content).filter((x) => JSON.parse(x).to === id);
+      await receive(c.alex, fresh(c.peer, has)); // a gap: Alex's agent asks
+      const john = await receive(c.john, fresh(c.johnId, has));
+      const alex = await receive(c.alex, fresh(c.peer, has));
+      expect(texts(c.alex)).toEqual(['three']);
+      const lost = alex.filter((e) => e.event === 'message-expired');
+      expect(lost).toMatchObject([{ peer: c.johnId, messages: 1 }, { peer: c.johnId, messages: 1 }]);
+      const never = john.filter((e) => e.event === 'delivery-expired');
+      expect(never).toMatchObject([{ peer: c.peer, seqs: [expect.any(Number), expect.any(Number)] }]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   for (const how of ['revoke', 'block'] as const) {

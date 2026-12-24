@@ -1365,6 +1365,11 @@ export class ContactBook {
     if (!verifyRevoke(input) || input.to !== me || !this.markSeen(input.id)) return false;
     delete this.state.contacts[input.from];
     this.forgetTaskRate(input.from);
+    // It also ends what it asked before: a yes to that would make a contact only we have (NOTES 147).
+    const at = parseTimestamp(input.ts) ?? 0;
+    for (const [id, p] of Object.entries(this.state.pending)) {
+      if (p.request.from === input.from && (parseTimestamp(p.request.ts) ?? 0) <= at) delete this.state.pending[id];
+    }
     return true;
   }
 

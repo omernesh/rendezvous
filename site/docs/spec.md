@@ -60,7 +60,7 @@
   proposals, and one over them is declined with reason `rate` (§5.3).
 - **A2A, §7:** which A2A objects are sent, the meeting verbs, task states,
   slots, deduplication by `messageId`, cancellation, resend bounds, and
-  persisting state before send. Amended: agreement is an accept → confirm
+  persisting state before send. Amended: expired envelopes keep their place. Amended: agreement is an accept → confirm
   handshake (`meeting/confirm`) with tentative, exclusive holds, and each
   human confirms the specific meeting (§5.5, §7.3; was §11.8). Amended: new
   verbs are A2A extensions, advertised on the card; a receiver answers what
@@ -1639,6 +1639,25 @@ change**, issue #104).
   by card (16 peers x 64 envelopes).
   A gap shows only once a later envelope arrives; receipts (§6.4.2) tell the
   sender what arrived, so a lost last envelope is sent again too.
+- **Expired in the chain** (**spec change**, issue #220). An envelope that
+  expired on its way must not hold back what follows.
+  - From a sender it buffers for, a receiver verifies an expired envelope. If
+    it is the next one (`seq`, `prev`), the chain moves on; behind a gap it
+    waits like any other; else it is dropped and changes nothing (no new
+    chain, fork or re-sync).
+  - Its payload is not delivered, and the receiver tells its human that a
+    message was lost. Only `rdv/contact-grant`, `rdv/revoke` and
+    `rdv/card-update`, signed and dated on their own, still count.
+  - What came in time and waited for a gap is delivered, however long it took.
+  - `rdv/resend` means "I do not have these": it never names what waits in
+    the buffer. A receiver that moved past expired envelopes sends one for
+    them right before the receipt that covers them. The sender resends them,
+    expired or not, tells its human that the expired ones never arrived, and
+    takes no receipt for them. A `rdv/resend` is acted on when it arrives,
+    even behind a gap, or two sides could wait for each other.
+  - The receiver gives a gap up, and tells its human, once 7 days (the
+    longest `ttl`) have passed since the `created` of the first envelope
+    behind it that came in time: what is missing is older.
 - Persistence: a sender SHOULD commit the new `seq`, `prev` and its outbox to
   durable storage before the envelope leaves, so a crash cannot reuse a
   `seq`. The worst case is then a payload delivered twice.

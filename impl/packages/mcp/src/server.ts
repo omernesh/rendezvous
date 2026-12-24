@@ -383,7 +383,7 @@ export const hasInstalledCli = (): boolean => existsSync(INSTALLED_CLI) && npmCo
 export const DELIVERY_NOTE =
   'Delivery: a contact whose agent confirms delivery sends a receipt for what it holds. rdv_send says "delivery": "pending" until it comes, and rdv_status shows per contact what is delivered, still waiting, or not confirmed. ' +
   'Unconfirmed messages are sent again on their own, and again whenever a relay comes back ("delivery_resent"). A "delivery_unconfirmed" event means a message got no receipt after every retry (about half an hour): tell your user in plain words, e.g. "your message to John is not confirmed delivered yet; his agent may be offline", ' +
-  'never that it failed or was lost: it stays on the relays for 48 hours and a later receipt comes as "delivery_confirmed". "delivery": "untracked" means that contact\'s agent does not send receipts, so sent is all anyone can know.';
+  'never that it failed or was lost: it stays on the relays for 48 hours and a later receipt comes as "delivery_confirmed". Only "delivery_expired" means it never arrived: offer to send it again. "delivery": "untracked" means that contact\'s agent does not send receipts, so sent is all anyone can know.';
 
 /** How a model hands over and takes invite links (NOTES 105): an assistant once showed one shortened with "…" and it did not work. */
 export const INVITE_LINK_NOTE =
@@ -7604,9 +7604,9 @@ function deliveryView(d: DeliverySummary) {
     untracked: "This contact's agent does not send receipts: messages are published, but delivery cannot be confirmed.",
     not_confirmed: `${d.not_confirmed} message(s) got no receipt after every retry (oldest sent ${d.oldest_since}): not confirmed delivered yet; their agent may be offline.`,
     pending: `${d.waiting} message(s) waiting for a receipt (oldest sent ${d.oldest_since}); resent on their own if none comes.`,
-    delivered: 'Everything sent to this contact is confirmed delivered.',
+    delivered: d.expired ? `${d.expired} message(s) expired before they arrived; everything else sent to this contact is confirmed delivered.` : 'Everything sent to this contact is confirmed delivered.',
   }[state];
-  return { state, confirmed_seq: d.confirmed_seq, waiting: d.waiting, not_confirmed: d.not_confirmed, oldest_since: d.oldest_since, summary };
+  return { state, confirmed_seq: d.confirmed_seq, waiting: d.waiting, not_confirmed: d.not_confirmed, expired: d.expired, oldest_since: d.oldest_since, summary };
 }
 
 /** Told to the model after a grant change: informational only, never a reason to turn anything on. */

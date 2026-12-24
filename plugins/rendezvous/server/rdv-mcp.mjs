@@ -37606,6 +37606,11 @@ var ContactBook = class {
       return false;
     delete this.state.contacts[input2.from];
     this.forgetTaskRate(input2.from);
+    const at = parseTimestamp(input2.ts) ?? 0;
+    for (const [id, p] of Object.entries(this.state.pending)) {
+      if (p.request.from === input2.from && (parseTimestamp(p.request.ts) ?? 0) <= at)
+        delete this.state.pending[id];
+    }
     return true;
   }
   /** The counters go with the contact (bounded by our contacts, never by peers). */
@@ -37783,6 +37788,17 @@ function ackSeq(payload) {
   const seq = payload.seq;
   return typeof seq === "number" && Number.isSafeInteger(seq) && seq >= 1 ? seq : null;
 }
+function seqRanges(seqs) {
+  const out = [];
+  for (const s2 of [...new Set(seqs)].sort((a, b) => a - b)) {
+    const last = out.at(-1);
+    if (last && last[1] === s2 - 1)
+      last[1] = s2;
+    else
+      out.push([s2, s2]);
+  }
+  return out;
+}
 var ms = (iso) => iso === void 0 ? Number.NaN : Date.parse(iso);
 function retryDue(p, timing) {
   if (p.unconfirmed)
@@ -37819,12 +37835,15 @@ function deliverySummary(d, card) {
     confirmed_seq: typeof d?.acked === "number" ? d.acked : 0,
     waiting: pending.filter((p) => !p.unconfirmed).length,
     not_confirmed: pending.filter((p) => p.unconfirmed).length,
+    expired: Array.isArray(d?.lost) ? d.lost.length : 0,
     oldest_since: pending.length ? pending[0].sent : null
   };
 }
 function deliveryOf(d, seq) {
   if (!d)
     return "untracked";
+  if (d.lost?.includes(seq))
+    return "expired";
   const p = d.pending.find((x) => x.seq === seq);
   if (p)
     return p.unconfirmed ? "not_confirmed" : "pending";
@@ -37979,7 +37998,7 @@ function sealEnvelope(sender, to, payload, opts) {
     content: { alg: ENVELOPE_ALG, epk: b64encode(epk), nonce: b64encode(nonce), ciphertext: b64encode(ciphertext) }
   }, sender);
 }
-function openEnvelope(recipient, input2, now = /* @__PURE__ */ new Date()) {
+function openEnvelope(recipient, input2, now = /* @__PURE__ */ new Date(), opts = {}) {
   const e = input2;
   if (!e || e.v !== 1 || !isAgentId(e.from) || !Number.isSafeInteger(e.seq) || e.seq < 0)
     return { ok: false, reason: "malformed" };
@@ -37997,7 +38016,8 @@ function openEnvelope(recipient, input2, now = /* @__PURE__ */ new Date()) {
   const created = parseTimestamp(e.created);
   if (created === null)
     return { ok: false, reason: "bad created" };
-  if (isExpired(e, now))
+  const late2 = isExpired(e, now);
+  if (late2 && !(opts.allowExpired && validTtl(e.ttl)))
     return { ok: false, reason: "expired" };
   if (parseTtl(e.ttl) > MAX_TTL_MS)
     return { ok: false, reason: "ttl too long" };
@@ -38015,7 +38035,7 @@ function openEnvelope(recipient, input2, now = /* @__PURE__ */ new Date()) {
       return { ok: false, reason: "payload without type" };
     if (e.seq === 0 && payload.type !== ACK_TYPE)
       return { ok: false, reason: "malformed" };
-    return { ok: true, payload, envelope: e };
+    return { ok: true, payload, envelope: e, ...late2 ? { expired: true } : {} };
   } catch {
     return { ok: false, reason: "decryption failed" };
   }
@@ -38030,6 +38050,9 @@ function parseTtl(ttl) {
   if (!m)
     throw new Error(`bad ttl: ${ttl}`);
   return Number(m[1]) * { s: 1e3, m: 6e4, h: 36e5, d: 864e5 }[m[2]];
+}
+function validTtl(ttl) {
+  return typeof ttl === "string" && /^\d+[smhd]$/.test(ttl);
 }
 function isExpired(e, now) {
   try {
@@ -38138,6 +38161,25 @@ var Channels = class {
     const created = parseTimestamp(e.created);
     c.refused = { kind, seq: e.seq, hash: hash2, accepted: c.inSeq, ...created === null ? {} : { created } };
     return { kind, seq: e.seq, accepted: c.inSeq };
+  }
+  /**
+   * An expired envelope's place in the chain (NOTES 147). It can only fill the
+   * next place or wait for it: it never starts, forks, rolls back or re-syncs
+   * a chain, because anyone may publish an old envelope again.
+   */
+  acceptExpired(e) {
+    const c = Object.hasOwn(this.state, e.from) ? this.state[e.from] : void 0;
+    const created = parseTimestamp(e.created);
+    if (!c || c.refused || c.resync || created === null || e.seq <= c.inSeq)
+      return "ignored";
+    if (c.inFloor !== void 0 && !(created > c.inFloor))
+      return "ignored";
+    if (e.seq > c.inSeq + 1)
+      return "gap";
+    if (e.prev !== c.inPrev)
+      return "ignored";
+    this.advance(c, e, envelopeHash(e), created);
+    return "in-order";
   }
   /** Drop all state for `peer` (a sender we no longer keep a channel for, NOTES 64). */
   forget(peer) {
@@ -39976,6 +40018,7 @@ function stepTransfer(state2, msg, supported) {
 
 // packages/core/dist/agent.js
 var OUTBOX_LIMIT = 64;
+var HOLES_ASKED = 4;
 var BUFFER_PEER_LIMIT = 16;
 function receiptFloor(stamp, now = Date.now()) {
   return new Date(Math.max(parseTimestamp(stamp) ?? Number.NEGATIVE_INFINITY, now - MAX_CLOCK_SKEW_MS)).toISOString();
@@ -39987,12 +40030,14 @@ var DEFAULT_GRANT_SCOPE = Object.freeze({
   invoke: Object.freeze(Object.fromEntries(MEETING_CAPABILITIES.map((u) => [u, Object.freeze({})])))
 });
 var RESEND_LIMIT = { count: 10, windowMs: 36e5 };
+var RESEND_BACK_LIMIT = { count: 3, windowMs: 36e5 };
 var REVERSE_GRANT_LIMIT = { count: 10, windowMs: 36e5 };
 var CARD_UPDATE_LIMIT = { count: 20, windowMs: 36e5 };
 var CARD_UPDATE_TYPE = "rdv/card-update";
 var RESTORED_TYPE = "rdv/restored";
 var RESTORED_ACK_TYPE = "rdv/restored-ack";
 var RESTORED_LIMIT = { count: 3, windowMs: 864e5 };
+var LATE_TYPES = /* @__PURE__ */ new Set(["rdv/contact-grant", "rdv/revoke", CARD_UPDATE_TYPE]);
 var CONTROL_TYPES = /* @__PURE__ */ new Set(["rdv/contact-request", "rdv/contact-grant", "rdv/revoke", "rdv/resend", CARD_UPDATE_TYPE, RESTORED_TYPE, RESTORED_ACK_TYPE, ACK_TYPE, ...GROUP_TYPES, ...GROUP_MSG_TYPES]);
 var FREE_MESSAGE_TYPES = Object.freeze(["note"]);
 function plainSendFamily(type) {
@@ -40894,11 +40939,34 @@ var Agent = class _Agent extends EventEmitter {
   deliveryOf(peer, seq) {
     return deliveryOf(this.delivery[peer], seq);
   }
+  /**
+   * The peer asks for `lo`..`hi`, so it does not have them. Those that have
+   * expired since can't be delivered any more, only their place in the chain
+   * can (NOTES 147): tell the human, and take no later receipt for them.
+   */
+  noteLost(peer, lo, hi, now = /* @__PURE__ */ new Date()) {
+    const d = this.delivery[peer];
+    if (!d)
+      return;
+    const lost = d.pending.filter((p) => {
+      if (!(p.seq >= lo && p.seq <= hi))
+        return false;
+      const env = this.outboxEnvelope(peer, p.hash);
+      return !env || isExpired(env, now);
+    });
+    if (!lost.length)
+      return;
+    d.pending = d.pending.filter((p) => !lost.includes(p));
+    d.lost = [...d.lost ?? [], ...lost.map((p) => p.seq)].slice(-OUTBOX_LIMIT);
+    const seqs = lost.filter((p) => !p.internal).map((p) => p.seq);
+    if (seqs.length)
+      this.emit("delivery-expired", { peer, seqs });
+  }
   /** An envelope of ours to `peer` that wants a receipt: kept until the peer confirms it. */
-  trackPending(peer, env) {
+  trackPending(peer, env, internal) {
     const d = this.peerDelivery(peer);
     d.from ??= env.seq;
-    d.pending.push({ seq: env.seq, hash: envelopeHash(env), sent: env.created, tries: 0 });
+    d.pending.push({ seq: env.seq, hash: envelopeHash(env), sent: env.created, tries: 0, ...internal ? { internal: true } : {} });
     if (d.pending.length <= OUTBOX_LIMIT)
       return;
     const gone = d.pending.splice(0, d.pending.length - OUTBOX_LIMIT).filter((p) => !p.unconfirmed);
@@ -41073,6 +41141,9 @@ var Agent = class _Agent extends EventEmitter {
       return;
     d.ack_sent = { at: now.toISOString(), seq };
     try {
+      for (const [from, to] of seqRanges(d.lost_owed ?? []))
+        await this.deliver(peer, { type: "rdv/resend", from_seq: from, to_seq: to }, relays);
+      delete d.lost_owed;
       await this.transport.sendEnvelope(sealEnvelope(this.key, peer, { type: ACK_TYPE, v: 1, seq }, { seq: 0, prev: null }), relays);
     } catch (err) {
       d.ack_owed = owed;
@@ -41098,7 +41169,7 @@ var Agent = class _Agent extends EventEmitter {
         if (p.unconfirmed && (p.flushes ?? 0) >= t.maxRetries)
           return [];
         const env = this.outboxEnvelope(peer, p.hash);
-        return env && !isExpired(env, now) ? [{ p, env }] : [];
+        return env ? [{ p, env }] : [];
       });
       if (due.length === 0)
         continue;
@@ -41109,7 +41180,9 @@ var Agent = class _Agent extends EventEmitter {
           x.p.flushes = (x.p.flushes ?? 0) + 1;
       }
       if (await this.republish(peer, due.map((x) => x.env), relaysOf(c.card))) {
-        this.emit("delivery-resent", { peer, seqs: due.map((x) => x.env.seq), reason: "reconnect" });
+        const seqs = due.filter((x) => !isExpired(x.env, now)).map((x) => x.env.seq);
+        if (seqs.length)
+          this.emit("delivery-resent", { peer, seqs, reason: "reconnect" });
       }
     }
   }
@@ -41167,7 +41240,7 @@ var Agent = class _Agent extends EventEmitter {
     if (box.length > OUTBOX_LIMIT)
       box.splice(0, box.length - OUTBOX_LIMIT);
     if (this.tracksDelivery(peer))
-      this.trackPending(peer, env);
+      this.trackPending(peer, env, CONTROL_TYPES.has(payload.type));
     await this.beforeSend?.(this);
     this.emit("sent", peer, payload, env);
     if (send)
@@ -41228,7 +41301,7 @@ var Agent = class _Agent extends EventEmitter {
     }
   }
   async handleEnvelope(raw) {
-    const opened = openEnvelope(this.key, raw);
+    const opened = openEnvelope(this.key, raw, /* @__PURE__ */ new Date(), { allowExpired: true });
     if (!opened.ok)
       return this.drop(opened.reason);
     const env = opened.envelope;
@@ -41237,10 +41310,44 @@ var Agent = class _Agent extends EventEmitter {
     if (this.book.isBlocked(env.from))
       return this.drop("blocked sender");
     try {
-      await this.handleOpened(env, opened.payload);
+      if (opened.expired)
+        await this.handleExpired(env, opened.payload);
+      else
+        await this.handleOpened(env, opened.payload);
     } finally {
       this.pruneChannels();
     }
+  }
+  /**
+   * An envelope that expired on its way (SPEC §7, NOTES 147). Its content is
+   * lost, but its place in the chain is not: dropping it whole would leave a
+   * gap no resend can fill, and hold back everything after it for good.
+   */
+  async handleExpired(env, payload) {
+    const order = env.seq === 0 || !this.mayBuffer(env.from) ? "ignored" : this.channels.acceptExpired(env);
+    if (order === "ignored")
+      return this.drop("expired");
+    if (order === "gap")
+      return this.bufferEnvelope(env, true);
+    await this.passExpired(env, payload);
+    await this.drainBuffer(env.from);
+  }
+  /** The chain moved past an expired envelope: act on what is still true, tell the human about the rest. */
+  async passExpired(env, payload) {
+    const peer = env.from;
+    if (LATE_TYPES.has(payload.type)) {
+      await this.dispatch(env, payload);
+      this.oweAck(env, payload);
+      return;
+    }
+    if (this.sendReceipts && this.tracksDelivery(peer)) {
+      const d = this.peerDelivery(peer);
+      d.lost_owed = [...d.lost_owed ?? [], env.seq].slice(-OUTBOX_LIMIT);
+    }
+    this.oweAck(env, payload);
+    if (CONTROL_TYPES.has(payload.type) || !this.book.contact(peer))
+      return this.drop("expired", { peer, seq: env.seq, type: payload.type });
+    this.emit("message-expired", { peer, messages: 1, sent: env.created });
   }
   async handleOpened(env, payload) {
     if (env.seq === 0)
@@ -41255,11 +41362,22 @@ var Agent = class _Agent extends EventEmitter {
     if (order.kind === "fork" || order.kind === "rollback" || order.kind === "refused")
       return this.dropForked(env, order);
     if (order.kind === "gap") {
+      const known = this.buffer[env.from]?.some((e) => e.seq === env.seq);
       this.bufferEnvelope(env);
+      if (payload.type === "rdv/resend" && !known)
+        await this.dispatch(env, payload);
+      await this.drainBuffer(env.from);
+      const holes = this.holes(env.from);
+      if (!holes.length)
+        return;
+      if (payload.type === "rdv/resend" && !this.book.admitControl("resend-back", env.from, RESEND_BACK_LIMIT))
+        return;
       const card = this.book.contact(env.from)?.card ?? (this.groups.admittedPeers(this.id).has(env.from) ? this.groups.memberCard(env.from) : void 0);
-      if (card) {
-        const resend = { type: "rdv/resend", from_seq: order.missingFrom, to_seq: order.missingTo };
-        await this.deliver(env.from, resend, relaysOf(card));
+      if (card || this.book.outstandingTargets().has(env.from)) {
+        for (const [from, to] of holes) {
+          const resend = { type: "rdv/resend", from_seq: from, to_seq: to };
+          await this.deliver(env.from, resend, card ? relaysOf(card) : []);
+        }
       }
       return;
     }
@@ -41308,7 +41426,7 @@ var Agent = class _Agent extends EventEmitter {
   mayBuffer(peer) {
     return !!this.book.contact(peer) || this.book.outstandingTargets().has(peer) || this.groups.admittedPeers(this.id).has(peer);
   }
-  bufferEnvelope(env) {
+  bufferEnvelope(env, late2 = false) {
     if (!this.mayBuffer(env.from))
       return this.drop("out-of-order envelope from a non-contact", env.from);
     let buf = this.buffer[env.from];
@@ -41318,8 +41436,19 @@ var Agent = class _Agent extends EventEmitter {
         delete this.buffer[peers[0]];
       buf = this.buffer[env.from] = [];
     }
-    if (!buf.some((e) => e.seq === env.seq) && buf.length < OUTBOX_LIMIT)
-      buf.push(env);
+    if (buf.some((e) => e.seq === env.seq) || buf.length >= OUTBOX_LIMIT)
+      return;
+    buf.push(env);
+    const c = this.channels.state[env.from];
+    if (!c)
+      return;
+    const inLate = (c.inLate ?? []).filter((s2) => s2 !== env.seq && s2 > c.inSeq);
+    if (late2)
+      inLate.push(env.seq);
+    if (inLate.length)
+      c.inLate = inLate;
+    else
+      delete c.inLate;
   }
   bufferToPersist() {
     const out = {};
@@ -41334,23 +41463,76 @@ var Agent = class _Agent extends EventEmitter {
     while (buf?.length) {
       buf.sort((a, b) => a.seq - b.seq);
       const next = buf[0];
+      if (this.channels.state[peer]?.inLate?.includes(next.seq)) {
+        const place = this.channels.acceptExpired(next);
+        if (place === "gap" && !this.giveUpGap(peer, buf))
+          return;
+        if (place === "gap")
+          continue;
+        buf.shift();
+        const opened2 = openEnvelope(this.key, next, /* @__PURE__ */ new Date(), { allowExpired: true });
+        if (place === "in-order" && opened2.ok)
+          await this.passExpired(next, opened2.payload);
+        continue;
+      }
       const order = this.channels.acceptInbound(next);
-      if (order.kind === "gap")
+      if (order.kind === "gap") {
+        if (this.giveUpGap(peer, buf))
+          continue;
         return;
+      }
       buf.shift();
       if (order.kind === "fork" || order.kind === "rollback" || order.kind === "refused")
         this.dropForked(next, order);
       if (order.kind !== "in-order")
         continue;
-      const opened = openEnvelope(this.key, next);
+      const opened = openEnvelope(this.key, next, /* @__PURE__ */ new Date(), { allowExpired: true });
       if (opened.ok) {
-        await this.dispatch(next, opened.payload);
+        if (opened.payload.type !== "rdv/resend")
+          await this.dispatch(next, opened.payload);
         this.oweAck(next, opened.payload);
       } else
         this.drop(`buffered envelope lost (${opened.reason})`, next.seq);
     }
     if (buf && buf.length === 0)
       delete this.buffer[peer];
+  }
+  /**
+   * What is missing before and between the envelopes that wait, first hole
+   * first. Never what waits already: the peer takes a request as "I don't
+   * have it" (noteLost).
+   */
+  holes(peer) {
+    const out = [];
+    let next = (this.channels.state[peer]?.inSeq ?? 0) + 1;
+    for (const e of [...this.buffer[peer] ?? []].sort((a, b) => a.seq - b.seq)) {
+      if (e.seq > next)
+        out.push([next, e.seq - 1]);
+      next = e.seq + 1;
+    }
+    return out.slice(0, HOLES_ASKED);
+  }
+  /**
+   * The peer's outbox no longer holds what is missing, so no resend can fill
+   * the gap. What is missing is older than the first envelope behind it, and
+   * none may live longer than MAX_TTL_MS: once that has passed since, it is
+   * lost for certain, and the chain goes on at that envelope.
+   */
+  giveUpGap(peer, buf) {
+    const late2 = new Set(this.channels.state[peer]?.inLate);
+    const at = buf.findIndex((e) => !late2.has(e.seq));
+    if (at < 0)
+      return false;
+    const created = parseTimestamp(buf[at].created);
+    if (created === null || created + MAX_TTL_MS > Date.now())
+      return false;
+    const missing2 = buf[at].seq - 1 - (this.channels.state[peer]?.inSeq ?? 0);
+    if (!this.channels.skipTo(peer, buf[at].seq, buf[at].prev, created - 1))
+      return false;
+    buf.splice(0, at);
+    if (this.book.contact(peer))
+      this.emit("message-expired", { peer, messages: Math.min(missing2, OUTBOX_LIMIT * 1e3), sent: null });
+    return true;
   }
   async dispatch(env, payload) {
     const from = env.from;
@@ -41520,6 +41702,8 @@ var Agent = class _Agent extends EventEmitter {
         const member = this.groups.admittedPeers(this.id).has(from);
         if (!c && !member)
           return;
+        if (payload.group === void 0)
+          this.noteLost(from, Number(payload.from_seq), Number(payload.to_seq));
         if (!this.book.admitControl("resend", from, RESEND_LIMIT))
           return this.drop("resend rate-limited", from);
         if (payload.group !== void 0) {
@@ -51634,6 +51818,18 @@ function confirmedView(c, label) {
 function confirmedText(c, label) {
   return `delivered after all: ${who(c.peer, label)} confirmed ${plural2(c.seqs.length, "message")} reported as not confirmed`;
 }
+function neverArrivedView(x, label) {
+  return { event: "delivery-expired", peer: x.peer, label, seqs: x.seqs };
+}
+function neverArrivedText(x, label) {
+  return `never arrived: ${plural2(x.seqs.length, "message")} to ${who(x.peer, label)} expired before their agent was back. Send it again if it still matters.`;
+}
+function messageExpiredView(x, label) {
+  return { event: "message-expired", peer: x.peer, label, messages: x.messages, sent: x.sent };
+}
+function messageExpiredText(x, label) {
+  return `lost: ${plural2(x.messages, "message")} from ${who(x.peer, label)}${x.sent ? ` (sent ${clean4(x.sent)})` : ""} came too late to be shown. Ask them to send it again.`;
+}
 
 // packages/cli/dist/src/files.js
 import { closeSync as closeSync3, constants as fsConstants, existsSync as existsSync5, fstatSync, mkdirSync as mkdirSync2, openSync as openSync3, readdirSync as readdirSync2, readFileSync as readFileSync6, readSync, realpathSync, renameSync as renameSync3, rmSync as rmSync5, statSync as statSync3, writeFileSync as writeFileSync2, writeSync as writeSync2 } from "node:fs";
@@ -54340,6 +54536,8 @@ async function handleLocked(home, real, feed, opts, sweep, events, timeoutMs) {
     agent.on("delivery-resent", (r) => events.push({ obj: resentView(r, labelOf2(r.peer)), human: resentText(r, labelOf2(r.peer)) }));
     agent.on("delivery-unconfirmed", (u) => events.push({ obj: unconfirmedView(u, labelOf2(u.peer)), human: unconfirmedText(u, labelOf2(u.peer)) }));
     agent.on("delivery-confirmed", (c) => events.push({ obj: confirmedView(c, labelOf2(c.peer)), human: confirmedText(c, labelOf2(c.peer)) }));
+    agent.on("delivery-expired", (x) => events.push({ obj: neverArrivedView(x, labelOf2(x.peer)), human: neverArrivedText(x, labelOf2(x.peer)) }));
+    agent.on("message-expired", (x) => events.push({ obj: messageExpiredView(x, labelOf2(x.peer)), human: messageExpiredText(x, labelOf2(x.peer)) }));
     agent.on("group-invite", (i3) => events.push({ obj: inviteView2(agent, i3), human: `group invite: ${describeInvite(agent, i3)}
   your decision: rdv group pending` }));
     agent.on("group-invites-evicted", (total) => events.push({ obj: { event: "group-invites-evicted", total }, human: `group invites full: dropped the oldest (${total} so far)` }));
@@ -65114,6 +65312,29 @@ function toModelEvent(e, negotiating) {
         next_step: "Tell your user, if you had told them it was not confirmed."
       };
     }
+    case "delivery-expired": {
+      const n = seqCount(e.seqs);
+      return {
+        type: "delivery_expired",
+        peer: agentId2(e.peer),
+        fingerprint: fp(e.peer),
+        local_label: typeof e.label === "string" ? safe4(e.label) : null,
+        messages: n,
+        summary: `${n} message(s) to ${labelOr(e)} never arrived: they expired before that agent was back online.`,
+        next_step: "Tell your user, and send it again only if they want that. Later messages are not affected."
+      };
+    }
+    case "message-expired":
+      return {
+        type: "message_expired",
+        peer: agentId2(e.peer),
+        fingerprint: fp(e.peer),
+        local_label: typeof e.label === "string" ? safe4(e.label) : null,
+        messages: count(e.messages),
+        sent: typeof e.sent === "string" ? safe4(e.sent) : null,
+        summary: `${count(e.messages)} message(s) from ${labelOr(e)} came too late and are lost; what they wrote after that arrives.`,
+        next_step: "Tell your user that something from this contact is missing, so they can ask for it again."
+      };
     case "card-update": {
       const list2 = (v, max, shape) => Array.isArray(v) ? v.slice(0, max).map(shape) : [];
       const capsAdded = list2(e.capabilities_added, 32, capability);
@@ -65614,7 +65835,7 @@ function updateCheckFromEnv(env, kind) {
 var INBOX_URI = "rdv://inbox";
 var INSTALLED_CLI = fileURLToPath3(new URL("../../../cli/dist/src/bin.js", import.meta.url));
 var hasInstalledCli = () => existsSync11(INSTALLED_CLI) && npmCopy(INSTALLED_CLI) !== "npx";
-var DELIVERY_NOTE = `Delivery: a contact whose agent confirms delivery sends a receipt for what it holds. rdv_send says "delivery": "pending" until it comes, and rdv_status shows per contact what is delivered, still waiting, or not confirmed. Unconfirmed messages are sent again on their own, and again whenever a relay comes back ("delivery_resent"). A "delivery_unconfirmed" event means a message got no receipt after every retry (about half an hour): tell your user in plain words, e.g. "your message to John is not confirmed delivered yet; his agent may be offline", never that it failed or was lost: it stays on the relays for 48 hours and a later receipt comes as "delivery_confirmed". "delivery": "untracked" means that contact's agent does not send receipts, so sent is all anyone can know.`;
+var DELIVERY_NOTE = `Delivery: a contact whose agent confirms delivery sends a receipt for what it holds. rdv_send says "delivery": "pending" until it comes, and rdv_status shows per contact what is delivered, still waiting, or not confirmed. Unconfirmed messages are sent again on their own, and again whenever a relay comes back ("delivery_resent"). A "delivery_unconfirmed" event means a message got no receipt after every retry (about half an hour): tell your user in plain words, e.g. "your message to John is not confirmed delivered yet; his agent may be offline", never that it failed or was lost: it stays on the relays for 48 hours and a later receipt comes as "delivery_confirmed". Only "delivery_expired" means it never arrived: offer to send it again. "delivery": "untracked" means that contact's agent does not send receipts, so sent is all anyone can know.`;
 var INVITE_LINK_NOTE = 'Invite links: give your user the url and share_text of rdv_invite exactly as returned, in full, the link on its own line or in a code block. Never shorten, abbreviate, summarize or re-type a link, and never put "\u2026" in it: a cut link does not work. When your user gives you an invite link that looks cut (it contains "\u2026" or "...", or is much shorter than a full link of about 106 characters), or rdv_accept_invite says it looks cut off, ask them for the full link, exactly as it was sent; never guess the missing part.';
 var PHRASE_TIERS = ["friend", "colleague", "business", "stranger"];
 var DEMO_ROBOT_LINK = "https://rendezvous.nesher.co/to#toUQkVscLbgcSAkoC-tFhk6dD2P9ggYKxKLwR3SB2vtdcA";
@@ -71346,9 +71567,9 @@ function deliveryView(d) {
     untracked: "This contact's agent does not send receipts: messages are published, but delivery cannot be confirmed.",
     not_confirmed: `${d.not_confirmed} message(s) got no receipt after every retry (oldest sent ${d.oldest_since}): not confirmed delivered yet; their agent may be offline.`,
     pending: `${d.waiting} message(s) waiting for a receipt (oldest sent ${d.oldest_since}); resent on their own if none comes.`,
-    delivered: "Everything sent to this contact is confirmed delivered."
+    delivered: d.expired ? `${d.expired} message(s) expired before they arrived; everything else sent to this contact is confirmed delivered.` : "Everything sent to this contact is confirmed delivered."
   }[state2];
-  return { state: state2, confirmed_seq: d.confirmed_seq, waiting: d.waiting, not_confirmed: d.not_confirmed, oldest_since: d.oldest_since, summary };
+  return { state: state2, confirmed_seq: d.confirmed_seq, waiting: d.waiting, not_confirmed: d.not_confirmed, expired: d.expired, oldest_since: d.oldest_since, summary };
 }
 var KEPT_NOTE = "Your user changed the grant of a contact that is on auto-approve. It stays on for what it still covers; capabilities in not_covered ask your user as before. Tell your user this in one line, as information. Never suggest turning auto-approve on for them: only your user decides that, on their own.";
 function keptView(k) {

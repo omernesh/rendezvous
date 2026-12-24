@@ -493,6 +493,30 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         next_step: 'Tell your user, if you had told them it was not confirmed.',
       };
     }
+    // Lost on the way (issue #220, NOTES 147): never the content, only that something is missing.
+    case 'delivery-expired': {
+      const n = seqCount(e.seqs);
+      return {
+        type: 'delivery_expired',
+        peer: agentId(e.peer),
+        fingerprint: fp(e.peer),
+        local_label: typeof e.label === 'string' ? safe(e.label) : null,
+        messages: n,
+        summary: `${n} message(s) to ${labelOr(e)} never arrived: they expired before that agent was back online.`,
+        next_step: 'Tell your user, and send it again only if they want that. Later messages are not affected.',
+      };
+    }
+    case 'message-expired':
+      return {
+        type: 'message_expired',
+        peer: agentId(e.peer),
+        fingerprint: fp(e.peer),
+        local_label: typeof e.label === 'string' ? safe(e.label) : null,
+        messages: count(e.messages),
+        sent: typeof e.sent === 'string' ? safe(e.sent) : null,
+        summary: `${count(e.messages)} message(s) from ${labelOr(e)} came too late and are lost; what they wrote after that arrives.`,
+        next_step: 'Tell your user that something from this contact is missing, so they can ask for it again.',
+      };
     case 'card-update': {
       // A contact's newer card (NOTES 82, issue #45). Its relays and capabilities are the peer's text: strict shape, else quarantined.
       const list = (v: unknown, max: number, shape: (x: unknown) => unknown) => (Array.isArray(v) ? v.slice(0, max).map(shape) : []);

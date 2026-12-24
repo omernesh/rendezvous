@@ -15,6 +15,9 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - Setup in Claude Code asks one permission less: it no longer reads a second file for the consent rules.
 
 ### Fixed
+- After someone's computer was off for more than 48 hours, nothing you wrote to them arrived any more, and nobody was told. Now new messages arrive, and both of you hear that an older one expired. A conversation that is stuck goes on after the update ([#220](https://github.com/omernesh/rendezvous/issues/220)).
+- A yes to your contact request still counts when it arrives after more than 48 hours.
+- Someone who revoked you can ask you again, also if you approve an older request of theirs late.
 - **Security:** when you revoke or block someone, your older unanswered requests to them end too. Before, a late yes to one of those made them a contact again.
 
 ### Added

@@ -114,7 +114,7 @@ consent concept changed; see <strong>Changes in rev 3</strong> below.</p>
     proposals, and one over them is declined with reason <code>rate</code> (§5.3).</li>
 <li><strong>A2A, §7:</strong> which A2A objects are sent, the meeting verbs, task states,
     slots, deduplication by <code>messageId</code>, cancellation, resend bounds, and
-    persisting state before send. Amended: agreement is an accept → confirm
+    persisting state before send. Amended: expired envelopes keep their place. Amended: agreement is an accept → confirm
     handshake (<code>meeting/confirm</code>) with tentative, exclusive holds, and each
     human confirms the specific meeting (§5.5, §7.3; was §11.8). Amended: new
     verbs are A2A extensions, advertised on the card; a receiver answers what
@@ -1712,16 +1712,39 @@ the associated data, so a new field would break older receivers.</p>
     by card (16 peers x 64 envelopes).
     A gap shows only once a later envelope arrives; receipts (§6.4.2) tell the
     sender what arrived, so a lost last envelope is sent again too.</li>
+<li>
+<p><strong>Expired in the chain</strong> (<strong>spec change</strong>, issue #220). An envelope that
+    expired on its way must not hold back what follows.</p>
+<ul>
+<li>From a sender it buffers for, a receiver verifies an expired envelope. If
+  it is the next one (<code>seq</code>, <code>prev</code>), the chain moves on; behind a gap it
+  waits like any other; else it is dropped and changes nothing (no new
+  chain, fork or re-sync).</li>
+<li>Its payload is not delivered, and the receiver tells its human that a
+  message was lost. Only <code>rdv/contact-grant</code>, <code>rdv/revoke</code> and
+  <code>rdv/card-update</code>, signed and dated on their own, still count.</li>
+<li>What came in time and waited for a gap is delivered, however long it took.</li>
+<li><code>rdv/resend</code> means "I do not have these": it never names what waits in
+  the buffer. A receiver that moved past expired envelopes sends one for
+  them right before the receipt that covers them. The sender resends them,
+  expired or not, tells its human that the expired ones never arrived, and
+  takes no receipt for them. A <code>rdv/resend</code> is acted on when it arrives,
+  even behind a gap, or two sides could wait for each other.</li>
+<li>The receiver gives a gap up, and tells its human, once 7 days (the
+  longest <code>ttl</code>) have passed since the <code>created</code> of the first envelope
+  behind it that came in time: what is missing is older.</li>
 <li>Persistence: a sender SHOULD commit the new <code>seq</code>, <code>prev</code> and its outbox to
-    durable storage before the envelope leaves, so a crash cannot reuse a
-    <code>seq</code>. The worst case is then a payload delivered twice.</li>
+durable storage before the envelope leaves, so a crash cannot reuse a
+<code>seq</code>. The worst case is then a payload delivered twice.</li>
 <li>Cancellation: a <code>rdv/cancel</code> referencing a task ID, honored when the task
-    is still pending (not terminal).</li>
+is still pending (not terminal).</li>
 <li>Direct-first operation: once both sides have routable endpoints, the
-    in-band negotiation opens a direct channel (WebRTC data channel)
-    immediately — the default mode of every subsequent session, not an
-    upgrade. Relays resume only for offline peers and NAT failures. The
-    envelope format is unchanged.</li>
+in-band negotiation opens a direct channel (WebRTC data channel)
+immediately — the default mode of every subsequent session, not an
+upgrade. Relays resume only for offline peers and NAT failures. The
+envelope format is unchanged.</li>
+</ul>
+</li>
 </ul>
 <h3 id="71-a2a-mapping">7.1 A2A mapping<a class="anchor" href="#71-a2a-mapping" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <p>Two payload types carry A2A v0.3 objects: <code>a2a/message</code> holds a <code>Message</code>
