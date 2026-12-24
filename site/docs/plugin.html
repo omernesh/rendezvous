@@ -116,6 +116,10 @@ for the newest version number. The whole list is in
     reachable while Claude Code is closed. The server uses the profile
     <code>rdv</code> uses: <code>$RDV_HOME</code>, else <code>~/.rendezvous/$RDV_PROFILE</code>, else
     <code>~/.rendezvous/default</code>.</li>
+<li><code>hooks/news.mjs</code>: when a session starts or you write something, one line
+    about what arrived since you last heard: counts and your own names for
+    people, never what they wrote. It reads one local file, uses no network and
+    approves nothing. <code>"news": false</code> in the agent's <code>config.json</code> turns it off.</li>
 <li>
 <p><code>hooks/hooks.json</code>: a consent guard on every tool call. It stops Claude
     from running the <code>rdv</code> commands that grant consent or print confirm phrases

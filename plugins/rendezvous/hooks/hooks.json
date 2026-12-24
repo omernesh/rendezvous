@@ -1,11 +1,13 @@
 {
-  "description": "Consent guard, defence in depth and not a security boundary: the assistant may not run the Rendezvous commands that grant consent or show confirm phrases, or reach the secret key and consent file through any tool. Those belong to the human.",
+  "description": "News: one line about what arrived, when a session starts or the user writes (news.mjs). Consent guard, defence in depth and not a security boundary: the assistant may not run the Rendezvous commands that grant consent or show confirm phrases, or reach the secret key and consent file through any tool. Those belong to the human.",
   "hooks": {
     "PreToolUse": [
       {
         "matcher": ".*",
         "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/consent-guard.mjs\"", "timeout": 10 }]
       }
-    ]
+    ],
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/news.mjs\" SessionStart", "timeout": 5 }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/news.mjs\" UserPromptSubmit", "timeout": 5 }] }]
   }
 }

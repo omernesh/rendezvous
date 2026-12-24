@@ -20,6 +20,7 @@
 //   relays.json  per-relay diagnostics and cooldowns (last OK, last error, listening down_since), written after each publish
 //   events.jsonl  inbound events written by the home's one listener, plus rdv-mcp's own (behind rdv_inbox)
 //   events.lock  held while appending to events.jsonl
+//   news.json, news-told   what arrived and was not told yet, as one line, and what was told last (news.ts)
 //   lock         held while a command reads and writes state
 //   listener.lock  held for its lifetime by the one inbound consumer (`rdv listen` or `rdv-mcp`)
 import type { WaitingMessages } from './waiting.js';
@@ -63,6 +64,8 @@ export interface Config {
   receipts?: boolean;
   /** The chat history (chat.ts, NOTES 128): `true` keeps one. Absent: off. */
   chat_history?: boolean;
+  /** One line about what arrived (news.ts, NOTES 153): `false` never says it. Absent: NEWS_DEFAULT. */
+  news?: boolean;
 }
 
 /**
@@ -526,6 +529,12 @@ export class Home {
   get eventsPath() {
     return join(this.dir, 'events.jsonl');
   }
+  get newsPath() {
+    return join(this.dir, 'news.json');
+  }
+  get newsToldPath() {
+    return join(this.dir, 'news-told');
+  }
   get eventsLockPath() {
     return join(this.dir, 'events.lock');
   }
@@ -790,6 +799,8 @@ export class Home {
       this.autoApprovePath,
       this.consentPath,
       this.eventsPath,
+      this.newsPath,
+      this.newsToldPath,
       this.holdsPath,
       this.waitingPath,
       this.relaysPath, // bans and cooldowns were earned by the old key's carrier pubkey

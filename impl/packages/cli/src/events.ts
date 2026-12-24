@@ -14,6 +14,7 @@
 import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { acquireLock, writeAtomic } from './fsutil.js';
 import { type Home, parseJsonLines } from './home.js';
+import { noteNews } from './news.js';
 import { clean } from './output.js';
 
 /** Lines kept after compaction; the file is compacted at twice this. */
@@ -149,6 +150,7 @@ export async function appendEvents(
       const sep = text && !text.endsWith('\n') ? '\n' : '';
       appendFileSync(home.eventsPath, sep + out.map((e) => JSON.stringify(e) + '\n').join(''), { mode: 0o600 });
     }
+    noteNews(home, out);
     return out;
   } finally {
     release();

@@ -245,6 +245,8 @@ import {
   type NegotiateOptions,
   ownerSecretInfo,
   appendEvents,
+  markNewsTold,
+  pendingNews,
   RelayLinkMonitor,
   DeliveryClock,
   contactFilter,
@@ -1595,7 +1597,8 @@ export class RdvMcpServer {
     if (denied) return { ok: false, error: denied };
     try {
       // No MCP session here to show a form on: outside remote mode, a step that needs the human takes the phrase path.
-      return { ok: true, value: await this.calls.run({ tool: name, args: input, noForm: !this.remote, principal: caller.principal }, () => this.runDef(d, input)) };
+      const value = await this.calls.run({ tool: name, args: input, noForm: !this.remote, principal: caller.principal }, () => this.runDef(d, input));
+      return { ok: true, value: this.withNews(name, value, caller) };
     } catch (err) {
       if (err instanceof Declined) return { ok: true, value: this.remoteSafe(err.body) };
       if (err instanceof AwaitingHuman && this.remote) {
@@ -2832,7 +2835,7 @@ export class RdvMcpServer {
     const cb = (async (args: Record<string, unknown>, extra: { requestId: string | number; signal: AbortSignal }) => {
       const denied = caller.authorize?.(d.name, args);
       if (denied) return failure(denied);
-      return this.runCall(mcp, d, args, { requestId: extra.requestId, signal: extra.signal }, caller.principal);
+      return this.runCall(mcp, d, args, { requestId: extra.requestId, signal: extra.signal, caller }, caller.principal);
     }) as never;
     // Both hints said out loud: a tool that is not read-only counts as one that may change something for good, which is also what a client assumes when nothing is said.
     const hints = d.annotations.readOnlyHint ? { readOnlyHint: true, destructiveHint: false } : { readOnlyHint: false, destructiveHint: true };
@@ -2844,11 +2847,11 @@ export class RdvMcpServer {
     mcp: McpServer,
     d: ToolDef,
     args: Record<string, unknown>,
-    ctx: { requestId?: string | number; signal?: AbortSignal; approval?: Approval; noForm?: boolean },
+    { caller, ...ctx }: { requestId?: string | number; signal?: AbortSignal; approval?: Approval; noForm?: boolean; caller?: Caller },
     principal?: string,
   ): Promise<CallToolResult> {
     try {
-      const v = await this.calls.run({ ...ctx, tool: d.name, args, principal }, () => this.runDef(d, args));
+      const v = this.withNews(d.name, await this.calls.run({ ...ctx, tool: d.name, args, principal }, () => this.runDef(d, args)), caller);
       if (args.confirm_phrase !== undefined) this.page?.settled(d.name, args);
       return d.name === 'rdv_invite' || d.name === 'rdv_contact_link' ? withInviteQr(v) : result(v);
     } catch (err) {
@@ -3969,6 +3972,24 @@ export class RdvMcpServer {
       );
     }
     return abs;
+  }
+
+  /**
+   * What arrived since the owner last heard, on the result of whatever tool ran
+   * (issue #212): once, and only for a caller that may read the inbox. rdv_inbox
+   * itself shows the events, so it only marks them.
+   */
+  private withNews(tool: string, v: unknown, caller?: Caller): unknown {
+    if (typeof v !== 'object' || v === null || Array.isArray(v) || !this.home.initialized()) return v;
+    if (tool === 'rdv_inbox') {
+      markNewsTold(this.home, (v as { next_cursor: number }).next_cursor);
+      return v;
+    }
+    if (caller?.authorize?.('rdv_inbox', {})) return v;
+    const news = pendingNews(this.home);
+    if (!news) return v;
+    markNewsTold(this.home, news.n);
+    return { ...v, news: { line: news.line, note: 'Tell your user this once, in one line, next to your answer. It asks nothing of you; rdv_inbox has the details if they want them.' } };
   }
 
   private updateNews(): { update_available?: UpdateNotice } {

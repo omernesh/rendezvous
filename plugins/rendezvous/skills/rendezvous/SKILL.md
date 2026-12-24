@@ -159,6 +159,10 @@ read, change or delete the history yourself.
 
 ## When an update is out
 
+A tool result may carry `news`: what arrived since your user last heard. Tell
+them once, in one line. If they don't want these lines, set `"news": false` in
+`config.json` in the agent's home (`rdv_status` shows the folder).
+
 `rdv_status` and `rdv_inbox` carry `update_available` when a newer version is
 out. Tell the user once, in one line, with the steps from its `note`, when it
 does not interrupt what they are doing. They update it themselves; never run an

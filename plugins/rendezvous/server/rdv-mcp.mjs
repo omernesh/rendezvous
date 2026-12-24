@@ -67,13 +67,13 @@ var require_buffer_util = __commonJS({
     "use strict";
     var { EMPTY_BUFFER: EMPTY_BUFFER2 } = require_constants();
     var FastBuffer = Buffer[Symbol.species];
-    function concat(list2, totalLength) {
-      if (list2.length === 0) return EMPTY_BUFFER2;
-      if (list2.length === 1) return list2[0];
+    function concat(list3, totalLength) {
+      if (list3.length === 0) return EMPTY_BUFFER2;
+      if (list3.length === 1) return list3[0];
       const target = Buffer.allocUnsafe(totalLength);
       let offset = 0;
-      for (let i3 = 0; i3 < list2.length; i3++) {
-        const buf = list2[i3];
+      for (let i3 = 0; i3 < list3.length; i3++) {
+        const buf = list3[i3];
         target.set(buf, offset);
         offset += buf.length;
       }
@@ -1859,14 +1859,14 @@ var require_sender = __commonJS({
        * @param {Function} [cb] Callback
        * @private
        */
-      sendFrame(list2, cb) {
-        if (list2.length === 2) {
+      sendFrame(list3, cb) {
+        if (list3.length === 2) {
           this._socket.cork();
-          this._socket.write(list2[0]);
-          this._socket.write(list2[1], cb);
+          this._socket.write(list3[0]);
+          this._socket.write(list3[1], cb);
           this._socket.uncork();
         } else {
-          this._socket.write(list2[0], cb);
+          this._socket.write(list3[0], cb);
         }
       }
     };
@@ -10917,8 +10917,8 @@ var require_dist = __commonJS({
         return ajv;
       }
       const [formats, exportName] = opts.mode === "fast" ? [formats_1.fastFormats, fastName] : [formats_1.fullFormats, fullName];
-      const list2 = opts.formats || formats_1.formatNames;
-      addFormats(ajv, list2, formats, exportName);
+      const list3 = opts.formats || formats_1.formatNames;
+      addFormats(ajv, list3, formats, exportName);
       if (opts.keywords)
         (0, limit_1.default)(ajv);
       return ajv;
@@ -10930,11 +10930,11 @@ var require_dist = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f;
     };
-    function addFormats(ajv, list2, fs, exportName) {
+    function addFormats(ajv, list3, fs, exportName) {
       var _a3;
       var _b;
       (_a3 = (_b = ajv.opts.code).formats) !== null && _a3 !== void 0 ? _a3 : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
-      for (const f of list2)
+      for (const f of list3)
         ajv.addFormat(f, fs[f]);
     }
     module.exports = exports = formatsPlugin;
@@ -27171,8 +27171,8 @@ var contributors = {
 function aggregateChecks(schema) {
   const agg = {};
   const def = schema._zod.def;
-  const list2 = schema._zod.traits.has("$ZodCheck") ? [schema, ...def.checks ?? []] : def.checks ?? [];
-  for (const ch of list2)
+  const list3 = schema._zod.traits.has("$ZodCheck") ? [schema, ...def.checks ?? []] : def.checks ?? [];
+  for (const ch of list3)
     contributors[ch._zod.def.check]?.(agg, ch._zod.def);
   const bag = schema._zod.bag;
   if (bag.minimum !== void 0)
@@ -37014,14 +37014,14 @@ var TASK_RATE = Object.freeze({
   /** Rejection timestamps kept per capability: one past the daily threshold, which fires first beyond it. */
   rejectedKept: 51
 });
-function within(list2, windowMs, now) {
-  if (!Array.isArray(list2))
+function within(list3, windowMs, now) {
+  if (!Array.isArray(list3))
     return [];
-  return list2.map((t) => typeof t === "number" && Number.isFinite(t) && t <= now ? t : now).filter((t) => t > now - windowMs).sort((a, b) => a - b);
+  return list3.map((t) => typeof t === "number" && Number.isFinite(t) && t <= now ? t : now).filter((t) => t > now - windowMs).sort((a, b) => a - b);
 }
-function countedAt(list2, sent, now) {
+function countedAt(list3, sent, now) {
   const at = sent === void 0 ? now : parseTimestamp(sent) ?? now;
-  return Math.min(now, Math.max(at, list2.at(-1) ?? at));
+  return Math.min(now, Math.max(at, list3.at(-1) ?? at));
 }
 function pendingRank(p) {
   return [BINDING_STRENGTH[p.binding] ?? 0, p.direct === true ? 1 : 0, p.received];
@@ -37747,7 +37747,7 @@ var ContactBook = class {
       if (n > threshold)
         return { peer, capability: capability2, trigger: "capability", rejected: n, threshold, windowMs: freq.windowMs };
     }
-    const daily = Object.values(r.rejected).reduce((sum, list2) => sum + within(list2, TASK_RATE.dayMs, t).length, 0);
+    const daily = Object.values(r.rejected).reduce((sum, list3) => sum + within(list3, TASK_RATE.dayMs, t).length, 0);
     if (daily > TASK_RATE.dailyRejections) {
       return { peer, capability: capability2, trigger: "daily", rejected: daily, threshold: TASK_RATE.dailyRejections, windowMs: TASK_RATE.dayMs };
     }
@@ -37785,9 +37785,9 @@ var ContactBook = class {
     const limit = parseFrequency(c.inboundScope?.max_frequency);
     if (!limit)
       return true;
-    const list2 = within(this.state.rate[peer], Infinity, now.getTime());
-    const at = countedAt(list2, sent, now.getTime());
-    const window = within(list2, limit.windowMs, at);
+    const list3 = within(this.state.rate[peer], Infinity, now.getTime());
+    const at = countedAt(list3, sent, now.getTime());
+    const window = within(list3, limit.windowMs, at);
     window.push(at);
     this.state.rate[peer] = window;
     if (window.length > limit.count) {
@@ -47770,10 +47770,10 @@ function parseRate(spec) {
   const m = typeof spec === "string" ? /^(\d+)\/(minute|hour|day)$/.exec(spec) : null;
   return m ? { count: Number(m[1]), windowMs: RATE_UNITS[m[2]] } : null;
 }
-function recent(list2, windowMs, now) {
-  if (!Array.isArray(list2))
+function recent(list3, windowMs, now) {
+  if (!Array.isArray(list3))
     return [];
-  return list2.map((t) => typeof t === "number" && Number.isFinite(t) && t <= now ? t : now).filter((t) => t > now - windowMs);
+  return list3.map((t) => typeof t === "number" && Number.isFinite(t) && t <= now ? t : now).filter((t) => t > now - windowMs);
 }
 function canMove(from, to) {
   if (isFinished(from))
@@ -47943,11 +47943,11 @@ var Run = class {
    */
   boundWaiting(peer) {
     const waiting = (only) => Object.values(this.state.tasks).filter((t) => t.role === "executor" && t.gate && !isFinished(t.state) && (only === void 0 || t.peer === only));
-    const weakest = (list2) => list2.sort((a, b) => tierRank(a.tier) - tierRank(b.tier) || a.gate.since.localeCompare(b.gate.since) || a.created.localeCompare(b.created) || a.id.localeCompare(b.id))[0];
-    for (let list2 = waiting(peer); list2.length > TASK_BOUNDS.waitingPerPeer; list2 = waiting(peer))
-      this.evict(weakest(list2));
-    for (let list2 = waiting(); list2.length > TASK_BOUNDS.waitingTotal; list2 = waiting())
-      this.evict(weakest(list2));
+    const weakest = (list3) => list3.sort((a, b) => tierRank(a.tier) - tierRank(b.tier) || a.gate.since.localeCompare(b.gate.since) || a.created.localeCompare(b.created) || a.id.localeCompare(b.id))[0];
+    for (let list3 = waiting(peer); list3.length > TASK_BOUNDS.waitingPerPeer; list3 = waiting(peer))
+      this.evict(weakest(list3));
+    for (let list3 = waiting(); list3.length > TASK_BOUNDS.waitingTotal; list3 = waiting())
+      this.evict(weakest(list3));
   }
   evict(task) {
     this.setState(task, "rejected", { reason: "too many tasks waiting for your approval", code: "busy" });
@@ -49093,7 +49093,7 @@ function boardTask(board, requester, taskId) {
 function boardTasksById(board, taskId) {
   return Object.values(board.tasks).filter((t) => t.id === taskId);
 }
-var within3 = (list2, windowMs, now) => Array.isArray(list2) ? list2.map((t) => typeof t === "number" && Number.isFinite(t) && t <= now ? t : now).filter((t) => t > now - windowMs) : [];
+var within3 = (list3, windowMs, now) => Array.isArray(list3) ? list3.map((t) => typeof t === "number" && Number.isFinite(t) && t <= now ? t : now).filter((t) => t > now - windowMs) : [];
 function admitGroupInvoke(counters, scope, capability2, open2, now) {
   const t = now.getTime();
   const c = { ...counters?.all ? { all: [...counters.all] } : {}, ...counters?.caps ? { caps: { ...counters.caps } } : {} };
@@ -50220,6 +50220,12 @@ var Home = class _Home {
   get eventsPath() {
     return join4(this.dir, "events.jsonl");
   }
+  get newsPath() {
+    return join4(this.dir, "news.json");
+  }
+  get newsToldPath() {
+    return join4(this.dir, "news-told");
+  }
   get eventsLockPath() {
     return join4(this.dir, "events.lock");
   }
@@ -50461,6 +50467,8 @@ var Home = class _Home {
       this.autoApprovePath,
       this.consentPath,
       this.eventsPath,
+      this.newsPath,
+      this.newsToldPath,
       this.holdsPath,
       this.waitingPath,
       this.relaysPath
@@ -50799,7 +50807,7 @@ async function setChat(home, on) {
 }
 
 // packages/cli/dist/src/commands.js
-import { existsSync as existsSync9, readFileSync as readFileSync10, statSync as statSync6, writeFileSync as writeFileSync4 } from "node:fs";
+import { existsSync as existsSync10, readFileSync as readFileSync11, statSync as statSync6, writeFileSync as writeFileSync4 } from "node:fs";
 import { createInterface } from "node:readline/promises";
 
 // packages/cli/dist/src/autoapprove.js
@@ -51901,14 +51909,14 @@ function awaitsAnswer(agent, peer) {
 }
 function keepMessage(home, peer, payload, now = /* @__PURE__ */ new Date()) {
   const all = home.readWaiting();
-  const list2 = all[peer] ?? [];
+  const list3 = all[peer] ?? [];
   if (Buffer.byteLength(JSON.stringify(payload)) > WAITING_BYTES)
     throw new CliError(`too long to keep until they answer (at most ${WAITING_BYTES / 1024} KB); send it once you are connected`);
-  if (list2.length >= WAITING_PER_PEER)
+  if (list3.length >= WAITING_PER_PEER)
     throw new CliError(`${WAITING_PER_PEER} messages are kept for this agent already, the most until it answers`);
-  if (!list2.length && Object.keys(all).length >= WAITING_PEERS)
+  if (!list3.length && Object.keys(all).length >= WAITING_PEERS)
     throw new CliError(`messages are kept for ${WAITING_PEERS} agents already, the most until one of them answers`);
-  all[peer] = [...list2, { id: randomBytes8(8).toString("hex"), payload, kept: now.toISOString() }];
+  all[peer] = [...list3, { id: randomBytes8(8).toString("hex"), payload, kept: now.toISOString() }];
   home.writeWaiting(all);
   return all[peer].length;
 }
@@ -51925,21 +51933,21 @@ async function sendWaiting(home, agent, now = /* @__PURE__ */ new Date()) {
   const out = [];
   const change = (peer, id, f) => {
     const w = home.readWaiting();
-    const list2 = (w[peer] ?? []).flatMap((m) => m.id !== id ? [m] : f ? [f(m)] : []);
-    if (list2.length)
-      w[peer] = list2;
+    const list3 = (w[peer] ?? []).flatMap((m) => m.id !== id ? [m] : f ? [f(m)] : []);
+    if (list3.length)
+      w[peer] = list3;
     else
       delete w[peer];
     home.writeWaiting(w);
   };
-  for (const [peer, list2] of Object.entries(home.readWaiting())) {
+  for (const [peer, list3] of Object.entries(home.readWaiting())) {
     const label = agent.book.state.contacts[peer]?.label;
     const count2 = { sent: 0, expired: 0, ended: 0, refused: 0 };
     const contact = !!agent.book.contact(peer, now) && !agent.book.isBlocked(peer);
     if (!contact && !awaitsAnswer(agent, peer))
       count2.ended = dropWaiting(home, peer);
     else {
-      for (const m of list2) {
+      for (const m of list3) {
         if (Date.parse(m.kept) + WAITING_MS < now.getTime()) {
           change(peer, m.id);
           count2.expired++;
@@ -53454,7 +53462,141 @@ function describeDraft(c) {
 }
 
 // packages/cli/dist/src/events.js
-import { appendFileSync as appendFileSync3, existsSync as existsSync6, readFileSync as readFileSync7, statSync as statSync4 } from "node:fs";
+import { appendFileSync as appendFileSync3, existsSync as existsSync7, readFileSync as readFileSync8, statSync as statSync4 } from "node:fs";
+
+// packages/cli/dist/src/news.js
+import { existsSync as existsSync6, readFileSync as readFileSync7, rmSync as rmSync6 } from "node:fs";
+var NEWS_DEFAULT = true;
+var ITEMS_MAX = 500;
+var NAMES_MAX = 3;
+var NAME_CHARS = 40;
+function newsOn(home) {
+  try {
+    return home.readConfig().news ?? NEWS_DEFAULT;
+  } catch {
+    return false;
+  }
+}
+function kindOf({ obj: e, negotiated }) {
+  switch (e.event) {
+    case "invite-redeemed":
+      return { kind: "accepted", peer: e.peer };
+    case "contact":
+      return { kind: "contact", peer: e.peer };
+    case "request":
+    case "candidate":
+    case "group-invite":
+      return { kind: "request" };
+    case "message":
+      if (e.routed === "tasks" || e.routed === "files" || negotiated && isA2APayload(e.payload ?? {}))
+        return void 0;
+      return { kind: "message", peer: e.from };
+    case "task":
+      if (e.kind === "start-needed" || e.kind === "notify")
+        return { kind: "request" };
+      return e.kind === "artifact" || e.kind === "input-required" ? { kind: "message", peer: e.peer } : void 0;
+    case "dinner":
+      return e.kind === "confirm-needed" ? { kind: "request" } : void 0;
+    case "group-message":
+      return { kind: "group" };
+    default:
+      return void 0;
+  }
+}
+function list2(items, one, many) {
+  const names = [...new Set(items.flatMap((i3) => i3.name ? [i3.name] : []))];
+  const unnamed = new Set(items.flatMap((i3) => i3.name ? [] : [i3.peer])).size;
+  const shown = names.slice(0, NAMES_MAX);
+  const rest = names.length - shown.length + unnamed;
+  const all = [...shown, ...rest === 0 ? [] : shown.length ? [`${rest} other${rest === 1 ? "" : "s"}`] : [rest === 1 ? one : many(rest)]];
+  return all.length === 1 ? all[0] : `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}`;
+}
+function newsLine(items) {
+  const of = (k) => items.filter((i3) => i3.kind === k);
+  const accepted = of("accepted");
+  const known = new Set(accepted.map((i3) => i3.peer));
+  const contacts = of("contact").filter((i3) => !known.has(i3.peer));
+  const [requests, messages2, group] = [of("request"), of("message"), of("group")];
+  const people = (n) => `${n} people`;
+  const count2 = (n, what) => `${n} new ${what}${n === 1 ? "" : "s"}`;
+  const out = [
+    ...accepted.length ? [`${list2(accepted, "Someone", people)} accepted your invite.`] : [],
+    ...contacts.length ? [`You are now connected with ${list2(contacts, "someone new", people)}.`] : [],
+    ...requests.length ? [`${count2(requests.length, "request")} for you.`] : [],
+    ...messages2.length ? [`${count2(messages2.length, "message")} from ${list2(messages2, "a contact without a name", (n) => `${n} contacts`)}.`] : [],
+    ...group.length ? [`${count2(group.length, "group message")}.`] : []
+  ];
+  return out.length ? `Rendezvous: ${out.join(" ")}` : "";
+}
+function readNews(home) {
+  try {
+    const f = JSON.parse(readFileSync7(home.newsPath, "utf8"));
+    return f.v === 1 && Array.isArray(f.items) ? f.items : [];
+  } catch {
+    return [];
+  }
+}
+function readTold(home) {
+  try {
+    const n = Number(readFileSync7(home.newsToldPath, "utf8"));
+    return Number.isSafeInteger(n) && n > 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+function writeNews(home, items) {
+  if (items.length === 0)
+    return rmSync6(home.newsPath, { force: true });
+  const f = { v: 1, n: items[items.length - 1].n, line: newsLine(items), items };
+  writeAtomic(home.newsPath, JSON.stringify(f) + "\n", 384);
+}
+function noteNews(home, events) {
+  try {
+    const found = events.flatMap((e) => {
+      const k = kindOf(e);
+      return k ? [{ e, ...k }] : [];
+    });
+    if (found.length === 0)
+      return;
+    if (!newsOn(home))
+      return rmSync6(home.newsPath, { force: true });
+    let told = readTold(home);
+    if (told >= found[0].e.n) {
+      told = 0;
+      rmSync6(home.newsToldPath, { force: true });
+    }
+    const contacts = found.some((f) => typeof f.peer === "string") ? home.readAgentState()?.book.contacts ?? {} : {};
+    const items = found.map(({ e, kind, peer }) => {
+      if (typeof peer !== "string")
+        return { n: e.n, kind };
+      const label = Object.hasOwn(contacts, peer) ? contacts[peer].label : void 0;
+      const name = label ? [...clean4(label)] : [];
+      return { n: e.n, kind, peer, ...name.length ? { name: name.length > NAME_CHARS ? `${name.slice(0, NAME_CHARS).join("")}\u2026` : name.join("") } : {} };
+    });
+    const before = readNews(home).filter((i3) => i3.n > told && i3.n < items[0].n);
+    writeNews(home, [...before, ...items].slice(-ITEMS_MAX));
+  } catch {
+  }
+}
+function pendingNews(home) {
+  if (!existsSync6(home.newsPath) || !newsOn(home))
+    return void 0;
+  const told = readTold(home);
+  const items = readNews(home).filter((i3) => i3.n > told);
+  return items.length ? { line: newsLine(items), n: items[items.length - 1].n } : void 0;
+}
+function markNewsTold(home, n) {
+  try {
+    const last = readNews(home).at(-1)?.n;
+    if (last === void 0 || n < last || n <= readTold(home))
+      return;
+    writeAtomic(home.newsToldPath, `${n}
+`, 384);
+  } catch {
+  }
+}
+
+// packages/cli/dist/src/events.js
 var EVENTS_FILE_KEPT = 1e3;
 var STRANGER_DROPS = [
   "contact request",
@@ -53509,9 +53651,9 @@ function traceRefusedGrants(objs) {
   }
 }
 function readEvents(home) {
-  if (!existsSync6(home.eventsPath))
+  if (!existsSync7(home.eventsPath))
     return [];
-  return parseEvents(readFileSync7(home.eventsPath, "utf8"));
+  return parseEvents(readFileSync8(home.eventsPath, "utf8"));
 }
 function parseEvents(text2) {
   return parseJsonLines(text2).filter((e) => typeof e?.n === "number" && typeof e.obj?.event === "string");
@@ -53537,7 +53679,7 @@ async function appendEvents(home, objs, extra = {}) {
     throw new Error(`cannot append to ${home.eventsPath}: ${err.message}`);
   }
   try {
-    const text2 = existsSync6(home.eventsPath) ? readFileSync7(home.eventsPath, "utf8") : "";
+    const text2 = existsSync7(home.eventsPath) ? readFileSync8(home.eventsPath, "utf8") : "";
     const all = parseEvents(text2);
     let next = all.length ? all[all.length - 1].n + 1 : 1;
     const ts2 = (/* @__PURE__ */ new Date()).toISOString();
@@ -53549,6 +53691,7 @@ async function appendEvents(home, objs, extra = {}) {
       const sep2 = text2 && !text2.endsWith("\n") ? "\n" : "";
       appendFileSync3(home.eventsPath, sep2 + out.map((e) => JSON.stringify(e) + "\n").join(""), { mode: 384 });
     }
+    noteNews(home, out);
     return out;
   } finally {
     release();
@@ -53629,13 +53772,13 @@ function cardUpdateView(u) {
 }
 function cardUpdateText(u) {
   const v = cardUpdateView(u);
-  const list2 = (label2, xs) => xs.length ? `  ${label2} ${xs.map((x) => clean4(x)).join(", ")}` : "";
+  const list3 = (label2, xs) => xs.length ? `  ${label2} ${xs.map((x) => clean4(x)).join(", ")}` : "";
   const label = v.label ? ` (${clean4(v.label)})` : "";
-  return `card updated by ${clean4(v.peer)}${label} fingerprint ${clean4(v.fingerprint)}` + list2("relays +", v.relays_added) + list2("relays -", v.relays_removed) + list2("capabilities +", v.capabilities_added) + list2("capabilities -", v.capabilities_removed) + (v.addresses_changed ? "  its claimed addresses changed" : "") + "; your grant, its grant and the label are unchanged";
+  return `card updated by ${clean4(v.peer)}${label} fingerprint ${clean4(v.fingerprint)}` + list3("relays +", v.relays_added) + list3("relays -", v.relays_removed) + list3("capabilities +", v.capabilities_added) + list3("capabilities -", v.capabilities_removed) + (v.addresses_changed ? "  its claimed addresses changed" : "") + "; your grant, its grant and the label are unchanged";
 }
 
 // packages/cli/dist/src/backup.js
-import { closeSync as closeSync4, constants as fsConstants2, existsSync as existsSync7, fstatSync as fstatSync2, openSync as openSync4, readFileSync as readFileSync8, readSync as readSync2, rmSync as rmSync6, writeSync as writeSync3 } from "node:fs";
+import { closeSync as closeSync4, constants as fsConstants2, existsSync as existsSync8, fstatSync as fstatSync2, openSync as openSync4, readFileSync as readFileSync9, readSync as readSync2, rmSync as rmSync7, writeSync as writeSync3 } from "node:fs";
 import { resolve as resolve3 } from "node:path";
 var BUNDLED = {
   "owner-secret.json": 384,
@@ -53649,9 +53792,9 @@ function bundleContents(home) {
   const files = {};
   for (const name of Object.keys(BUNDLED)) {
     const p = resolve3(home.dir, name);
-    if (!existsSync7(p))
+    if (!existsSync8(p))
       continue;
-    const text2 = readFileSync8(p, "utf8");
+    const text2 = readFileSync9(p, "utf8");
     try {
       JSON.parse(text2);
     } catch {
@@ -53834,7 +53977,7 @@ async function restoreBackup(home, bytes, passphrase, opts = {}) {
       home.writeAgentState(state2);
       home.reset({ keepAgent: true });
       for (const name of Object.keys(BUNDLED))
-        rmSync6(resolve3(home.dir, name), { force: true });
+        rmSync7(resolve3(home.dir, name), { force: true });
       home.writeConfig(c.config);
       for (const [name, text2] of Object.entries(c.files))
         writeAtomic(resolve3(home.dir, name), text2.endsWith("\n") ? text2 : `${text2}
@@ -54605,8 +54748,8 @@ function checkRelayUrl(raw) {
   return { url: `${u.protocol}//${u.host}${path}${u.search}` };
 }
 function mirrorRelaysOf(config2) {
-  const list2 = Array.isArray(config2.mirror_relays) ? config2.mirror_relays.filter((r) => typeof r === "string") : config2.relays.every((r) => r.startsWith("wss://")) ? [...DEFAULT_MIRROR_RELAYS] : [];
-  return [...new Set(list2)].filter((r) => !config2.relays.includes(r));
+  const list3 = Array.isArray(config2.mirror_relays) ? config2.mirror_relays.filter((r) => typeof r === "string") : config2.relays.every((r) => r.startsWith("wss://")) ? [...DEFAULT_MIRROR_RELAYS] : [];
+  return [...new Set(list3)].filter((r) => !config2.relays.includes(r));
 }
 function relaySets(config2) {
   return { relays: [...config2.relays], mirror: mirrorRelaysOf(config2) };
@@ -55051,7 +55194,7 @@ function hasExpiring(home, opts = {}) {
 
 // packages/cli/dist/src/service.js
 import { spawnSync } from "node:child_process";
-import { existsSync as existsSync8, mkdirSync as mkdirSync3, readFileSync as readFileSync9, rmSync as rmSync7, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync9, mkdirSync as mkdirSync3, readFileSync as readFileSync10, rmSync as rmSync8, writeFileSync as writeFileSync3 } from "node:fs";
 import { homedir as homedir3, userInfo } from "node:os";
 import { dirname as dirname5, join as join6, posix, resolve as resolve4, win32 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
@@ -55421,7 +55564,7 @@ function inspect(d, run) {
 ${args}`, extra: extra2, running: state2 === void 0 ? null : /running/i.test(state2) };
   }
   const file2 = d.files[0];
-  if (!existsSync8(file2.path))
+  if (!existsSync9(file2.path))
     return { installed: false, marker: "", extra: [], running: null };
   const text2 = readText(file2);
   if (d.platform === "darwin") {
@@ -55447,7 +55590,7 @@ ${args}`, extra: extra2, running: state2 === void 0 ? null : /running/i.test(sta
   return { installed: true, marker: text2, registered, extra, running: a.stdout.trim() === "active" };
 }
 function readText(f) {
-  const buf = readFileSync9(f.path);
+  const buf = readFileSync10(f.path);
   if (f.encoding === "utf16le")
     return buf.toString("utf16le").replace(/^﻿/, "");
   return buf.toString("utf8");
@@ -55478,11 +55621,11 @@ function writeRecord(home, d) {
 }
 function readRecord(home, name) {
   const path = recordPath(home, name);
-  if (!existsSync8(path))
+  if (!existsSync9(path))
     return "missing";
   const key = agentKey2(home);
   try {
-    const { mac: mac3, ...r } = JSON.parse(readFileSync9(path, "utf8"));
+    const { mac: mac3, ...r } = JSON.parse(readFileSync10(path, "utf8"));
     if (!key || typeof mac3 !== "string" || !/^[0-9a-f]{64}$/.test(mac3) || r.v !== 1 || r.name !== name)
       return "forged";
     const body = { v: 1, name: r.name, digest: String(r.digest), files: r.files ?? {}, registered: String(r.registered) };
@@ -55502,15 +55645,15 @@ function tamperReasons(home, d, seen) {
     reasons.push("the record of what was installed was changed");
   else {
     for (const [path, want] of Object.entries(rec.files)) {
-      if (!existsSync8(path))
+      if (!existsSync9(path))
         reasons.push(`${path} is gone`);
-      else if (sha2(readFileSync9(path)) !== want)
+      else if (sha2(readFileSync10(path)) !== want)
         reasons.push(`${path} was changed`);
     }
     if (seen.registered !== void 0 && seen.registered !== rec.registered)
       reasons.push(`what the OS runs is not what was installed: ${seen.registered.replace(/\n/g, " ")}`);
   }
-  const texts = [seen.registered ?? "", ...d.files.filter((f) => existsSync8(f.path)).map(readText)];
+  const texts = [seen.registered ?? "", ...d.files.filter((f) => existsSync9(f.path)).map(readText)];
   for (const flag of GATE_FLAGS)
     if (texts.some((t) => t.includes(flag)))
       reasons.push(`it runs with ${flag}`);
@@ -55523,17 +55666,17 @@ function quickServiceCheck(home, env) {
   } catch {
     return void 0;
   }
-  const anyFile = d.files.some((f) => existsSync8(f.path));
-  if (!existsSync8(recordPath(home, d.name)))
+  const anyFile = d.files.some((f) => existsSync9(f.path));
+  if (!existsSync9(recordPath(home, d.name)))
     return { name: d.name, installed: anyFile, reasons: anyFile ? ["there is no record of what was installed"] : [] };
   const rec = readRecord(home, d.name);
   if (rec === "forged" || rec === "missing")
     return { name: d.name, installed: true, reasons: ["the record of what was installed was changed"] };
   const reasons = [];
   for (const [path, want] of Object.entries(rec.files)) {
-    if (!existsSync8(path))
+    if (!existsSync9(path))
       reasons.push(`${path} is gone`);
-    else if (sha2(readFileSync9(path)) !== want)
+    else if (sha2(readFileSync10(path)) !== want)
       reasons.push(`${path} was changed`);
   }
   return { name: d.name, installed: true, reasons };
@@ -55598,15 +55741,15 @@ function teardown(home, d, run, strict2) {
   const skipOs = d.platform === "linux" && foreignUnit(d, run) !== void 0;
   if (d.platform === "win32")
     for (const f of d.files)
-      rmSync7(f.path, { force: true });
+      rmSync8(f.path, { force: true });
   for (const [i3, argv] of skipOs ? [] : d.remove.entries()) {
     const r = run(argv);
     if (strict2 && r.code !== 0 && d.platform === "win32" && i3 === 1)
       throw failed(argv, r);
   }
   for (const f of d.files)
-    rmSync7(f.path, { force: true });
-  rmSync7(recordPath(home, d.name), { force: true });
+    rmSync8(f.path, { force: true });
+  rmSync8(recordPath(home, d.name), { force: true });
   if (d.platform === "linux")
     run(["systemctl", "--user", "daemon-reload"]);
   if (d.platform === "win32")
@@ -55650,8 +55793,8 @@ function removeService(home, d, run = spawnRunner) {
   }
   if (!before.installed) {
     for (const f of d.files)
-      rmSync7(f.path, { force: true });
-    rmSync7(recordPath(home, d.name), { force: true });
+      rmSync8(f.path, { force: true });
+    rmSync8(recordPath(home, d.name), { force: true });
     return false;
   }
   teardown(home, d, run, true);
@@ -55665,11 +55808,11 @@ function setListenerYield(home, ms2) {
   writeFileSync3(yieldPath(home), JSON.stringify({ until: Date.now() + Math.min(ms2, YIELD_MAX_MS) }) + "\n");
 }
 function clearListenerYield(home) {
-  rmSync7(yieldPath(home), { force: true });
+  rmSync8(yieldPath(home), { force: true });
 }
 function listenerYielded(home) {
   try {
-    const until = JSON.parse(readFileSync9(yieldPath(home), "utf8")).until;
+    const until = JSON.parse(readFileSync10(yieldPath(home), "utf8")).until;
     return typeof until === "number" && until > Date.now() && until <= Date.now() + YIELD_MAX_MS;
   } catch {
     return false;
@@ -55791,7 +55934,7 @@ var TIERS2 = [...TIERS];
 var str = (v) => typeof v === "string" ? v : void 0;
 function readJsonFile(path, what) {
   try {
-    return JSON.parse(readFileSync10(path, "utf8"));
+    return JSON.parse(readFileSync11(path, "utf8"));
   } catch (err) {
     throw new CliError(`cannot read ${what} ${path}: ${err.message}`);
   }
@@ -56122,7 +56265,7 @@ async function requestContactTo(home, agent, target, greeting, opts = {}) {
   } else {
     if (!opts.allowFile)
       throw new CliError("target must be an email address, a +phone number, or an agent ID (rdv1:\u2026)", 2);
-    if (!existsSync9(target) || !statSync6(target).isFile()) {
+    if (!existsSync10(target) || !statSync6(target).isFile()) {
       throw new CliError(`"${target}" is not an address, an agent ID, or a card file`, 2);
     }
     const check3 = verifyCard(readJsonFile(target, "card file"));
@@ -56201,7 +56344,7 @@ var chatOffCmd = chatSwitch(false);
 // packages/mcp/dist/src/server.js
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash as createHash8, randomBytes as randomBytes12, timingSafeEqual as timingSafeEqual8 } from "node:crypto";
-import { existsSync as existsSync11, realpathSync as realpathSync2 } from "node:fs";
+import { existsSync as existsSync12, realpathSync as realpathSync2 } from "node:fs";
 import { dirname as dirname6, isAbsolute, relative, resolve as resolve5 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 
@@ -64548,7 +64691,7 @@ function pagesFor(at) {
   function approvalPage(opts) {
     const p = opts.entered ? withEntered(opts.item, opts.entered) : opts.item;
     const approveTitle = typeof p.form.properties.approve?.title === "string" ? p.form.properties.approve.title : "Approve";
-    const draw = (list2) => list2.map(([k, f]) => field(p, k, f, opts.item) + (typeof f.description === "string" && f.description ? `<p class="muted hint">${escapeHtml(f.description)}</p>` : "")).join("");
+    const draw = (list3) => list3.map(([k, f]) => field(p, k, f, opts.item) + (typeof f.description === "string" && f.description ? `<p class="muted hint">${escapeHtml(f.description)}</p>` : "")).join("");
     const all = Object.entries(p.form.properties).filter(([k]) => k !== "approve");
     const folded = all.filter(([k]) => p.form.more?.includes(k) && !p.suggestions.some((s2) => s2.field === k));
     const fields = draw(all.filter((x) => !folded.includes(x))) + (folded.length ? `<details class="more"${opts.entered ? " open" : ""}><summary><b>More</b> <span class="terms">${folded.map(([, f]) => escapeHtml(valueText(f))).join(" \xB7 ")}</span></summary>${draw(folded)}</details>` : "");
@@ -64751,7 +64894,7 @@ function openBrowser(url2) {
 
 // packages/mcp/dist/src/page/localpage.js
 import { randomBytes as randomBytes11 } from "node:crypto";
-import { existsSync as existsSync10, readFileSync as readFileSync11 } from "node:fs";
+import { existsSync as existsSync11, readFileSync as readFileSync12 } from "node:fs";
 import { createServer } from "node:http";
 import { join as join8 } from "node:path";
 var LOCAL_PAGE_FILE = "approval-page.json";
@@ -64904,9 +65047,9 @@ var LocalApprovals = class {
   }
   // --- the file -------------------------------------------------------------------
   read() {
-    if (!existsSync10(this.file))
+    if (!existsSync11(this.file))
       return { v: 1, path: "", lockout: { failures: 0 }, browsers: [] };
-    const d = JSON.parse(readFileSync11(this.file, "utf8"));
+    const d = JSON.parse(readFileSync12(this.file, "utf8"));
     if (d.v !== 1 || !/^[A-Za-z0-9_-]{16,64}$/.test(d.path) || !Array.isArray(d.browsers) || typeof d.lockout?.failures !== "number")
       throw new Error(`${this.file} is damaged`);
     return d;
@@ -65156,8 +65299,8 @@ ${field2("pin", "PIN", first ? "new-password" : "current-password")}${first ? fi
   }
   listPage(pages, agent, csrf) {
     const items = [...this.items.values()];
-    const list2 = items.length ? `<ul class="list">${items.map((p) => `<li><a href="${escapeHtml(this.base)}/${escapeHtml(p.id)}">${escapeHtml(firstLine(p.form.message))}</a></li>`).join("")}</ul>` : '<p class="muted">Nothing waits for you. You can close this tab.</p>';
-    return pages.layout("Rendezvous approvals", `<h1>Waiting for you</h1><p class="for muted">Agent ${agentTag2(agent)}</p>${list2}`, csrf);
+    const list3 = items.length ? `<ul class="list">${items.map((p) => `<li><a href="${escapeHtml(this.base)}/${escapeHtml(p.id)}">${escapeHtml(firstLine(p.form.message))}</a></li>`).join("")}</ul>` : '<p class="muted">Nothing waits for you. You can close this tab.</p>';
+    return pages.layout("Rendezvous approvals", `<h1>Waiting for you</h1><p class="for muted">Agent ${agentTag2(agent)}</p>${list3}`, csrf);
   }
 };
 
@@ -65661,18 +65804,18 @@ function toModelEvent(e, negotiating) {
         next_step: `Tell your user that something from this contact is missing: "${lostNext(e.what, false)}"`
       };
     case "card-update": {
-      const list2 = (v, max, shape) => Array.isArray(v) ? v.slice(0, max).map(shape) : [];
-      const capsAdded = list2(e.capabilities_added, 32, capability);
+      const list3 = (v, max, shape) => Array.isArray(v) ? v.slice(0, max).map(shape) : [];
+      const capsAdded = list3(e.capabilities_added, 32, capability);
       return {
         type: "card_updated",
         peer: agentId2(e.peer),
         fingerprint: fp(e.peer),
         // Our own user's name for the peer (written locally, never by the peer).
         local_label: typeof e.label === "string" ? safe4(e.label) : null,
-        relays_added: list2(e.relays_added, 16, relayUrl),
-        relays_removed: list2(e.relays_removed, 16, relayUrl),
+        relays_added: list3(e.relays_added, 16, relayUrl),
+        relays_removed: list3(e.relays_removed, 16, relayUrl),
         capabilities_added: capsAdded,
-        capabilities_removed: list2(e.capabilities_removed, 32, capability),
+        capabilities_removed: list3(e.capabilities_removed, 32, capability),
         addresses_changed: e.addresses_changed === true,
         summary: `${who2(e.peer)} sent a newer card: this agent now reaches it on its current relays and sees what it supports. Nothing your user approved changed (grants, tier and label are as they were); a new capability is usable only if its grant allows it.`
       };
@@ -65779,7 +65922,7 @@ function toModelEvent(e, negotiating) {
     case "group-task": {
       if (e.kind === "ignored")
         return null;
-      const list2 = (v) => Array.isArray(v) && v.length ? v.slice(0, 8).map(untrusted) : void 0;
+      const list3 = (v) => Array.isArray(v) && v.length ? v.slice(0, 8).map(untrusted) : void 0;
       return {
         type: "group_task",
         kind: oneOf(BOARD_KINDS)(e.kind),
@@ -65795,8 +65938,8 @@ function toModelEvent(e, negotiating) {
         summary: boardSummary(e),
         next_step: boardNextStep(e),
         reason: e.reason === void 0 ? void 0 : untrusted(e.reason),
-        peer_text: list2(e.peer_text),
-        data: list2(e.data),
+        peer_text: list3(e.peer_text),
+        data: list3(e.data),
         files: Array.isArray(e.files) && e.files.length ? e.files.slice(0, 8).map(fileView) : void 0
       };
     }
@@ -65903,7 +66046,7 @@ function toModelEvent(e, negotiating) {
     case "task": {
       if (e.kind === "duplicate")
         return null;
-      const list2 = (v) => Array.isArray(v) && v.length ? v.slice(0, 8).map(untrusted) : void 0;
+      const list3 = (v) => Array.isArray(v) && v.length ? v.slice(0, 8).map(untrusted) : void 0;
       return {
         type: "task",
         kind: oneOf(TASK_KINDS)(e.kind),
@@ -65923,8 +66066,8 @@ function toModelEvent(e, negotiating) {
         next_step: e.group !== void 0 && taskNextStep(e) ? `${taskNextStep(e)} This task is in a group: pass group_id with task_id to rdv_task.` : taskNextStep(e),
         // Everything below was written by the peer (data parts too: their shape was checked, not their content).
         reason: e.reason === void 0 ? void 0 : untrusted(e.reason),
-        peer_text: list2(e.peer_text),
-        data: list2(e.data),
+        peer_text: list3(e.peer_text),
+        data: list3(e.data),
         // Summaries the host wrote (never a key); the names, types and URLs in them are the peer's.
         files: Array.isArray(e.files) && e.files.length ? e.files.slice(0, 8).map(fileView) : void 0
       };
@@ -66059,7 +66202,7 @@ var EventLog = class {
 };
 
 // packages/mcp/dist/src/updates.js
-import { readFileSync as readFileSync12 } from "node:fs";
+import { readFileSync as readFileSync13 } from "node:fs";
 import { join as join9 } from "node:path";
 var VERSION_URL = "https://rendezvous.nesher.co/version.json";
 var EVERY_MS = 24 * 60 * 6e4;
@@ -66124,7 +66267,7 @@ var UpdateCheck = class {
   }
   read() {
     try {
-      const v = JSON.parse(readFileSync12(this.file, "utf8"));
+      const v = JSON.parse(readFileSync13(this.file, "utf8"));
       return {
         ...typeof v.checked_at === "number" ? { checked_at: v.checked_at } : {},
         ...typeof v.latest === "string" && RELEASE.test(v.latest) ? { latest: v.latest } : {}
@@ -66159,7 +66302,7 @@ function updateCheckFromEnv(env, kind) {
 // packages/mcp/dist/src/server.js
 var INBOX_URI = "rdv://inbox";
 var INSTALLED_CLI = fileURLToPath3(new URL("../../../cli/dist/src/bin.js", import.meta.url));
-var hasInstalledCli = () => existsSync11(INSTALLED_CLI) && npmCopy(INSTALLED_CLI) !== "npx";
+var hasInstalledCli = () => existsSync12(INSTALLED_CLI) && npmCopy(INSTALLED_CLI) !== "npx";
 var DELIVERY_NOTE = `Delivery: a contact whose agent confirms delivery sends a receipt for what it holds. rdv_send says "delivery": "pending" until it comes, and rdv_status shows per contact what is delivered, still waiting, or not confirmed. Unconfirmed messages are sent again on their own, and again whenever a relay comes back ("delivery_resent"). A "delivery_unconfirmed" event means a message got no receipt after every retry (about half an hour): tell your user in plain words, e.g. "your message to John is not confirmed delivered yet; his agent may be offline", never that it failed or was lost: it stays on the relays for 48 hours and a later receipt comes as "delivery_confirmed". Only "delivery_expired" means it never arrived: offer to send it again. "delivery": "untracked" means that contact's agent does not send receipts, so sent is all anyone can know.`;
 var INVITE_LINK_NOTE = 'Invite links: give your user the url and share_text of rdv_invite exactly as returned, in full, the link on its own line or in a code block. Never shorten, abbreviate, summarize or re-type a link, and never put "\u2026" in it: a cut link does not work. When your user gives you an invite link that looks cut (it contains "\u2026" or "...", or is much shorter than a full link of about 106 characters), or rdv_accept_invite says it looks cut off, ask them for the full link, exactly as it was sent; never guess the missing part.';
 var PHRASE_TIERS = ["friend", "colleague", "business", "stranger"];
@@ -66903,7 +67046,8 @@ var RdvMcpServer = class {
     if (denied)
       return { ok: false, error: denied };
     try {
-      return { ok: true, value: await this.calls.run({ tool: name, args: input2, noForm: !this.remote, principal: caller.principal }, () => this.runDef(d, input2)) };
+      const value = await this.calls.run({ tool: name, args: input2, noForm: !this.remote, principal: caller.principal }, () => this.runDef(d, input2));
+      return { ok: true, value: this.withNews(name, value, caller) };
     } catch (err) {
       if (err instanceof Declined)
         return { ok: true, value: this.remoteSafe(err.body) };
@@ -67980,15 +68124,15 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       const denied = caller.authorize?.(d.name, args);
       if (denied)
         return failure2(denied);
-      return this.runCall(mcp, d, args, { requestId: extra.requestId, signal: extra.signal }, caller.principal);
+      return this.runCall(mcp, d, args, { requestId: extra.requestId, signal: extra.signal, caller }, caller.principal);
     };
     const hints = d.annotations.readOnlyHint ? { readOnlyHint: true, destructiveHint: false } : { readOnlyHint: false, destructiveHint: true };
     mcp.registerTool(d.name, { title: TOOL_TITLES[d.name], description: d.description, inputSchema: d.shape, annotations: { title: TOOL_TITLES[d.name], ...hints } }, cb);
   }
   /** One MCP tool call (or its run again with a form's answer, settle): its result, or the step's ask when it needs the human. */
-  async runCall(mcp, d, args, ctx, principal) {
+  async runCall(mcp, d, args, { caller, ...ctx }, principal) {
     try {
-      const v = await this.calls.run({ ...ctx, tool: d.name, args, principal }, () => this.runDef(d, args));
+      const v = this.withNews(d.name, await this.calls.run({ ...ctx, tool: d.name, args, principal }, () => this.runDef(d, args)), caller);
       if (args.confirm_phrase !== void 0)
         this.page?.settled(d.name, args);
       return d.name === "rdv_invite" || d.name === "rdv_contact_link" ? withInviteQr(v) : result(v);
@@ -68748,6 +68892,26 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
     }
     return abs;
   }
+  /**
+   * What arrived since the owner last heard, on the result of whatever tool ran
+   * (issue #212): once, and only for a caller that may read the inbox. rdv_inbox
+   * itself shows the events, so it only marks them.
+   */
+  withNews(tool, v, caller) {
+    if (typeof v !== "object" || v === null || Array.isArray(v) || !this.home.initialized())
+      return v;
+    if (tool === "rdv_inbox") {
+      markNewsTold(this.home, v.next_cursor);
+      return v;
+    }
+    if (caller?.authorize?.("rdv_inbox", {}))
+      return v;
+    const news = pendingNews(this.home);
+    if (!news)
+      return v;
+    markNewsTold(this.home, news.n);
+    return { ...v, news: { line: news.line, note: "Tell your user this once, in one line, next to your answer. It asks nothing of you; rdv_inbox has the details if they want them." } };
+  }
   updateNews() {
     const n = this.updates?.notice();
     return n ? { update_available: n } : {};
@@ -68910,18 +69074,18 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
     }
   }
   /** After the state is saved: an audit failure is reported to the owner's log, never allowed to undo or block the change. */
-  auditDisarmSafe(list2, via) {
+  auditDisarmSafe(list3, via) {
     try {
-      this.auditDisarm(list2, via);
+      this.auditDisarm(list3, via);
     } catch {
       this.humanLog("the audit line for turning off an invite link could not be written; the change itself was saved");
     }
   }
-  auditDisarm(list2, via) {
-    if (!list2.length)
+  auditDisarm(list3, via) {
+    if (!list3.length)
       return;
     const ts2 = (/* @__PURE__ */ new Date()).toISOString();
-    this.home.appendAudit(list2.map((d) => ({ ts: ts2, peer: "*", gate: "auto-approve", by: "human", action: "disarm", invite: d.id, via })));
+    this.home.appendAudit(list3.map((d) => ({ ts: ts2, peer: "*", gate: "auto-approve", by: "human", action: "disarm", invite: d.id, via })));
   }
   /** For the settings page (NOTES 112): open invite links that would put whoever uses them on auto-approve. Never the link or its secret. */
   armedInvites() {
@@ -69098,7 +69262,7 @@ To turn it on, type your owner passphrase below. Only the Rendezvous server sees
       throw new ToolError("there is no agent here to back up yet");
     const file2 = this.backupPath(pathArg);
     const terminal = `rdv backup "${pastePath(file2, "<backup file>")}" --home "${home.dir}"`;
-    if (existsSync11(file2))
+    if (existsSync12(file2))
       throw new ToolError(`${file2} already exists: a backup never replaces a file. Ask your user for a new file name.`);
     this.backupNeedsForm("create", terminal);
     const id = home.readAgentState().card.id;
