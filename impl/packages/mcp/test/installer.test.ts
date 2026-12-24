@@ -126,6 +126,7 @@ describe('the installer with a release', () => {
     const bad = await run(pinned());
     expect(bad.code).not.toBe(0);
     expect(bad.out.replace(/\s+/g, ' ')).toContain('is not the file this installer expects');
+    expect(bad.out.replace(/\s+/g, ' ')).toContain('may have been cut off');
     expect(existsSync(dir)).toBe(false);
     expect(existsSync(bin)).toBe(false);
     delete served['rdv-mcp.mjs'];
@@ -148,6 +149,8 @@ describe('the installer with a release', () => {
     const needsGit = 'git is required';
     expect((await run(unpinned(NAME))).out).toContain(needsGit);
     expect((await run(pinned(), { RDV_FROM_SOURCE: '1' })).out).toContain(needsGit);
+    for (const off of ['0', 'false', 'No']) expect((await run(pinned(), { RDV_FROM_SOURCE: off })).code, off).toBe(0);
+    rmSync(dir, { recursive: true, force: true });
     expect((await run(pinned(), { RDV_REPO: 'https://example.com/fork' })).out).toContain(needsGit);
     mkdirSync(join(dir, '.git'), { recursive: true });
     expect((await run(pinned())).out).toContain(needsGit);

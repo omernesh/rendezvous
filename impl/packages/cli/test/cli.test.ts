@@ -5,6 +5,7 @@ import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { acceptGreeting, defaultGreeting } from '../src/commands.js';
+import { spawn as spawnChild } from 'node:child_process';
 import { Listener, RDV_BIN, rdv, until } from '../scenarios/harness.js';
 import { acquireLock, LockTimeoutError, writeAtomic } from '../src/fsutil.js';
 import { clean, contactText, inboxText, requestText } from '../src/output.js';
@@ -669,4 +670,16 @@ describe('negotiation scope by direction (security review H2)', () => {
     const step = receive(ours.state, 'rdv1:mallory', reply, ctx(inboundMeetingScope(contact, ours.state, reply)));
     expect(step.events.map((e) => e.kind)).toContain('completed');
   });
+});
+
+describe('a reader that leaves early (rdv … | head -1)', () => {
+  it('ends the command without a crash', async () => {
+    const child = spawnChild(process.execPath, [RDV_BIN, '--help'], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    child.stdout.destroy(); // before rdv writes anything
+    let err = '';
+    child.stderr.on('data', (d) => (err += d));
+    const code = await new Promise((r) => child.once('close', r));
+    expect(err).toBe('');
+    expect(code).toBe(0);
+  }, 30_000);
 });

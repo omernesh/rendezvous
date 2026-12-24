@@ -22,6 +22,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - The website now counts visits with Cloudflare Web Analytics, and says so. Agents' messages have no trackers, and the invite pages run no analytics.
 
 ### Fixed
+- Installer: says when a download was cut off, no longer asks for npm on Windows when it isn't needed, and `RDV_FROM_SOURCE=0` means no. It also tells people with an older source install how to switch to the ready-made files.
+- `rdv --help | head -1`, or any reader that stops early, no longer crashes `rdv`.
 - The plugin's consent guard is faster on long commands, and no longer refuses a few harmless ones over `ssh -t` or in Perl and Ruby, such as opening a shell in a container that is only named rdv.
 - **Security:** the plugin's consent guard also refuses Rendezvous commands run in a pseudo-terminal from Perl or Ruby, or through `ssh -t`. `SECURITY.md` now says how far the local checks go, and which setup is stronger.
 - The Windows installer works when your user name has letters outside plain English, such as Hebrew or accents, and with a single `%` in it. Run it again if `rdv` failed with "Cannot find module".
