@@ -65,7 +65,7 @@ async function connected(opts: { john?: ElicitHandler; invoke?: string[]; alexCa
   const john = await makeSide('john', join(root, 'john'), { capabilities: opts.johnCaps ?? CAPS, elicit: opts.john });
   sides.push(alex, john);
   const tag = randomBytes(3).toString('hex');
-  const o = await ok(alex, 'rdv_init', { profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
+  const o = await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
   const j = await ok(john, 'rdv_init', { profile: 'john', email: `john+${tag}@doe.com`, relays: [relay.url], public_pointer: true });
   await ok(john, 'rdv_publish_card');
   await new Promise((r) => setTimeout(r, 300));

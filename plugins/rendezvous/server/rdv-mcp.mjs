@@ -65520,7 +65520,8 @@ var SERVICE_QUICK_MS = 3e4;
 var SERVICE_FULL_MS = 5 * 6e4;
 var FULL_ONLY_PREFIXES = ["what the OS runs", "it runs with", "the task has", "the unit runs", "a drop-in"];
 var quickReason = (r) => !FULL_ONLY_PREFIXES.some((p) => r.startsWith(p));
-var PUBLIC_CARD_BY_DEFAULT = true;
+var ASK_PUBLIC = 'nothing was created yet. Tell your user first: "Your address goes on a public card on the relays, so anyone who knows it can find you and ask to connect; nobody gets through until you approve." Recommend yes and wait for their answer. Then call rdv_init again with public_pointer: true, or false if they do not want that (they are then reachable by invite link). Only pass true when they agreed.';
+var PUBLIC_NOW = 'their address is now on a public card, so people who know it can find them and ask to connect, and they decide each time. To undo it they can say "take my email off my public card" (rdv_addresses, make_private)';
 var SERVICE_YIELD_MS = 6e4;
 var ToolError = class extends Error {
 };
@@ -66882,7 +66883,7 @@ Your messages and your card go to every relay your agent listens on. Only allow 
   async publishAtSetup() {
     try {
       const { published, on_relays } = await this.publishOwnCard();
-      return on_relays.every((a) => a.served) ? { published, on_relays } : { published, on_relays, note: "the relays do not serve the card for every address yet: call rdv_publish_card in a minute, and until then do not tell your user that people can find them" };
+      return on_relays.every((a) => a.served) ? { published, on_relays, tell_your_user: PUBLIC_NOW } : { published, on_relays, note: "the relays do not serve the card for every address yet: call rdv_publish_card in a minute, and until then do not tell your user that people can find them" };
     } catch {
       return { published: false, note: "the card is not on the relays, so nobody can find your user by their address yet: check the network, then call rdv_publish_card" };
     }
@@ -67223,14 +67224,14 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
   }
   registerTools() {
     const home = this.home;
-    this.tool("rdv_init", `Create this agent: a new key and address card for the given emails and/or phones on the given relays (none: the default public relays), then publish the card (unless public_pointer is false; "card" says per address whether the relays serve it) and start listening. Every address given here is public: listed on the card, so a probe for it finds this agent (add a private one later with rdv_addresses). At most ${MAX_ADDRESSES} addresses. If an agent already exists here it is kept and returned. Optional calendar/window/tz set the JSON calendar used for dinner negotiations. replace: true replaces an existing agent with a new identity (a new key; its contacts, groups, grants and open work are lost for good), only when your user asks for that: an approval form shows them what is lost, offers a backup first (rdv_backup), and asks them to type part of the fingerprint. The profile, addresses and relays you leave out are kept from the old agent (its public addresses only). Without a form it is refused: there is no confirm phrase for it.`, {
+    this.tool("rdv_init", `Create this agent: a new key and address card for the given emails and/or phones on the given relays (none: the default public relays), then, with public_pointer: true, publish the card ("card" says per address whether the relays serve it) and start listening. Every address given here is public: listed on the card, so a probe for it finds this agent (add a private one later with rdv_addresses). At most ${MAX_ADDRESSES} addresses. If an agent already exists here it is kept and returned. Optional calendar/window/tz set the JSON calendar used for dinner negotiations. replace: true replaces an existing agent with a new identity (a new key; its contacts, groups, grants and open work are lost for good), only when your user asks for that: an approval form shows them what is lost, offers a backup first (rdv_backup), and asks them to type part of the fingerprint. The profile, addresses and relays you leave out are kept from the old agent (its public addresses only). Without a form it is refused: there is no confirm phrase for it.`, {
       profile: external_exports.string().max(64).regex(PROFILE_RE, 'letters, digits, ".", "_" and "-", starting with a letter or digit').optional().describe('Label for this agent, e.g. "alex"'),
       emails: external_exports.array(external_exports.string().max(320)).max(MAX_ADDRESSES).optional().describe("Email addresses this agent can be found by"),
       phones: external_exports.array(external_exports.string().max(32)).max(MAX_ADDRESSES).optional().describe("Phone numbers in E.164, with a leading +"),
       email: external_exports.string().max(320).optional().describe("One email (same as emails: [email])"),
       phone: external_exports.string().max(32).optional().describe("One phone, E.164 with a leading + (same as phones: [phone])"),
       relays: external_exports.array(external_exports.string().max(512)).max(8).optional().describe(`Nostr relay URLs (ws:// or wss://). Omit for the default public relays: ${this.defaultRelays.join(", ")}`),
-      public_pointer: external_exports.boolean().optional().describe("Publish the card on the relays, where anyone who knows the address can read it and ask for contact (default true when an address is given). Tell your user before you call this that their address will be on a public card; false if they do not want that"),
+      public_pointer: external_exports.boolean().optional().describe("Publish the card on the relays, where anyone who knows the address can read it and ask for contact (recommended). Needed whenever you give an address: tell your user first that it will be on a public card, and pass true only when they agreed, false if they do not want that"),
       calendar: external_exports.string().optional().describe("Path to a JSON calendar file"),
       window: external_exports.string().optional().describe('When you are willing to meet, e.g. "next week evenings"'),
       tz: external_exports.string().optional().describe("Fixed UTC offset like +02:00"),
@@ -67240,6 +67241,9 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       if (a.replace === true && home.initialized())
         return this.replaceAgent(a);
       const link = a.invite !== void 0 ? readInvite(a.invite, void 0, { unsafeAllowRelays: this.unsafeInviteRelays }) : void 0;
+      const given = [a.email, a.phone, ...a.emails ?? [], ...a.phones ?? []].some((x) => x !== void 0);
+      if (given && a.public_pointer === void 0 && !home.initialized())
+        throw new ToolError(ASK_PUBLIC);
       await this.applySettings(a);
       let created = false;
       if (!home.initialized()) {
@@ -67252,15 +67256,28 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
           // The singular forms are aliases; repeats collapse (initHome dedupes canonical forms).
           emails: [...a.email ? [a.email] : [], ...a.emails ?? []],
           phones: [...a.phone ? [a.phone] : [], ...a.phones ?? []],
-          publicPointer: a.public_pointer ?? (PUBLIC_CARD_BY_DEFAULT && [a.email, a.phone, ...a.emails ?? [], ...a.phones ?? []].some((x) => x !== void 0)),
+          publicPointer: given && a.public_pointer === true,
           capabilities: hostCardCapabilities(this.registry)
         });
         created = true;
       }
       this.startListening();
-      const accepted = link ? await this.acceptInvite(a.invite) : void 0;
       const config2 = home.readConfig();
       const card = created && config2.public_pointer && config2.addresses.some((x) => !x.private) ? await this.publishAtSetup() : void 0;
+      let accepted;
+      if (link) {
+        try {
+          accepted = await this.acceptInvite(a.invite);
+        } catch (err) {
+          if (!created)
+            throw err;
+          accepted = {
+            accepted: false,
+            error: this.modelSafeError("rdv_init", err),
+            note: "the agent was created, but the invite was not sent: tell your user, and call rdv_accept_invite with the same link in a minute. Do not create the agent again"
+          };
+        }
+      }
       return {
         created,
         note: created ? void 0 : "an agent already exists in this home; kept it (to replace it with a new identity, your user can ask for rdv_init with replace: true, which asks them in an approval form)",

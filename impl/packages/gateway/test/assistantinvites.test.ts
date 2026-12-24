@@ -47,7 +47,7 @@ async function gateway(extra: Parameters<typeof startGateway>[1] = {}): Promise<
 async function side(name: string): Promise<Side> {
   const s = await makeSide(name, join(root, name), { unsafeInviteRelays: [relay.url] });
   cleanup.push(() => s.close());
-  await ok(s, 'rdv_init', { profile: name, email: uniq(name), relays: [relay.url] });
+  await ok(s, 'rdv_init', { public_pointer: true, profile: name, email: uniq(name), relays: [relay.url] });
   return s;
 }
 

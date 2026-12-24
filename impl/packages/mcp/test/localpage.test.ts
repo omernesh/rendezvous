@@ -113,7 +113,7 @@ async function asked(page: { now?: () => number; ttlMs?: number; lingerMs?: numb
   });
   sides.push(alex, john);
   const tag = randomBytes(3).toString('hex');
-  const a = await ok(alex, 'rdv_init', { profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
+  const a = await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
   const j = await ok(john, 'rdv_init', { profile: 'john', email: `john+${tag}@doe.com`, relays: [relay.url], public_pointer: true });
   await ok(john, 'rdv_publish_card');
   await new Promise((r) => setTimeout(r, 300));

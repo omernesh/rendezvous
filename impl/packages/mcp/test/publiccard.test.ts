@@ -1,11 +1,10 @@
-// The card is public by default when an address is given (the owner's decision, NOTES 122).
+// Public is the recommended card (the owner's decision, NOTES 122); the user hears it before setup publishes (NOTES 138).
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PROBE_GREETING } from '@rendezvous/cli/lib';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { PUBLIC_CARD_BY_DEFAULT } from '../src/server.js';
 import { makeSide, ok, type Side } from './flow.js';
 
 let root: string;
@@ -23,15 +22,23 @@ afterAll(async () => {
 async function init(name: string, args: Record<string, unknown>) {
   const s = await makeSide(name, join(root, name));
   sides.push(s);
-  return { s, r: await ok(s, 'rdv_init', { profile: 'alex', relays: [relay.url], ...args }) };
+  return { s, r: await ok(s, 'rdv_init', { profile: 'alex', relays: [relay.url], ...(args.emails || args.phone ? { public_pointer: true } : {}), ...args }) };
 }
 
-describe('public card by default', () => {
-  it('is on', () => expect(PUBLIC_CARD_BY_DEFAULT).toBe(true));
+describe('the public card at setup', () => {
+  it('an address without public_pointer makes nothing: the assistant must ask the user first, in any app', async () => {
+    for (const [name, args] of [['ask-mail', { emails: ['alex.ask@example.com'] }], ['ask-phone', { phone: '+14155550144' }]] as const) {
+      const s = await makeSide(name, join(root, name));
+      sides.push(s);
+      const r = await s.call('rdv_init', { profile: 'alex', relays: [relay.url], ...args });
+      expect([r.isError, r.text]).toEqual([true, expect.stringContaining('Tell your user first')]);
+      expect(s.home.initialized()).toBe(false);
+    }
+  });
 
   it('setup itself puts the card on the relays: found by email or phone with no second step (issue #192)', async () => {
     const { s, r } = await init('mail', { emails: ['alex@example.com'] });
-    expect(r).toMatchObject({ public_pointer: true, card: { published: true, on_relays: [{ address: 'alex@example.com', served: true }] } });
+    expect(r).toMatchObject({ public_pointer: true, card: { published: true, on_relays: [{ address: 'alex@example.com', served: true }], tell_your_user: expect.stringContaining('take my email off') } });
     expect(await ok(s, 'rdv_discover', { address: 'alex@example.com' })).toMatchObject({ own_card_on_relays: true });
     expect((await init('phone', { phone: '+14155550123' })).r.public_pointer).toBe(true);
   });
@@ -97,6 +104,6 @@ describe('public card by default', () => {
   it('the tool tells the assistant to say so first', async () => {
     const { s } = await init('desc', {});
     const tool = (await s.client.listTools()).tools.find((t) => t.name === 'rdv_init');
-    expect(JSON.stringify(tool?.inputSchema)).toContain('Tell your user before you call this that their address will be on a public card');
+    expect(JSON.stringify(tool?.inputSchema)).toContain('tell your user first that it will be on a public card, and pass true only when they agreed');
   });
 });

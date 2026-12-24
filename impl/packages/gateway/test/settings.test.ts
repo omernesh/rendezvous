@@ -67,7 +67,7 @@ describe('owner settings through the gateway', () => {
     // John becomes Alex's contact, labeled "John" by Alex on the page.
     const john = await makeSide('john', join(root, 'john'));
     sides.push(john);
-    const j = await ok(john, 'rdv_init', { profile: 'john', email: `john.${tag}@doe.com`, relays: [relay.url] });
+    const j = await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: `john.${tag}@doe.com`, relays: [relay.url] });
     await new Promise((r) => setTimeout(r, 300));
     await ok(john, 'rdv_request_contact', { target: `alex.${tag}@example.com` });
     const req = await waitApi(g.base, token, (e) => e.type === 'contact_request', 'the request');
@@ -118,7 +118,7 @@ describe('owner settings through the gateway', () => {
 
     const ran = await makeSide('ran', join(root, 'ran'), { elicit: () => ({ action: 'accept', content: { approve: true, name: 'Ranbot' } }) });
     sides.push(ran);
-    const r = await ok(ran, 'rdv_init', { profile: 'ran', email: `ran.${tag}@example.com`, relays: [relay.url] });
+    const r = await ok(ran, 'rdv_init', { public_pointer: true, profile: 'ran', email: `ran.${tag}@example.com`, relays: [relay.url] });
     await ok(ran, 'rdv_agent_name', { name: 'Ranbot' });
     await new Promise((res) => setTimeout(res, 300));
     await ok(ran, 'rdv_request_contact', { target: `alex.${tag}@example.com` });

@@ -29,7 +29,7 @@ describe('rdv-gateway end to end', () => {
     // John's human answers his approval forms with yes.
     const john = await makeSide('john', join(root, 'john'), { elicit: () => ({ action: 'accept', content: { approve: true } }) });
     try {
-      const j = await ok(john, 'rdv_init', { profile: 'john', email: 'john.e2e@doe.com', relays: [relay.url] });
+      const j = await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: 'john.e2e@doe.com', relays: [relay.url] });
       const token = await g.token(['read', 'send', 'contact:request'], 'chatgpt');
       const cloud = await mcpClient(g.base, token);
       const transcript: string[] = [];

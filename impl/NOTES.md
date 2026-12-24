@@ -5778,7 +5778,9 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **Why.** `rdv_init` made a public card by default (NOTES 122) and its description said so, but nothing reached a relay before `rdv_publish_card`. Only the plugin's guided setup called it.
 - **What.** `rdv_init` (also with `replace: true`) and `rdv init --public-pointer` publish it. `card` in the tool's result says per address whether the relays serve it. Nothing is published with the pointer off, with no address, or for an agent that already existed.
 - **A relay that doesn't take it never fails the setup:** the agent exists by then. The result says the card is not out and how to try again, with each relay's reason (`relay_health` in the tool, a line per relay in the terminal). The reason matters here: a relay that refused is skipped for a while, so the next try can't show it.
-- **Consent is unchanged:** the `public_pointer` field tells the assistant to say that the address will be public before it calls the tool.
+- **Consent comes first, in every app.** Until now a call without `public_pointer` made a public card that stayed off the relays. Now it would publish at once, and only the plugin's skills made the assistant say so. So `rdv_init` with an address and no `public_pointer` is refused, makes nothing and tells the assistant what to ask. Public is still the recommended answer (NOTES 122). The result says how to undo it.
+- **The card goes out before the invite is accepted.** If the inviter's relay is down, the result reports that (`invite.accepted: false`) and setup stands. Before, the call failed, and a retry found an agent and published nothing.
+- **The site's installers drop the `rdv card publish` step,** which 0.17.0 still needs: that version of the site goes out only together with 0.18.0.
 
 ## Not implemented yet
 

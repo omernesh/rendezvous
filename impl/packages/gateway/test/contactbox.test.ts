@@ -32,7 +32,7 @@ async function setup(): Promise<{ g: TestGateway; token: string; b: Browser; dan
   cleanup.push(() => g.gw.close());
   const dana = await makeSide('dana', join(root, 'dana'), { unsafeInviteRelays: [relay.url] });
   cleanup.push(() => dana.close());
-  const d = await ok(dana, 'rdv_init', { profile: 'dana', email: `dana.${process.pid}.${Date.now()}@example.com`, relays: [relay.url] });
+  const d = await ok(dana, 'rdv_init', { public_pointer: true, profile: 'dana', email: `dana.${process.pid}.${Date.now()}@example.com`, relays: [relay.url] });
   const token = await g.token(['read', 'contact:request'], 'assistant');
   const b = new Browser(g.base);
   await b.unlock('/approve');

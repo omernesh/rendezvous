@@ -167,7 +167,7 @@ export async function dinnerFlow(
   const tag = opts.tag ? `+${opts.tag}` : '';
   const cal = { alex: join(opts.root, 'alex-cal.json'), john: join(opts.root, 'john-cal.json') };
   const want = writeCalendars(cal.alex, cal.john);
-  const o = await ok(alex, 'rdv_init', { profile: 'alex', email: `alex${tag}@example.com`, relays: opts.relays, calendar: cal.alex, window: WINDOW, tz: TZ });
+  const o = await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: `alex${tag}@example.com`, relays: opts.relays, calendar: cal.alex, window: WINDOW, tz: TZ });
   const j = await ok(john, 'rdv_init', {
     profile: 'john',
     email: `john${tag}@doe.com`,
@@ -320,7 +320,7 @@ export async function onboardingFlow(
   expect(o.created && j.created).toBe(true);
   expect(o.relays).toEqual(opts.relays);
   // Asking again keeps the agent (the skill may call rdv_init on an existing home).
-  const again = await ok(alex, 'rdv_init', { profile: 'alex', email: alexAt, relays: opts.relays });
+  const again = await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: alexAt, relays: opts.relays });
   expect(again).toMatchObject({ created: false, agent_id: o.agent_id });
   // Onboarding step 9 verifies the publish on what the relays serve back (issue #14).
   expect(await ok(alex, 'rdv_publish_card')).toMatchObject({ published: true, on_relays: [{ address: alexAt, served: true }] });

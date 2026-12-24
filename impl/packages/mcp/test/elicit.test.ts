@@ -83,8 +83,8 @@ function expectNoPhrase(s: Side) {
 /** Alex asks John for contact; John's server holds the request. */
 async function pendingRequest(john: Side): Promise<{ requestId: string; alex: Side }> {
   const alex = await side('alex');
-  await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex.elicit@example.com', relays: [relay.url] });
-  await ok(john, 'rdv_init', { profile: 'john', email: 'john.elicit@doe.com', relays: [relay.url] });
+  await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: 'alex.elicit@example.com', relays: [relay.url] });
+  await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: 'john.elicit@doe.com', relays: [relay.url] });
   await new Promise((r) => setTimeout(r, 300)); // subscriptions settle
   await ok(alex, 'rdv_request_contact', { target: 'john.elicit@doe.com', greeting: 'Alex would like to connect.' });
   const req = await waitEvent(john, (e) => e.type === 'contact_request', 'the contact request', 15_000);
@@ -96,7 +96,7 @@ describe('approval forms nobody answers fall back to the confirm phrase (issue #
     root = mkdtempSync(join(tmpdir(), 'rdv-elicit-'));
     const h = human(() => 'never');
     const alex = await side('alex', h);
-    await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex.relays@example.com', relays: [relay.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: 'alex.relays@example.com', relays: [relay.url] });
     const two = await newRelay();
 
     const t0 = Date.now();
@@ -140,7 +140,7 @@ describe('approval forms nobody answers fall back to the confirm phrase (issue #
     let next: ElicitResult = { action: 'cancel' };
     const h = human(() => next);
     const alex = await side('alex', h);
-    await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex.cancel@example.com', relays: [relay.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: 'alex.cancel@example.com', relays: [relay.url] });
     const two = await newRelay();
 
     const dismissed = await alex.call('rdv_relays', { action: 'add', url: two });

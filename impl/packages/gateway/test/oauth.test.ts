@@ -496,7 +496,7 @@ describe('OAuth: refresh, reuse, revocation, expiry', () => {
     // A pending approval asked by this grant shows the client's name and grant id.
     const john = await makeSide('john', join(root, 'john'));
     sides.push(john);
-    await ok(john, 'rdv_init', { profile: 'john', email: `john.o${process.pid}.${n}@doe.com`, relays: [relay.url] });
+    await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: `john.o${process.pid}.${n}@doe.com`, relays: [relay.url] });
     await new Promise((r) => setTimeout(r, 300));
     await ok(john, 'rdv_request_contact', { target: g.home.readConfig().addresses[0].value });
     const ev = await waitApi(g.local, t.access_token, (e) => e.type === 'contact_request', 'the request');

@@ -35,7 +35,7 @@ describe('a contact request for an address with no agent', () => {
   it('is sent, says no agent was found, and leads to an invite that connects them', async () => {
     let forms = 0;
     const alex = await side('alex', () => (forms++, { action: 'accept', content: { approve: true } }));
-    await ok(alex, 'rdv_init', { profile: 'alex', email: mail('alex'), relays: [relay.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: mail('alex'), relays: [relay.url] });
     const danaAt = mail('dana');
     const r = await ok(alex, 'rdv_request_contact', { target: danaAt, label: 'Dana' });
     expect(r).toMatchObject({ via: 'discovery probe', agent_found: false });
@@ -62,7 +62,7 @@ describe('a contact request for an address with no agent', () => {
   it('says nothing about an invite when the address has a card, or the target is an agent ID', async () => {
     const alex = await side('alex');
     const john = await side('john');
-    await ok(alex, 'rdv_init', { profile: 'alex', email: mail('alex'), relays: [relay.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: mail('alex'), relays: [relay.url] });
     const johnAt = mail('john');
     const j = await ok(john, 'rdv_init', { profile: 'john', email: johnAt, relays: [relay.url], public_pointer: true });
     await ok(john, 'rdv_publish_card');
@@ -76,7 +76,7 @@ describe('a contact request for an address with no agent', () => {
 
   it('through a gateway, the assistant asks the user before making an invite', async () => {
     const alex = await side('alex');
-    await ok(alex, 'rdv_init', { profile: 'alex', email: mail('alex'), relays: [relay.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: mail('alex'), relays: [relay.url] });
     const cloud = new RdvMcpServer({ home: alex.home, humanLog: () => {}, remote: { ask: () => 'https://gw.example.com/approve/x', assistantInvites: () => true } });
     try {
       const r = await cloud.invoke('rdv_request_contact', { target: mail('dana') });

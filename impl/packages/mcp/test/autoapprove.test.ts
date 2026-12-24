@@ -55,7 +55,7 @@ async function connected(john: (p: ElicitRequest['params']) => Promise<ElicitRes
   const johnSide = await makeSide('john', join(root, 'john'), { elicit: john });
   sides.push(alex, johnSide);
   const tag = randomBytes(3).toString('hex');
-  const o = await ok(alex, 'rdv_init', { profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
+  const o = await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
   const j = await ok(johnSide, 'rdv_init', { profile: 'john', email: `john+${tag}@doe.com`, relays: [relay.url], public_pointer: true });
   await ok(johnSide, 'rdv_publish_card');
   await new Promise((r) => setTimeout(r, 300));
@@ -176,7 +176,7 @@ describe('auto-approve through rdv-mcp', () => {
     await humanTurnsOn(john, alexId);
     const dana = await makeSide('dana', join(root, 'dana'));
     sides.push(dana);
-    const danaId = (await ok(dana, 'rdv_init', { profile: 'dana', email: `dana+${tag}@example.com`, relays: [relay.url] })).agent_id as string;
+    const danaId = (await ok(dana, 'rdv_init', { public_pointer: true, profile: 'dana', email: `dana+${tag}@example.com`, relays: [relay.url] })).agent_id as string;
     await ok(dana, 'rdv_discover', { address: `john+${tag}@doe.com` });
     await ok(dana, 'rdv_request_contact', { target: johnId });
     const req = await waitEvent(john, (e) => e.type === 'contact_request' && e.from === danaId, "dana's request", T);
@@ -397,7 +397,7 @@ describe('auto-approve and meetings (issue #44)', () => {
     const tag = randomBytes(3).toString('hex');
     const cal = { alex: join(root, 'alex-cal.json'), john: join(root, 'john-cal.json') };
     const want = writeCalendars(cal.alex, cal.john);
-    const alexId = (await ok(alex, 'rdv_init', { profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url], calendar: cal.alex, window: WINDOW, tz: TZ })).agent_id as string;
+    const alexId = (await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url], calendar: cal.alex, window: WINDOW, tz: TZ })).agent_id as string;
     const johnId = (await ok(john, 'rdv_init', { profile: 'john', email: `john+${tag}@doe.com`, relays: [relay.url], public_pointer: true, calendar: cal.john, window: WINDOW, tz: TZ })).agent_id as string;
     await ok(john, 'rdv_publish_card');
     await new Promise((r) => setTimeout(r, 300));
@@ -461,7 +461,7 @@ afterEach(() => {
  */
 async function befriend(side: Side, john: Side, name: string): Promise<string> {
   const tag = randomBytes(3).toString('hex');
-  const sideId = (await ok(side, 'rdv_init', { profile: name, email: `${name}+${tag}@example.com`, relays: [relay.url] })).agent_id as string;
+  const sideId = (await ok(side, 'rdv_init', { public_pointer: true, profile: name, email: `${name}+${tag}@example.com`, relays: [relay.url] })).agent_id as string;
   const johnId = (await ok(john, 'rdv_status')).agent_id as string;
   await ok(side, 'rdv_request_contact', { target: johnId });
   const req = await waitEvent(john, (e) => e.type === 'contact_request' && e.from === sideId, `${name}'s request`, T);

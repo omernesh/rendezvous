@@ -404,7 +404,7 @@ describe('the /rdv-onboarding command', () => {
     expect(question).toContain('Say "no email" to be reachable by invite link only');
     expect(question).toContain('Never use an email they have not said yes to here');
     expect(md).toContain('take my email off my public card');
-    expect(md).toMatch(/do not want a public card, pass\s+`public_pointer: false`/);
+    expect(md).toMatch(/`true` when they gave it after\s+reading the question above, `false` if they do not want a public card/);
   });
 
   it('leaves the rest to a closing note: more addresses, relays, passphrase, backup', () => {

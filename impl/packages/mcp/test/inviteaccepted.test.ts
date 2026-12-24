@@ -28,7 +28,7 @@ afterEach(async () => {
 async function side(name: string, dir = name, init = true): Promise<Side> {
   const s = await makeSide(name, join(root, dir), { elicit: () => ({ action: 'accept', content: { approve: true } }), unsafeInviteRelays: [relay.url] });
   sides.push(s);
-  if (init) await ok(s, 'rdv_init', { profile: dir, email: `${dir}+${randomBytes(3).toString('hex')}@example.com`, relays: [relay.url] });
+  if (init) await ok(s, 'rdv_init', { public_pointer: true, profile: dir, email: `${dir}+${randomBytes(3).toString('hex')}@example.com`, relays: [relay.url] });
   return s;
 }
 
