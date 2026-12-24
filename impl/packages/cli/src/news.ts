@@ -9,9 +9,10 @@
 //
 // Only counts and the owner's own names for contacts: never a word, a name or
 // an address that another agent wrote.
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { isA2APayload } from '@rendezvous/a2a';
-import { writeAtomic } from './fsutil.js';
+import { acquireLock, writeAtomic } from './fsutil.js';
 import type { Home } from './home.js';
 import { clean } from './output.js';
 
@@ -22,7 +23,8 @@ const ITEMS_MAX = 500;
 const NAMES_MAX = 3;
 const NAME_CHARS = 40;
 
-type Kind = 'accepted' | 'contact' | 'request' | 'message' | 'group';
+const KINDS = ['accepted', 'contact', 'request', 'message', 'group'] as const;
+type Kind = (typeof KINDS)[number];
 export interface NewsItem {
   n: number;
   kind: Kind;
@@ -107,10 +109,14 @@ export function newsLine(items: NewsItem[]): string {
   return out.length ? `Rendezvous: ${out.join(' ')}` : '';
 }
 
+const isItem = (i: Partial<NewsItem> | null): i is NewsItem =>
+  typeof i === 'object' && i !== null && Number.isSafeInteger(i.n) && KINDS.includes(i.kind as Kind) && [i.peer, i.name].every((x) => x === undefined || typeof x === 'string');
+
+/** The items waiting; a broken file or entry is none. */
 function readNews(home: Home): NewsItem[] {
   try {
     const f = JSON.parse(readFileSync(home.newsPath, 'utf8')) as NewsFile;
-    return f.v === 1 && Array.isArray(f.items) ? f.items : [];
+    return f.v === 1 && Array.isArray(f.items) ? f.items.filter(isItem) : [];
   } catch {
     return [];
   }
@@ -169,15 +175,42 @@ export function pendingNews(home: Home): { line: string; n: number } | undefined
 }
 
 /**
- * Everything up to event `n` was told, or read (`rdv_inbox`). Only all of it
- * counts, since the hook tells the finished line or nothing. Never throws.
+ * Take the line up to event `n` for telling it: true for one caller only, also
+ * when two ask at the same moment. The hook does the same with the same files.
+ * The claim is a file per `n` that only one can create; whoever creates it
+ * after the first one was done sees `news-told` when looking again.
  */
-export function markNewsTold(home: Home, n: number): void {
+export function claimNews(home: Home, n: number): boolean {
+  const claim = join(home.dir, `.news-told.${n}`);
   try {
-    const last = readNews(home).at(-1)?.n;
-    if (last === undefined || n < last || n <= readTold(home)) return;
-    writeAtomic(home.newsToldPath, `${n}\n`, 0o600);
+    writeFileSync(claim, `${n}\n`, { mode: 0o600, flag: 'wx' });
+  } catch {
+    return false;
+  }
+  try {
+    if (readTold(home) < n) {
+      renameSync(claim, home.newsToldPath);
+      return true;
+    }
+  } catch {
+    // not noted, so not told: next time
+  }
+  rmSync(claim, { force: true });
+  return false;
+}
+
+/** The events from `from` to `to` were shown (`rdv_inbox`): they are no news any more, the others still are. Never throws. */
+export async function dropNews(home: Home, from: number, to: number): Promise<void> {
+  const shown = (i: NewsItem) => i.n >= from && i.n <= to;
+  if (!readNews(home).some(shown)) return;
+  let release: (() => void) | undefined;
+  try {
+    release = await acquireLock(home.eventsLockPath, { timeoutMs: 5_000 });
+    const told = readTold(home);
+    writeNews(home, readNews(home).filter((i) => i.n > told && !shown(i)));
   } catch {
     // told once more, then
+  } finally {
+    release?.();
   }
 }

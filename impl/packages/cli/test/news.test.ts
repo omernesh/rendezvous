@@ -1,5 +1,5 @@
 // One line about what arrived (NOTES 153): the owner's own names and counts, told once.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startTestRelay } from '@rendezvous/core/testing';
@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Listener, rdv, until } from '../scenarios/harness.js';
 import { appendEvents } from '../src/events.js';
 import { Home } from '../src/home.js';
-import { markNewsTold, NEWS_DEFAULT, type NewsItem, newsLine, pendingNews } from '../src/news.js';
+import { claimNews, dropNews, NEWS_DEFAULT, type NewsItem, newsLine, pendingNews } from '../src/news.js';
 
 let root: string;
 beforeEach(() => {
@@ -53,12 +53,38 @@ describe('the news file', () => {
     expect(JSON.parse(file)).toMatchObject({ v: 1, n: first.n, line: first.line });
     expect(file).not.toMatch(/IGNORE/);
     if (process.platform !== 'win32') expect(statSync(home.newsPath).mode & 0o777).toBe(0o600);
-    markNewsTold(home, first.n - 1); // read in part: still news
-    expect(pendingNews(home)).toEqual(first);
-    markNewsTold(home, first.n);
+    expect([claimNews(home, first.n), claimNews(home, first.n)]).toEqual([true, false]);
     expect(pendingNews(home)).toBeUndefined();
+    expect(readdirSync(root).filter((f) => f.includes('news')).sort()).toEqual(['news-told', 'news.json']);
     await appendEvents(home, [{ ...note }]);
     expect(pendingNews(home)!.line).toBe('Rendezvous: 1 new message from a contact without a name.');
+  });
+
+  it('what was shown is dropped, the rest stays news with a line of its own', async () => {
+    const home = await setup();
+    await appendEvents(home, [{ ...note }, { ...note }, { event: 'request' }, { ...note }]);
+    await dropNews(home, 4, 4);
+    expect(pendingNews(home)).toEqual({ n: 3, line: 'Rendezvous: 1 new request for you. 2 new messages from a contact without a name.' });
+    expect(JSON.parse(readFileSync(home.newsPath, 'utf8'))).toMatchObject(pendingNews(home)!);
+    await dropNews(home, 0, 2);
+    expect(pendingNews(home)!.line).toBe('Rendezvous: 1 new request for you.');
+    await dropNews(home, 0, 9);
+    expect(existsSync(home.newsPath)).toBe(false);
+  });
+
+  it('a bad entry is dropped, the good ones are told', async () => {
+    const home = await setup();
+    const good = { n: 5, kind: 'request' };
+    for (const bad of [null, 7, 'x', [], {}, { n: 1 }, { n: 1.5, kind: 'request' }, { n: 1, kind: 'toString' }, { n: 1, kind: 'message', name: {} }, { n: 1, kind: 'message', peer: 3 }]) {
+      writeFileSync(home.newsPath, JSON.stringify({ v: 1, n: 5, line: 'x', items: [bad] }));
+      expect(pendingNews(home), JSON.stringify(bad)).toBeUndefined();
+      writeFileSync(home.newsPath, JSON.stringify({ v: 1, n: 5, line: 'x', items: [bad, good] }));
+      expect(pendingNews(home)).toEqual({ n: 5, line: 'Rendezvous: 1 new request for you.' });
+    }
+    for (const f of ['null', '[]', '7', '{"v":1,"items":{}}']) {
+      writeFileSync(home.newsPath, f);
+      expect(pendingNews(home)).toBeUndefined();
+    }
   });
 
   it('starts over with the log, and survives broken files', async () => {

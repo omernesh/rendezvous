@@ -38751,13 +38751,13 @@ var GroupBook = class {
       ts: ts(now)
     });
     const scope = groupScope(opts.scope);
-    const join10 = createGroupJoin(key, { group, to: key.id, inviteRef: null, state: state2, card, scope, now });
+    const join11 = createGroupJoin(key, { group, to: key.id, inviteRef: null, state: state2, card, scope, now });
     const record2 = {
       group,
       status: "active",
       state: state2,
       history: [{ epoch: 0, hash: docHash(state2), from: key.id }],
-      joins: { [key.id]: join10 },
+      joins: { [key.id]: join11 },
       approved: [],
       newcomers: {},
       policy: opts.policy ?? "ask",
@@ -38882,13 +38882,13 @@ var GroupBook = class {
     if (!this.makeRoom())
       throw new Error(`already in ${GROUP_LIMITS.groups} groups`);
     const scope = groupScope(opts.scope);
-    const join10 = createGroupJoin(key, { group: inv.group, to: inv.from, inviteRef: inv.id, state: inv.state, card, scope, now });
+    const join11 = createGroupJoin(key, { group: inv.group, to: inv.from, inviteRef: inv.id, state: inv.state, card, scope, now });
     const record2 = {
       group: inv.group,
       status: "joining",
       state: inv.state,
       history: [{ epoch: inv.state.epoch, hash: docHash(inv.state), from: inv.state.from }],
-      joins: { [key.id]: join10 },
+      joins: { [key.id]: join11 },
       approved: [],
       newcomers: {},
       policy,
@@ -38901,7 +38901,7 @@ var GroupBook = class {
     };
     this.state.groups[inv.group] = record2;
     delete this.state.invites[inviteId];
-    return { join: join10, record: record2 };
+    return { join: join11, record: record2 };
   }
   // --- joins to us (as admin) ------------------------------------------------------------------
   /**
@@ -39243,12 +39243,12 @@ var GroupBook = class {
     if (opts.policy !== void 0 && !NEWCOMER_POLICIES.includes(opts.policy))
       throw new Error("newcomer policy is ask or trust-admin");
     const scope = groupScope(opts.scope);
-    const join10 = createGroupJoin(key, { group: r.group, to: old.to, inviteRef: old.invite_ref, state: r.state, card: old.card, scope, now });
+    const join11 = createGroupJoin(key, { group: r.group, to: old.to, inviteRef: old.invite_ref, state: r.state, card: old.card, scope, now });
     r.scope = scope;
-    r.joins[key.id] = join10;
+    r.joins[key.id] = join11;
     if (opts.policy !== void 0)
       r.policy = opts.policy;
-    return join10;
+    return join11;
   }
   /** Why we may not leave `groupId` now, or null. The last admin hands the role on first, unless it is alone. */
   leaveProblem(groupId, me) {
@@ -40851,8 +40851,8 @@ var Agent = class _Agent extends EventEmitter {
     const c = this.book.contact(admin);
     if (!c || this.book.isBlocked(admin))
       throw new Error("the admin who invited us is no longer an active contact");
-    const { join: join10, record: record2 } = this.groups.join(this.key, this.card, inviteId, opts);
-    await this.deliver(admin, join10, relaysOf(c.card));
+    const { join: join11, record: record2 } = this.groups.join(this.key, this.card, inviteId, opts);
+    await this.deliver(admin, join11, relaysOf(c.card));
     return record2;
   }
   /** Our human said no to an invite (reduce-only; nothing is sent). */
@@ -40957,7 +40957,7 @@ var Agent = class _Agent extends EventEmitter {
    * them. Never on a model's or a peer's say-so.
    */
   async updateGroupTerms(groupId, opts) {
-    const join10 = this.groups.updateTerms(this.key, groupId, opts);
+    const join11 = this.groups.updateTerms(this.key, groupId, opts);
     const r = this.groups.group(groupId);
     const admins = r.state.members.filter((m) => m.role === "admin").map((m) => m.id);
     const to = [.../* @__PURE__ */ new Set([...groupRecipients(r, this.id), ...admins])].filter((id) => id !== this.id && !(r.departed && Object.hasOwn(r.departed, id)) && !this.book.isBlocked(id));
@@ -40965,13 +40965,13 @@ var Agent = class _Agent extends EventEmitter {
     const failed2 = [];
     for (const peer of to) {
       try {
-        await this.deliverTo(peer, { type: GROUP_MEMBERS_TYPE, group: groupId, joins: [join10] });
+        await this.deliverTo(peer, { type: GROUP_MEMBERS_TYPE, group: groupId, joins: [join11] });
         sent.push(peer);
       } catch (err) {
         failed2.push({ peer, error: err instanceof Error ? err.message : String(err) });
       }
     }
-    return { join: join10, sent, failed: failed2 };
+    return { join: join11, sent, failed: failed2 };
   }
   /** Our human checked with a member's human after it equivocated or was muted: its group messages are taken again (§7.8.6). */
   resyncGroupMember(groupId, member) {
@@ -45607,7 +45607,7 @@ var NostrTransport = class {
     };
     const subs = /* @__PURE__ */ new Set();
     const margin = this.opts.rejoinMarginSeconds ?? 300;
-    const join10 = (relay) => {
+    const join11 = (relay) => {
       let left = false;
       let current;
       let attempt = 0;
@@ -45705,9 +45705,9 @@ var NostrTransport = class {
         }
       };
     };
-    const entry = { joined: /* @__PURE__ */ new Map(), join: join10 };
+    const entry = { joined: /* @__PURE__ */ new Map(), join: join11 };
     for (const relay of this.listen)
-      entry.joined.set(relay, join10(relay));
+      entry.joined.set(relay, join11(relay));
     this.subscriptions.add(entry);
     return () => {
       closed = true;
@@ -50807,7 +50807,7 @@ async function setChat(home, on) {
 }
 
 // packages/cli/dist/src/commands.js
-import { existsSync as existsSync10, readFileSync as readFileSync11, statSync as statSync6, writeFileSync as writeFileSync4 } from "node:fs";
+import { existsSync as existsSync10, readFileSync as readFileSync11, statSync as statSync6, writeFileSync as writeFileSync5 } from "node:fs";
 import { createInterface } from "node:readline/promises";
 
 // packages/cli/dist/src/autoapprove.js
@@ -53465,11 +53465,13 @@ function describeDraft(c) {
 import { appendFileSync as appendFileSync3, existsSync as existsSync7, readFileSync as readFileSync8, statSync as statSync4 } from "node:fs";
 
 // packages/cli/dist/src/news.js
-import { existsSync as existsSync6, readFileSync as readFileSync7, rmSync as rmSync6 } from "node:fs";
+import { existsSync as existsSync6, readFileSync as readFileSync7, renameSync as renameSync4, rmSync as rmSync6, writeFileSync as writeFileSync3 } from "node:fs";
+import { join as join6 } from "node:path";
 var NEWS_DEFAULT = true;
 var ITEMS_MAX = 500;
 var NAMES_MAX = 3;
 var NAME_CHARS = 40;
+var KINDS = ["accepted", "contact", "request", "message", "group"];
 function newsOn(home) {
   try {
     return home.readConfig().news ?? NEWS_DEFAULT;
@@ -53528,10 +53530,11 @@ function newsLine(items) {
   ];
   return out.length ? `Rendezvous: ${out.join(" ")}` : "";
 }
+var isItem = (i3) => typeof i3 === "object" && i3 !== null && Number.isSafeInteger(i3.n) && KINDS.includes(i3.kind) && [i3.peer, i3.name].every((x) => x === void 0 || typeof x === "string");
 function readNews(home) {
   try {
     const f = JSON.parse(readFileSync7(home.newsPath, "utf8"));
-    return f.v === 1 && Array.isArray(f.items) ? f.items : [];
+    return f.v === 1 && Array.isArray(f.items) ? f.items.filter(isItem) : [];
   } catch {
     return [];
   }
@@ -53585,14 +53588,36 @@ function pendingNews(home) {
   const items = readNews(home).filter((i3) => i3.n > told);
   return items.length ? { line: newsLine(items), n: items[items.length - 1].n } : void 0;
 }
-function markNewsTold(home, n) {
+function claimNews(home, n) {
+  const claim2 = join6(home.dir, `.news-told.${n}`);
   try {
-    const last = readNews(home).at(-1)?.n;
-    if (last === void 0 || n < last || n <= readTold(home))
-      return;
-    writeAtomic(home.newsToldPath, `${n}
-`, 384);
+    writeFileSync3(claim2, `${n}
+`, { mode: 384, flag: "wx" });
   } catch {
+    return false;
+  }
+  try {
+    if (readTold(home) < n) {
+      renameSync4(claim2, home.newsToldPath);
+      return true;
+    }
+  } catch {
+  }
+  rmSync6(claim2, { force: true });
+  return false;
+}
+async function dropNews(home, from, to) {
+  const shown = (i3) => i3.n >= from && i3.n <= to;
+  if (!readNews(home).some(shown))
+    return;
+  let release;
+  try {
+    release = await acquireLock(home.eventsLockPath, { timeoutMs: 5e3 });
+    const told = readTold(home);
+    writeNews(home, readNews(home).filter((i3) => i3.n > told && !shown(i3)));
+  } catch {
+  } finally {
+    release?.();
   }
 }
 
@@ -55194,9 +55219,9 @@ function hasExpiring(home, opts = {}) {
 
 // packages/cli/dist/src/service.js
 import { spawnSync } from "node:child_process";
-import { existsSync as existsSync9, mkdirSync as mkdirSync3, readFileSync as readFileSync10, rmSync as rmSync8, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync9, mkdirSync as mkdirSync3, readFileSync as readFileSync10, rmSync as rmSync8, writeFileSync as writeFileSync4 } from "node:fs";
 import { homedir as homedir3, userInfo } from "node:os";
-import { dirname as dirname5, join as join6, posix, resolve as resolve4, win32 } from "node:path";
+import { dirname as dirname5, join as join7, posix, resolve as resolve4, win32 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 import { createHash as createHash5, createHmac as createHmac4, timingSafeEqual as timingSafeEqual5 } from "node:crypto";
 
@@ -55600,9 +55625,9 @@ function fileBytes(f) {
 }
 function writeText(f) {
   mkdirSync3(dirname5(f.path), { recursive: true });
-  writeFileSync3(f.path, fileBytes(f), { mode: 420 });
+  writeFileSync4(f.path, fileBytes(f), { mode: 420 });
 }
-var recordPath = (home, name) => join6(home.dir, "service", `${name}.json`);
+var recordPath = (home, name) => join7(home.dir, "service", `${name}.json`);
 var agentKey2 = (home) => {
   try {
     return b64decode(home.readAgentState().secretKey);
@@ -55616,8 +55641,8 @@ function writeRecord(home, d) {
   if (!key)
     throw new CliError(`no agent at ${home.dir}`);
   const r = { v: 1, name: d.name, digest: d.digest, files: Object.fromEntries(d.files.map((f) => [f.path, sha2(fileBytes(f))])), registered: d.registered };
-  mkdirSync3(join6(home.dir, "service"), { recursive: true });
-  writeFileSync3(recordPath(home, d.name), JSON.stringify({ ...r, mac: recordMac(key, r) }, null, 2) + "\n", { mode: 384 });
+  mkdirSync3(join7(home.dir, "service"), { recursive: true });
+  writeFileSync4(recordPath(home, d.name), JSON.stringify({ ...r, mac: recordMac(key, r) }, null, 2) + "\n", { mode: 384 });
 }
 function readRecord(home, name) {
   const path = recordPath(home, name);
@@ -55803,9 +55828,9 @@ function removeService(home, d, run = spawnRunner) {
   return true;
 }
 var YIELD_MAX_MS = 12e4;
-var yieldPath = (home) => join6(home.dir, "listener.yield");
+var yieldPath = (home) => join7(home.dir, "listener.yield");
 function setListenerYield(home, ms2) {
-  writeFileSync3(yieldPath(home), JSON.stringify({ until: Date.now() + Math.min(ms2, YIELD_MAX_MS) }) + "\n");
+  writeFileSync4(yieldPath(home), JSON.stringify({ until: Date.now() + Math.min(ms2, YIELD_MAX_MS) }) + "\n");
 }
 function clearListenerYield(home) {
   rmSync8(yieldPath(home), { force: true });
@@ -64862,7 +64887,7 @@ var OwnerPin = class {
 
 // packages/mcp/dist/src/page/browser.js
 import { spawn } from "node:child_process";
-import { join as join7 } from "node:path";
+import { join as join8 } from "node:path";
 function browserLikely(env = process.env, platform = process.platform) {
   if (env.SSH_CONNECTION || env.SSH_CLIENT || env.SSH_TTY)
     return false;
@@ -64872,7 +64897,7 @@ function browserLikely(env = process.env, platform = process.platform) {
 }
 function openerFor(url2, platform = process.platform, env = process.env) {
   if (platform === "win32")
-    return [join7(env.SystemRoot ?? "C:\\Windows", "System32", "rundll32.exe"), ["url.dll,FileProtocolHandler", url2]];
+    return [join8(env.SystemRoot ?? "C:\\Windows", "System32", "rundll32.exe"), ["url.dll,FileProtocolHandler", url2]];
   if (platform === "darwin")
     return ["/usr/bin/open", [url2]];
   return ["xdg-open", [url2]];
@@ -64896,7 +64921,7 @@ function openBrowser(url2) {
 import { randomBytes as randomBytes11 } from "node:crypto";
 import { existsSync as existsSync11, readFileSync as readFileSync12 } from "node:fs";
 import { createServer } from "node:http";
-import { join as join8 } from "node:path";
+import { join as join9 } from "node:path";
 var LOCAL_PAGE_FILE = "approval-page.json";
 var LOCAL_ASK_TTL_MS = 10 * 6e4;
 var MAX_LOCAL_ASKS = 32;
@@ -64940,7 +64965,7 @@ var LocalApprovals = class {
     this.hooks = hooks;
     this.opts = opts;
     this.now = opts.now ?? Date.now;
-    this.file = join8(home.dir, LOCAL_PAGE_FILE);
+    this.file = join9(home.dir, LOCAL_PAGE_FILE);
     this.pin = new OwnerPin({ read: () => this.read(), update: (fn) => this.update(fn) }, "rdv1/local-page-pin");
     this.tabs = new RateLimiter(6, 6e4, this.now);
   }
@@ -65056,7 +65081,7 @@ var LocalApprovals = class {
   }
   async update(fn) {
     this.home.ensureDir();
-    const release = await acquireLock(join8(this.home.dir, "approval-page.lock"));
+    const release = await acquireLock(join9(this.home.dir, "approval-page.lock"));
     try {
       const d = this.read();
       if (!d.path)
@@ -65371,7 +65396,7 @@ function fileView(f) {
 // packages/mcp/dist/src/events.js
 var TIERS3 = ["spouse", "family", "friend", "colleague", "business", "stranger"];
 var BINDINGS = ["in-person", "dns", "mailbox", "claimed"];
-var KINDS = [
+var KINDS2 = [
   "proposed",
   "offer-received",
   "countered",
@@ -66029,7 +66054,7 @@ function toModelEvent(e, negotiating) {
       const auto = e.auto_approved === true && (e.kind === "accepted" || e.kind === "completed");
       return {
         type: "dinner",
-        kind: oneOf(KINDS)(e.kind),
+        kind: oneOf(KINDS2)(e.kind),
         task_id: e.task === null || e.task === void 0 ? null : uuid8(e.task),
         peer: agentId2(e.peer),
         state: e.state === void 0 ? void 0 : state(e.state),
@@ -66203,7 +66228,7 @@ var EventLog = class {
 
 // packages/mcp/dist/src/updates.js
 import { readFileSync as readFileSync13 } from "node:fs";
-import { join as join9 } from "node:path";
+import { join as join10 } from "node:path";
 var VERSION_URL = "https://rendezvous.nesher.co/version.json";
 var EVERY_MS = 24 * 60 * 6e4;
 var MAX_BYTES = 1024;
@@ -66234,7 +66259,7 @@ var UpdateCheck = class {
   constructor(home, o) {
     this.home = home;
     this.o = o;
-    this.file = join9(home.dir, "update-check.json");
+    this.file = join10(home.dir, "update-check.json");
   }
   /** The notice to show, if any. Starts a check when one is due, and never waits for it. */
   notice() {
@@ -68633,6 +68658,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
         }
       }
       const next = events.length ? events[events.length - 1].n : since ?? this.events.cursor;
+      await dropNews(this.home, since !== void 0 ? since + 1 : events.length < max ? 0 : events[0].n, next);
       return { events, next_cursor: next, more: since !== void 0 && this.events.cursor > next, ...this.updateNews() };
     }, { readOnlyHint: true });
     this.tool("rdv_negotiate", `Negotiate dinner with a contact using the A2A engine and your JSON calendar (free/busy only; titles never leave it). action "propose" offers up to 3 free slots in the window, then the agents counter on their own; follow progress with rdv_inbox. Before a meeting is accepted or confirmed it is held tentatively for your user ("confirm-needed"): "confirm" (task_id) needs their confirmation, an approval form if the client supports it, otherwise the confirm_phrase they read in their own terminal and typed to you; never guess or search for it. "cancel" cancels a pending negotiation and releases its hold; on an agreed (completed) dinner it calls the dinner off, and that needs your user's confirmation the same way as "confirm" (never cancel an agreed dinner on your own). "status" lists negotiations.`, {
@@ -68894,22 +68920,17 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
   }
   /**
    * What arrived since the owner last heard, on the result of whatever tool ran
-   * (issue #212): once, and only for a caller that may read the inbox. rdv_inbox
-   * itself shows the events, so it only marks them.
+   * (issue #212): once, and only for a caller that may read the inbox. Not on
+   * rdv_inbox, which shows the events themselves (and drops them from the news).
    */
   withNews(tool, v, caller) {
-    if (typeof v !== "object" || v === null || Array.isArray(v) || !this.home.initialized())
+    if (tool === "rdv_inbox" || typeof v !== "object" || v === null || Array.isArray(v) || !this.home.initialized())
       return v;
-    if (tool === "rdv_inbox") {
-      markNewsTold(this.home, v.next_cursor);
-      return v;
-    }
     if (caller?.authorize?.("rdv_inbox", {}))
       return v;
     const news = pendingNews(this.home);
-    if (!news)
+    if (!news || !claimNews(this.home, news.n))
       return v;
-    markNewsTold(this.home, news.n);
     return { ...v, news: { line: news.line, note: "Tell your user this once, in one line, next to your answer. It asks nothing of you; rdv_inbox has the details if they want them." } };
   }
   updateNews() {

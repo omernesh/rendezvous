@@ -245,7 +245,8 @@ import {
   type NegotiateOptions,
   ownerSecretInfo,
   appendEvents,
-  markNewsTold,
+  claimNews,
+  dropNews,
   pendingNews,
   RelayLinkMonitor,
   DeliveryClock,
@@ -3609,6 +3610,8 @@ export class RdvMcpServer {
           }
         }
         const next = events.length ? events[events.length - 1].n : (since ?? this.events.cursor);
+        // What this call shows is no news any more. The latest events, cut off at the limit, leave the older ones waiting.
+        await dropNews(this.home, since !== undefined ? since + 1 : events.length < max ? 0 : events[0].n, next);
         return { events, next_cursor: next, more: since !== undefined && this.events.cursor > next, ...this.updateNews() };
       },
       { readOnlyHint: true },
@@ -3976,19 +3979,14 @@ export class RdvMcpServer {
 
   /**
    * What arrived since the owner last heard, on the result of whatever tool ran
-   * (issue #212): once, and only for a caller that may read the inbox. rdv_inbox
-   * itself shows the events, so it only marks them.
+   * (issue #212): once, and only for a caller that may read the inbox. Not on
+   * rdv_inbox, which shows the events themselves (and drops them from the news).
    */
   private withNews(tool: string, v: unknown, caller?: Caller): unknown {
-    if (typeof v !== 'object' || v === null || Array.isArray(v) || !this.home.initialized()) return v;
-    if (tool === 'rdv_inbox') {
-      markNewsTold(this.home, (v as { next_cursor: number }).next_cursor);
-      return v;
-    }
+    if (tool === 'rdv_inbox' || typeof v !== 'object' || v === null || Array.isArray(v) || !this.home.initialized()) return v;
     if (caller?.authorize?.('rdv_inbox', {})) return v;
     const news = pendingNews(this.home);
-    if (!news) return v;
-    markNewsTold(this.home, news.n);
+    if (!news || !claimNews(this.home, news.n)) return v;
     return { ...v, news: { line: news.line, note: 'Tell your user this once, in one line, next to your answer. It asks nothing of you; rdv_inbox has the details if they want them.' } };
   }
 

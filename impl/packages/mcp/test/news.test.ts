@@ -1,5 +1,5 @@
 // The news line where it is said (NOTES 153): the plugin's hook and rdv-mcp's tool results.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,9 +26,13 @@ describe('the hook', () => {
   const home = () => {
     const h = join(dir, '.rendezvous', 'default');
     mkdirSync(h, { recursive: true });
+    writeFileSync(join(h, 'config.json'), '{}');
     return h;
   };
-  const write = (n: number, line: unknown = LINE, h = home()) => writeFileSync(join(h, 'news.json'), JSON.stringify({ v: 1, n, line, items: [] }));
+  const write = (n: number, line: unknown = LINE, h = home()) => {
+    writeFileSync(join(h, 'config.json'), '{}');
+    writeFileSync(join(h, 'news.json'), JSON.stringify({ v: 1, n, line, items: [] }));
+  };
 
   it('runs at a session start and at a prompt, with a short timeout', () => {
     const { hooks } = JSON.parse(readFileSync(join(HOOKS, 'hooks.json'), 'utf8'));
@@ -42,7 +46,35 @@ describe('the hook', () => {
     expect(run('UserPromptSubmit')).toBeUndefined();
     write(8);
     expect(run('UserPromptSubmit')).toMatchObject({ systemMessage: LINE, hookSpecificOutput: { hookEventName: 'UserPromptSubmit' } });
-    expect(readdirSync(home()).sort()).toEqual(['news-told', 'news.json']);
+    expect(readdirSync(home()).sort()).toEqual(['config.json', 'news-told', 'news.json']);
+  });
+
+  it('turned off, a line that waits is not said', () => {
+    write(1);
+    const config = join(home(), 'config.json');
+    for (const off of ['{"news":false}', '{', '']) {
+      writeFileSync(config, off);
+      expect(run(), off).toBeUndefined();
+    }
+    rmSync(config);
+    expect(run()).toBeUndefined();
+    writeFileSync(config, '{"news":true}');
+    expect(run().systemMessage).toBe(LINE);
+  });
+
+  it('sessions that start together say it once', { timeout: 60_000 }, async () => {
+    const one = () =>
+      new Promise<string>((resolve) => {
+        const p = spawn(process.execPath, [join(HOOKS, 'news.mjs'), 'SessionStart'], { env: env(), stdio: ['ignore', 'pipe', 'inherit'] });
+        let out = '';
+        p.stdout.on('data', (d) => (out += d));
+        p.on('close', () => resolve(out));
+      });
+    for (let n = 1; n <= 25; n++) {
+      write(n);
+      expect((await Promise.all([one(), one(), one(), one()])).filter(Boolean), `try ${n}`).toHaveLength(1);
+    }
+    expect(readdirSync(home()).sort()).toEqual(['config.json', 'news-told', 'news.json']);
   });
 
   it('outside a terminal the assistant says it; a script run leaves it for the user', () => {
@@ -100,9 +132,16 @@ it('a tool result carries it once; reading the inbox or having no right to it do
     expect(news).toEqual({ line: LINE, note: expect.stringContaining('Tell your user this once') });
     expect(await call('rdv_status')).toBeUndefined();
     await appendEvents(home, [{ ...note }]);
-    // It shows the event itself (a new server, which has the log loaded).
+    // Three wait, one is shown (by a new server, which has the log loaded): the other two are still news.
+    await appendEvents(home, [{ ...note }, { ...note }]);
+    await new RdvMcpServer({ home, humanLog: () => {} }).invoke('rdv_inbox', { limit: 1 });
+    expect(await call('rdv_status')).toMatchObject({ line: 'Rendezvous: 2 new messages from a contact without a name.' });
+    // A bad entry fails no tool.
+    writeFileSync(home.newsPath, '{"v":1,"n":99,"line":"x","items":[null]}');
+    expect(await call('rdv_status')).toBeUndefined();
+    await appendEvents(home, [{ ...note }]);
     const inbox = (await new RdvMcpServer({ home, humanLog: () => {} }).invoke('rdv_inbox', {})) as { value: Record<string, unknown> };
-    expect(inbox.value.events).toHaveLength(2);
+    expect(inbox.value.events).toHaveLength(5);
     expect(inbox.value.news).toBeUndefined();
     expect(await call('rdv_status')).toBeUndefined();
   } finally {
