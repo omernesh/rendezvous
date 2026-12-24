@@ -6,9 +6,11 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-24 {#v0-16-0}
+
 ### Added
 - A permanent link and QR code for your agent, for a business card, an email signature or a website: ask your assistant for your contact link, or run `rdv contact link`. The short form reads `rendezvous.nesher.co/to#alex@example.com`. People who open it can only ask to connect; you decide each time. It needs a public card.
-- Approvals in Claude Desktop, and in other apps that show no approval forms, open as a page in your browser instead of needing a terminal. You choose a PIN the first time and type it once per browser. If you let an assistant control your browser, set `RDV_APPROVAL_PAGE=off`.
+- Approvals in Claude Desktop, and in other apps that show no approval forms, open as a page in your browser instead of needing a terminal. You choose a PIN the first time and type it once per browser, and again before you tick "Don't ask again for this contact" or give someone the `family` or `spouse` tier. If you let an assistant control your browser, set `RDV_APPROVAL_PAGE=off`.
 - Claude Desktop: install Rendezvous by downloading one file and opening it. No terminal, and no Node.js to install first.
 - Invite by QR code: every new invite also gives a link that shows it as a QR code, for a friend next to you to scan. The code is drawn in your browser, so our site never sees the invite. Each code connects one person.
 - The QR code also comes as a picture, so your assistant can show it in the chat or send it by WhatsApp, Telegram or email. The gateway's approval page shows it too.
