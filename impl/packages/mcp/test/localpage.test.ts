@@ -281,6 +281,21 @@ describe('the approval page on this computer (issue #169)', () => {
     expect(await call).toMatchObject({ granted: true });
   }, 60_000);
 
+  it('a step that stopped needing anyone while the page was open: the waiting call says so itself', async () => {
+    const c = await asked({}, 20_000);
+    const b = new Browser();
+    const call = c.grant();
+    while (!c.opened.length) await new Promise((r) => setTimeout(r, 20));
+    const form = await choosePin(b, await b.go(c.opened[0]));
+    // The state moved: the same call now runs without asking anyone.
+    const defs = (c.john.server as unknown as { defs: Array<{ name: string; fn: () => Promise<unknown> }> }).defs;
+    defs.find((d) => d.name === 'rdv_grant')!.fn = async () => ({ unchanged: true });
+    expect((await b.submit(form, { decision: 'approve', f_label: 'Alex' })).body).toContain('No longer needed you');
+    const r = await call;
+    expect(r).toMatchObject({ unchanged: true, approval_outcome: 'not_needed' });
+    expect(r.approval_note).toContain('do not say they approved it');
+  }, 60_000);
+
   it('a tab never shows the remembered cookie\'s path, and that cookie alone approves nothing', async () => {
     const c = await asked();
     await c.grant();

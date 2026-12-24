@@ -65863,6 +65863,7 @@ function resolveLabel(agent, to) {
   }
   throw new ToolError(`${hits.length} contacts are labeled or nicknamed "${safe4(to)}" (fingerprints ${hits.map((c) => safe4(fingerprint(c.peer))).join(", ")}). Nothing was sent. Ask your user which fingerprint they mean and send with agent_id.`);
 }
+var NOT_NEEDED_NOTE = "This changed while the approval page was open and no longer needed your user's decision: it ran as you asked, and their answer decided nothing. Tell them that, and do not say they approved it.";
 var GENERIC_ERROR = "Something failed while handling an inbound item; the details are in the rdv-mcp server log (stderr).";
 function result(obj) {
   const text2 = JSON.stringify(obj, null, 2);
@@ -67300,7 +67301,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       if (out?.kind === "error")
         return failure2(out.error);
       if (out?.kind === "done") {
-        const v = { ...out.value, ...out.held, approval_id: r.id };
+        const v = { ...out.value, ...out.held, approval_id: r.id, ...out.unneeded ? { approval_outcome: "not_needed", approval_note: NOT_NEEDED_NOTE } : {} };
         return d.name === "rdv_invite" ? withInviteQr(v) : result(v);
       }
     }
