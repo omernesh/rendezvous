@@ -29,6 +29,42 @@ afterEach(async () => {
 });
 
 describe('rdv_invite through the gateway', () => {
+  it('the form is short: rarely changed fields sit under "More", with every value it grants in its line (NOTES 139)', { timeout: 60_000 }, async () => {
+    root = mkdtempSync(join(tmpdir(), 'rdv-gw-invite-'));
+    const g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: `alex.${process.pid}.${Date.now()}@example.com` });
+    gws.push(g);
+    const token = await g.token(['read', 'contact:request'], 'asker');
+    const b = new Browser(g.base);
+    let unlocked = false;
+    const open = async (args: Record<string, unknown>) => {
+      const url = (await api(g.base, token, 'rdv_invite', { action: 'create', ...args })).body.result.approve_url as string;
+      if (!unlocked) await b.unlock(new URL(url).pathname);
+      unlocked = true;
+      const { text } = await b.get(url);
+      const [before, rest] = text.split('<details class="more">');
+      const [line, fields] = rest.split('</summary>');
+      return { before, line: line.replace(/<[^>]+>/g, ''), fields: fields.split('</details>')[0], path: new URL(url).pathname, text };
+    };
+    const plain = await open({});
+    expect(plain.before).toContain('name="f_label"');
+    expect(plain.line).toBe(
+      'More Tier: friend · May propose meetings: yes · May ask your assistant for other things: yes · Days the link works: 7 · Your name in the link: none · Don&#39;t ask again for this contact: no',
+    );
+    for (const f of ['tier', 'may_propose_meetings', 'may_send_requests', 'expires_days', 'name', 'always_allow']) {
+      expect(plain.fields).toContain(`name="f_${f}"`);
+      expect(plain.before).not.toContain(`name="f_${f}"`);
+    }
+    // What the assistant suggested, and extra requests, are never folded away.
+    const asked = await open({ tier: 'colleague', invoke: ['https://example.com/ext/review/v1'] });
+    expect(asked.before).toContain('Your assistant suggests the tier &quot;colleague&quot;');
+    expect(asked.before).toContain('name="f_allow_invoke"');
+    expect(asked.line).not.toContain('Tier');
+    // An entry the page refuses comes back with the fields open, so nothing the owner typed is out of sight.
+    const bad = await b.post(plain.path, { csrf: hidden(plain.text, 'csrf'), digest: hidden(plain.text, 'digest'), decision: 'approve', f_tier: 'business', f_expires_days: 'x', f_name: '', f_label: '' });
+    expect(bad.text).toContain('<details class="more" open>');
+    expect(bad.text).toContain('<option value="business" selected');
+  });
+
   it('M1 + L5: the link reaches only the asking token and the owner\'s page; suggestions are not preselected', { timeout: 60_000 }, async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-gw-invite-'));
     const g = await startGateway(join(root, 'alex'), { relays: [relay.url], email: `alex.${process.pid}.${Date.now()}@example.com` });

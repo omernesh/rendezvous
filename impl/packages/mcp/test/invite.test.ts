@@ -126,7 +126,9 @@ describe('invite links from the chat', () => {
     expect(alex.home.readAgentState().book.invites![made.invite_id].scope.invoke).toEqual({});
     // No name in the link unless the human asks (NOTES 105); the message to send still names them.
     expect(made.name).toBeNull();
-    expect(String(h.asked[1].message)).toContain('Your name in the link: (none)');
+    // No name asked for: no field for it. What they call the person comes first, the rarely changed fields last (NOTES 139).
+    expect(String(h.asked[1].message)).not.toContain('Your name in the link');
+    expect(Object.keys(h.asked[1].requestedSchema.properties)).toEqual(['approve', 'label', 'tier', 'may_propose_meetings', 'may_send_requests', 'expires_days']);
     expect(parseInvite(made.url, { unsafeAllowRelays: [relay.url] }).name).toBeUndefined();
     expect(made.share_text).toContain('alex invites you');
     // Handed over verbatim: the result and both instruction sets say so.

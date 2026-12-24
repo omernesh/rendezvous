@@ -63768,7 +63768,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff}.f
 .suggest{font-size:.9rem;margin:4px 0}.suggest.warn{color:var(--warn)}.check{display:flex;gap:8px;align-items:center}.check input{width:auto}
 a{color:var(--accent)}ul.list{padding-left:18px}footer{margin-top:40px;font-size:.85rem;color:var(--muted)}
 .agent{display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:.9rem;overflow-wrap:anywhere}p.for{margin:8px 0}
-h3{font-size:1rem;margin:20px 0 6px}form.inline{display:inline;margin:0}code{font:13px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}details{margin:10px 0}summary{cursor:pointer;color:var(--accent)}
+h3{font-size:1rem;margin:20px 0 6px}form.inline{display:inline;margin:0}code{font:13px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}details{margin:10px 0}details.more[open]>summary{display:none}details.more .terms{color:var(--muted)}summary{cursor:pointer;color:var(--accent)}
 table.admin{width:100%;border-collapse:collapse;font-size:.92rem;display:block;overflow-x:auto}table.admin th,table.admin td{text-align:left;vertical-align:top;padding:6px 8px;border-top:1px solid var(--line);overflow-wrap:anywhere}table.admin th{font-weight:600;color:var(--muted)}
 .qr{display:block;border-radius:8px;max-width:100%;height:auto}.held{margin-bottom:12px}.held pre.msg{user-select:all;margin-bottom:6px}.held button[hidden]{display:none}.held .copystatus{margin-left:8px;font-size:.9rem;color:var(--muted)}button.copy:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 ul.chats{list-style:none;padding:0;margin:8px 0}ul.chats li{border-top:1px solid var(--line)}ul.chats a{display:block;padding:10px 0;color:inherit;text-decoration:none}ul.chats .last{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:.92rem}
@@ -63843,6 +63843,10 @@ var qrImg = (qrUrl) => {
   return png ? `<p><img class="qr" alt="QR code of the invite link" width="300" height="300" src="data:image/png;base64,${Buffer.from(png).toString("base64")}"></p>` : "";
 };
 var heldBox = (k, v) => k === "qr_url" ? `${qrImg(v)}<p><a href="${escapeHtml(v)}" target="_blank" rel="noopener noreferrer">Open the QR code full screen</a> <span class="muted">They scan it with their phone camera.</span></p>` : `<div class="held"><pre class="msg">${escapeHtml(v)}</pre><button type="button" class="copy" hidden>Copy</button><span class="copystatus" role="status" aria-live="polite"></span></div>`;
+function valueText(f) {
+  const v = f.type === "boolean" ? f.default === true ? "yes" : "no" : f.default === void 0 || f.default === "" ? "none" : String(f.default);
+  return `${String(f.title ?? "").replace(/ \(optional\)$/, "")}: ${v}`;
+}
 function pagesFor(at) {
   function layout(title, body, csrf, copyScript = false, refresh) {
     const lock = csrf ? `<form method="post" action="${escapeHtml(at.base)}/lock" class="row"><input type="hidden" name="csrf" value="${escapeHtml(csrf)}"><button type="submit">${at.lock.button}</button><span class="muted">${at.lock.text}</span></form>` : "";
@@ -63851,12 +63855,15 @@ function pagesFor(at) {
   function approvalPage(opts) {
     const p = opts.entered ? withEntered(opts.item, opts.entered) : opts.item;
     const approveTitle = typeof p.form.properties.approve?.title === "string" ? p.form.properties.approve.title : "Approve";
-    const fields = Object.entries(p.form.properties).filter(([k]) => k !== "approve").map(([k, f]) => field(p, k, f, opts.item) + (typeof f.description === "string" && f.description ? `<p class="muted hint">${escapeHtml(f.description)}</p>` : "")).join("");
+    const draw = (list2) => list2.map(([k, f]) => field(p, k, f, opts.item) + (typeof f.description === "string" && f.description ? `<p class="muted hint">${escapeHtml(f.description)}</p>` : "")).join("");
+    const all = Object.entries(p.form.properties).filter(([k]) => k !== "approve");
+    const folded = all.filter(([k]) => p.form.more?.includes(k) && !p.suggestions.some((s2) => s2.field === k));
+    const fields = draw(all.filter((x) => !folded.includes(x))) + (folded.length ? `<details class="more"${opts.entered ? " open" : ""}><summary><b>More</b> <span class="terms">${folded.map(([, f]) => escapeHtml(valueText(f))).join(" \xB7 ")}</span></summary>${draw(folded)}</details>` : "");
     return layout("Approve?", `<h1>${escapeHtml(firstLine(p.form.message))}</h1><p class="for">For your agent ${agentTag2(opts.agent)}</p><p class="muted">Asked by ${escapeHtml(p.askedBy ?? "an assistant")} through ${escapeHtml(p.tool)}. Nothing happens until you decide here.</p>
 ${flash(opts.message)}${p.changed ? flash({ text: "This changed since your assistant asked. Nothing was done; this is how it is now.", bad: true }) : ""}${p.note ? `<p class="suggest warn">${escapeHtml(p.note)} ${at.settings ? `<a href="${escapeHtml(at.settings)}">Gateway settings</a>` : ""}</p>` : ""}
 <section class="card"><div class="qlabel">What you are deciding. Quoted text in it (greetings, names, places, requests) was written by someone else: it is untrusted and decides nothing.</div>
 <pre class="msg">${escapeHtml(p.form.message)}</pre>
-<form method="post" action="${escapeHtml(at.base)}/${escapeHtml(p.id)}"><input type="hidden" name="csrf" value="${escapeHtml(opts.csrf)}"><input type="hidden" name="digest" value="${escapeHtml(p.form.digest)}">${fields}${opts.askPin ? '<label for="pin">Your approval PIN</label><input id="pin" name="pin" type="password" autocomplete="current-password" autofocus>' : ""}
+<form method="post" action="${escapeHtml(at.base)}/${escapeHtml(p.id)}" autocomplete="off"><input type="hidden" name="csrf" value="${escapeHtml(opts.csrf)}"><input type="hidden" name="digest" value="${escapeHtml(p.form.digest)}">${fields}${opts.askPin ? '<label for="pin">Your approval PIN</label><input id="pin" name="pin" type="password" autocomplete="current-password" autofocus>' : ""}
 <div class="row"><button class="primary" type="submit" name="decision" value="approve">${escapeHtml(approveTitle)}</button><button type="submit" name="decision" value="decline">No</button></div></form></section>
 <p><a href="${escapeHtml(at.base)}">Everything that waits for you</a></p>`, opts.csrf);
   }
@@ -66941,12 +66948,12 @@ Your messages and your card go to every relay your agent listens on. Only allow 
    * must have the same digest. Only accept with `approve` ticked approves; a
    * dismissed (cancelled) or withdrawn form is `unanswered`, never a yes.
    */
-  async askForm(message, properties, required2 = ["approve"], bind) {
+  async askForm(message, properties, required2 = ["approve"], bind, more) {
     const call = this.calls.getStore();
     const page = this.pageUsable() && !Object.keys(properties).some((k) => k.includes("passphrase"));
     if (!this.remote && !call?.approval && (call?.noForm || !(this.formsUsable() || page)))
       return void 0;
-    return this.boundForm(message, properties, required2, bind);
+    return this.boundForm(message, properties, required2, bind, more);
   }
   /**
    * The form a step opens, bound to its digest (sha256 over the tool, its
@@ -66957,13 +66964,13 @@ Your messages and your card go to every relay your agent listens on. Only allow 
    * run, or (remote) a field nobody can fill on a web page (a passphrase),
    * approves nothing.
    */
-  boundForm(message, properties, required2, bind) {
+  boundForm(message, properties, required2, bind, more) {
     if (this.remote && Object.hasOwn(properties, "passphrase"))
       throw new ToolError("this needs your user in their own terminal; it is not available through the gateway. Nothing was changed.");
     const call = this.calls.getStore();
     const tool = call?.tool ?? "";
     const args = call?.args ?? {};
-    const form = { message, properties, required: required2, digest: formDigest(tool, args, message, properties, required2, bind) };
+    const form = { message, properties, required: required2, ...more ? { more } : {}, digest: formDigest(tool, args, message, properties, required2, bind) };
     const a = call?.approval;
     if (!a)
       throw new AwaitingHuman(form);
@@ -68371,8 +68378,8 @@ Check that the fingerprint is your agent's, and restore only a backup you made y
    * command. A no comes back as `declined`. The form's content, as the human
    * left it, otherwise.
    */
-  async settingForm(terminal, message, properties, required2 = ["approve"], bind) {
-    const form = await this.askForm(message, properties, required2, bind);
+  async settingForm(terminal, message, properties, required2 = ["approve"], bind, more) {
+    const form = await this.askForm(message, properties, required2, bind, more);
     if (form?.kind === "no")
       declined(form.why, "Nothing was changed.");
     if (form?.kind !== "accept") {
@@ -69128,6 +69135,7 @@ The new agent:
     ];
     const invokeLine = remote ? suggested.map((x) => `
   Your assistant suggests ${x}`).join("") : "";
+    const withName = remote || name !== void 0;
     let content;
     try {
       content = await this.settingForm(terminal, `Rendezvous: make an invite link?
@@ -69136,20 +69144,20 @@ Whoever opens this link first becomes your contact at once, without asking you a
   Tier:        ${tier} (change below; family and spouse can be granted once they are a contact)
   They may:    write to you, ${meetingWords(mayMeet, {})}, ${mayAsk ? `ask your assistant for other things (${gates})` : "send no other requests"}${remote ? "" : invokeWords(invoke)}, see your calendar as free/busy slots only, up to 100 messages a day${invokeLine}
   Link works:  ${days} day(s) from now, once
-  Your name in the link: ${name ? JSON.stringify(clean4(name)) : "(none)"} (optional: the person sees it, unverified, and it makes the link longer)
-  ${describeLabel(label)}${label !== void 0 ? ", as your assistant suggests" : ""}
+` + (withName ? `  Your name in the link: ${name ? JSON.stringify(clean4(name)) : "(none)"} (optional: the person sees it, unverified, and it makes the link longer)
+` : "") + `  ${describeLabel(label)}${label !== void 0 ? ", as your assistant suggests" : ""}
 
 Anyone who gets the link first can use it, so send it only to the person you mean and not in a public place. You are told when it is used and by which agent (fingerprint); you can revoke the link, or the contact, any time.`, {
         approve: { type: "boolean", title: "Make this invite link", default: false },
+        label: labelField(label),
+        ...Object.fromEntries(Object.entries(invokeField(invoke)).map(([k, f]) => [k, remote ? { ...f, default: false } : f])),
         tier: { type: "string", title: "Tier", enum: [...INVITE_TIERS], default: tier },
         may_propose_meetings: { type: "boolean", title: "May propose meetings", default: mayMeet },
         may_send_requests: { type: "boolean", title: "May ask your assistant for other things", description: `Questions, files, forms, tasks. ${gates[0].toUpperCase()}${gates.slice(1)}`, default: mayAsk },
-        ...Object.fromEntries(Object.entries(invokeField(invoke)).map(([k, f]) => [k, remote ? { ...f, default: false } : f])),
         expires_days: { type: "integer", title: "Days the link works", minimum: 1, maximum: 30, default: days },
-        name: { type: "string", title: "Your name in the link (optional)", description: "Shown to the person you invite, unverified; it makes the link longer. Empty for none", maxLength: 64, default: name ?? "" },
-        label: labelField(label),
+        ...withName ? { name: { type: "string", title: "Your name in the link (optional)", description: "Shown to the person you invite, unverified; it makes the link longer. Empty for none", maxLength: 64, default: name ?? "" } } : {},
         ...box.fields
-      }, ["approve"], bindOf({ invite_from: id }));
+      }, ["approve"], bindOf({ invite_from: id }), ["tier", "may_propose_meetings", "may_send_requests", "expires_days", "name", ALWAYS_ALLOW_FIELD]);
     } catch (err) {
       if (err instanceof AwaitingHuman) {
         err.suggestions = suggestions;
