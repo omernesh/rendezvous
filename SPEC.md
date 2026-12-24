@@ -2589,7 +2589,8 @@ replays of the old one stay duplicates.
   per member to its group messages. A message counts in the hour (minute,
   day) of its signed `ts`, not when it arrives (**spec change**, issue
   #223); a `ts` ahead of the receiver's clock is read as now, one more than
-  48 hours back as 48 hours. Over them, the receiver mutes that
+  48 hours back as 48 hours, where there is room for one group resend (32)
+  on top. Over them, the receiver mutes that
   member in the group (stops taking its group messages), tells its human,
   and sends each admin an `rdv/group-report` naming the member and the
   counts (`{"type": "rdv/group-report", "group": "<uuid>", "member":

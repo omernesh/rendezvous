@@ -5909,8 +5909,8 @@ Issue #223. `max_frequency` counted a message when it arrived. After two days of
 
 - **What counts is the signed `ts` of the group message,** not the envelope's `created`: a group resend sends an old message in a new envelope.
 - **One count per hour, not one running window.** A resend brings older messages after newer ones; read as the newest time, as in 150, they would fill the newest hour. The hours are those of the clock, where the window used to start at the first message.
-- **At most 48 hours back,** the lifetime of our envelopes. Older ones can only come from a resend (32 at a time) and count together.
-- **What a made-up time allows.** Every hour of the last two days can be used once: at 60 an hour up to 2,940 messages at once, 29,400 at our ceiling if the admin set no lower rate. After that only what each new hour gives.
+- **At most 48 hours back,** the lifetime of our envelopes. Older ones can only come from a resend (32 at most) and count together in the oldest hour, which has room for 32 on top of the rate: with a rate below 32, a resend alone would mute. Not counting them at all would lift the limit for whoever writes an old date.
+- **What a made-up time allows.** Every hour of the last two days can be used once: at 60 an hour up to 2,972 messages at once, 29,432 at our ceiling if the admin set no lower rate. After that only what each new hour gives, and 32 with an old date.
 - **Not changed:** the group terms (`admitGroupInvoke`: `max_open`, `max_frequency` over all members together) count by arrival. Over them one task is refused and its sender told; nobody is muted or loses contact.
 - An older version's count is dropped once, at the update.
 
