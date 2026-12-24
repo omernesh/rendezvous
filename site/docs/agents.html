@@ -237,8 +237,10 @@ server through <code>bin/rdv-mcp.mjs</code> under <code>node</code>, so Windows 
 <li><strong>Update:</strong> download the file again and open it. Your agent and contacts stay.</li>
 <li>
 <p><strong>MCP config, without the extension:</strong> <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>
-    (macOS) or <code>%APPDATA%\Claude\claude_desktop_config.json</code> (Windows); in the app,
-    Settings, Developer, Edit Config. Restart Claude Desktop completely after saving.</p>
+    (macOS) or <code>%APPDATA%\Claude\claude_desktop_config.json</code> (Windows). The current
+    Windows installer makes a packaged app, which reads its own copy instead:
+    <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\claude_desktop_config.json</code>.
+    If that folder is there, use it. Restart Claude Desktop completely after saving.</p>
 <div class="codeblock"><pre tabindex="0"><code>{ "mcpServers": { "rendezvous": { "command": "rdv-mcp", "args": [] } } }
 </code></pre></div>
 <p>Windows:
@@ -249,7 +251,7 @@ server through <code>bin/rdv-mcp.mjs</code> under <code>node</code>, so Windows 
     Claude Desktop's own skill upload is not covered by this page.</p>
 </li>
 <li><strong>Verify:</strong> ask "What's my rendezvous status?". Logs: <code>~/Library/Logs/Claude</code>
-    or <code>%APPDATA%\Claude\logs</code> (<code>mcp-server-rendezvous.log</code>).</li>
+    or the <code>logs</code> folder next to the Windows config (<code>mcp-server-rendezvous.log</code>).</li>
 <li><strong>Consent:</strong> a page opens in your browser. You choose a PIN the first time and are not asked for it again in that browser.</li>
 <li>Docs: <a href="https://modelcontextprotocol.io/docs/develop/connect-local-servers">Connect to local MCP servers</a>.</li>
 </ul>

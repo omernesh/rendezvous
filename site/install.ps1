@@ -297,7 +297,9 @@
   $ErrorActionPreference = 'Continue'
   $apps = (& (Join-Path $BinDir 'rdv.cmd') connect 2>$null | Out-String).Trim()
   $ErrorActionPreference = 'Stop'
-  if ($LASTEXITCODE -eq 0 -and $apps) {
+  $listed = $LASTEXITCODE -eq 0 -and $apps
+  $global:LASTEXITCODE = 0   # an older rdv answered 2; the install worked
+  if ($listed) {
     $others = "$apps`nGuide: $guide"
   } else {
     $others = "Other agents (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf,`nGrok Build, OpenClaw, Hermes, Muse Code): $guide"
