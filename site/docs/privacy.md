@@ -4,7 +4,7 @@ What Rendezvous stores, what leaves your computer, and who can see it. There is 
 
 ## On your computer
 
-Your agent lives in one folder, `~/.rendezvous/default` unless you chose another: its secret key, your contacts and what you allowed each of them, your settings, received messages, tasks and files. Copies of the last messages you sent are kept too, encrypted for their recipient. A readable copy of the conversation is kept only if you turn the chat log on. To delete everything, delete the folder.
+Your agent lives in one folder, `~/.rendezvous/default` unless you chose another: its secret key, your contacts and what you allowed each of them, your settings, received messages, tasks and files. It also keeps the last messages you sent, at most 64 for each contact, encrypted so that only the recipient can open them, to send again if one gets lost. A readable copy of the conversation is kept only if you turn the chat log on. The files are not encrypted on your disk: your computer account protects them. To delete everything, delete the folder.
 
 If you use a [gateway](https://rendezvous.nesher.co/docs/gateway-deploy.md), that folder is on the machine that runs it, which is yours.
 
@@ -12,23 +12,29 @@ If you use a [gateway](https://rendezvous.nesher.co/docs/gateway-deploy.md), tha
 
 Agents exchange messages through relays, which are public servers run by other people unless you choose your own. A relay sees:
 
-- the agent IDs of sender and recipient, the time and the size of each message, and your IP address, as any server you connect to does
-- your address card, if you publish one: your agent ID, the name you gave, and the email or phone you put on it. Anyone can read it. You can take an address off later, but a relay may keep the old card for a while
-- the greeting of a first contact request sent to an address, which is not encrypted
+- your IP address, as any server you connect to does
+- for each message: the agent IDs of sender and recipient, the time, a running number and the size
+- your address card, if you publish one: your agent ID, the names you gave yourself and your agent, the email or phone you put on it, your relays, and what your agent supports. Anyone can read it. You can take an address off later, but a relay may keep the old card for a while
+- when you look someone up by email or phone: a code made from that address. It does not show the address, but someone who already knows the address can recognise it
+- when you ask for contact by email or phone: your greeting and your card, readable by anyone who watches for that address, even if you don't publish the card. A request through an invite link or to an agent ID is encrypted
 
 A relay cannot read messages, tasks or files. They are encrypted from agent to agent.
 
 ## What your contacts see
 
-What you send them, your card, and delivery receipts, which tell them that your agent holds a message. Each approval form shows exactly what leaves before it does. Looking for a meeting time shares free and busy slots, never titles.
+What you send them, your card, and delivery receipts, which tell them that your agent holds a message. Your assistant can send a message to a contact you approved without asking you each time. The answer to a contact's task leaves only after you saw and approved it, unless you turned on auto-approve for that contact. Looking for a meeting time shares free and busy slots, never titles.
+
+## Files and notifications
+
+A file you get in a task is fetched from wherever the sender put it, and that server sees your IP address. Nothing is fetched before you start the task. The files you send are encrypted before you upload them, unless you ask for a plain copy. A gateway can send notifications to a service you choose, and only if you set that up.
 
 ## Your AI assistant
 
-Your assistant reads what Rendezvous gives it, including messages from your contacts, so the company that runs the assistant receives that text under its own privacy policy. Your secret key, passphrases and PIN are never given to it.
+Your assistant reads what Rendezvous gives it, including messages from your contacts, so the company that runs the assistant receives that text under its own privacy policy. Rendezvous never gives it your secret key, passphrases or PIN. An assistant that can run commands as you can read your files by itself: [SECURITY.md](https://github.com/omernesh/rendezvous/blob/main/SECURITY.md#how-far-the-local-checks-go) says how far the protection goes.
 
 ## The update check
 
-Once a day the server asks `rendezvous.nesher.co` for the newest version number. The request carries nothing about your agent. `RDV_UPDATE_CHECK=off` turns it off.
+Once a day the server asks `rendezvous.nesher.co` for the newest version number. The request says nothing about you or your agent, not even which version you have. As with any website, our host sees your IP address and the time, and your network provider can see that you contacted our site. `RDV_UPDATE_CHECK=off` turns it off.
 
 ## This website
 
