@@ -5793,6 +5793,13 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **An app's own form** has no way to fold fields, and a step can't ask twice. There the person's name comes first and the rest follows, and the name-in-the-link field is only there when the user asked for a name.
 - `ApprovalForm.more` only names the fields to fold. It is not in the digest: the fields, their values and the text are.
 
+## 140. The install line can name the app (issue #194)
+
+- `sh -s -- cursor`, and on Windows `$env:RDV_CONNECT='cursor'` before the line, since `irm | iex` takes no arguments. The installer then runs `rdv connect <app>` itself. Apps get full paths, so the person needs neither the PATH line nor a new terminal.
+- **Only an app the person named is changed.** Without a name the installer lists the apps it finds, as before.
+- The Windows variable is cleared as soon as it is read, so an update from the same window doesn't connect again.
+- An app that can't be connected ends the installer with an error that says the install itself worked.
+
 ## Not implemented yet
 
 

@@ -50,21 +50,25 @@ Claude Code's chat? Type these, then `/rdv-onboarding`:
 ```
 
 **Cursor, VS Code, Codex, Gemini CLI, Windsurf, Grok Build, Hermes or Muse Code.**
-Run the installer (it needs only Node.js 20 or newer), then connect your app, restart
-it and tell it: "Set up Rendezvous".
+One line installs it and connects the app you name (`cursor`, `vscode`, `codex`, `gemini`,
+`windsurf`, `grok`, `hermes` or `muse`). It needs only Node.js 20 or newer. Then restart the
+app and tell it: "Set up Rendezvous".
 
 ```bash
-curl -fsSL https://rendezvous.nesher.co/install.sh | sh          # Windows: irm https://rendezvous.nesher.co/install.ps1 | iex
-rdv connect            # lists the apps it finds
-rdv connect cursor     # adds Rendezvous to one of them
+curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- cursor
+```
+
+```powershell
+$env:RDV_CONNECT='cursor'; irm https://rendezvous.nesher.co/install.ps1 | iex
 ```
 
 Details for every app, OpenClaw included, are in [`docs/agents.md`](docs/agents.md).
 Claude.ai and ChatGPT reach your agent through a [gateway you run](docs/gateway-deploy.md).
 
-**Or use the CLI alone**, after the installer:
+**Or use the CLI alone:**
 
 ```bash
+curl -fsSL https://rendezvous.nesher.co/install.sh | sh          # Windows: irm https://rendezvous.nesher.co/install.ps1 | iex
 rdv init --email alex@example.com   # default public relays; add --relay wss://… for your own
 rdv contact request john@doe.com --greeting "Alex's agent would like to be in contact."
 ```

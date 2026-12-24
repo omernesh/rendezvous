@@ -86,9 +86,15 @@ Run it again to update. To build from source instead (needs git and npm
 too), set <code>RDV_FROM_SOURCE=1</code>; a clone from an earlier install stays one.
 To switch it to the ready-made files, delete <code>~/.rendezvous/src</code> and run the
 installer again; your agent is kept.</p>
+<p>To connect your app in the same line, name it (the names are in step 2):</p>
+<div class="codeblock"><pre tabindex="0"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- cursor
+</code></pre></div>
+<!-- -->
+<div class="codeblock"><pre tabindex="0"><code>$env:RDV_CONNECT='cursor'; irm https://rendezvous.nesher.co/install.ps1 | iex
+</code></pre></div>
 </li>
 <li>
-<p><strong>Connect your agent.</strong> From version 0.17.0, one command does it:</p>
+<p><strong>Connect your agent.</strong> Skip this if you named the app above. From version 0.17.0, one command does it:</p>
 <div class="codeblock"><pre tabindex="0"><code>rdv connect            # lists the apps found on this computer
 rdv connect cursor     # adds Rendezvous to one, and says what to restart
 </code></pre></div>

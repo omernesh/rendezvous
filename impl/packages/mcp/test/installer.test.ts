@@ -69,13 +69,13 @@ function pathWithoutGit(): string {
   if (!existsSync(join(tools, 'node'))) symlinkSync(process.execPath, join(tools, 'node'));
   return tools;
 }
-const run = (text: string, extra: Record<string, string> = {}) =>
+const run = (text: string, extra: Record<string, string> = {}, args: string[] = []) =>
   new Promise<{ code: number | null; out: string }>((resolve) => {
     const script = join(root, NAME);
     writeFileSync(script, text.replace('https://github.com/omernesh/rendezvous/releases/download', base));
     // On Windows Git and npm sit beside Node in folders the installer needs, so only the POSIX run proves they are not used.
     const e = WIN ? env(extra) : env({ PATH: pathWithoutGit(), ...extra });
-    const p = WIN ? spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], { env: e }) : spawn('/bin/sh', [script], { env: e });
+    const p = WIN ? spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], { env: e }) : spawn('/bin/sh', [script, ...args], { env: e });
     let out = '';
     p.stdout.on('data', (d) => (out += d));
     p.stderr.on('data', (d) => (out += d));
@@ -109,6 +109,34 @@ describe('the installer with a release', () => {
       await client.close();
     }
   }, 90_000);
+
+  /** Name an app as the site's one line does. */
+  const naming = (app: string) => run(pinned(), WIN ? { RDV_CONNECT: app } : {}, WIN ? [] : [app]);
+
+  it('connects the app it is named, in the same run (issue #194)', async () => {
+    const r = await naming('cursor');
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('Added Rendezvous to Cursor');
+    expect(r.out).toContain('Set up Rendezvous');
+    expect(r.out).not.toContain('Next steps:');
+    const { rendezvous } = JSON.parse(readFileSync(join(user, '.cursor', 'mcp.json'), 'utf8')).mcpServers;
+    // Full paths: the app needs neither PATH nor a new terminal.
+    expect(existsSync(rendezvous.command)).toBe(true);
+    expect(rendezvous.args[0]).toBe(MCP());
+  }, 60_000);
+
+  it('says so when the app could not be connected, and refuses what is no name before it installs', async () => {
+    const r = await naming('nosuchapp');
+    expect(r.code).not.toBe(0);
+    expect(r.out).toContain('unknown app');
+    expect(r.out.replace(/\s+/g, ' ')).toContain('Rendezvous is installed, but it was not added to');
+    expect(existsSync(CLI())).toBe(true);
+    rmSync(dir, { recursive: true });
+    const bad = await naming('cursor;id');
+    expect(bad.code).not.toBe(0);
+    expect(bad.out).toContain("not an app's name");
+    expect(existsSync(dir)).toBe(false);
+  }, 60_000);
 
   it('updates in place, and removes nothing of the agents beside it', async () => {
     expect((await run(pinned())).code).toBe(0);
