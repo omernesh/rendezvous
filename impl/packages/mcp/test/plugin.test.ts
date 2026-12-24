@@ -1140,6 +1140,37 @@ describe('installing the background listener is the human’s (issue #102)', () 
   });
 });
 
+describe('the guard answers in time', () => {
+  const parts = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, i) => f(i)).join(' && ');
+  it('is quick on long commands', () => {
+    for (const c of [`ssh -t me@host "${parts(600, (i) => `echo part${i}`)}"`, parts(2000, (i) => `echo part${i}`)]) {
+      const from = performance.now();
+      expect(checkCommand(c)).toBeUndefined();
+      expect(performance.now() - from).toBeLessThan(3000);
+    }
+    // What it looks for is still found at the end of one.
+    expect(checkCommand(`ssh -t me@host "${parts(600, (i) => `echo part${i}`)} && rdv whoami"`)).toBeTruthy();
+  });
+  it('says what to do when a command is too long to check', () => {
+    const long = `ssh -t me@host "${parts(3000, (i) => `echo part${i}`)}"`;
+    expect(checkCommand(long, { budgetMs: 5 })).toMatch(/Split it into shorter commands/);
+    expect(checkCommand('ls', { budgetMs: 1000 })).toBeUndefined();
+    const hooks = JSON.parse(readFileSync(join(PLUGIN, 'hooks', 'hooks.json'), 'utf8')) as { hooks: { PreToolUse: Array<{ hooks: Array<{ timeout: number }> }> } };
+    const budget = Number(/const BUDGET_MS = (\d+)/.exec(readFileSync(GUARD, 'utf8'))![1]);
+    expect(budget).toBeLessThanOrEqual((hooks.hooks.PreToolUse[0].hooks[0].timeout * 1000) / 2);
+  });
+  it('sees a file made since the last check', () => {
+    const home = mkdtempSync(join(tmpdir(), 'rdv-fresh-'));
+    try {
+      expect(checkCommand(`cat ${home}/consent.log`)).toBeUndefined();
+      for (const f of ['config.json', 'agent.json']) writeFileSync(join(home, f), '{}');
+      expect(checkCommand(`cat ${home}/*`)).toBeTruthy();
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('a pseudo-terminal from another interpreter or ssh (issue #51)', () => {
   it('is refused from Perl and Ruby, and through ssh when rdv is what runs', () => {
     for (const c of [
@@ -1167,6 +1198,14 @@ describe('a pseudo-terminal from another interpreter or ssh (issue #51)', () => 
       'ssh -t localhost "docker exec -it box rdv whoami"',
       'ssh -t localhost "tmux new \'rdv whoami\'"',
       'ssh -qt me@host rdv whoami',
+      'ssh -t me@host "docker exec -it rdv rdv whoami"',
+      'ssh -t me@host "sudo docker exec -it box rdv whoami"',
+      'ssh -t me@host "docker run -it rdv whoami"',
+      'ssh -t me@host "docker run -it --entrypoint rdv box whoami"',
+      'ssh -t me@host "node dist/src/bin.js whoami"',
+      'ssh -t me@host "cd impl/packages/cli/dist && node ./bin.js whoami"',
+      'ssh -t me@host "cd ~/.rendezvous/src/impl && node dist/bin.js whoami"',
+      `ruby -e 'require "p"+"ty"; Object.const_get("PTY").spawn("r"+"dv")'`,
       'ssh -o RequestTTY=force localhost "rdv whoami"',
       'ssh -o REQUESTTTY=force localhost "rdv whoami"',
       'ssh -o RequestTTY=true localhost "rdv whoami"',
@@ -1180,6 +1219,12 @@ describe('a pseudo-terminal from another interpreter or ssh (issue #51)', () => 
   });
   it('normal work stays open: the words in text, a search or another program, and ssh that runs something else', () => {
     for (const c of [
+      'ssh -t me@host "docker exec -it rdv sh"',
+      'ssh -t me@host docker exec -it -u root rdv sh',
+      'ssh -t me@host "docker run -it --name rdv alpine"',
+      'ssh -t me@host "node dist/bin.js"',
+      `ruby -e 'puts "PTY"'`,
+      `perl -ne 'print if /use Expect/' a.txt`,
       'git commit -m "Use expect instead of assert"',
       'git commit -m "perl: use Expect; ruby: PTY.getpty"',
       'gh pr create --title "Tests" --body "We use Expect here. Expect->spawn is gone, creack/pty too."',
