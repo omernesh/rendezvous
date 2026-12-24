@@ -6,6 +6,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.17.0 - 2026-12-24 {#v0-17-0}
+
 ### Added
 - `rdv connect cursor` adds Rendezvous to an AI app for you, with the right paths on every system: Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf, Grok Build, Hermes and Muse Code. It keeps the rest of the app's settings and a copy of the file as it was. `rdv connect` alone lists the apps it finds, and so does the installer when it is done.
 - A [privacy page](docs/privacy.md): what stays on your computer, and what relays, contacts and your assistant can see.
