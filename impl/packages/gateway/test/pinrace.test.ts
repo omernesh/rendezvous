@@ -26,10 +26,10 @@ async function one(): Promise<TestGateway> {
 
 /** Make the next PIN check read the stored hash, then have the PIN changed while its scrypt is still running. */
 function changeDuringNextCheck(g: TestGateway, next: string): void {
-  const store = g.gw.store as unknown as { checkPinNow: (...a: unknown[]) => Promise<unknown> };
-  const orig = store.checkPinNow.bind(store);
+  const pin = (g.gw.store as unknown as { pin: { checkNow: (...a: unknown[]) => Promise<unknown> } }).pin;
+  const orig = pin.checkNow.bind(pin);
   let armed = true;
-  store.checkPinNow = async (...a: unknown[]) => {
+  pin.checkNow = async (...a: unknown[]) => {
     const run = orig(...a); // reads the old hash synchronously, then awaits scrypt
     if (!armed) return run;
     armed = false;

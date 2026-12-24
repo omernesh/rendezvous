@@ -41,6 +41,7 @@ Out of scope:
 
 - The consent guard hook in the plugin is best-effort against obfuscated shell commands. The real boundary is the MCP consent gate plus the signed owner files, not the hook. Tracked in [issue #51](https://github.com/omernesh/rendezvous/issues/51).
 - A model with a shell running as your own OS user can go around local checks: see [How far the local checks go](#how-far-the-local-checks-go).
+- The approval page that `rdv-mcp` opens in your browser asks for its PIN once per browser. An assistant that controls that browser could press Approve there: see [who could press Approve](impl/packages/mcp/README.md#the-approval-page-who-could-press-approve).
 - First-contact discovery probes are cleartext on a discovery topic.
 - Key recovery is not available, and signed key rotation is specified but not implemented.
 

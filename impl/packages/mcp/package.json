@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
+    },
+    "./page": {
+      "types": "./dist/src/page/index.d.ts",
+      "default": "./dist/src/page/index.js"
     }
   },
   "bin": {

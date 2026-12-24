@@ -4,7 +4,7 @@
 // stays as it is. Newest first, so a reload that keeps the reader's place
 // still shows what is new on top. Every name and word goes through escapeHtml.
 import { type ChatEntry, chatNames, type Conversation, speaker } from '@rendezvous/cli/lib';
-import { escapeHtml as e } from './http.js';
+import { escapeHtml as e } from '@rendezvous/mcp/page';
 import { type AgentLabel, agentTag, layout } from './pages.js';
 
 /** How often an open page loads itself again. */

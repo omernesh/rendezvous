@@ -227,7 +227,7 @@ function checkMime(m: string | undefined): string | undefined {
  * Files that hold a Rendezvous key or consent state: never sent, wherever they are. The gateway's own files too
  * (its PIN and token hashes, its OAuth signing key, its webhooks): a multi-agent gateway's root is not itself a home (NOTES 104).
  */
-export const SECRET_FILE_NAMES = ['agent.json', 'agent.json.bak', 'consent.json', 'autoapprove.json', 'owner.json', 'gateway.json', 'gateway-oauth.json', 'gateway-notify.json'];
+export const SECRET_FILE_NAMES = ['agent.json', 'agent.json.bak', 'consent.json', 'autoapprove.json', 'owner.json', 'gateway.json', 'gateway-oauth.json', 'gateway-notify.json', 'approval-page.json'];
 /** A gateway's webhook secrets (NOTES 106): notify-<agent>.secret, the previous one (.prev), and notify.secret, the owner's copy in the docs. */
 export const NOTIFY_SECRET_FILE = /^notify(-[a-z0-9_][a-z0-9_-]{0,31})?\.secret(\.prev)?$/;
 

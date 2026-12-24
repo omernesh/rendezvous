@@ -38,8 +38,12 @@ import type { Home } from '@rendezvous/cli/lib';
 import { RdvMcpServer, type UpdateCheckOptions } from '@rendezvous/mcp';
 import { fingerprint } from '@rendezvous/core';
 import { AgentError, AgentRoot, AGENT_NAME_RE, type AgentEntry, isRootBinding, ROOT_BINDING } from './agents.js';
-import { Approvals, bootTagOf, FormInputError, newBootTag, type PendingApproval, typeContent } from './approvals.js';
+import { Approvals, bootTagOf, newBootTag, type PendingApproval } from './approvals.js';
 import {
+  BRAND_CSS,
+  checkPagePost,
+  decide,
+  FAVICON_SVG,
   HttpError,
   hmac,
   isLoopbackHost,
@@ -53,12 +57,11 @@ import {
   securityHeaders,
   sendHtml,
   sendJson,
-} from './http.js';
+} from '@rendezvous/mcp/page';
 import { OAuthServer } from './oauth.js';
 import { openApi } from './openapi.js';
-import { BRAND_CSS, FAVICON_SVG } from './brand.js';
 import { chatListPage, chatPage } from './chatpages.js';
-import { type AgentLabel, approvalPage, consentCsp, consentPage, CSS, donePage, errorPage, type Flash, COPY_PAGE_CSP, listPage, PAGE_CSP, unlockPage } from './pages.js';
+import { type AgentLabel, approvalPage, consentCsp, consentPage, CSS, donePage, errorPage, type Flash, layout, listPage, PAGE_CSP, unlockPage } from './pages.js';
 import { authorizeCall, SCOPES, type Scope, toolScopes } from './scopes.js';
 import { GatewayStore, PinChangedError, pinRuleError, StoreError } from './store.js';
 import { Notifier, type NotifierOptions, NotifyStore, receiverName } from './notify.js';
@@ -823,14 +826,7 @@ export class Gateway {
 
   /** A form post must come from our own page: the CSRF token, and no cross-site Origin or fetch metadata. */
   private checkPost(req: IncomingMessage, form: URLSearchParams, scope: string): void {
-    const origin = req.headers.origin;
-    if (origin !== undefined && origin !== 'null') {
-      if (!this.origins.has(origin)) throw new HttpError(403, 'cross-site request refused', 'csrf');
-    }
-    const site = req.headers['sec-fetch-site'];
-    if (site !== undefined && site !== 'same-origin' && site !== 'none') throw new HttpError(403, 'cross-site request refused', 'csrf');
-    const sent = form.get('csrf') ?? '';
-    if (!safeEqual(sent, this.csrfFor(scope))) throw new HttpError(403, 'the form expired; reload the page', 'csrf');
+    checkPagePost(req, form, (o) => this.origins.has(o), this.csrfFor(scope));
   }
 
   private html(res: ServerResponse, status: number, html: string, cookies: string[] = [], csp = PAGE_CSP): void {
@@ -1383,62 +1379,21 @@ export class Gateway {
   /** The owner's answer to one approval: bound to the digest of the form the page showed. */
   private async decide(res: ServerResponse, rt: AgentRuntime, item: PendingApproval, form: URLSearchParams, csrf: string): Promise<void> {
     const agent = this.label(rt);
-    const decision = form.get('decision');
-    if (decision !== 'approve' && decision !== 'decline') return this.html(res, 400, approvalPage({ item, agent, csrf, message: { text: 'Choose approve or no.', bad: true } }));
-    if (!safeEqual(form.get('digest') ?? '', item.form.digest)) {
-      // The page was older than the ask (it was asked again, or changed): nothing was done; show it as it is now.
-      return this.html(res, 409, approvalPage({ item, agent, csrf, message: { text: 'This changed since you opened the page. Nothing was done; review it again.', bad: true } }));
-    }
-    if (item.busy) return this.html(res, 409, donePage({ agent, title: 'Already running', text: 'Your answer to this is already being carried out. If a link was meant to be shown here and you no longer have it, you can revoke the invite and make a new one.', csrf, bad: true }));
-    let content: Record<string, unknown> = {};
-    if (decision === 'approve') {
-      try {
-        content = typeContent(item.form.properties, form);
-      } catch (err) {
-        if (err instanceof FormInputError) return this.html(res, 400, approvalPage({ item, agent, csrf, entered: form, message: { text: `Nothing was done: ${err.message}.`, bad: true } }));
-        throw err;
-      }
-    }
-    item.busy = true;
-    let out;
-    try {
-      out = await rt.server.answer(item, { digest: item.form.digest, decision, content }, item.id);
-    } finally {
-      item.busy = false;
-    }
-    if (out.kind === 'changed') {
-      rt.approvals.replaceForm(item.id, out.form);
-      return this.html(res, 409, approvalPage({ item: rt.approvals.get(item.id) ?? item, agent, csrf }));
-    }
-    if (out.kind === 'invalid') {
-      // Nothing was done and the ask stays open: show the form again with what the owner typed (the value is not logged).
-      return this.html(res, 400, approvalPage({ item, agent, csrf, entered: form, message: { text: out.message, bad: true } }));
-    }
-    rt.approvals.drop(item.id);
-    if (out.kind === 'error') {
-      this.log(`approval ${item.id} for ${rt.name} (${item.tool}) failed: ${out.error}`);
-      return this.html(res, 422, donePage({ agent, title: 'Not done', text: out.error, csrf, bad: true }));
-    }
-    if (out.unneeded) {
-      this.log(`approval ${item.id} for ${rt.name} (${item.tool}): it no longer needed you; the call ran as your assistant asked`);
-      return this.html(res, 200, donePage({ agent, title: 'No longer needed you', text: 'This changed so that it no longer needed your decision: it ran as your assistant asked, and your answer decided nothing. Your assistant sees the result in its inbox.', csrf }));
-    }
-    const v = out.value as { approved?: boolean; answer?: string } | undefined;
-    const no = decision === 'decline' || v?.approved === false;
-    this.log(`approval ${item.id} for ${rt.name} (${item.tool}): ${no ? 'declined' : 'approved'} on the approval page`);
-    return this.html(
-      res,
-      200,
-      donePage({
-        agent,
-        title: no ? 'Declined' : 'Approved',
-        text: no ? 'You said no; nothing was approved. Your assistant sees this in its inbox.' : 'Done. Your assistant sees the outcome in its inbox.',
-        csrf,
-        ...(!no && out.held ? { held: out.held } : {}),
-      }),
-      [],
-      !no && out.held ? COPY_PAGE_CSP : PAGE_CSP,
-    );
+    const out = await decide({
+      pages: { layout, approvalPage, donePage, errorPage },
+      item,
+      agent,
+      form,
+      csrf,
+      answer: (a) => rt.server.answer(item, a, item.id),
+      replaceForm: (f) => {
+        rt.approvals.replaceForm(item.id, f);
+        return rt.approvals.get(item.id) ?? item;
+      },
+      drop: () => rt.approvals.drop(item.id),
+      log: (line) => this.log(`approval ${item.id} for ${rt.name} (${item.tool}): ${line}`),
+    });
+    return this.html(res, out.status, out.html, [], out.csp);
   }
 }
 

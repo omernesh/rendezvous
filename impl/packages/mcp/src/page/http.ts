@@ -1,5 +1,5 @@
-// Small HTTP helpers on node:http: bounded bodies, security headers, JSON and
-// HTML responses, constant-time comparison, a bounded rate limiter.
+// Small HTTP helpers on node:http, shared by rdv-gateway and the approval page on this computer: bounded bodies,
+// security headers, JSON and HTML responses, constant-time comparison, a bounded rate limiter.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -71,6 +71,18 @@ export async function readJson(req: IncomingMessage, limit: number): Promise<unk
 export async function readForm(req: IncomingMessage, limit: number): Promise<URLSearchParams> {
   if (mediaType(req) !== 'application/x-www-form-urlencoded') throw new HttpError(415, 'send application/x-www-form-urlencoded', 'unsupported_media_type');
   return new URLSearchParams((await readBody(req, limit)).toString('utf8'));
+}
+
+/**
+ * A form post must come from our own page: no cross-site Origin or fetch metadata, and the CSRF token (`want`) it was
+ * served with. Our pages send no referrer, so a browser may send `Origin: null` for them.
+ */
+export function checkPagePost(req: IncomingMessage, form: URLSearchParams, ours: (origin: string) => boolean, want: string): void {
+  const origin = req.headers.origin;
+  if (origin !== undefined && origin !== 'null' && !ours(origin)) throw new HttpError(403, 'cross-site request refused', 'csrf');
+  const site = req.headers['sec-fetch-site'];
+  if (site !== undefined && site !== 'same-origin' && site !== 'none') throw new HttpError(403, 'cross-site request refused', 'csrf');
+  if (!safeEqual(form.get('csrf') ?? '', want)) throw new HttpError(403, 'the form expired; reload the page', 'csrf');
 }
 
 /** API responses: nothing may render or embed them. */

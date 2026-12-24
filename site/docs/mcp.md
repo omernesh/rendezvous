@@ -105,7 +105,7 @@ answer counts once. A form stays open `RDV_ELICIT_TIMEOUT_MS` (default a day),
 then it is withdrawn. A decline, or Accept with the box unticked, changes
 nothing (a declined task is refused and a declined dinner released, as
 before); neither a dismissal nor an expiry ever approves. The confirm phrase
-stays for clients without forms. `RDV_ELICIT=off` turns forms off entirely.
+stays for clients without forms. `RDV_ELICIT=off` turns forms, and the approval page, off entirely.
 `rdv_status` shows the mode in `approval`.
 
 ## Update notices
@@ -208,7 +208,15 @@ one of these:
    `accept` with `approve: true` grants; the human's tier and label win over
    the model's. The model never sees or answers this form. A probe answer
    gets the same form, with the probed address as the label.
-2. **Confirm phrase.** Otherwise each pending request gets a random phrase
+2. **The approval page.** If the client shows no forms, and this computer
+   likely has a browser (Windows, macOS, or a Linux desktop, and not over SSH),
+   the server opens the same form as a page in the user's own browser. The first
+   page asks them to choose a PIN; they type it once, and that browser is
+   remembered until they press "Forget this browser". The tool returns
+   `awaiting_human` with `via: "approval page"` and never the page's address.
+   See [the page's threat model](#the-approval-page-who-could-press-approve).
+   `RDV_APPROVAL_PAGE=off` turns it off.
+3. **Confirm phrase.** Otherwise (or when no browser opens) each pending request gets a random phrase
    (three words and three digits, about 28 bits), shown only on human
    channels: this server's stderr and `rdv contact pending` in text mode (not
    `--json`). `consent.json` (mode 600) keeps only a salted scrypt hash, so
@@ -223,7 +231,35 @@ one of these:
    use; 5 wrong tries replace the phrase. A phrase can approve tiers `friend`
    and below; `family`/`spouse` need the form or `rdv contact grant --tier …`
    in a terminal.
-3. **The terminal.** The human runs `rdv contact grant <id>` themselves.
+4. **The terminal.** The human runs `rdv contact grant <id>` themselves.
+
+### The approval page: who could press Approve
+
+It listens on `127.0.0.1` at a random port, only while something waits (an ask
+expires after an hour). `approval-page.json` in the home (mode 600) holds only
+hashes: the PIN's (scrypt) and the remembered browsers'.
+
+| Who | What stops them |
+|---|---|
+| The assistant, through its tools | No result, event or log has the address, and the address works once |
+| Another website in the browser | The exact Host and Origin, `Sec-Fetch-Site`, `SameSite=Strict` cookies and a CSRF token; the page can't be framed |
+| Another local server on `127.0.0.1` | The cookie goes only to a random path it does not know |
+| Another person's account on this computer, or another browser | The one-time address, then the PIN, with a growing wait after five misses |
+| Whoever finds a tab from before | Each answer is bound to the form shown; a decided or expired ask is gone |
+
+**Not stopped:**
+
+- **An assistant that controls the user's own browser** (a browser extension or
+  computer use). The PIN is typed once per browser, so it could press Approve in
+  an open tab. The tools tell it never to. Anyone who lets an assistant do that
+  can set `RDV_APPROVAL_PAGE=off` and use the confirm phrase.
+- **A program or a shell running as the user.** It can read the agent's key too
+  (see [`SECURITY.md`](https://github.com/omernesh/rendezvous/blob/main/SECURITY.md#how-far-the-local-checks-go)).
+- **Someone else at the unlocked computer**, in a remembered browser.
+- **The first page.** Whoever opens it chooses the PIN. The opener gets the
+  address as a program argument, which another account on a shared Mac or Linux
+  machine could read and open first. The user then sees "This tab was opened
+  before" instead of the page.
 
 **Each meeting too (issue #8).** The server answers dinner proposals from the
 calendar, but the slot it picks is only held tentatively ("confirm-needed")
