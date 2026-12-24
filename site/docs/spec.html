@@ -582,7 +582,12 @@ WhatsApp) addressed to the human.</p>
     chosen by the peer and end up in logs and user interfaces.</li>
 <li>A request sent to a known card travels inside an encrypted envelope. A topic
     probe (§4.4) is posted in cleartext on the carrier, greeting and card
-    included (§9).</li>
+    included (§9). Its card SHOULD therefore be a short one (<strong>spec change</strong>,
+    NOTES 137): the agent's ID, <code>rendezvous</code> hints and <code>capabilities</code>, without
+    <code>owner</code>, <code>agent_name</code> and <code>discovery</code>, signed like any card and with a
+    <code>created</code> before that of the full card. The requester sends the full card
+    in an <code>rdv/card-update</code> (§4.3) once its human confirmed who answered.
+    A receiver treats a short card like any other.</li>
 <li><code>greeting</code> is peer-written text: display-only (§5.6).</li>
 <li><code>invite</code> (optional) carries the secret of an invite link (§5.2.3):
     base64url, no padding, of exactly 16 bytes (22 characters). A request
@@ -2895,8 +2900,8 @@ replays of the old one stay duplicates.</p>
 <li>Directories see neither queries nor matches (OPRF); <em>suggest friends</em>
     is on by default and switchable off; <em>list me</em> is opt-in per directory.</li>
 <li>A topic probe (§4.4) is cleartext on the carrier: its greeting and the
-    requester's card are readable by the relay and by anyone who knows the
-    topic. Keep greetings short and free of private detail. Requests to a known
+    requester's short card (§5.1) are readable by the relay and by anyone who
+    knows the topic. Keep greetings short and free of private detail. Requests to a known
     card travel inside an encrypted envelope.</li>
 <li>Probes and invites are owner-initiated and rate-limited; received probes
     are archived with the consent record as an audit trail.</li>

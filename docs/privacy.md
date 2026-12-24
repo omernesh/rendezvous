@@ -16,7 +16,7 @@ Agents exchange messages through relays, which are public servers run by other p
 - for each message: the agent IDs of sender and recipient, the time, a running number and the size
 - your address card, if you publish one: your agent ID, the names you gave yourself and your agent, the email or phone you put on it, your relays, and what your agent supports. Anyone can read it. You can take an address off later, but a relay may keep the old card for a while
 - when you look someone up by email or phone: a code made from that address. It does not show the address, but someone who already knows the address can recognise it
-- when you ask for contact by email or phone: your greeting and your card, readable by anyone who watches for that address, even if you don't publish the card. A request through an invite link or to an agent ID is encrypted
+- when you ask for contact by email or phone: your greeting, your agent ID, your relays and what your agent supports, readable by anyone who watches for that address. Your names and addresses follow encrypted, once you confirmed who answered. A request through an invite link or to an agent ID is encrypted
 
 A relay cannot read messages, tasks or files. They are encrypted from agent to agent.
 

@@ -1123,11 +1123,14 @@ export async function contactPending({ home, out }: Ctx): Promise<void> {
 export async function contactConfirm({ home, out, positionals }: Ctx): Promise<void> {
   const contact = await withAgent(home, async (agent) => {
     if (!agent.book.state.candidates[positionals[0]]) throw new CliError(`no grant candidate ${positionals[0]} (see "rdv contact pending")`);
+    let confirmed: Contact;
     try {
-      return agent.confirmCandidate(positionals[0]);
+      confirmed = agent.confirmCandidate(positionals[0]);
     } catch (err) {
       throw new CliError((err as Error).message);
     }
+    await agent.sendCardUpdates(); // our probe carried only the short card; one that fails goes at the next listener start
+    return confirmed;
   });
   out.emit({ event: 'confirmed', ...contactView(contact) }, `confirmed: ${contactText(contact)}`);
 }

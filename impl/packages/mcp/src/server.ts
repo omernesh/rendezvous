@@ -5542,6 +5542,7 @@ export class RdvMcpServer {
       const c = agent.confirmCandidate(grantId, { label });
       if (label === undefined) delete c.label;
       dropPhrase(home, { action: 'candidate', id: grantId });
+      await agent.sendCardUpdates(); // our probe carried only the short card; one that fails goes at the next listener start
       return c;
     });
     await this.refreshPhrases(); // the probe's other answers are gone
