@@ -36955,6 +36955,7 @@ function sameScope(a, b) {
 }
 var newStamp = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 var defaultInbound = () => ({ ...DEFAULT_INBOUND_SCOPE, invoke: {} });
+var REQUEST_ANSWER_MS = 30 * 24 * 36e5;
 function inviteStatus(r, now = /* @__PURE__ */ new Date()) {
   if (r.used)
     return "used";
@@ -37011,10 +37012,18 @@ var ContactBook = class {
       ...state2
     };
   }
-  /** Relays to reach `peer` on while a request of ours to it is open: its card's, or none known (then our own). Null: nothing is open. */
-  requestRelays(peer) {
-    const open2 = Object.values(this.state.outstanding).filter((o) => o.to === peer);
-    return open2.length ? [...new Set(open2.flatMap((o) => o.relays ?? []))] : null;
+  /**
+   * Our open request to `peer`, by agent ID: since when, and the relays to
+   * reach it on (its card's; none known means our own). Only for
+   * REQUEST_ANSWER_MS: we answer it although it is no contact of ours, and
+   * that shows that we are online (NOTES 148).
+   */
+  openRequest(peer, now = /* @__PURE__ */ new Date()) {
+    const open2 = Object.values(this.state.outstanding).flatMap((o) => {
+      const sent = o.to === peer ? parseTimestamp(o.sent) : null;
+      return sent !== null && now.getTime() - sent < REQUEST_ANSWER_MS ? [{ sent, relays: o.relays ?? [] }] : [];
+    });
+    return open2.length ? { since: Math.min(...open2.map((o) => o.sent)), relays: [...new Set(open2.flatMap((o) => o.relays))] } : null;
   }
   /** Agent IDs we have sent a still-outstanding request to (by card). */
   outstandingTargets() {
@@ -38083,6 +38092,34 @@ function isExpired(e, now) {
     return true;
   }
 }
+var GONE_WAIT_MS = 10 * 6e4;
+var GONE_SETTLE_MS = 2 * 6e4;
+var GONE_STEP_MS = 2e4;
+var GONE_STEP_MAX_MS = 45e3;
+function countGone(g, connected, now) {
+  if (g.left <= 0)
+    return true;
+  if (!connected) {
+    delete g.at;
+    return false;
+  }
+  const step = g.at === void 0 ? Number.NaN : now.getTime() - Date.parse(g.at);
+  if (step >= 0 && step <= GONE_STEP_MAX_MS)
+    g.left = Math.max(0, g.left - step);
+  else
+    g.left = Math.max(g.left, GONE_SETTLE_MS);
+  g.at = now.toISOString();
+  if (g.left > 0)
+    return false;
+  delete g.at;
+  return true;
+}
+function nextGoneDue(channels, now = Date.now()) {
+  const waiting = Object.values(channels ?? {}).flatMap((c) => c?.inGone && !c.inGone.bad && c.inGone.left > 0 ? [c.inGone] : []);
+  if (!waiting.length)
+    return null;
+  return Math.min(...waiting.map((g) => (g.at === void 0 ? now : Date.parse(g.at) || now) + GONE_STEP_MS));
+}
 var ROLLBACK_WINDOW = 8;
 var Channels = class {
   state;
@@ -38137,6 +38174,7 @@ var Channels = class {
     const created = parseTimestamp(e.created);
     if (created === null)
       throw new Error("rebase: envelope without a valid created");
+    delete c.inGone;
     const hash2 = envelopeHash(e);
     c.inFloor = Math.max(c.inFloor ?? Number.NEGATIVE_INFINITY, c.inNewest ?? Number.NEGATIVE_INFINITY, created - 1);
     delete c.refused;
@@ -40051,6 +40089,7 @@ var DEFAULT_GRANT_SCOPE = Object.freeze({
   invoke: Object.freeze(Object.fromEntries(MEETING_CAPABILITIES.map((u) => [u, Object.freeze({})])))
 });
 var RESEND_LIMIT = { count: 10, windowMs: 36e5 };
+var GONE_AGAIN_MS = 48 * 36e5;
 var RESEND_BACK_LIMIT = { count: 3, windowMs: 36e5 };
 var REVERSE_GRANT_LIMIT = { count: 10, windowMs: 36e5 };
 var CARD_UPDATE_LIMIT = { count: 20, windowMs: 36e5 };
@@ -40637,8 +40676,22 @@ var Agent = class _Agent extends EventEmitter {
     this.book.revoke(peer);
     this.groups.forgetPeer(peer);
     delete this.delivery[peer];
-    if (c)
-      await this.deliver(peer, createRevoke(this.key, peer, c.grantId), relaysOf(c.card));
+    const revoke = c && createRevoke(this.key, peer, c.grantId);
+    this.dropOutbox(peer, revoke);
+    if (c && revoke)
+      await this.deliver(peer, revoke, relaysOf(c.card));
+  }
+  /** The contact ends: nothing we wrote in it leaves again, whoever asks for it later. Only the revoke and what follows may. */
+  dropOutbox(peer, revoke) {
+    delete this.outbox[peer];
+    const c = this.channels.state[peer];
+    if (!c)
+      return;
+    c.outFloor = c.outSeq + 1;
+    if (revoke)
+      c.outRevoke = revoke;
+    else
+      delete c.outRevoke;
   }
   /**
    * `ContactBook.admitTask`, plus the revoke for gross abuse: when the answer
@@ -40654,7 +40707,9 @@ var Agent = class _Agent extends EventEmitter {
     if (!answer.ok && answer.code === "rate" && answer.abuse && c) {
       const abuse = answer.abuse;
       this.book.revoke(peer);
-      this.enqueue(() => this.deliver(peer, createRevoke(this.key, peer, c.grantId), relaysOf(c.card)).then(() => void 0));
+      const revoke = createRevoke(this.key, peer, c.grantId);
+      this.dropOutbox(peer, revoke);
+      this.enqueue(() => this.deliver(peer, revoke, relaysOf(c.card)).then(() => void 0));
       this.emit("task-abuse", abuse);
     }
     return answer;
@@ -40950,6 +41005,7 @@ var Agent = class _Agent extends EventEmitter {
    * clock, `since` its own request or grant) is ignored (review of #112).
    */
   newContactPeriod(peer, since) {
+    delete this.channels.state[peer]?.outRevoke;
     this.delivery[peer] = { acked: 0, pending: [], ack_floor: receiptFloor(since) };
   }
   /** Delivery to one contact as its owner sees it: confirmed up to, waiting, not confirmed. */
@@ -41148,6 +41204,24 @@ var Agent = class _Agent extends EventEmitter {
       }
       if (spent.length)
         this.emit("delivery-unconfirmed", { peer, seqs: spent.map((p) => p.seq), since: spent[0].sent });
+    }
+    await this.goneTick(now);
+  }
+  /** Gaps whose sender said they stay empty: given up once the relays had their time (NOTES 149). */
+  async goneTick(now) {
+    for (const [peer, c] of Object.entries(this.channels.state)) {
+      const g = c.inGone;
+      if (!g)
+        continue;
+      if (c.inSeq >= g.to || !this.buffer[peer]?.length || !this.mayBuffer(peer)) {
+        delete c.inGone;
+        continue;
+      }
+      if (g.bad || g.left <= 0 || !countGone(g, this.transport.connected?.() ?? true, now))
+        continue;
+      await this.drainBuffer(peer);
+      if (c.inSeq < g.to && !g.bad)
+        await this.askForHoles(peer);
     }
   }
   /**
@@ -41394,22 +41468,69 @@ var Agent = class _Agent extends EventEmitter {
       const holes = this.holes(env.from);
       if (!holes.length)
         return;
+      if (payload.type === "rdv/resend" && "gone_to" in payload)
+        return;
       if (payload.type === "rdv/resend" && !this.book.admitControl("resend-back", env.from, RESEND_BACK_LIMIT))
         return;
-      if (!this.book.admitControl("resend-ask", env.from, RESEND_LIMIT))
-        return;
-      const card = this.book.contact(env.from)?.card ?? (this.groups.admittedPeers(this.id).has(env.from) ? this.groups.memberCard(env.from) : void 0);
-      if (card || this.book.outstandingTargets().has(env.from)) {
-        for (const [from, to] of holes) {
-          const resend = { type: "rdv/resend", from_seq: from, to_seq: to };
-          await this.deliver(env.from, resend, card ? relaysOf(card) : []);
-        }
-      }
+      await this.askForHoles(env.from);
       return;
     }
     await this.dispatch(env, payload);
     this.oweAck(env, payload);
     await this.drainBuffer(env.from);
+  }
+  async askForHoles(peer) {
+    const card = this.book.contact(peer)?.card ?? (this.groups.admittedPeers(this.id).has(peer) ? this.groups.memberCard(peer) : void 0);
+    if (!card && !this.book.openRequest(peer))
+      return;
+    const g = this.channels.state[peer]?.inGone;
+    for (const [lo, to] of this.holes(peer)) {
+      const from = g && !g.bad ? Math.max(lo, g.to + 1) : lo;
+      if (from > to)
+        continue;
+      if (!this.book.admitControl("resend-ask", peer, RESEND_LIMIT))
+        return;
+      await this.deliver(peer, { type: "rdv/resend", from_seq: from, to_seq: to }, card ? relaysOf(card) : []);
+    }
+  }
+  /**
+   * We resent what we have (`held`) of `lo`..`hi`; say so when the rest is gone
+   * from our outbox (SPEC §7, NOTES 149). Once per gap: again only when more of it is
+   * gone, or when the notice itself has expired by now.
+   */
+  async sayGone(peer, lo, hi, held, relays, now = /* @__PURE__ */ new Date()) {
+    const c = this.channels.state[peer];
+    if (!c || c.restoreNotice || !Number.isSafeInteger(lo) || !Number.isSafeInteger(hi))
+      return;
+    let to = c.outSeq;
+    let prev = c.outPrev;
+    for (let i3 = held.length - 1; i3 >= 0 && held[i3].seq === to; i3--) {
+      to--;
+      prev = held[i3].prev;
+    }
+    if (to < 1 || lo > to)
+      return;
+    const told = Math.min(to, hi);
+    const before = c.outGone;
+    if (before && told <= before.to && now.getTime() - Date.parse(before.at) < GONE_AGAIN_MS)
+      return;
+    c.outGone = { to: Math.max(told, before?.to ?? 0), at: now.toISOString() };
+    await this.deliver(peer, { type: "rdv/resend", gone_to: to, prev }, relays);
+  }
+  /** The peer holds nothing of its chain up to `gone_to`: the relays get GONE_WAIT_MS to hand it over, then it is lost. */
+  receiveGone(env, payload) {
+    const { gone_to: to, prev } = payload;
+    const c = this.channels.state[env.from];
+    const valid2 = typeof to === "number" && Number.isSafeInteger(to) && to < env.seq && (prev === null || typeof prev === "string" && prev.length <= 128);
+    if (!valid2 || payload.group !== void 0)
+      return this.drop("gone notice malformed", { peer: env.from });
+    if (!c || c.refused || to <= c.inSeq || !this.buffer[env.from]?.length)
+      return;
+    const g = c.inGone;
+    if (g && (to < g.to || to === g.to && prev === g.prev))
+      return;
+    const left = g && !g.bad ? Math.max(g.left, GONE_SETTLE_MS) : GONE_WAIT_MS;
+    c.inGone = { to, prev, left, ...this.transport.connected?.() ?? true ? { at: (/* @__PURE__ */ new Date()).toISOString() } : {} };
   }
   /**
    * Senders whose channel state we keep (NOTES 64): contacts (expired ones
@@ -41462,8 +41583,14 @@ var Agent = class _Agent extends EventEmitter {
         delete this.buffer[peers[0]];
       buf = this.buffer[env.from] = [];
     }
-    if (buf.some((e) => e.seq === env.seq) || buf.length >= OUTBOX_LIMIT)
+    if (buf.some((e) => e.seq === env.seq))
       return;
+    if (buf.length >= OUTBOX_LIMIT) {
+      const last = buf.reduce((a, b) => b.seq > a.seq ? b : a);
+      if (env.seq > last.seq)
+        return;
+      buf.splice(buf.indexOf(last), 1);
+    }
     buf.push(env);
     const c = this.channels.state[env.from];
     if (!c)
@@ -41522,6 +41649,9 @@ var Agent = class _Agent extends EventEmitter {
     }
     if (buf && buf.length === 0)
       delete this.buffer[peer];
+    const c = this.channels.state[peer];
+    if (c?.inGone && c.inSeq >= c.inGone.to)
+      delete c.inGone;
   }
   /**
    * What is missing before and between the envelopes that wait, first hole
@@ -41545,6 +41675,8 @@ var Agent = class _Agent extends EventEmitter {
    * lost for certain, and the chain goes on at that envelope.
    */
   giveUpGap(peer, buf) {
+    if (this.goneFits(peer, buf))
+      return this.skipGap(peer, buf, 0);
     const late2 = new Set(this.channels.state[peer]?.inLate);
     const at = buf.findIndex((e) => !late2.has(e.seq));
     if (at < 0)
@@ -41552,9 +41684,40 @@ var Agent = class _Agent extends EventEmitter {
     const created = parseTimestamp(buf[at].created);
     if (created === null || created + MAX_TTL_MS > Date.now())
       return false;
+    return this.skipGap(peer, buf, at);
+  }
+  /**
+   * The sender said that what is missing is gone, and the relays had their
+   * time. The envelope right after the gone part must be here and follow the
+   * hash the sender named: otherwise we don't guess, and the gap stays.
+   */
+  goneFits(peer, buf) {
+    const g = this.channels.state[peer]?.inGone;
+    if (!g || g.bad || g.left > 0)
+      return false;
+    const next = buf.find((e) => e.seq === g.to + 1);
+    if (!next)
+      return false;
+    if (next.prev === g.prev)
+      return true;
+    g.bad = true;
+    this.drop("gone notice does not fit the chain", { peer, seq: g.to });
+    return false;
+  }
+  /** The chain goes on at `buf[at]`; what is missing before it is lost. */
+  skipGap(peer, buf, at) {
+    const created = parseTimestamp(buf[at].created);
+    if (created === null)
+      return false;
     const missing2 = buf[at].seq - 1 - (this.channels.state[peer]?.inSeq ?? 0);
     if (!this.channels.skipTo(peer, buf[at].seq, buf[at].prev, created - 1))
       return false;
+    if (this.sendReceipts && this.tracksDelivery(peer)) {
+      const d = this.peerDelivery(peer);
+      const last = buf[at].seq - 1;
+      const seqs = Array.from({ length: Math.min(missing2, OUTBOX_LIMIT) }, (_, i3) => last - i3).reverse();
+      d.lost_owed = [...d.lost_owed ?? [], ...seqs].slice(-OUTBOX_LIMIT);
+    }
     buf.splice(0, at);
     if (this.book.contact(peer))
       this.emit("message-expired", { peer, messages: Math.min(missing2, OUTBOX_LIMIT * 1e3), what: null, sent: null });
@@ -41605,6 +41768,7 @@ var Agent = class _Agent extends EventEmitter {
         if (this.book.receiveRevoke(payload, this.id)) {
           this.groups.forgetPeer(from);
           delete this.delivery[from];
+          this.dropOutbox(from);
           this.emit("revoked", from);
         }
         return;
@@ -41726,9 +41890,11 @@ var Agent = class _Agent extends EventEmitter {
       case "rdv/resend": {
         const c = this.book.contact(from);
         const member = this.groups.admittedPeers(this.id).has(from);
-        const asked = c || member || payload.group !== void 0 ? null : this.book.requestRelays(from);
+        const asked = c || member || payload.group !== void 0 ? null : this.book.openRequest(from);
         if (!c && !member && !asked)
           return;
+        if ("gone_to" in payload)
+          return this.receiveGone(env, payload);
         if (payload.group === void 0)
           this.noteLost(from, Number(payload.from_seq), Number(payload.to_seq));
         if (!this.book.admitControl("resend", from, RESEND_LIMIT))
@@ -41744,19 +41910,26 @@ var Agent = class _Agent extends EventEmitter {
         const card = c?.card ?? this.groups.memberCard(from);
         if (!card && !asked)
           return;
-        const relays = card ? relaysOf(card) : asked;
+        const relays = card ? relaysOf(card) : asked.relays;
         const lo = Number(payload.from_seq);
         const hi = Number(payload.to_seq);
         let replaced;
-        if (this.restoreNoticeStale(from, (seq) => seq >= lo && seq <= hi)) {
+        if (this.restoreNoticeStale(from, card ? (seq) => seq >= lo && seq <= hi : void 0)) {
           replaced = this.channels.state[from].restoreNotice;
           this.channels.state[from].restoreNotice = "due";
-          await this.deliverTo(from, this.restoredNotice(from));
+          await this.deliver(from, this.restoredNotice(from), relays);
+          const revoke = card ? void 0 : this.channels.state[from].outRevoke;
+          if (revoke)
+            await this.deliver(from, revoke, relays);
         }
-        for (const e of this.outbox[from] ?? []) {
+        const floor = this.channels.state[from]?.outFloor ?? Number.POSITIVE_INFINITY;
+        const held = (this.outbox[from] ?? []).filter((e) => card || e.seq >= floor || (parseTimestamp(e.created) ?? 0) >= asked.since);
+        for (const e of held) {
           if (e.seq >= lo && e.seq <= hi && !(replaced && envelopeHash(e) === replaced))
             await this.transport.sendEnvelope(e, relays);
         }
+        if (!replaced)
+          await this.sayGone(from, lo, hi, held, relays);
         return;
       }
       default:
@@ -45491,6 +45664,9 @@ var NostrTransport = class {
   /** Our relays' diagnostics, in configured order. Relays from peer cards are not listed (their URLs are peer text). */
   relayStatus() {
     return this.statusOf(this.listen);
+  }
+  connected() {
+    return this.relayStatus().some((r) => r.down_since === null);
   }
   /** Our mirrors' diagnostics (bans and cooldowns earned by a mirror run). */
   mirrorStatus() {
@@ -51800,7 +51976,8 @@ var DeliveryClock = class {
       return;
     let due;
     try {
-      const dues = [nextDeliveryDue(this.home.readAgentState().delivery, this.timing), nextWaitingDue(this.home)].filter((x) => x !== null);
+      const state2 = this.home.readAgentState();
+      const dues = [nextDeliveryDue(state2.delivery, this.timing), nextGoneDue(state2.channels), nextWaitingDue(this.home)].filter((x) => x !== null);
       due = dues.length ? Math.min(...dues) : null;
     } catch {
       return;
@@ -54464,6 +54641,9 @@ var FeedTransport = class {
   onEnvelopes(_me, handler) {
     this.envHandler = handler;
     return () => this.envHandler = void 0;
+  }
+  connected() {
+    return this.real.connected?.() ?? true;
   }
   onReconnect(handler) {
     this.reconnectHandler = handler;

@@ -4162,19 +4162,22 @@ change**, issue #104).
   - The receiver gives a gap up, and tells its human, once 7 days (the
     longest `ttl`) have passed since the `created` of the first envelope
     behind it that came in time.
-- **Gone** (**proposal**, not implemented). A sender asked for envelopes its
-  outbox no longer holds says so, after resending what it has:
+- **Gone.** A sender asked for envelopes its outbox no longer holds says so,
+  after resending what it has:
   `{"type": "rdv/resend", "gone_to": 41, "prev": "<hash>"}`, meaning "of my
   chain to you I hold nothing up to `seq` 41, and the envelope after it has
-  this `prev`" (`null` only if there never was one before it).
-  It has no `from_seq`, so an agent that does not know `gone_to` resends
-  nothing and ignores it. The receiver takes it only from a sender it buffers
-  for, only while it misses envelopes, with `gone_to` below the notice's own
-  `seq`, and acts on it when it arrives, like any `rdv/resend`. It then waits
-  10 minutes, since a relay may still be handing over what it stored, and
-  gives the gap up: the chain goes on at the first envelope it holds, or at
-  `gone_to` + 1. What was missing is a duplicate from then on, and its human
-  is told that messages were lost.
+  this `prev`" (`null` only if there never was one before it). Once per gap:
+  again only when more of it is gone, or after 48 hours. It has no
+  `from_seq`, so an agent that does not know `gone_to` resends nothing and
+  ignores it. The receiver takes it only from a sender it buffers for, while
+  it misses envelopes, with `gone_to` below the notice's own `seq`; it acts
+  on it when it arrives and never answers it. It waits 10 minutes, since a
+  relay may still hand over what it stored. Only time with a connected relay
+  counts, a restart keeps it, and after a sleep, a restart or a lost
+  connection at least 2 minutes remain. Then, if the envelope at `gone_to` + 1
+  is there and has this `prev`, the chain goes on at the first envelope it
+  holds; if the `prev` differs, the gap stays. What was missing is a
+  duplicate from then on, and both humans are told that it is lost.
 - Persistence: a sender SHOULD commit the new `seq`, `prev` and its outbox to
   durable storage before the envelope leaves, so a crash cannot reuse a
   `seq`. The worst case is then a payload delivered twice.
@@ -5378,6 +5381,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - You revoke someone while their computer is off, and later ask them again: they now see the new request. Before, it could stay hidden for a week.
 - When a task, a file, a contact request or something in a group expired on its way, you now hear what it was.
 - Two agents that both miss something no longer flood each other with requests for it.
+- When a message can no longer be delivered, the conversation goes on after about 10 minutes instead of 7 days. Both sides need this version.
+- More than 64 messages sent while you were off no longer lose the oldest ones, as long as the relays still have them.
 
 ## 0.19.0 - 2026-12-24 {#v0-19-0}
 

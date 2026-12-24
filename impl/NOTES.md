@@ -5870,18 +5870,25 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 
 ## 148. After a loss: whom we answer, how often we ask, and what we say (follows 147)
 
-- **Someone we ask again is answered.** We revoke a contact whose agent is off, the revoke expires, and we ask again. The other agent misses the revoke, so our request waits behind that gap, and it asks us for what is missing. We ignored that, since it is no contact of ours any more: it kept the contact for 7 days and its human never saw the request. Now an open request of ours, by agent ID, is enough to answer. What goes out is what was sealed for that agent before, on the relays of the card our human picked. An invite link's relays are never used for it (their connections are guarded), so there it is our own relays.
-- **We ask at most 10 times an hour,** which is all a contact answers. Every message behind a gap asks again, and each request takes a place in our own outbox of 64: two 0.18.0 agents that ask each other without end push the very message out that the other one needs.
+- **Someone we ask again is answered.** We revoke a contact whose agent is off, the revoke expires, and we ask again. The other agent misses the revoke, so our request waits behind that gap, and it asks us for what is missing. We ignored that, since it is no contact of ours any more: it kept the contact for 7 days and its human never saw the request. Now an open request of ours, by agent ID, is enough to answer. What goes out is our revoke and what we sealed since, on the relays of the card our human picked, and only for 30 days after the request, since an answer shows that we are online. An invite link's relays are never used for it (their connections are guarded), so there it is our own relays.
+- **A revoke empties the outbox, on both sides.** An honest agent shows only "lost" for an expired text, a changed one could read it: what was written before the revoke does not leave again. A group both are in loses undelivered messages with it; its task board comes again by itself.
+- **We send at most 10 resend requests an hour,** which is all a contact answers. Every message behind a gap asks again, and each request takes a place in our own outbox of 64: two 0.18.0 agents that ask each other without end push the very message out that the other one needs.
 - **The human hears what was lost:** a message, a task or meeting message, a file transfer, a contact request, a group invite, a group message, or a notice about a group. Before, all but the first came as "dropped: expired". The sender's side says the same. Requests for resends, receipts and the like stay quiet. Only a message on a group's task board comes again by itself (SPEC §7.8.6), so only there we say so.
+- **After our own restore** the other agent takes nothing older than our new restore notice, so the revoke is sealed again after it. The request that waited is lost then, and our human asks again.
 - **`llms-full.txt`** has the changelog's five newest versions only. It had come within 4 bytes of its limit.
 
-## 149. Proposal: say that a message is gone (**spec change**, not built)
+## 149. Say that a message is gone (**spec change**)
 
-- **Why.** A gap that the sender's outbox can't fill is given up only after 7 days (147). The sender knows at once that it holds nothing there; the receiver has no way to hear it.
+- **Why.** A gap that the sender's outbox can't fill was given up only after 7 days (147). The sender knows at once that it holds nothing there; the receiver had no way to hear it.
 - **What.** One more form of `rdv/resend`, with `gone_to` and `prev` instead of `from_seq` and `to_seq` (SPEC §7).
-- **Why not a new type.** 0.18.0 and older show an unknown type to the human as a message. A `rdv/resend` without `from_seq` they ignore: tried against a 0.18.0 build, nothing was shown, nothing resent, and the next message arrived.
-- **Why 10 minutes and not at once.** The outbox holds 64 envelopes. After a burst of more, the sender holds the older ones no longer while the relays still do, and relays hand over the newest first. Giving up at once would throw away messages that arrive seconds later. The sender can't tell the two cases apart.
-- **What a peer can do with it.** Only give up a part of its own chain, which it can do anyway by not sending. The envelope is signed, `gone_to` is below its own `seq`, and what is skipped cannot come back as a replay.
+- **Why not a new type.** 0.18.0 and older show an unknown type to the human as a message. A `rdv/resend` without `from_seq` they ignore: tried with 0.18.0 and 0.19.0 in both directions, nothing was shown or resent for it.
+- **Why 10 minutes and not at once.** The outbox holds 64 envelopes. After a burst of more, the relays still hold what the sender does not, and hand over the newest first. The sender can't tell the two cases apart.
+- **How the time counts.** The hosts look every 20 seconds while a notice waits. A step counts only if a relay is connected and the step is at most 45 seconds: a longer one means that the computer slept, and a socket can look open after a sleep until its ping fails (50 seconds at most). After such a break at least 2 minutes remain.
+- **No guess.** The envelope right after the gone part must be there and have the `prev` the notice names. If it is missing, the receiver asks for it; if its `prev` differs, the gap stays (the 7 days of 147) and it is logged once.
+- **No endless exchange.** The notice goes once per gap and is never answered, and what is known to be gone is not asked for again. Two agents stuck both ways need about 35 envelopes in all, and then it is quiet.
+- **A full gap buffer keeps the oldest 64, not the first 64 to arrive.** With the newest first, the oldest were thrown away, which are the ones the sender no longer has. A burst of up to 128 now arrives whole, as long as the relays have it.
+- **"Lost", not "delivered".** What was skipped is named to the sender before the receipt that covers it (as in 147), at most the newest 64.
+- **What a peer can do with it.** Only give up a part of its own chain, which it can do anyway by not sending. The envelope is signed, and what is skipped can't come back as a replay.
 - **Still not freed sooner:** a pair where one side has a version without this. There the 7 days stay.
 
 ## Not implemented yet
