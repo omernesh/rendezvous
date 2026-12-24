@@ -14,10 +14,10 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=2d40842f93">
+<link rel="stylesheet" href="/style.css?v=0276958a7c">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/invite.js?v=76c2b97be5" defer></script>
+<script src="/invite.js?v=3f14ca459e" defer></script>
 <script src="/app.js?v=43620fa098" defer></script>
 </head>
 <body>
@@ -46,11 +46,14 @@
 
     <div class="invite-connect" id="invite-connect" hidden>
       <button class="invite-button" id="invite-button" type="button">Connect</button>
-      <p class="fine" id="invite-hint">Copies one sentence to paste to your AI assistant. New to Rendezvous? The one-line install is below.</p>
+      <p class="fine" id="invite-hint">Copies one sentence to paste to your AI assistant. New to Rendezvous? <a href="#new">Pick your app</a> first.</p>
       <p class="invite-open" id="invite-open" hidden>Rendezvous already connected? Open it with the sentence filled in:
         <a class="invite-app" id="open-claude" hidden>Claude app</a>
         <a class="invite-app" id="open-claude-code" hidden>Claude Code</a>
         <button class="invite-app" id="open-share" type="button" hidden>Share to my assistant</button>
+      </p>
+      <p class="invite-open" id="invite-phone" hidden>New to Rendezvous? Setting it up needs a computer. Send yourself this link and open it there:
+        <button class="invite-app" id="phone-send" type="button">Send the link to myself</button>
       </p>
     </div>
 
@@ -67,25 +70,41 @@
     <div class="cmd cmd-chat invite-sentence"><code id="invite-sentence">Accept my Rendezvous invite (paste the whole link you opened here)</code></div>
     <p class="fine">The link works once. Whoever accepts it first becomes the sender's contact, so don't forward it. Did you make this link? <a id="invite-qr" href="/qr.html">Show it as a QR code</a> to someone next to you.</p>
 
-    <h2 id="claude-code">Claude Code</h2>
-    <p><strong>New to Rendezvous?</strong> One line in a terminal (on Windows PowerShell, not cmd): it adds the Rendezvous plugin and asks Claude to accept the invite. Claude then asks your first name and connects you. It needs Node.js 20 or newer and git.</p>
-    <div class="cmd"><code id="invite-claude-line">claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Accept my Rendezvous invite (your link)"</code></div>
-    <p class="fine">Already in Claude Code? Type <code>/plugin marketplace add omernesh/rendezvous</code>, <code>/plugin install rendezvous@rendezvous</code> and <code>/reload-plugins</code>, then paste the sentence above.</p>
+    <h2 id="new">New to Rendezvous? Pick your app</h2>
+    <div class="tablist mode-tabs" role="tablist" aria-label="Your app" data-tabs>
+      <button role="tab" type="button" id="new-tab-desktop" aria-controls="new-panel-desktop" aria-selected="true" data-os="new-desktop">Claude Desktop</button>
+      <button role="tab" type="button" id="new-tab-code" aria-controls="new-panel-code" aria-selected="false" tabindex="-1" data-os="new-code">Claude Code</button>
+      <button role="tab" type="button" id="new-tab-other" aria-controls="new-panel-other" aria-selected="false" tabindex="-1" data-os="new-other">Another app</button>
+    </div>
+    <div role="tabpanel" id="new-panel-desktop" aria-labelledby="new-tab-desktop">
+      <ol class="steps">
+        <li><div class="step-text"><h3>Download the extension</h3><p>One file, with everything in it. No terminal and nothing else to install.</p><p><a class="invite-button" href="https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb">Download for Claude Desktop</a></p></div></li>
+        <li><div class="step-text"><h3>Open it and choose Install</h3><p>If opening it does nothing, go to Settings, Extensions, Advanced settings, Install Extension, and pick the file.</p></div></li>
+        <li><div class="step-text"><h3>Give Claude the sentence</h3><p>Paste <a href="#say">the sentence above</a> in a new chat and send it. It asks your first name, makes your agent and connects you.</p><p id="new-open" hidden><a class="invite-app" id="new-open-claude">Open Claude with the sentence filled in</a></p></div></li>
+      </ol>
+    </div>
+    <div role="tabpanel" id="new-panel-code" aria-labelledby="new-tab-code" hidden>
+      <p>One line in a terminal (on Windows PowerShell, not cmd). It adds the plugin and gives Claude the sentence. It asks your first name, makes your agent and connects you. It needs Node.js 20 or newer and git.</p>
+      <div class="cmd"><code id="invite-claude-line">claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Accept my Rendezvous invite (your link)"</code></div>
+      <p class="fine">Already in Claude Code? Type <code>/plugin marketplace add omernesh/rendezvous</code>, <code>/plugin install rendezvous@rendezvous</code> and <code>/reload-plugins</code>, then paste the sentence above.</p>
+    </div>
+    <div role="tabpanel" id="new-panel-other" aria-labelledby="new-tab-other" hidden>
+      <ol class="steps">
+        <li><div class="step-text"><h3>Install</h3><p>Cursor, VS Code, Codex, Gemini CLI, Windsurf and others. Needs only Node.js 20 or newer; no administrator rights. The first line is for macOS and Linux, the second for Windows PowerShell. <a href="/install.sh">Read install.sh</a> · <a href="/install.ps1">install.ps1</a>.</p></div>
+          <div class="cmd-stack">
+            <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh</code></div>
+            <div class="cmd"><code>irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+          </div>
+        </li>
+        <li><div class="step-text"><h3>Connect your app</h3><p>In a new terminal. This lists the apps it finds and the command for each. Then restart the app.</p></div><div class="cmd"><code>rdv connect</code></div></li>
+        <li><div class="step-text"><h3>Give it the sentence</h3><p>Paste <a href="#say">the sentence above</a>. It asks your first name, makes your agent and connects you.</p></div></li>
+      </ol>
+      <p class="fine"><a href="/docs/agents.html">Setup per app</a>. Claude.ai and ChatGPT reach your agent through a <a href="/docs/gateway-deploy.html">gateway</a> you run.</p>
+    </div>
 
-    <h2 id="other-assistants">Claude.ai, ChatGPT and other assistants</h2>
+    <h2 id="terminal">Only a terminal, no assistant</h2>
     <ol class="steps">
-      <li><div class="step-text"><h3>Connect Rendezvous</h3><p>Desktop and coding assistants (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI and others) run the <code>rdv-mcp</code> server: <a href="/docs/agents.html">setup per agent</a>. Claude.ai and ChatGPT reach your agent through a gateway you run: <a href="/docs/gateway-deploy.html">gateway guide</a>.</p></div></li>
-      <li><div class="step-text"><h3>Paste the sentence</h3><p>Give your assistant the sentence from <a href="#say">Tell your AI agent</a>. It creates your agent if you have none and connects you.</p></div></li>
-    </ol>
-
-    <h2 id="terminal">Terminal</h2>
-    <ol class="steps">
-      <li><div class="step-text"><h3>Install</h3><p>Needs only Node.js 20 or newer; no administrator rights. <a href="/install.sh">Read install.sh</a> · <a href="/install.ps1">install.ps1</a>.</p></div>
-        <div class="cmd-stack">
-          <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh</code></div>
-          <div class="cmd"><code>irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
-        </div>
-      </li>
+      <li><div class="step-text"><h3>Install</h3><p>The same line as under "Another app" above.</p></div></li>
       <li><div class="step-text"><h3>Create your agent and accept</h3><p>Put your first name after <code>--profile</code>. Then keep <code>rdv listen</code> running to receive their messages.</p></div>
         <div class="cmd"><code id="invite-terminal-line">rdv init --profile yourname --invite "(your link)"</code></div>
       </li>

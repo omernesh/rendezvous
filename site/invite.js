@@ -170,7 +170,7 @@
     byId('invite-qr').href = '/qr#' + hash;
     if (!expired) {
       connectButton();
-      openIn(sentence);
+      openIn(sentence, link);
     }
   }
 
@@ -191,19 +191,23 @@
       'claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "' + sentence + '"';
     byId('invite-qr').href = '/qr#to.' + hash;
     connectButton();
-    openIn(sentence);
+    openIn(sentence, link);
   }
 
   // The apps' own links and the phone's share sheet: they fill in the sentence, and the person still sends it. The
   // invite goes only to the app they pick. claude: and claude-cli: are documented for computers only.
-  function openIn(sentence) {
+  function openIn(sentence, link) {
     var q = encodeURIComponent(sentence), any = false;
     if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-      byId('open-claude').href = 'claude://claude.ai/new?q=' + q;
+      byId('open-claude').href = byId('new-open-claude').href = 'claude://claude.ai/new?q=' + q;
+      byId('new-open').hidden = false;
       byId('open-claude-code').href = 'claude-cli://open?q=' + q;
       byId('open-claude').hidden = byId('open-claude-code').hidden = false;
       any = true;
-    } else if (navigator.share) {
+    } else {
+      moveToComputer(link);
+    }
+    if (!any && navigator.share) {
       byId('open-share').hidden = false;
       byId('open-share').addEventListener('click', function () {
         navigator.share({ text: sentence }).catch(function () {}); // closed without choosing
@@ -211,6 +215,19 @@
       any = true;
     }
     byId('invite-open').hidden = !any;
+  }
+
+  // Setup needs a computer, and most links arrive on a phone (issue #193). The whole link goes where the person sends it:
+  // the share sheet, or the clipboard where there is none.
+  function moveToComputer(link) {
+    var button = byId('phone-send'), clip = navigator.clipboard;
+    if (!navigator.share && !(clip && clip.writeText)) button.hidden = true;
+    else if (!navigator.share) button.textContent = 'Copy the link';
+    button.addEventListener('click', function () {
+      if (navigator.share) navigator.share({ url: link }).catch(function () {}); // closed without choosing
+      else clip.writeText(link).then(function () { button.textContent = 'Copied'; }, function () { button.textContent = 'Copy it from the address bar'; });
+    });
+    byId('invite-phone').hidden = false;
   }
 
   // The QR page (/qr#<payload>): the same link, for someone next to you to scan. Drawn here, dark on white in both themes.
@@ -296,7 +313,7 @@
     byId('invite-button').addEventListener('click', function () {
       var copy = document.querySelector('.invite-sentence .copy');
       if (copy) copy.click();
-      byId('invite-hint').textContent = 'Now paste it to your AI assistant. New to Rendezvous? Use the one line for Claude Code below.';
+      byId('invite-hint').textContent = 'Now paste it to your AI assistant. New to Rendezvous? Pick your app below first.';
       byId('say').scrollIntoView({ block: 'start' });
     });
   }

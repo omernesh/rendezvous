@@ -1784,6 +1784,17 @@ a.invite-button {
   margin: 1.2rem auto;
   border-radius: 12px;
 }
+.invite-page .steps .step-text:only-child {
+  grid-column: 1 / -1;
+  max-width: none;
+}
+.invite-page .step-text .invite-app {
+  display: inline-block;
+  margin-top: 0.5rem;
+}
+.invite-page .step-text h3 {
+  text-wrap: wrap;
+}
 .invite-facts {
   display: grid;
   gap: 10px;
