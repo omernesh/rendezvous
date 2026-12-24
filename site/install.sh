@@ -30,8 +30,8 @@ MARKER='rendezvous-installer-shim'
 # The release to download and the SHA-256 of its files. Written by impl/scripts/release.mjs, never by hand.
 # Without a release here, the installer builds from source.
 RELEASE='0.19.0'
-SHA_RDV='e0ea8bd6799efb71205bdeceea390062a9be78a2b6914df02803058b3028f376'
-SHA_RDV_MCP='ab54c25f58fbdb2176803ea4e072a57d88cde442e680c0933479ff4c15196e98'
+SHA_RDV='fc0e4315a86b54e16a45906c110ffed3633626fac914a87cf71a82746736ae00'
+SHA_RDV_MCP='7e5911b8f7a3bf4a26c4fbd1792cd117ee25844fa0a1a522a41e233f1b2dda54'
 SHA_LICENSES='6492f1f33b340675658f723ee6a95798e5e06d430365a8da3f750701b3a2ced7'
 RELEASE_URL='https://github.com/omernesh/rendezvous/releases/download'
 # A folder holding this file was filled by this installer from a release.
