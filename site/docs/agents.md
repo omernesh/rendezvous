@@ -35,7 +35,17 @@ section). Where a setup could not be run here, the section says so.
    To switch it to the ready-made files, delete `~/.rendezvous/src` and run the
    installer again; your agent is kept.
 
-2. **Connect your agent.** From version 0.17.0, one command does it:
+   To connect your app in the same line, name it (the names are in step 2):
+
+   ```bash
+   curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- cursor
+   ```
+
+   ```powershell
+   $env:RDV_CONNECT='cursor'; irm https://rendezvous.nesher.co/install.ps1 | iex
+   ```
+
+2. **Connect your agent.** Skip this if you named the app above. From version 0.17.0, one command does it:
 
    ```bash
    rdv connect            # lists the apps found on this computer

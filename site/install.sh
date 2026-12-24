@@ -2,6 +2,7 @@
 # Rendezvous installer for macOS and Linux (POSIX sh).
 #
 #   curl -fsSL https://rendezvous.nesher.co/install.sh | sh
+#   curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- cursor    # and add it to that app (`rdv connect cursor`)
 #
 # Downloads the ready-made `rdv` and `rdv-mcp` of one release from GitHub into
 # ~/.rendezvous/src, checks them against the SHA-256 sums below, and writes
@@ -206,6 +207,11 @@ build_source() {
 main() {
   [ -n "${HOME:-}" ] || die 'HOME is not set'
 
+  # The app to connect when the install is done. `rdv connect` knows the names; here only what can't be one is refused.
+  APP=${1:-}
+  [ $# -le 1 ] || die 'name one app, for example: cursor'
+  case "$APP" in *[!A-Za-z-]* | -*) die "not an app's name: $APP" ;; esac
+
   REPO=${RDV_REPO:-https://github.com/omernesh/rendezvous}
   DIR=${RDV_DIR:-$HOME/.rendezvous/src}
   BIN_DIR=${RDV_BIN_DIR:-$HOME/.local/bin}
@@ -260,11 +266,20 @@ main() {
   case ":$PATH:" in
     *":$BIN_DIR:"*) ;;
     *)
-      printf '\nWARNING: %s is not on your PATH, so `rdv` will not be found yet.\n' "$BIN_DIR" >&2
+      if [ -n "$APP" ]; then
+        printf '\nYour app does not need it, but to use `rdv` in a terminal too, %s must be on your PATH.\n' "$BIN_DIR" >&2
+      else
+        printf '\nWARNING: %s is not on your PATH, so `rdv` will not be found yet.\n' "$BIN_DIR" >&2
+      fi
       printf 'Add this line to your shell profile (~/.profile, ~/.bashrc or ~/.zshrc), then open a new terminal:\n' >&2
       printf '  export PATH="%s:$PATH"\n' "$BIN_DIR" >&2
       ;;
   esac
+  if [ -n "$APP" ]; then
+    printf '\n'
+    "$BIN_DIR/rdv" connect "$APP" || die "Rendezvous is installed, but it was not added to \"$APP\" (the reason is above)"
+    return 0
+  fi
   GUIDE='https://github.com/omernesh/rendezvous/blob/main/docs/agents.md'
   # Versions before `rdv connect` get the guide alone.
   if APPS=$("$BIN_DIR/rdv" connect 2>/dev/null) && [ -n "$APPS" ]; then

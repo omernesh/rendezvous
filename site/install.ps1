@@ -1,6 +1,7 @@
 # Rendezvous installer for Windows (PowerShell 5.1 and 7+).
 #
 #   irm https://rendezvous.nesher.co/install.ps1 | iex
+#   $env:RDV_CONNECT='cursor'; irm https://rendezvous.nesher.co/install.ps1 | iex    # and add it to that app (rdv connect cursor)
 #
 # Downloads the ready-made `rdv` and `rdv-mcp` of one release from GitHub into
 # ~\.rendezvous\src, checks them against the SHA-256 sums below, and writes
@@ -12,6 +13,7 @@
 # git clone, it clones (or pulls) the source and builds it with npm instead.
 #
 # Overrides (environment variables):
+#   RDV_CONNECT      an app to connect when the install is done; used once, then cleared
 #   RDV_FROM_SOURCE  1: build from source (needs git and npm too)
 #   RDV_REPO     git URL or local path to clone   (default: https://github.com/omernesh/rendezvous)
 #   RDV_DIR      where the files or clone live    (default: ~\.rendezvous\src)
@@ -23,6 +25,12 @@
   Set-StrictMode -Version 2.0
   $ErrorActionPreference = 'Stop'
   $Marker = 'rendezvous-installer-shim'
+
+  # The app to connect when the install is done. Cleared at once, so the next run in this window (an update) doesn't repeat it.
+  # `rdv connect` knows the names; here only what can't be one is refused.
+  $App = "$env:RDV_CONNECT"
+  $env:RDV_CONNECT = $null
+  if ($App -and $App -notmatch '\A[A-Za-z][A-Za-z-]*\z') { throw "rendezvous install: error: not an app's name: $App" }
 
   # The release to download and the SHA-256 of its files. Written by impl/scripts/release.mjs, never by hand.
   # Without a release here, the installer builds from source.
@@ -283,7 +291,11 @@
   Write-Host 'Rendezvous is installed.' -ForegroundColor Green
   if (-not $onPath) {
     Write-Host ''
-    Write-Host "WARNING: $BinDir is not on your saved PATH, so 'rdv' won't be found in new terminals." -ForegroundColor Yellow
+    if ($App) {
+      Write-Host "Your app does not need it, but to use 'rdv' in a terminal too, $BinDir must be on your saved PATH." -ForegroundColor Yellow
+    } else {
+      Write-Host "WARNING: $BinDir is not on your saved PATH, so 'rdv' won't be found in new terminals." -ForegroundColor Yellow
+    }
     Write-Host "Add it for your user, then open a new terminal:" -ForegroundColor Yellow
     # Read and written unexpanded, so entries such as %USERPROFILE%\bin stay as they are. The last command only tells
     # Windows that the environment changed.
@@ -291,6 +303,15 @@
     Write-Host "  `$k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', `$true); `$k.SetValue('Path', ([string]`$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames')).TrimEnd(';') + ';$q', 'ExpandString'); [Environment]::SetEnvironmentVariable('RDV_PATH_REFRESH', `$null, 'User')"
     Write-Host "Until then, call it by full path:" -ForegroundColor Yellow
     Write-Host "  & `"$(Join-Path $BinDir 'rdv.cmd')`" --help"
+  }
+  if ($App) {
+    Write-Host ''
+    # Through node, not the shim: the output then reaches this window as the program wrote it.
+    $ErrorActionPreference = 'Continue'
+    & (Tool 'node') $Targets['rdv'] connect $App | Out-Host
+    $ErrorActionPreference = 'Stop'
+    if ($LASTEXITCODE -ne 0) { Fail "Rendezvous is installed, but it was not added to `"$App`" (the reason is above)" }
+    return
   }
   $guide = 'https://github.com/omernesh/rendezvous/blob/main/docs/agents.md'
   # Versions before "rdv connect" get the guide alone.
