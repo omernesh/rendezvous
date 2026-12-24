@@ -25,14 +25,14 @@ afterEach(async () => {
   if (root) rmSync(root, { recursive: true, force: true });
 });
 
-async function two() {
+async function two(johnPublic = true) {
   root = mkdtempSync(join(tmpdir(), 'rdv-byid-'));
   const alex = await makeSide('alex', join(root, 'alex'));
   const john = await makeSide('john', join(root, 'john'));
   sides.push(alex, john);
   const tag = randomBytes(3).toString('hex');
   const o = await ok(alex, 'rdv_init', { profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
-  const j = await ok(john, 'rdv_init', { profile: 'john', email: `john+${tag}@doe.com`, relays: [relay.url], public_pointer: true });
+  const j = await ok(john, 'rdv_init', { profile: 'john', email: `john+${tag}@doe.com`, relays: [relay.url], public_pointer: johnPublic });
   return { alex, john, alexId: o.agent_id as string, johnId: j.agent_id as string };
 }
 
@@ -109,12 +109,12 @@ describe('contact by agent ID alone (issue #62)', () => {
   });
 
   it('malformed and not-found IDs get clear errors; rdv_discover finds by ID and quarantines the card\'s claims', async () => {
-    const { alex, johnId } = await two();
+    const { alex, johnId } = await two(false);
     const bad = await alex.call('rdv_request_contact', { target: 'rdv1:abc' });
     expect([bad.isError, bad.text]).toEqual([true, expect.stringContaining('malformed agent ID')]);
     expect(bad.text).toContain('52 base32 characters');
 
-    // John has not published yet: nothing under his ID.
+    // John's card is not public: nothing under his ID.
     const missing = await alex.call('rdv_request_contact', { target: johnId });
     expect(missing.isError).toBe(true);
     expect(missing.text).toMatch(/no card for rdv1:.* on your relays or the discovery mirrors/);

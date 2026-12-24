@@ -2381,6 +2381,44 @@ export class RdvMcpServer {
     return addresses.map((a, i) => ({ address: safe(a), served: served[i] === true }));
   }
 
+  /** Publish our card where people look for it (its public addresses and our agent ID), then read it back from the relays. */
+  private async publishOwnCard() {
+    const home = this.home;
+    const { topics, addresses, sent } = await this.withAgent(async (agent) => {
+      const addrs = agent.card.discovery?.addresses ?? [];
+      if (!agent.card.discovery?.public_pointer || !agent.card.policy.public || addrs.length === 0) {
+        throw new ToolError('public pointer is off for this agent (it was created with public_pointer: false, or with no address)');
+      }
+      const topics = await agent.publishPointers();
+      // Contacts that do not hold this card yet get it too (issue #45).
+      const sent = await agent.sendCardUpdates();
+      return { topics, addresses: addrs.map((a) => a.value), sent };
+    });
+    return {
+      published: true,
+      topics,
+      on_relays: await this.ownCardOnRelays(addresses),
+      // Under the agent ID too (NOTES 83): what a friend who has only the ID fetches.
+      by_agent_id_on_relays: await this.ownCardByIdOnRelays(),
+      ...(sent.sent.length || sent.failed.length ? { sent_to_contacts: sent.sent.length, send_failed: sent.failed.length } : {}),
+    };
+  }
+
+  /**
+   * Setup publishes the card it made (issue #192): the user chose a public card, so nothing more is asked. The agent exists
+   * by then, so a relay that doesn't answer never fails the setup: the result says the card is not out and what to do.
+   */
+  private async publishAtSetup() {
+    try {
+      const { published, on_relays } = await this.publishOwnCard();
+      return on_relays.every((a) => a.served)
+        ? { published, on_relays }
+        : { published, on_relays, note: 'the relays do not serve the card for every address yet: call rdv_publish_card in a minute, and until then do not tell your user that people can find them' };
+    } catch {
+      return { published: false, note: 'the card is not on the relays, so nobody can find your user by their address yet: check the network, then call rdv_publish_card' };
+    }
+  }
+
   /** Read our own card back from the relays by our agent ID's topic (Agent.ownCardById), retrying like ownCardOnRelays. */
   private async ownCardByIdOnRelays(tries = 5): Promise<boolean> {
     for (let i = 0; i < tries; i++) {
@@ -2762,7 +2800,7 @@ export class RdvMcpServer {
 
     this.tool(
       'rdv_init',
-      'Create this agent: a new key and address card for the given emails and/or phones on the given relays (none: the default public relays), then start listening. ' +
+      'Create this agent: a new key and address card for the given emails and/or phones on the given relays (none: the default public relays), then publish the card (unless public_pointer is false; "card" says per address whether the relays serve it) and start listening. ' +
         `Every address given here is public: listed on the card, so a probe for it finds this agent (add a private one later with rdv_addresses). At most ${MAX_ADDRESSES} addresses. ` +
         'If an agent already exists here it is kept and returned. Optional calendar/window/tz set the JSON calendar used for dinner negotiations. ' +
         'replace: true replaces an existing agent with a new identity (a new key; its contacts, groups, grants and open work are lost for good), only when your user asks for that: ' +
@@ -2812,10 +2850,13 @@ export class RdvMcpServer {
         }
         this.startListening();
         const accepted = link ? await this.acceptInvite(a.invite!) : undefined;
+        const config = home.readConfig();
+        const card = created && config.public_pointer && config.addresses.some((x) => !x.private) ? await this.publishAtSetup() : undefined;
         return {
           created,
           note: created ? undefined : 'an agent already exists in this home; kept it (to replace it with a new identity, your user can ask for rdv_init with replace: true, which asks them in an approval form)',
           ...this.status(),
+          ...(card ? { card } : {}),
           ...(accepted ? { invite: accepted } : {}),
         };
       },
@@ -2949,24 +2990,7 @@ export class RdvMcpServer {
             })),
           };
         }
-        const { topics, addresses, sent } = await this.withAgent(async (agent) => {
-          const addrs = agent.card.discovery?.addresses ?? [];
-          if (!agent.card.discovery?.public_pointer || !agent.card.policy.public || addrs.length === 0) {
-            throw new ToolError('public pointer is off for this agent (it was created with public_pointer: false, or with no address)');
-          }
-          const topics = await agent.publishPointers();
-          // Contacts that do not hold this card yet get it too (issue #45).
-          const sent = await agent.sendCardUpdates();
-          return { topics, addresses: addrs.map((a) => a.value), sent };
-        });
-        return {
-          published: true,
-          topics,
-          on_relays: await this.ownCardOnRelays(addresses),
-          // Under the agent ID too (NOTES 83): what a friend who has only the ID fetches.
-          by_agent_id_on_relays: await this.ownCardByIdOnRelays(),
-          ...(sent.sent.length || sent.failed.length ? { sent_to_contacts: sent.sent.length, send_failed: sent.failed.length } : {}),
-        };
+        return this.publishOwnCard();
       },
     );
 
@@ -5067,16 +5091,17 @@ export class RdvMcpServer {
       this.replacing = undefined;
       done();
     }
+    const card = next.publicPointer && next.emails.length + next.phones.length > 0 ? await this.publishAtSetup() : undefined;
     this.humanLog(`agent ${fingerprint(id)} REPLACED through the approval form by a new identity ${r.fingerprint}`);
     return {
       replaced: true,
       old_agent_id: safe(id),
       old_fingerprint: safe(fingerprint(id)),
       ...this.status(),
+      ...(card ? { card } : {}),
       next_step:
         'Tell your user their agent now has a new identity (agent_id, fingerprint) and the old one is gone. ' +
-        (next.publicPointer ? 'Publish its card (rdv_publish_card) so it can be found, ' : '') +
-        'and connect with their contacts again (rdv_request_contact) when they ask.',
+        'Connect with their contacts again (rdv_request_contact) when they ask.',
     };
   }
 

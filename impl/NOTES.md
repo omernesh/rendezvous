@@ -5773,6 +5773,13 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **The default greeting names nobody** when the request goes by email or phone (`PROBE_GREETING`). It used to hold the profile, often the owner's first name, and the agent's name. By agent ID, contact link or invite the request is sealed and the greeting still says who asks.
 - **Hiding the greeting too** would need the address itself as a key, which an old version can't read and anyone who knows the address can.
 
+## 138. Setup publishes the card it made (issue #192)
+
+- **Why.** `rdv_init` made a public card by default (NOTES 122) and its description said so, but nothing reached a relay before `rdv_publish_card`. Only the plugin's guided setup called it.
+- **What.** `rdv_init` (also with `replace: true`) and `rdv init --public-pointer` publish it. `card` in the tool's result says per address whether the relays serve it. Nothing is published with the pointer off, with no address, or for an agent that already existed.
+- **A relay that doesn't take it never fails the setup:** the agent exists by then. The result says the card is not out and how to try again, with each relay's reason (`relay_health` in the tool, a line per relay in the terminal). The reason matters here: a relay that refused is skipped for a while, so the next try can't show it.
+- **Consent is unchanged:** the `public_pointer` field tells the assistant to say that the address will be public before it calls the tool.
+
 ## Not implemented yet
 
 

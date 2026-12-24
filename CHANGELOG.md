@@ -8,6 +8,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Changed
 - **Security:** asking someone for contact by email or phone no longer shows your name, email or phone to the relays. They follow encrypted, once you confirmed who answered. The first request still shows your greeting. If you write none, it names nobody; to say who you are, write one.
+- **Security:** asking someone for contact by email or phone no longer shows your name, email or phone to the relays. They follow encrypted, once you confirmed who answered. The first request still shows your greeting, so keep it short.
+- Setup publishes your card itself, so people can find you right away. Until now that took a second step, which only the Claude Code plugin did for you.
 
 ## 0.17.0 - 2026-12-24 {#v0-17-0}
 

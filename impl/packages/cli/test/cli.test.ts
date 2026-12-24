@@ -1,9 +1,10 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { acceptGreeting, defaultGreeting } from '../src/commands.js';
 import { spawn as spawnChild } from 'node:child_process';
 import { Listener, RDV_BIN, rdv, until } from '../scenarios/harness.js';
@@ -164,25 +165,32 @@ describe('rdv commands', () => {
   });
 
   it('first-run text: init prints next steps, whoami words the unpublished relays and the unset passphrase calmly (issue #58)', async () => {
-    const text = (home: string, args: string[]) => execFileSync(process.execPath, [RDV_BIN, ...args, '--home', home], { encoding: 'utf8', windowsHide: true });
-    // Public pointer on: publishing comes first, then whoami and listen.
+    // Not execFileSync: it would freeze the relay, which runs in this process.
+    const text = async (home: string, args: string[]) => (await promisify(execFile)(process.execPath, [RDV_BIN, ...args, '--home', home], { encoding: 'utf8', windowsHide: true })).stdout;
+    // Public pointer on: init publishes the card itself (issue #192), then whoami and listen.
     const pub = join(root, 'ux-public');
-    const a = text(pub, ['init', '--profile', 'alex', '--email', 'alex@example.com', '--relay', relay.url, '--public-pointer']);
+    const a = await text(pub, ['init', '--profile', 'alex', '--email', 'alex@example.com', '--relay', relay.url, '--public-pointer']);
     expect(a).toContain('Next steps:');
-    expect(a.indexOf('rdv card publish --profile alex')).toBeGreaterThan(0);
+    expect(a).toMatch(/published card on \d+ topic\(s\)/);
+    expect(a).not.toContain('rdv card publish --profile alex');
     expect(a).toContain('rdv card publish --mirror --profile alex');
-    expect(a.indexOf('rdv card publish')).toBeLessThan(a.indexOf('rdv whoami --profile alex'));
+    expect(a.indexOf('rdv card publish --mirror')).toBeLessThan(a.indexOf('rdv whoami --profile alex'));
     expect(a.indexOf('rdv whoami --profile alex')).toBeLessThan(a.indexOf('rdv listen --profile alex'));
+    // No relay answers: the agent is made all the same, and init says how to publish later.
+    const c = await text(join(root, 'ux-offline'), ['init', '--email', 'alex@example.com', '--relay', 'ws://127.0.0.1:9', '--public-pointer']);
+    expect(c).toMatch(/fingerprint: rdv1:/);
+    expect(c).toContain('Your card is not on the relays yet');
+    expect(c).toContain('rdv card publish');
     // Public pointer off: nothing to publish, and the default profile needs no --profile.
     const priv = join(root, 'ux-private');
-    const b = text(priv, ['init', '--email', 'alex@example.com', '--relay', relay.url]);
+    const b = await text(priv, ['init', '--email', 'alex@example.com', '--relay', relay.url]);
     expect(b).not.toContain('rdv card publish');
     expect(b).toMatch(/rdv whoami\s+#/);
     expect(b).toContain('rdv listen');
     const json = await rdv(['init', '--email', 'alex@example.com', '--relay', relay.url], join(root, 'ux-json'));
     expect(json.lines[0].next_steps).toEqual(['rdv whoami', 'rdv listen']);
     // whoami on a fresh home: no alarming first line, a calm optional line, relays "not published yet".
-    const w = text(priv, ['whoami']);
+    const w = await text(priv, ['whoami']);
     expect(w.startsWith('OWNER PASSPHRASE')).toBe(false);
     expect(w).not.toContain('OWNER PASSPHRASE');
     expect(w).toContain('owner passphrase: not set (optional');

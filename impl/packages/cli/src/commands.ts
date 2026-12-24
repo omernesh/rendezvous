@@ -329,13 +329,12 @@ export async function initHome(home: Home, opts: InitOptions): Promise<{ id: str
   return { id: agent.id, fingerprint: fingerprint(agent.id), config };
 }
 
-/** What to run after `rdv init`: publishing only when a public pointer is on, otherwise just check and listen. */
+/** What to run after `rdv init`, which publishes a public card itself (issue #192). */
 function initNextSteps(profile: string, publishable: boolean): { cmd: string; why: string }[] {
   const p = profile === 'default' ? '' : ` --profile ${profile}`;
   return [
     ...(publishable
       ? [
-          { cmd: `rdv card publish${p}`, why: 'make your address findable on your relays' },
           { cmd: `rdv card publish --mirror${p}`, why: 'optional: also put it on the discovery mirrors' },
         ]
       : []),
@@ -358,11 +357,26 @@ export async function init({ home, out, values, tty }: Ctx): Promise<void> {
     force: values.force === true,
     agentName: agentNameOf(values['agent-name']),
   });
-  const next = initNextSteps(profile, r.config.public_pointer && r.config.addresses.some((a) => !a.private));
+  const publishable = r.config.public_pointer && r.config.addresses.some((a) => !a.private);
+  const next = initNextSteps(profile, publishable);
   out.emit(
     { event: 'init', id: r.id, fingerprint: r.fingerprint, profile, home: home.dir, next_steps: next.map((n) => n.cmd) },
     `initialized profile "${profile}" at ${home.dir}\nid:          ${r.id}\nfingerprint: ${r.fingerprint}\n\nNext steps:\n${next.map((n) => `  ${n.cmd.padEnd(34)} # ${n.why}`).join('\n')}`,
   );
+  if (publishable) {
+    try {
+      await cardPublish({ home, out, values: {}, positionals: [] });
+    } catch (err) {
+      // The agent exists by now: whatever kept the card off the relays never fails the setup. Each relay's reason is shown here,
+      // because the next try skips a relay that refused (it cools down).
+      const relays = publishFailure(err).relays;
+      const retry = `rdv card publish${profileArg(profile)}`;
+      out.emit(
+        { event: 'publish-failed', retry, relays },
+        `Your card is not on the relays yet, so nobody can find you by your address. Try again later: ${retry}${relays.map((r) => `\n  ${clean(r.url)}: ${clean(r.message)}`).join('')}`,
+      );
+    }
+  }
   if (link) {
     const sent = await acceptAfterInit(home, link, profile);
     out.emit({ event: 'request-sent', via: 'invite', ...sent }, acceptText(sent, profileArg(profile)));
