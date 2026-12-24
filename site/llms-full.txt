@@ -711,7 +711,8 @@ default, there are no wildcards, and each capability can carry its own limits
 (`max_open`, `max_frequency`): `--scope-file` in the terminal, or the `limits`
 field of `rdv_grant`, which the human sees and can change in the approval form
 and which a confirm phrase approves exactly. A task that goes over a limit is
-rejected; a flood far over it revokes the contact. Meetings work the same way:
+rejected; a flood far over it revokes the contact. Tasks count when they were
+sent, so those that waited while you were off do not count as sent at once. Meetings work the same way:
 limits on the meetings URI apply to new dinner proposals, and one over them is
 declined at once. The older meeting rights are read the
 same way, so existing contacts keep working and nothing is widened.
@@ -1763,8 +1764,8 @@ The protocol library, then the task and meeting layer.
 | `sign` | — | Signed JSON documents (canonical JSON + Ed25519) |
 | `card` | §4.3 | Create and verify address cards |
 | `discovery` | §4.4 | `dtopic()`, `idtopic()` (the agent ID's topic, NOTES 83), address and agent-ID canonicalization, binding levels |
-| `contact` | §5 | Contact request / grant / revoke, and the contact book (policy, replay, rate limits) |
-| `envelope` | §6.4, §7 | Encrypted, signed envelopes; `seq`/`prev` ordering with gap detection |
+| `contact` | §5 | Contact request / grant / revoke, and the contact book (policy, replay, rate limits, counted when a message was sent: NOTES 150) |
+| `envelope` | §6.4, §7 | Encrypted, signed envelopes; `seq`/`prev` ordering with gap detection; going on after a loss: expired envelopes (NOTES 147), and `gone_to` when the sender no longer has what is missing (NOTES 149) |
 | `delivery` | §6.4.2 | Delivery receipts: the `rdv/ack` payload (`ackSeq`), per-contact pending and owed acks, the retry backoff (`RECEIPT_TIMING`, `retryDue`, `nextDeliveryDue`), summaries for hosts (NOTES 98) |
 | `files` | §7.7 | File references (`FilePart` + files extension): strict validation, `encryptFile`, `verifyAndDecrypt`, inline parts |
 | `filefetch` | §7.7 | `fetchFileRef`: https only, SSRF-blocked and DNS-pinned, no credentials, capped, hash-verified |
@@ -2179,7 +2180,7 @@ arrive, so a client that subscribes needn't poll.
 Events: `contact_request`, `contact_candidate` (an answer to our discovery
 probe, confirmed through the same human gate as a grant), `contact`, `message`, `revoked`, `dropped`, `error`,
 `relay_down` (a listening relay unreachable for 10 minutes or more), `relay_up`, `relays_degraded` (fewer than two healthy listening relays; the server never swaps relays itself),
-`delivery_resent` (a relay came back and messages a contact had not confirmed were sent again), `delivery_unconfirmed` (no receipt after every retry, about 30 minutes: "not confirmed delivered", never "failed"), `delivery_confirmed` (a late receipt for those), `delivery_expired` (it never arrived: it expired before that agent was back), `message_expired` (a contact's message came too late and is lost),
+`delivery_resent` (a relay came back and messages a contact had not confirmed were sent again), `delivery_unconfirmed` (no receipt after every retry, about 30 minutes: "not confirmed delivered", never "failed"), `delivery_confirmed` (a late receipt for those), `delivery_expired` (it never arrived: it expired before that agent was back), `message_expired` (something from a contact came too late, or can no longer be sent again, and is lost); both say `what` it was, when known (`message`, `task`, `file`, `contact-request`, `group-invite`, `group-message`, `group-change`),
 `contact_restored` (a contact restored its agent from a backup),
 `reverse_grant` (what a contact's human now lets us do: `may_propose_meetings` and `invoke`, the capability URIs),
 `group_task` (a task on a group board, SPEC §7.8.4: kind posted / claimed / assigned / released / reopened / input / status / artifact / canceled / expired; what members wrote as `untrusted_peer_text`), a `task` event with `group_id` for a task a group member gave this agent,

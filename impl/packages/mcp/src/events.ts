@@ -516,7 +516,7 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         messages: count(e.messages),
         what: e.what == null ? null : oneOf(LOST_KINDS)(e.what),
         sent: typeof e.sent === 'string' ? safe(e.sent) : null,
-        summary: `${lostWords(e.what ?? null, Number(count(e.messages)) || 1)} from ${labelOr(e)} came too late and is lost; what they sent after that arrives.`,
+        summary: `${lostWords(e.what ?? null, Number(count(e.messages)) || 1)} from ${labelOr(e)} came too late: lost for good. What they sent after that arrives.`,
         next_step: `Tell your user that something from this contact is missing: "${lostNext(e.what, false)}"`,
       };
     case 'card-update': {
