@@ -145,3 +145,32 @@ describe('invite as a QR code (site/qr-encode.js, NOTES 124)', () => {
     }
   });
 });
+
+describe('links to a place on the page', () => {
+  it('scroll without replacing the fragment, which is the invite', () => {
+    let click: (e: unknown) => void = () => {};
+    const seen: string[] = [];
+    const place = {
+      hasAttribute: () => false,
+      setAttribute: () => {},
+      focus: () => seen.push('focus'),
+      scrollIntoView: () => seen.push('scroll'),
+    };
+    const document = {
+      getElementById: (id: string) => (id === 'qr-code' || id === 'contact-page' ? null : place),
+      addEventListener: (_: string, f: typeof click) => void (click = f),
+    };
+    const src = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'site', 'invite.js'), 'utf8');
+    new Script(src).runInNewContext({ document, window: { location: { hash: '#broken' } } });
+    const event = (href: string | null, more = {}) => ({
+      target: { closest: () => (href === null ? null : { getAttribute: () => href }) },
+      preventDefault: () => seen.push('prevented'),
+      ...more,
+    });
+    click(event('#new'));
+    expect(seen).toEqual(['prevented', 'focus', 'scroll']);
+    click(event(null)); // not a link on this page
+    click(event('#new', { ctrlKey: true })); // a new tab
+    expect(seen).toHaveLength(3);
+  });
+});

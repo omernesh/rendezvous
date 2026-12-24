@@ -320,6 +320,17 @@
 
   var hash = window.location.hash.replace(/^#/, '');
   if (!hash) return; // no invite: the page reads as general instructions
+  // The fragment is the invite. A link to a place on this page would replace it: the address bar would no longer hold a
+  // whole link, and a reload would call the invite incomplete. So scroll there instead, and move the focus as the link would.
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    var to = a && byId(a.getAttribute('href').slice(1));
+    if (!to || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (!to.hasAttribute('tabindex')) to.setAttribute('tabindex', '-1');
+    to.focus({ preventScroll: true });
+    to.scrollIntoView({ block: 'start' });
+  });
   var onQr = !!byId('qr-code'), contact = onQr ? /^to\./.test(hash) : !!byId('contact-page');
   if (contact) hash = hash.replace(/^to\./, '');
   var render = contact ? (onQr ? showContactQr : showContact) : onQr ? showQr : show;
