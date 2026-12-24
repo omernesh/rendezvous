@@ -250,7 +250,7 @@ export interface ChannelState {
   inGone?: GoneNotice;
   /** What we told the peer is gone from our chain to it: up to which seq, and when (ISO). Said once per gap. */
   outGone?: { to: number; at: string };
-  /** Our revoke of the peer, by seq: nothing before it leaves again (NOTES 148). */
+  /** Our revoke of the peer, by seq: if we ask it again, it is answered from there on (NOTES 148). */
   outFloor?: number;
   /** That revoke itself: after a restore notice only something sealed later counts, so it is sealed again. */
   outRevoke?: { type: string };

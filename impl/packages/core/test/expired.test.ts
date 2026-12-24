@@ -329,14 +329,13 @@ describe('a revoke ends what its sender asked before', () => {
     expect(john.notes).toEqual(['friends again']);
   });
 
-  it('after a revoke, nothing written before it leaves again, only the revoke and the new request', async () => {
+  it('somebody we revoked and ask again gets the revoke and the new request, not what we wrote before', async () => {
     const pipe = new Pipe();
     const { alex, john } = await connected(pipe);
     pipe.off.add(john.agent.id);
     const secret = await note(alex, john, 'written before');
     const revokeAt = alex.agent.toJSON().channels[john.agent.id].outSeq + 1;
     await alex.agent.revoke(john.agent.id);
-    expect(alex.agent.toJSON().outbox[john.agent.id].map((e) => e.seq)).toEqual([revokeAt]);
     later(HOUR);
     await alex.agent.requestContact(john.agent.card, 'again');
     pipe.off.clear();
@@ -356,10 +355,8 @@ describe('a revoke ends what its sender asked before', () => {
     let { alex, john } = await connected(pipe);
     pipe.off.add(john.agent.id);
     const secret = await note(alex, john, 'written before');
-    const old = alex.agent.toJSON().outbox[john.agent.id];
     await alex.agent.revoke(john.agent.id);
     alex = restart(pipe, alex, (s) => {
-      s.outbox[john.agent.id] = [...old, ...s.outbox[john.agent.id]];
       delete s.channels[john.agent.id].outFloor;
     });
     later(HOUR);
@@ -367,26 +364,6 @@ describe('a revoke ends what its sender asked before', () => {
     await alex.agent.requestContact(john.agent.card, 'again');
     await settle();
     expect(pipe.sent.filter((e) => e.seq === secret.seq && e.from === alex.agent.id)).toHaveLength(1);
-  });
-
-  it('thirty days after our request, its target gets no answer any more', async () => {
-    const pipe = new Pipe();
-    const { alex, john } = await connected(pipe);
-    pipe.off.add(john.agent.id);
-    await alex.agent.revoke(john.agent.id);
-    await alex.agent.requestContact(john.agent.card, 'again');
-    pipe.off.clear();
-    const answers = async (d: number) => {
-      const before = pipe.sent.filter((e) => e.from === alex.agent.id).length;
-      const c = john.agent.toJSON().channels[alex.agent.id];
-      pipe.on.get(alex.agent.id)?.(sealEnvelope(john.agent.key, alex.agent.id, { type: 'rdv/resend', from_seq: 1, to_seq: 99 } as never, { seq: c.outSeq + d, prev: d === 1 ? c.outPrev : 'x' }));
-      await settle();
-      return pipe.sent.filter((e) => e.from === alex.agent.id).length - before;
-    };
-    later(29 * 24 * HOUR);
-    expect(await answers(5)).toBeGreaterThan(0);
-    later(2 * 24 * HOUR);
-    expect(await answers(6)).toBe(0);
   });
 
   it('after our restore, somebody we ask again still gets the revoke', async () => {

@@ -36955,7 +36955,6 @@ function sameScope(a, b) {
 }
 var newStamp = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 var defaultInbound = () => ({ ...DEFAULT_INBOUND_SCOPE, invoke: {} });
-var REQUEST_ANSWER_MS = 30 * 24 * 36e5;
 function inviteStatus(r, now = /* @__PURE__ */ new Date()) {
   if (r.used)
     return "used";
@@ -37012,18 +37011,12 @@ var ContactBook = class {
       ...state2
     };
   }
-  /**
-   * Our open request to `peer`, by agent ID: since when, and the relays to
-   * reach it on (its card's; none known means our own). Only for
-   * REQUEST_ANSWER_MS: we answer it although it is no contact of ours, and
-   * that shows that we are online (NOTES 148).
-   */
-  openRequest(peer, now = /* @__PURE__ */ new Date()) {
-    const open2 = Object.values(this.state.outstanding).flatMap((o) => {
-      const sent = o.to === peer ? parseTimestamp(o.sent) : null;
-      return sent !== null && now.getTime() - sent < REQUEST_ANSWER_MS ? [{ sent, relays: o.relays ?? [] }] : [];
-    });
-    return open2.length ? { since: Math.min(...open2.map((o) => o.sent)), relays: [...new Set(open2.flatMap((o) => o.relays))] } : null;
+  /** Our open request to `peer`, by agent ID: since when, and the relays to reach it on (its card's; none known means our own). */
+  openRequest(peer) {
+    const open2 = Object.values(this.state.outstanding).filter((o) => o.to === peer);
+    if (!open2.length)
+      return null;
+    return { since: Math.min(...open2.map((o) => parseTimestamp(o.sent) ?? Number.POSITIVE_INFINITY)), relays: [...new Set(open2.flatMap((o) => o.relays ?? []))] };
   }
   /** Agent IDs we have sent a still-outstanding request to (by card). */
   outstandingTargets() {
@@ -40677,21 +40670,18 @@ var Agent = class _Agent extends EventEmitter {
     this.groups.forgetPeer(peer);
     delete this.delivery[peer];
     const revoke = c && createRevoke(this.key, peer, c.grantId);
-    this.dropOutbox(peer, revoke);
-    if (c && revoke)
-      await this.deliver(peer, revoke, relaysOf(c.card));
+    if (!c || !revoke)
+      return;
+    this.markRevoke(peer, revoke);
+    await this.deliver(peer, revoke, relaysOf(c.card));
   }
-  /** The contact ends: nothing we wrote in it leaves again, whoever asks for it later. Only the revoke and what follows may. */
-  dropOutbox(peer, revoke) {
-    delete this.outbox[peer];
+  /** Where our chain ends the contact: someone we ask again is answered from here on only (`rdv/resend`). */
+  markRevoke(peer, revoke) {
     const c = this.channels.state[peer];
     if (!c)
       return;
     c.outFloor = c.outSeq + 1;
-    if (revoke)
-      c.outRevoke = revoke;
-    else
-      delete c.outRevoke;
+    c.outRevoke = revoke;
   }
   /**
    * `ContactBook.admitTask`, plus the revoke for gross abuse: when the answer
@@ -40708,7 +40698,7 @@ var Agent = class _Agent extends EventEmitter {
       const abuse = answer.abuse;
       this.book.revoke(peer);
       const revoke = createRevoke(this.key, peer, c.grantId);
-      this.dropOutbox(peer, revoke);
+      this.markRevoke(peer, revoke);
       this.enqueue(() => this.deliver(peer, revoke, relaysOf(c.card)).then(() => void 0));
       this.emit("task-abuse", abuse);
     }
@@ -41005,7 +40995,9 @@ var Agent = class _Agent extends EventEmitter {
    * clock, `since` its own request or grant) is ignored (review of #112).
    */
   newContactPeriod(peer, since) {
-    delete this.channels.state[peer]?.outRevoke;
+    const c = this.channels.state[peer];
+    delete c?.outFloor;
+    delete c?.outRevoke;
     this.delivery[peer] = { acked: 0, pending: [], ack_floor: receiptFloor(since) };
   }
   /** Delivery to one contact as its owner sees it: confirmed up to, waiting, not confirmed. */
@@ -41481,7 +41473,7 @@ var Agent = class _Agent extends EventEmitter {
   }
   async askForHoles(peer) {
     const card = this.book.contact(peer)?.card ?? (this.groups.admittedPeers(this.id).has(peer) ? this.groups.memberCard(peer) : void 0);
-    if (!card && !this.book.openRequest(peer))
+    if (!card && !this.book.outstandingTargets().has(peer))
       return;
     const g = this.channels.state[peer]?.inGone;
     for (const [lo, to] of this.holes(peer)) {
@@ -41768,7 +41760,6 @@ var Agent = class _Agent extends EventEmitter {
         if (this.book.receiveRevoke(payload, this.id)) {
           this.groups.forgetPeer(from);
           delete this.delivery[from];
-          this.dropOutbox(from);
           this.emit("revoked", from);
         }
         return;
