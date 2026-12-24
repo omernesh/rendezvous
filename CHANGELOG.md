@@ -6,6 +6,9 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Fixed
+- An invite link that was broken over several lines, as when copied from a terminal, now works ([#214](https://github.com/omernesh/rendezvous/issues/214)).
+
 ## 0.19.1 - 2026-12-25 {#v0-19-1}
 
 ### Fixed
