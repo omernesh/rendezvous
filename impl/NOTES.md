@@ -5826,6 +5826,16 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **The link** of an invite approved on the page is in the waiting call's result, since that call is the client that asked. The `approval` event still never carries it.
 - **What a yes means did not change:** the same form, bound to the same digest, and the step runs again with the answer.
 
+## 144. A first message is kept until the other side answers (issue #210)
+
+- **Why.** Someone who accepts an invite wants to write at once. The inviter's computer may be off for hours, and until its agent answers there is no contact, so the message was refused.
+- **What.** `rdv_send` and `rdv send` to an agent we asked for contact, by its ID and with no answer yet, keep the message in `waiting.json` (mode 600). The listener sends it, in order, when that agent is a contact. `rdv_status` lists `unanswered_requests` with how many are kept, and `rdv_send` with `forget_kept` drops them.
+- **Consent is unchanged.** Nothing leaves before the other human's yes. An invite made earlier is such a yes, as before.
+- **Only by agent ID.** A name in the link is the inviter's own claim and picks nobody. `to` with an unknown name says who has not answered and asks for the ID. A request by email or phone keeps nothing: it is not known who will answer, and the user still has to confirm that person.
+- **Limits:** 5 messages of 8 KB for one agent, 20 agents, 30 days (as long as the longest invite). What is dropped is said.
+- **Sent once:** a message leaves the file right after its envelope is saved, before it is published. A crash between those two writes sends it again rather than losing it. If the relays refuse it, the usual resend applies, or the user is told it was not sent.
+- **Not in a backup,** like the inbox. A message to an agent that is neither a contact nor asked now says so, instead of pointing at the server log.
+
 ## Not implemented yet
 
 

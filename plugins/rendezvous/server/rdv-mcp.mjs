@@ -2277,7 +2277,7 @@ var require_websocket = __commonJS({
     var http = __require("http");
     var net = __require("net");
     var tls = __require("tls");
-    var { randomBytes: randomBytes12, createHash: createHash9 } = __require("crypto");
+    var { randomBytes: randomBytes13, createHash: createHash9 } = __require("crypto");
     var { Duplex, Readable } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -2828,7 +2828,7 @@ var require_websocket = __commonJS({
         }
       }
       const defaultPort = isSecure ? 443 : 80;
-      const key = randomBytes12(16).toString("base64");
+      const key = randomBytes13(16).toString("base64");
       const request = isSecure ? https.request : http.request;
       const protocolSet = /* @__PURE__ */ new Set();
       let perMessageDeflate;
@@ -34044,7 +34044,7 @@ function eddsa(Point, cHash, eddsaOpts = {}) {
   });
   const { prehash } = eddsaOpts;
   const { BASE, Fp: Fp2, Fn: Fn2 } = Point;
-  const randomBytes12 = eddsaOpts.randomBytes || randomBytes;
+  const randomBytes13 = eddsaOpts.randomBytes || randomBytes;
   const adjustScalarBytes2 = eddsaOpts.adjustScalarBytes || ((bytes) => bytes);
   const domain2 = eddsaOpts.domain || ((data2, ctx, phflag) => {
     _abool2(phflag, "phflag");
@@ -34126,7 +34126,7 @@ function eddsa(Point, cHash, eddsaOpts = {}) {
     signature: 2 * _size2,
     seed: _size2
   };
-  function randomSecretKey(seed = randomBytes12(lengths.seed)) {
+  function randomSecretKey(seed = randomBytes13(lengths.seed)) {
     return _abytes2(seed, lengths.seed, "seed");
   }
   function keygen(seed) {
@@ -49003,13 +49003,13 @@ var Run3 = class {
     const prev = previous.map(toSpan);
     const free = candidateSlots(this.ctx.window, { now: this.now, minutes, offsetMinutes: off }).map((s2) => toSlot(s2, off)).filter((s2) => this.isFree(s2, taskId) && !prev.some((p) => overlaps(p, toSpan(s2))));
     const picked = [];
-    const days = /* @__PURE__ */ new Set();
+    const days2 = /* @__PURE__ */ new Set();
     for (const s2 of free) {
       if (picked.length >= LIMITS.slots)
         break;
       const day = localDay(toSpan(s2).start, off);
-      if (!days.has(day)) {
-        days.add(day);
+      if (!days2.has(day)) {
+        days2.add(day);
         picked.push(s2);
       }
     }
@@ -49697,6 +49697,9 @@ var Home = class _Home {
   get ownerSecretMarkerPath() {
     return join4(this.dir, "owner-secret.marker");
   }
+  get waitingPath() {
+    return join4(this.dir, "waiting.json");
+  }
   get holdsPath() {
     return join4(this.dir, "holds.json");
   }
@@ -49888,6 +49891,13 @@ var Home = class _Home {
   writeHolds(holds) {
     writeAtomic(this.holdsPath, JSON.stringify(holds, null, 2) + "\n", 384);
   }
+  /** Messages kept for agents that have not answered our contact request (waiting.ts). */
+  readWaiting() {
+    return existsSync2(this.waitingPath) ? readJson(this.waitingPath) : {};
+  }
+  writeWaiting(w) {
+    writeAtomic(this.waitingPath, JSON.stringify(w, null, 2) + "\n", 384);
+  }
   appendInbox(entry) {
     appendFileSync(this.inboxPath, JSON.stringify(entry) + "\n", { mode: 384 });
   }
@@ -49947,6 +49957,7 @@ var Home = class _Home {
       this.consentPath,
       this.eventsPath,
       this.holdsPath,
+      this.waitingPath,
       this.relaysPath
       // bans and cooldowns were earned by the old key's carrier pubkey
     ]) {
@@ -52767,6 +52778,108 @@ function describeDraft(c) {
   return c.kind === "question" ? `question for the requester: ${body}` : `end the task ${c.outcome}: ${body}`;
 }
 
+// packages/cli/dist/src/waiting.js
+import { randomBytes as randomBytes8 } from "node:crypto";
+var WAITING_PER_PEER = 5;
+var WAITING_PEERS = 20;
+var WAITING_MS = 30 * 24 * 36e5;
+var WAITING_BYTES = 8 * 1024;
+var days = `${WAITING_MS / (24 * 36e5)} days`;
+function awaitsAnswer(agent, peer) {
+  return !agent.book.contact(peer) && !agent.book.isBlocked(peer) && agent.book.outstandingTargets().has(peer);
+}
+function keepMessage(home, peer, payload, now = /* @__PURE__ */ new Date()) {
+  const all = home.readWaiting();
+  const list2 = all[peer] ?? [];
+  if (Buffer.byteLength(JSON.stringify(payload)) > WAITING_BYTES)
+    throw new CliError(`too long to keep until they answer (at most ${WAITING_BYTES / 1024} KB); send it once you are connected`);
+  if (list2.length >= WAITING_PER_PEER)
+    throw new CliError(`${WAITING_PER_PEER} messages are kept for this agent already, the most until it answers`);
+  if (!list2.length && Object.keys(all).length >= WAITING_PEERS)
+    throw new CliError(`messages are kept for ${WAITING_PEERS} agents already, the most until one of them answers`);
+  all[peer] = [...list2, { id: randomBytes8(8).toString("hex"), payload, kept: now.toISOString() }];
+  home.writeWaiting(all);
+  return all[peer].length;
+}
+function dropWaiting(home, peer) {
+  const all = home.readWaiting();
+  const n = Object.hasOwn(all, peer) ? all[peer].length : 0;
+  if (n) {
+    delete all[peer];
+    home.writeWaiting(all);
+  }
+  return n;
+}
+async function sendWaiting(home, agent, now = /* @__PURE__ */ new Date()) {
+  const all = home.readWaiting();
+  const out = [];
+  const remove = (peer, id) => {
+    const w = home.readWaiting();
+    const rest = (w[peer] ?? []).filter((m) => m.id !== id);
+    if (rest.length)
+      w[peer] = rest;
+    else
+      delete w[peer];
+    home.writeWaiting(w);
+  };
+  for (const [peer, list2] of Object.entries(all)) {
+    const label = agent.book.state.contacts[peer]?.label;
+    const count2 = { sent: 0, expired: 0, failed: 0 };
+    for (const m of list2) {
+      if (Date.parse(m.kept) + WAITING_MS < now.getTime()) {
+        remove(peer, m.id);
+        count2.expired++;
+        continue;
+      }
+      if (!agent.book.contact(peer, now))
+        continue;
+      const save2 = agent.beforeSend;
+      let env;
+      const seen = (to, _p, e) => void (to === peer && (env = e));
+      agent.on("sent", seen);
+      agent.beforeSend = async (a) => {
+        await save2?.(a);
+        remove(peer, m.id);
+      };
+      try {
+        await agent.send(peer, m.payload);
+        count2.sent++;
+      } catch {
+        remove(peer, m.id);
+        const state2 = env && agent.deliveryOf(peer, env.seq);
+        count2[state2 === "pending" ? "sent" : "failed"]++;
+      } finally {
+        agent.beforeSend = save2;
+        agent.off("sent", seen);
+      }
+    }
+    const of = { peer, ...label ? { label } : {} };
+    if (count2.sent)
+      out.push({ event: "kept-sent", ...of, messages: count2.sent });
+    if (count2.expired)
+      out.push({ event: "kept-dropped", ...of, messages: count2.expired, reason: "expired" });
+    if (count2.failed)
+      out.push({ event: "kept-dropped", ...of, messages: count2.failed, reason: "failed" });
+  }
+  return out;
+}
+function waitingText(r) {
+  const who3 = `${r.label ? clean4(r.label) : clean4(r.peer)} (${clean4(fingerprint(r.peer))})`;
+  const n = `${r.messages} message${r.messages === 1 ? "" : "s"}`;
+  if (r.event === "kept-sent")
+    return `sent ${n} you wrote to ${who3} before they answered`;
+  return r.reason === "expired" ? `dropped ${n} kept for ${who3}: no answer in ${days}` : `could not send ${n} kept for ${who3}; write again`;
+}
+function unanswered(home, book, max = 10) {
+  const kept = home.readWaiting();
+  const last = /* @__PURE__ */ new Map();
+  for (const o of Object.values(book.outstanding)) {
+    if (o.to && !Object.hasOwn(book.contacts, o.to) && !book.blocked.includes(o.to) && (last.get(o.to) ?? "") < o.sent)
+      last.set(o.to, o.sent);
+  }
+  return [...last].sort((a, b) => b[1].localeCompare(a[1])).slice(0, max).map(([peer, asked]) => ({ peer, asked, kept: kept[peer]?.length ?? 0 }));
+}
+
 // packages/cli/dist/src/cardupdate.js
 async function syncContactCards(home, transport) {
   return home.locked(async () => {
@@ -54217,6 +54330,8 @@ async function handleLocked(home, real, feed, opts, sweep, events, timeoutMs) {
     await agent.idle();
     await groupTasks(home, opts, agent, groupIn, sweep, events);
     await agent.idle();
+    for (const r of await sendWaiting(home, agent))
+      events.push({ obj: { ...r }, human: waitingText(r) });
     await agent.deliveryTick();
     await agent.idle();
     agent.book.dropEndedStanding();
@@ -55505,7 +55620,7 @@ var chatOffCmd = chatSwitch(false);
 
 // packages/mcp/dist/src/server.js
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createHash as createHash8, randomBytes as randomBytes11, timingSafeEqual as timingSafeEqual8 } from "node:crypto";
+import { createHash as createHash8, randomBytes as randomBytes12, timingSafeEqual as timingSafeEqual8 } from "node:crypto";
 import { existsSync as existsSync11, realpathSync as realpathSync2 } from "node:fs";
 import { dirname as dirname6, isAbsolute, relative, resolve as resolve5 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
@@ -63606,8 +63721,8 @@ function typeContent(properties, posted) {
 import { createHash as createHash7 } from "node:crypto";
 
 // packages/mcp/dist/src/page/http.js
-import { createHash as createHash6, createHmac as createHmac5, randomBytes as randomBytes8, timingSafeEqual as timingSafeEqual6 } from "node:crypto";
-var randomToken = (bytes = 32) => randomBytes8(bytes).toString("base64url");
+import { createHash as createHash6, createHmac as createHmac5, randomBytes as randomBytes9, timingSafeEqual as timingSafeEqual6 } from "node:crypto";
+var randomToken = (bytes = 32) => randomBytes9(bytes).toString("base64url");
 var sha2566 = (s2) => createHash6("sha256").update(s2).digest("hex");
 var hmac2 = (key, s2) => createHmac5("sha256", key).update(s2).digest("base64url");
 function safeEqual(a, b) {
@@ -63932,7 +64047,7 @@ async function decide(d) {
 }
 
 // packages/mcp/dist/src/page/pin.js
-import { randomBytes as randomBytes9, scrypt as scryptCb2, timingSafeEqual as timingSafeEqual7 } from "node:crypto";
+import { randomBytes as randomBytes10, scrypt as scryptCb2, timingSafeEqual as timingSafeEqual7 } from "node:crypto";
 var PIN_MIN = 6;
 var PIN_MAX = 128;
 var PIN_FREE_TRIES = 5;
@@ -63968,7 +64083,7 @@ var OwnerPin = class {
     const why = pinRuleError(pin);
     if (why)
       throw new StoreError(why);
-    const salt = randomBytes9(16);
+    const salt = randomBytes10(16);
     const hash2 = await this.scrypt(pin, salt);
     await this.file.update((d) => {
       if (onlyIfSetAt !== void 0 && (d.owner?.created ?? null) !== onlyIfSetAt)
@@ -64055,7 +64170,7 @@ function openBrowser(url2) {
 }
 
 // packages/mcp/dist/src/page/localpage.js
-import { randomBytes as randomBytes10 } from "node:crypto";
+import { randomBytes as randomBytes11 } from "node:crypto";
 import { existsSync as existsSync10, readFileSync as readFileSync11 } from "node:fs";
 import { createServer } from "node:http";
 import { join as join8 } from "node:path";
@@ -64090,7 +64205,7 @@ var LocalApprovals = class {
   base = "";
   /** Forms (digest) that ran out with no answer: their page may never have been seen. */
   unanswered = /* @__PURE__ */ new Set();
-  key = randomBytes10(32);
+  key = randomBytes11(32);
   tabs;
   now;
   server;
@@ -64882,6 +64997,25 @@ function toModelEvent(e, negotiating) {
         fingerprint: fp(e.peer),
         lost_messages: count(e.skipped),
         summary: `${who2(e.peer)} knows this agent was restored; your conversation continues.`
+      };
+    case "kept-sent":
+      return {
+        type: "kept_messages_sent",
+        peer: agentId2(e.peer),
+        fingerprint: fp(e.peer),
+        local_label: typeof e.label === "string" ? safe4(e.label) : null,
+        messages: count(e.messages),
+        summary: `${labelOr(e)} is connected now, so ${count(e.messages)} message(s) your user wrote before were sent.`
+      };
+    case "kept-dropped":
+      return {
+        type: "kept_messages_dropped",
+        peer: agentId2(e.peer),
+        fingerprint: fp(e.peer),
+        local_label: typeof e.label === "string" ? safe4(e.label) : null,
+        messages: count(e.messages),
+        reason: oneOf(["expired", "failed"])(e.reason),
+        summary: `${count(e.messages)} message(s) kept for ${labelOr(e)} were not sent${e.reason === "expired" ? ": no answer in 30 days" : ""}. Tell your user.`
       };
     case "delivery-resent": {
       if (e.reason !== "reconnect")
@@ -66223,7 +66357,7 @@ var RdvMcpServer = class {
     try {
       out = { kind: "done", value: await this.calls.run(ctx, () => this.runDef(d, ask.args)) };
       if (ctx.held) {
-        const id = approvalId ?? randomBytes11(8).toString("hex");
+        const id = approvalId ?? randomBytes12(8).toString("hex");
         this.holdResult(id, ctx.heldOwnerOnly ? { principal: ask.principal, tool: ask.tool, secret: {}, until: Date.now() + HELD_TTL_MS, ownerOnly: true } : { principal: ask.principal, tool: ask.tool, secret: ctx.held, until: Date.now() + HELD_TTL_MS });
         out = { kind: "done", value: out.value, held: ctx.held };
       }
@@ -67034,7 +67168,7 @@ Your messages and your card go to every relay your agent listens on. Only allow 
     }
     if (this.openForms.size >= MAX_OPEN_FORMS)
       return this.runCall(mcp, d, args, { ...ctx, noForm: true });
-    const id = randomBytes11(8).toString("hex");
+    const id = randomBytes12(8).toString("hex");
     const open2 = { id, tool: d.name, args, form };
     this.openForms.set(id, open2);
     this.humanLog(`an approval form is waiting for you: ${firstFormLine(form.message)} (it appears in your assistant's window; nothing happens until you answer it)`);
@@ -67143,7 +67277,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
   async sendToPage(mcp, d, args, err, ctx) {
     const client = this.mcp.server.getClientVersion()?.name;
     const r = await this.page.ask({
-      id: randomBytes11(8).toString("hex"),
+      id: randomBytes12(8).toString("hex"),
       tool: d.name,
       args,
       form: err.form,
@@ -67657,23 +67791,53 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       group_id: external_exports.string().max(64).optional().describe("The group")
     }, async ({ agent_id, group_id }) => this.resync(agent_id, group_id));
     this.tool("rdv_service", `Keep your user's agent reachable while their chat app is closed: a background listener (rdv listen) that starts when they log in to this computer. Only when your user asks. "install" opens an approval form that shows exactly what is installed (a scheduled task on Windows, a LaunchAgent on macOS, a systemd user service on Linux), the command line, the profile and home, and how to remove it; nothing is installed until your user approves. Without a form it is refused (no confirm phrase): your user can run "rdv service install" in their own terminal. "remove" stops and removes it (no form: it only narrows). "status" says whether it is installed and running and who receives for this agent now. The listener never approves anything: requests, tasks and dinners still wait for your user.`, { action: external_exports.enum(["install", "remove", "status"]) }, async ({ action }) => action === "install" ? this.serviceInstall() : action === "remove" ? this.serviceRemove() : this.serviceStatusView());
-    this.tool("rdv_send", `Send an end-to-end encrypted free message ({"type": "note", "text": "...", ...}) to a contact, by agent_id or by "to": the local_label or a nickname your user gave the contact (rdv_status), also as "Ran's agent" or "agent of Ran". A contact's card addresses (unverified_claims) and the name its agent calls itself never pick a recipient. Only "note" payloads: tasks go through rdv_task, dinner through rdv_negotiate, files through rdv_file, groups through rdv_group, contacts through rdv_grant/rdv_revoke. "delivery" in the result: "pending" (its receipt is awaited; rdv_status and rdv_inbox say when it is confirmed, resent or not confirmed) or "untracked" (that contact's agent sends no receipts).`, {
+    this.tool("rdv_send", `Send an end-to-end encrypted free message ({"type": "note", "text": "...", ...}) to a contact, by agent_id or by "to": the local_label or a nickname your user gave the contact (rdv_status), also as "Ran's agent" or "agent of Ran". A contact's card addresses (unverified_claims) and the name its agent calls itself never pick a recipient. Only "note" payloads: tasks go through rdv_task, dinner through rdv_negotiate, files through rdv_file, groups through rdv_group, contacts through rdv_grant/rdv_revoke. Someone who has not answered your user's contact request yet (rdv_status "unanswered_requests") can be written to already, by agent_id: the message is kept on this computer ("kept": true) and leaves by itself once they are connected. forget_kept: true with agent_id drops what is kept. "delivery" in the result: "pending" (its receipt is awaited; rdv_status and rdv_inbox say when it is confirmed, resent or not confirmed) or "untracked" (that contact's agent sends no receipts).`, {
       agent_id: external_exports.string().max(128).optional(),
       to: external_exports.string().max(LABEL_MAX).optional().describe(`A local_label or nickname from rdv_status (e.g. the address your user knows them by, "Ran", "Ran's agent"); refused if no contact, or more than one, has it`),
-      payload: external_exports.record(external_exports.string(), external_exports.unknown()).describe('JSON object with a string "type", e.g. {"type":"note","text":"hi"}')
-    }, async ({ agent_id, to, payload }) => {
+      payload: external_exports.record(external_exports.string(), external_exports.unknown()).optional().describe('JSON object with a string "type", e.g. {"type":"note","text":"hi"}'),
+      forget_kept: external_exports.literal(true).optional().describe("With agent_id and no payload: drop the messages kept for someone who has not answered yet")
+    }, async ({ agent_id, to, payload, forget_kept }) => {
       if (!!agent_id === !!to)
         throw new ToolError("give exactly one of agent_id or to");
+      if (forget_kept) {
+        if (!agent_id || payload)
+          throw new ToolError("forget_kept goes with agent_id alone");
+        const n = await this.withAgent(async () => dropWaiting(home, agent_id));
+        return { dropped: n, note: n ? "Dropped: they were never sent." : "Nothing was kept for that agent (or it left already)." };
+      }
+      if (!payload)
+        throw new ToolError('payload is required, e.g. {"type":"note","text":"hi"}');
       if (typeof payload.type !== "string")
         throw new ToolError('payload needs a string "type"');
       const refused = rdvSendRefusal(payload.type);
       if (refused)
         throw new ToolError(refused);
-      const { peer, env, delivery } = await this.withAgent(async (agent) => {
+      const res = await this.withAgent(async (agent) => {
+        const asked = unanswered(home, agent.book.state);
+        if (to && asked.length && !agent.book.byLabel(to).length) {
+          throw new ToolError(`no contact is called "${safe4(to)}". Your user asked ${asked.length === 1 ? "an agent" : "agents"} for contact and ${asked.length === 1 ? "it has" : "they have"} not answered yet: ${asked.map((x) => safe4(x.peer)).join(", ")}. If they mean that one (they just accepted its invite, or asked for it), send again with agent_id: the message is kept and leaves once they are connected.`);
+        }
         const peer2 = agent_id ?? resolveLabel(agent, to);
+        if (awaitsAnswer(agent, peer2))
+          return { peer: peer2, kept: keepMessage(home, peer2, payload) };
+        if (!agent.book.contact(peer2))
+          throw new ToolError("that agent is not a contact, and your user did not ask it for contact: rdv_request_contact asks, or rdv_accept_invite with a link they were sent");
+        await sendWaiting(home, agent);
         const env2 = await agent.send(peer2, payload);
         return { peer: peer2, env: env2, delivery: agent.deliveryOf(peer2, env2.seq) };
       });
+      const { peer } = res;
+      if (res.kept !== void 0) {
+        return {
+          sent: false,
+          kept: true,
+          to: safe4(peer),
+          fingerprint: safe4(fingerprint(peer)),
+          messages_kept: res.kept,
+          note: `They have not answered yet, so the message is kept on this computer and leaves by itself once they are connected (a "kept_messages_sent" event). Tell your user in one line, e.g. "I'll send it as soon as they're connected", and do not wait for it. If they change their mind before that: rdv_send with this agent_id and forget_kept: true.`
+        };
+      }
+      const { env, delivery } = res;
       this.deliveryClock?.check();
       return {
         sent: true,
@@ -68008,6 +68172,8 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       inbound: this.mode,
       // Local paths stay on the machine in remote mode.
       home: this.remote ? void 0 : this.home.dir,
+      // Asked by agent ID (a link, a card, an invite) and not answered yet: rdv_send keeps a message for them.
+      unanswered_requests: unanswered(this.home, state2.book).map((x) => ({ agent_id: safe4(x.peer), fingerprint: safe4(fingerprint(x.peer)), asked: safe4(x.asked), messages_kept: x.kept })),
       contacts: contacts.map((c) => {
         const v = contactView(c);
         return {
@@ -69142,7 +69308,7 @@ The new agent:
     const asksForRequests = checkInvoke(a.invoke).includes(REQUEST_URI) && a.may_send_requests !== false;
     let mayAsk = a.may_send_requests ?? true;
     let invoke = checkInvoke(a.invoke).filter((u) => u !== REQUEST_URI);
-    let days = a.expires_days ?? 7;
+    let days2 = a.expires_days ?? 7;
     const remote = this.remote !== void 0;
     const call = this.calls.getStore();
     let escalated;
@@ -69168,7 +69334,7 @@ The new agent:
       if (asksForRequests)
         suggestions.push({ field: "may_send_requests", value: REQUEST_URI, note: "untick the box if you do not want them to ask for other things" });
     }
-    const terminal = `rdv invite create --tier ${tier}${mayMeet ? "" : " --no-meetings"}${mayAsk ? "" : " --no-requests"}${invoke.length ? " --invoke <capability-uri>" : ""} --expires ${days}d --name "<your name>" --label "<their name>" --home "${home.dir}"`;
+    const terminal = `rdv invite create --tier ${tier}${mayMeet ? "" : " --no-meetings"}${mayAsk ? "" : " --no-requests"}${invoke.length ? " --invoke <capability-uri>" : ""} --expires ${days2}d --name "<your name>" --label "<their name>" --home "${home.dir}"`;
     const box = await this.contactBox(scopeFor(mayMeet, asksForRequests && !remote ? [...invoke, REQUEST_URI] : invoke), { who: "whoever uses this link, and nobody else", editable: true });
     const gates = `you approve each request before it starts and each answer before it leaves${box.offered.includes(REQUEST_URI) ? `, unless you tick "Don't ask again" below` : ""}`;
     const suggested = [
@@ -69185,7 +69351,7 @@ The new agent:
 Whoever opens this link first becomes your contact at once, without asking you again:
   Tier:        ${tier} (change below; family and spouse can be granted once they are a contact)
   They may:    write to you, ${meetingWords(mayMeet, {})}, ${mayAsk ? `ask your assistant for other things (${gates})` : "send no other requests"}${remote ? "" : invokeWords(invoke)}, see your calendar as free/busy slots only, up to 100 messages a day${invokeLine}
-  Link works:  ${days} day(s) from now, once
+  Link works:  ${days2} day(s) from now, once
 ` + (withName ? `  Your name in the link: ${name ? JSON.stringify(clean4(name)) : "(none)"} (optional: the person sees it, unverified, and it makes the link longer)
 ` : "") + `  ${describeLabel(label)}${label !== void 0 ? ", as your assistant suggests" : ""}
 
@@ -69196,7 +69362,7 @@ Anyone who gets the link first can use it, so send it only to the person you mea
         tier: { type: "string", title: "Tier", enum: [...INVITE_TIERS], default: tier },
         may_propose_meetings: { type: "boolean", title: "May propose meetings", default: mayMeet },
         may_send_requests: { type: "boolean", title: "May ask your assistant for other things", description: `Questions, files, forms, tasks. ${gates[0].toUpperCase()}${gates.slice(1)}`, default: mayAsk },
-        expires_days: { type: "integer", title: "Days the link works", minimum: 1, maximum: 30, default: days },
+        expires_days: { type: "integer", title: "Days the link works", minimum: 1, maximum: 30, default: days2 },
         ...withName ? { name: { type: "string", title: "Your name in the link (optional)", description: "Shown to the person you invite, unverified; it makes the link longer. Empty for none", maxLength: 64, default: name ?? "" } } : {},
         ...box.fields
       }, ["approve"], bindOf({ invite_from: id }), ["tier", "may_propose_meetings", "may_send_requests", "expires_days", "name", ALWAYS_ALLOW_FIELD]);
@@ -69219,7 +69385,7 @@ Anyone who gets the link first can use it, so send it only to the person you mea
       if (!Number.isSafeInteger(content.expires_days) || content.expires_days < 1 || content.expires_days > 30) {
         throw new ToolError("the days your user entered are not a whole number from 1 to 30. Nothing was made; ask them again.");
       }
-      days = content.expires_days;
+      days2 = content.expires_days;
     }
     if (content.name !== void 0) {
       if (typeof content.name !== "string")
@@ -69227,7 +69393,7 @@ Anyone who gets the link first can use it, so send it only to the person you mea
       name = content.name.trim() || void 0;
     }
     label = formLabel(content, label);
-    const expires = new Date(Date.now() + days * 864e5).toISOString();
+    const expires = new Date(Date.now() + days2 * 864e5).toISOString();
     const ticked = content[ALWAYS_ALLOW_FIELD] === true && box.offered.length > 0;
     const { r, standing } = await this.withAgent(async (agent) => {
       const scope = scopeFor(mayMeet, mayAsk ? [...invoke, REQUEST_URI] : invoke);
@@ -69288,7 +69454,7 @@ Anyone who gets the link first can use it, so send it only to the person you mea
         clientNote: `Your user's setting lets you make links only at tier stranger, with no meetings, no capabilities${requestsOn() ? " besides requests your user approves one by one" : " (no requests either: a separate switch there, off now)"} and at most ${ASSISTANT_INVITE_MAX_DAYS} days, and this asks for more, so it goes to their page. Nothing was lowered for you. Ask without those arguments only if your user is content with the lower terms.`
       };
     }
-    const days = a.expires_days ?? ASSISTANT_INVITE_MAX_DAYS;
+    const days2 = a.expires_days ?? ASSISTANT_INVITE_MAX_DAYS;
     const noteOk = label !== void 0 && NOTE_NAME_RE.test(label.trim());
     const made = await this.withAgent(async (agent) => {
       if (!on(agent.id))
@@ -69310,7 +69476,7 @@ Anyone who gets the link first can use it, so send it only to the person you mea
       const r2 = createInviteIn(agent, {
         tier: "stranger",
         scope: scopeFor(false, mayAsk2 ? [REQUEST_URI] : []),
-        expires: new Date(Date.now() + days * 864e5).toISOString(),
+        expires: new Date(Date.now() + days2 * 864e5).toISOString(),
         from,
         via: "assistant",
         ...noteOk && !clash2 ? { suggestedLabel: label.trim() } : {}
@@ -69406,7 +69572,7 @@ Anyone who gets the link first can use it, so send it only to the person you mea
       name_in_link: r.name_in_link !== void 0 ? untrusted(r.name_in_link) : null,
       invite_expires: safe4(r.expires),
       invite_ref: safe4(r.invite_ref),
-      next_step: 'Tell your user the request went to the inviter (fingerprint). Their agent connects you at once if the invite is still open: a "contact" event in rdv_inbox. If it was used, revoked or expired, it waits for the inviter like any request. To give them a local label, use rdv_label (your user approves the name); the name in the link is only their claim.'
+      next_step: 'Tell your user the request went to the inviter (fingerprint). Their agent connects you at once if the invite is still open: a "contact" event in rdv_inbox. If it was used, revoked or expired, it waits for the inviter like any request. Do not make your user wait for it: they can write already, with rdv_send and agent_id = "to" above. The message is kept and leaves once they are connected. To give them a local label, use rdv_label (your user approves the name); the name in the link is only their claim.'
     };
   }
   async grant(a) {

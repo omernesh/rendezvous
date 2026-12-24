@@ -5342,6 +5342,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ## Unreleased
 
 ### Changed
+- You can write to someone before they answer your contact request or before their computer is on. The message stays on your computer and leaves by itself once you are connected. Before, it was refused.
 - When you approve something, your assistant hears it at once and goes on by itself. Before, you approved an invite and then nothing seemed to happen until you asked for the link.
 
 ### Added

@@ -434,6 +434,26 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         lost_messages: count(e.skipped),
         summary: `${who(e.peer)} knows this agent was restored; your conversation continues.`,
       };
+    // Messages kept until someone we asked for contact answered (NOTES 144): our own bookkeeping.
+    case 'kept-sent':
+      return {
+        type: 'kept_messages_sent',
+        peer: agentId(e.peer),
+        fingerprint: fp(e.peer),
+        local_label: typeof e.label === 'string' ? safe(e.label) : null,
+        messages: count(e.messages),
+        summary: `${labelOr(e)} is connected now, so ${count(e.messages)} message(s) your user wrote before were sent.`,
+      };
+    case 'kept-dropped':
+      return {
+        type: 'kept_messages_dropped',
+        peer: agentId(e.peer),
+        fingerprint: fp(e.peer),
+        local_label: typeof e.label === 'string' ? safe(e.label) : null,
+        messages: count(e.messages),
+        reason: oneOf(['expired', 'failed'])(e.reason),
+        summary: `${count(e.messages)} message(s) kept for ${labelOr(e)} were not sent${e.reason === 'expired' ? ': no answer in 30 days' : ''}. Tell your user.`,
+      };
     // Delivery receipts (issue #104, NOTES 98): our own bookkeeping, never peer text. The backoff's resends are routine and not shown.
     case 'delivery-resent': {
       if (e.reason !== 'reconnect') return null;

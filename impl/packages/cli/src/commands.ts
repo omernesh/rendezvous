@@ -111,6 +111,7 @@ import {
   type TaskRun,
 } from './tasks.js';
 
+import { awaitsAnswer, keepMessage, sendWaiting } from './waiting.js';
 import { type Attachment, attachFiles, declineTransfer, describeFile, fetchIncoming, fileSummaries, outgoingView, prepareFile, transferEventText, transferView } from './files.js';
 import { cardSyncText } from './cardupdate.js';
 import { auditBackup, createBackup, describeBackup, readBackupFile, restoreBackup, writeBackupFile } from './backup.js';
@@ -1763,10 +1764,17 @@ export async function send({ home, out, values, positionals }: Ctx): Promise<voi
   const refused = plainSendRefusal(payload.type, 'rdv send');
   if (refused) throw new CliError(refused, 2);
   const peer = positionals[0];
-  const { env, delivery } = await withAgent(home, async (agent) => {
+  const res = await withAgent(home, async (agent) => {
+    if (awaitsAnswer(agent, peer)) return { kept: keepMessage(home, peer, payload) };
+    await sendWaiting(home, agent); // what was kept goes first
     const env = await agent.send(peer, payload);
     return { env, delivery: agent.deliveryOf(peer, env.seq) };
   });
+  if ('kept' in res) {
+    out.emit({ event: 'kept', to: peer, type: payload.type, messages: res.kept }, `kept: ${peer} has not answered your contact request yet. rdv listen sends it when they do.`);
+    return;
+  }
+  const { env, delivery } = res;
   // Receipts (issue #104): a contact whose agent confirms delivery is waited for; the listener resends and reports.
   const note = delivery === 'pending' ? '; its receipt is awaited (rdv listen resends it if none comes)' : '';
   out.emit({ event: 'sent', to: peer, seq: env.seq, type: payload.type, delivery }, `sent ${payload.type} to ${peer} (#${env.seq})${note}`);

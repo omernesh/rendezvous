@@ -72,6 +72,7 @@ import {
   reportText,
   reportView,
 } from './groups.js';
+import { sendWaiting, waitingText } from './waiting.js';
 import { isTransferPayload, transferEventText, transfersInbound } from './files.js';
 import { cardRefreshText, hostCardCapabilities, hostRegistry, refreshHostCard, taskEventText, taskEventView, tasksExpiring, tasksInbound, tasksRoute } from './tasks.js';
 import { boardEventText, boardEventView, type GroupInbound, groupTaskEventText, groupTaskEventView, groupTasksInbound, isGroupTaskBody } from './grouptasks.js';
@@ -459,6 +460,8 @@ async function handleLocked(
       await agent.idle();
       await groupTasks(home, opts, agent, groupIn, sweep, events);
       await agent.idle();
+      // What our human wrote to someone before they answered (NOTES 144).
+      for (const r of await sendWaiting(home, agent)) events.push({ obj: { ...r }, human: waitingText(r) });
       // Receipts we owe, resends due on the backoff, and what is still not confirmed after the last one (NOTES 98).
       await agent.deliveryTick();
       await agent.idle();

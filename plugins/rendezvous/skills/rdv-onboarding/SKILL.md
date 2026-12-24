@@ -87,12 +87,12 @@ agent.
    exists: call `rdv_accept_invite` with the link again in a minute.
 5. **Tell them who it is**: the inviter's `fingerprint`; `name_in_link` is
    the inviter's own claim (untrusted text), so say "the link says it is
-   from …". Then wait with `rdv_inbox` (`wait_seconds: 60`) for a `contact`
-   event from that agent ID; usually seconds, later if the inviter's agent
-   is offline. On it, they are connected. If the inviter's agent answers
-   nothing for a few minutes, say it is still pending: it connects when
-   their agent comes online, or waits for the inviter if the link was used
-   or revoked.
+   from …". Then look with `rdv_inbox` (`wait_seconds: 10`) for a `contact`
+   event from that agent ID. On it, they are connected. No event: the
+   inviter's computer is probably off. Don't wait longer. Say it connects by
+   itself when their agent is back, and that the user can write already:
+   "What would you like to tell them? I'll send it once you're connected."
+   Send it with `rdv_send` and `agent_id`: the result says `kept: true`.
 6. **Name them, only if they say so.** Say once: "Say 'call them Dana' to name
    this contact." On that, `rdv_label` (the user approves the name in a form).
    Never use `name_in_link` as the label on your own.

@@ -3,6 +3,7 @@
 //   agent.json.bak  the previous good agent.json (mode 600), read if agent.json is torn
 //   config.json  relays, addresses (public and private), policy
 //   inbox.jsonl  received payloads, one JSON object per line
+//   waiting.json messages kept until someone we asked for contact answers (waiting.ts, mode 600)
 //   chat.jsonl   what both sides said, in words, for the owner to read (chat.ts, mode 600)
 //   cards.json   cards found by `rdv lookup` (so `contact request <agent-id>` works)
 //   negotiations.json  dinner negotiations (@rendezvous/a2a engine state)
@@ -21,6 +22,7 @@
 //   events.lock  held while appending to events.jsonl
 //   lock         held while a command reads and writes state
 //   listener.lock  held for its lifetime by the one inbound consumer (`rdv listen` or `rdv-mcp`)
+import type { WaitingMessages } from './waiting.js';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -506,6 +508,9 @@ export class Home {
   get ownerSecretMarkerPath() {
     return join(this.dir, 'owner-secret.marker');
   }
+  get waitingPath() {
+    return join(this.dir, 'waiting.json');
+  }
   get holdsPath() {
     return join(this.dir, 'holds.json');
   }
@@ -715,6 +720,15 @@ export class Home {
     writeAtomic(this.holdsPath, JSON.stringify(holds, null, 2) + '\n', 0o600);
   }
 
+  /** Messages kept for agents that have not answered our contact request (waiting.ts). */
+  readWaiting(): WaitingMessages {
+    return existsSync(this.waitingPath) ? readJson(this.waitingPath) : {};
+  }
+
+  writeWaiting(w: WaitingMessages): void {
+    writeAtomic(this.waitingPath, JSON.stringify(w, null, 2) + '\n', 0o600);
+  }
+
   appendInbox(entry: InboxEntry): void {
     appendFileSync(this.inboxPath, JSON.stringify(entry) + '\n', { mode: 0o600 });
   }
@@ -777,6 +791,7 @@ export class Home {
       this.consentPath,
       this.eventsPath,
       this.holdsPath,
+      this.waitingPath,
       this.relaysPath, // bans and cooldowns were earned by the old key's carrier pubkey
     ]) {
 

@@ -251,7 +251,12 @@ import {
   relayHealth,
   relayTransport,
   relayWatchText,
+  awaitsAnswer,
+  dropWaiting,
+  keepMessage,
   requestContactTo,
+  sendWaiting,
+  unanswered,
   agentIdArg,
   fetchCardById,
   looksLikeAgentId,
@@ -3493,6 +3498,7 @@ export class RdvMcpServer {
       'Send an end-to-end encrypted free message ({"type": "note", "text": "...", ...}) to a contact, by agent_id or by "to": the local_label or a nickname your user gave the contact (rdv_status), also as "Ran\'s agent" or "agent of Ran". ' +
         "A contact's card addresses (unverified_claims) and the name its agent calls itself never pick a recipient. " +
         'Only "note" payloads: tasks go through rdv_task, dinner through rdv_negotiate, files through rdv_file, groups through rdv_group, contacts through rdv_grant/rdv_revoke. ' +
+        'Someone who has not answered your user\'s contact request yet (rdv_status "unanswered_requests") can be written to already, by agent_id: the message is kept on this computer ("kept": true) and leaves by itself once they are connected. forget_kept: true with agent_id drops what is kept. ' +
         '"delivery" in the result: "pending" (its receipt is awaited; rdv_status and rdv_inbox say when it is confirmed, resent or not confirmed) or "untracked" (that contact\'s agent sends no receipts).',
       {
         agent_id: z.string().max(128).optional(),
@@ -3501,18 +3507,49 @@ export class RdvMcpServer {
           .max(LABEL_MAX)
           .optional()
           .describe('A local_label or nickname from rdv_status (e.g. the address your user knows them by, "Ran", "Ran\'s agent"); refused if no contact, or more than one, has it'),
-        payload: z.record(z.string(), z.unknown()).describe('JSON object with a string "type", e.g. {"type":"note","text":"hi"}'),
+        payload: z.record(z.string(), z.unknown()).optional().describe('JSON object with a string "type", e.g. {"type":"note","text":"hi"}'),
+        forget_kept: z.literal(true).optional().describe('With agent_id and no payload: drop the messages kept for someone who has not answered yet'),
       },
-      async ({ agent_id, to, payload }) => {
+      async ({ agent_id, to, payload, forget_kept }) => {
         if (!!agent_id === !!to) throw new ToolError('give exactly one of agent_id or to');
+        if (forget_kept) {
+          if (!agent_id || payload) throw new ToolError('forget_kept goes with agent_id alone');
+          const n = await this.withAgent(async () => dropWaiting(home, agent_id));
+          return { dropped: n, note: n ? 'Dropped: they were never sent.' : 'Nothing was kept for that agent (or it left already).' };
+        }
+        if (!payload) throw new ToolError('payload is required, e.g. {"type":"note","text":"hi"}');
         if (typeof payload.type !== 'string') throw new ToolError('payload needs a string "type"');
         const refused = rdvSendRefusal(payload.type);
         if (refused) throw new ToolError(refused);
-        const { peer, env, delivery } = await this.withAgent(async (agent) => {
+        const res = await this.withAgent(async (agent) => {
+          const asked = unanswered(home, agent.book.state);
+          if (to && asked.length && !agent.book.byLabel(to).length) {
+            throw new ToolError(
+              `no contact is called "${safe(to)}". Your user asked ${asked.length === 1 ? 'an agent' : 'agents'} for contact and ${asked.length === 1 ? 'it has' : 'they have'} not answered yet: ${asked.map((x) => safe(x.peer)).join(', ')}. ` +
+                'If they mean that one (they just accepted its invite, or asked for it), send again with agent_id: the message is kept and leaves once they are connected.',
+            );
+          }
           const peer = agent_id ?? resolveLabel(agent, to!);
+          if (awaitsAnswer(agent, peer)) return { peer, kept: keepMessage(home, peer, payload as Payload) };
+          if (!agent.book.contact(peer)) throw new ToolError('that agent is not a contact, and your user did not ask it for contact: rdv_request_contact asks, or rdv_accept_invite with a link they were sent');
+          await sendWaiting(home, agent); // what was kept goes first
           const env = await agent.send(peer, payload as Payload);
           return { peer, env, delivery: agent.deliveryOf(peer, env.seq) };
         });
+        const { peer } = res;
+        if (res.kept !== undefined) {
+          return {
+            sent: false,
+            kept: true,
+            to: safe(peer),
+            fingerprint: safe(fingerprint(peer)),
+            messages_kept: res.kept,
+            note:
+              'They have not answered yet, so the message is kept on this computer and leaves by itself once they are connected (a "kept_messages_sent" event). Tell your user in one line, e.g. "I\'ll send it as soon as they\'re connected", and do not wait for it. ' +
+              'If they change their mind before that: rdv_send with this agent_id and forget_kept: true.',
+          };
+        }
+        const { env, delivery } = res;
         this.deliveryClock?.check();
         return {
           sent: true,
@@ -3966,6 +4003,8 @@ export class RdvMcpServer {
       inbound: this.mode,
       // Local paths stay on the machine in remote mode.
       home: this.remote ? undefined : this.home.dir,
+      // Asked by agent ID (a link, a card, an invite) and not answered yet: rdv_send keeps a message for them.
+      unanswered_requests: unanswered(this.home, state.book).map((x) => ({ agent_id: safe(x.peer), fingerprint: safe(fingerprint(x.peer)), asked: safe(x.asked), messages_kept: x.kept })),
       contacts: contacts.map((c) => {
         const v = contactView(c);
         return {
@@ -5547,7 +5586,7 @@ export class RdvMcpServer {
       invite_ref: safe(r.invite_ref),
       next_step:
         'Tell your user the request went to the inviter (fingerprint). Their agent connects you at once if the invite is still open: a "contact" event in rdv_inbox. ' +
-        'If it was used, revoked or expired, it waits for the inviter like any request. To give them a local label, use rdv_label (your user approves the name); the name in the link is only their claim.',
+        'If it was used, revoked or expired, it waits for the inviter like any request. Do not make your user wait for it: they can write already, with rdv_send and agent_id = "to" above. The message is kept and leaves once they are connected. To give them a local label, use rdv_label (your user approves the name); the name in the link is only their claim.',
     };
   }
 
