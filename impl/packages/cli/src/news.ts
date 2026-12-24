@@ -22,6 +22,8 @@ export const NEWS_DEFAULT = true;
 const ITEMS_MAX = 500;
 const NAMES_MAX = 3;
 const NAME_CHARS = 40;
+/** A claim older than this was left behind: telling a line takes no time. */
+const CLAIM_MS = 60_000;
 
 const KINDS = ['accepted', 'contact', 'request', 'message', 'group'] as const;
 type Kind = (typeof KINDS)[number];
@@ -146,11 +148,13 @@ export function noteNews(home: Home, events: Logged[]): void {
     });
     if (found.length === 0) return;
     if (!newsOn(home)) return rmSync(home.newsPath, { force: true });
+    home.dropNewsClaims(CLAIM_MS);
     let told = readTold(home);
     if (told >= found[0].e.n) {
       // The log started over (`rdv init --force`): so do we.
       told = 0;
       rmSync(home.newsToldPath, { force: true });
+      home.dropNewsClaims();
     }
     const contacts = found.some((f) => typeof f.peer === 'string') ? (home.readAgentState()?.book.contacts ?? {}) : {};
     const items = found.map(({ e, kind, peer }): NewsItem => {
@@ -195,7 +199,11 @@ export function claimNews(home: Home, n: number): boolean {
   } catch {
     // not noted, so not told: next time
   }
-  rmSync(claim, { force: true });
+  try {
+    rmSync(claim, { force: true });
+  } catch {
+    // Windows, while a scanner holds it: noteNews does it later. The tool that asked has done its work, so nothing may throw here.
+  }
   return false;
 }
 

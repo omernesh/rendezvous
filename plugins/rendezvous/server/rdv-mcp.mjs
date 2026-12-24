@@ -32316,7 +32316,7 @@ var StdioServerTransport = class {
 
 // packages/cli/dist/src/chat.js
 import { createHash as createHash2 } from "node:crypto";
-import { appendFileSync as appendFileSync2, existsSync as existsSync3, readFileSync as readFileSync4, rmSync as rmSync4, statSync as statSync2 } from "node:fs";
+import { appendFileSync as appendFileSync2, existsSync as existsSync3, readFileSync as readFileSync4, rmSync as rmSync4, statSync as statSync3 } from "node:fs";
 
 // packages/core/dist/version.js
 var VERSION = "0.19.1";
@@ -46784,7 +46784,7 @@ function tryLongLock(path, role, opts = {}) {
 }
 
 // packages/cli/dist/src/home.js
-import { appendFileSync, existsSync as existsSync2, mkdirSync, readdirSync, readFileSync as readFileSync3, rmSync as rmSync3 } from "node:fs";
+import { appendFileSync, existsSync as existsSync2, mkdirSync, readdirSync, readFileSync as readFileSync3, rmSync as rmSync3, statSync as statSync2 } from "node:fs";
 import { homedir } from "node:os";
 import { basename as basename3, dirname as dirname3, join as join4, resolve } from "node:path";
 
@@ -50226,6 +50226,22 @@ var Home = class _Home {
   get newsToldPath() {
     return join4(this.dir, "news-told");
   }
+  /** Delete claims to tell a news line (`.news-told.<n>`, claimNews) older than `ms` that were left behind. Never throws. */
+  dropNewsClaims(ms2 = 0) {
+    try {
+      for (const f of readdirSync(this.dir)) {
+        if (!/^\.news-told\.\d+$/.test(f))
+          continue;
+        const p = join4(this.dir, f);
+        try {
+          if (ms2 === 0 || Date.now() - statSync2(p).mtimeMs > ms2)
+            rmSync3(p, { force: true });
+        } catch {
+        }
+      }
+    } catch {
+    }
+  }
   get eventsLockPath() {
     return join4(this.dir, "events.lock");
   }
@@ -50476,6 +50492,7 @@ var Home = class _Home {
     ]) {
       rmSync3(p, { force: true });
     }
+    this.dropNewsClaims();
   }
 };
 function ownerMac(secretKey, body) {
@@ -50807,7 +50824,7 @@ async function setChat(home, on) {
 }
 
 // packages/cli/dist/src/commands.js
-import { existsSync as existsSync10, readFileSync as readFileSync11, statSync as statSync6, writeFileSync as writeFileSync5 } from "node:fs";
+import { existsSync as existsSync10, readFileSync as readFileSync11, statSync as statSync7, writeFileSync as writeFileSync5 } from "node:fs";
 import { createInterface } from "node:readline/promises";
 
 // packages/cli/dist/src/autoapprove.js
@@ -52158,7 +52175,7 @@ function messageExpiredText(x, label) {
 }
 
 // packages/cli/dist/src/files.js
-import { closeSync as closeSync3, constants as fsConstants, existsSync as existsSync5, fstatSync, mkdirSync as mkdirSync2, openSync as openSync3, readdirSync as readdirSync2, readFileSync as readFileSync6, readSync, realpathSync, renameSync as renameSync3, rmSync as rmSync5, statSync as statSync3, writeFileSync as writeFileSync2, writeSync as writeSync2 } from "node:fs";
+import { closeSync as closeSync3, constants as fsConstants, existsSync as existsSync5, fstatSync, mkdirSync as mkdirSync2, openSync as openSync3, readdirSync as readdirSync2, readFileSync as readFileSync6, readSync, realpathSync, renameSync as renameSync3, rmSync as rmSync5, statSync as statSync4, writeFileSync as writeFileSync2, writeSync as writeSync2 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import { basename as basename4, dirname as dirname4, join as join5, resolve as resolve2, sep } from "node:path";
 var MAX_OUTGOING_FILES = 256;
@@ -52316,7 +52333,7 @@ function secretIdentities(home) {
     }
     for (const f of names) {
       try {
-        const st = statSync3(join5(h, f), { bigint: true });
+        const st = statSync4(join5(h, f), { bigint: true });
         ids2.add(`${st.dev}:${st.ino}`);
       } catch {
       }
@@ -53462,7 +53479,7 @@ function describeDraft(c) {
 }
 
 // packages/cli/dist/src/events.js
-import { appendFileSync as appendFileSync3, existsSync as existsSync7, readFileSync as readFileSync8, statSync as statSync4 } from "node:fs";
+import { appendFileSync as appendFileSync3, existsSync as existsSync7, readFileSync as readFileSync8, statSync as statSync5 } from "node:fs";
 
 // packages/cli/dist/src/news.js
 import { existsSync as existsSync6, readFileSync as readFileSync7, renameSync as renameSync4, rmSync as rmSync6, writeFileSync as writeFileSync3 } from "node:fs";
@@ -53471,6 +53488,7 @@ var NEWS_DEFAULT = true;
 var ITEMS_MAX = 500;
 var NAMES_MAX = 3;
 var NAME_CHARS = 40;
+var CLAIM_MS = 6e4;
 var KINDS = ["accepted", "contact", "request", "message", "group"];
 function newsOn(home) {
   try {
@@ -53563,10 +53581,12 @@ function noteNews(home, events) {
       return;
     if (!newsOn(home))
       return rmSync6(home.newsPath, { force: true });
+    home.dropNewsClaims(CLAIM_MS);
     let told = readTold(home);
     if (told >= found[0].e.n) {
       told = 0;
       rmSync6(home.newsToldPath, { force: true });
+      home.dropNewsClaims();
     }
     const contacts = found.some((f) => typeof f.peer === "string") ? home.readAgentState()?.book.contacts ?? {} : {};
     const items = found.map(({ e, kind, peer }) => {
@@ -53603,7 +53623,10 @@ function claimNews(home, n) {
     }
   } catch {
   }
-  rmSync6(claim2, { force: true });
+  try {
+    rmSync6(claim2, { force: true });
+  } catch {
+  }
   return false;
 }
 async function dropNews(home, from, to) {
@@ -53685,7 +53708,7 @@ function parseEvents(text2) {
 }
 function eventsStamp(home) {
   try {
-    const s2 = statSync4(home.eventsPath);
+    const s2 = statSync5(home.eventsPath);
     return `${s2.size}:${s2.mtimeMs}`;
   } catch {
     return "none";
@@ -54380,7 +54403,7 @@ function groupTaskEventText(e) {
 }
 
 // packages/cli/dist/src/listen.js
-import { statSync as statSync5 } from "node:fs";
+import { statSync as statSync6 } from "node:fs";
 
 // packages/cli/dist/src/negotiate.js
 import { createHash as createHash4 } from "node:crypto";
@@ -54807,7 +54830,7 @@ function watchTopics(home, initial, onChange, everyMs = ADDRESS_POLL_MS) {
   let topics = initial;
   const stamp = () => {
     try {
-      const st = statSync5(home.agentPath);
+      const st = statSync6(home.agentPath);
       return `${st.mtimeMs}:${st.size}`;
     } catch {
       return "";
@@ -54839,7 +54862,7 @@ function watchRelays(home, initial, onChange, everyMs = ADDRESS_POLL_MS) {
   let key = JSON.stringify(initial);
   const stamp = () => {
     try {
-      const st = statSync5(home.configPath);
+      const st = statSync6(home.configPath);
       return `${st.mtimeMs}:${st.size}`;
     } catch {
       return "";
@@ -56290,7 +56313,7 @@ async function requestContactTo(home, agent, target, greeting, opts = {}) {
   } else {
     if (!opts.allowFile)
       throw new CliError("target must be an email address, a +phone number, or an agent ID (rdv1:\u2026)", 2);
-    if (!existsSync10(target) || !statSync6(target).isFile()) {
+    if (!existsSync10(target) || !statSync7(target).isFile()) {
       throw new CliError(`"${target}" is not an address, an agent ID, or a card file`, 2);
     }
     const check3 = verifyCard(readJsonFile(target, "card file"));

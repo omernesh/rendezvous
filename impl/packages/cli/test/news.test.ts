@@ -1,13 +1,18 @@
 // One line about what arrived (NOTES 153): the owner's own names and counts, told once.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startTestRelay } from '@rendezvous/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Listener, rdv, until } from '../scenarios/harness.js';
 import { appendEvents } from '../src/events.js';
 import { Home } from '../src/home.js';
 import { claimNews, dropNews, NEWS_DEFAULT, type NewsItem, newsLine, pendingNews } from '../src/news.js';
+
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof import('node:fs')>();
+  return { ...fs, renameSync: vi.fn(fs.renameSync), rmSync: vi.fn(fs.rmSync) };
+});
 
 let root: string;
 beforeEach(() => {
@@ -99,6 +104,40 @@ describe('the news file', () => {
     rmSync(home.newsPath);
     mkdirSync(home.newsPath); // can't be written: the events still are
     expect(await appendEvents(home, [{ ...note }])).toHaveLength(1);
+  });
+
+  it('a claim left behind goes after a minute, and with the home', async () => {
+    const home = await setup();
+    const claims = () => readdirSync(root).filter((f) => f.startsWith('.news-told.')).sort();
+    const leave = (n: number, ageMs: number) => {
+      writeFileSync(join(root, `.news-told.${n}`), `${n}\n`);
+      utimesSync(join(root, `.news-told.${n}`), new Date(Date.now() - ageMs), new Date(Date.now() - ageMs));
+    };
+    leave(1, 61_000);
+    leave(2, 1000);
+    await appendEvents(home, [{ ...note }]);
+    expect(claims()).toEqual(['.news-told.2']);
+    expect(claimNews(home, 1)).toBe(true);
+    // The log starts over: so do the claims.
+    writeFileSync(home.newsToldPath, '900\n');
+    await appendEvents(home, [{ ...note }]);
+    expect(claims()).toEqual([]);
+    leave(1, 0);
+    home.reset();
+    expect(claims()).toEqual([]);
+  });
+
+  it('a claim that can be neither renamed nor deleted throws nothing', async () => {
+    const home = await setup();
+    await appendEvents(home, [{ ...note }]);
+    vi.mocked(renameSync).mockImplementationOnce(() => {
+      throw new Error('EPERM');
+    });
+    vi.mocked(rmSync).mockImplementationOnce(() => {
+      throw new Error('EPERM');
+    });
+    expect(claimNews(home, 1)).toBe(false);
+    expect(readdirSync(root)).toContain('.news-told.1');
   });
 
   it('one setting turns it off or on; unset it is the default', async () => {

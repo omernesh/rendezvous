@@ -48,7 +48,11 @@ export function news(event, env = process.env) {
     if (n <= told()) return undefined;
     renameSync(claim, mark);
   } finally {
-    rmSync(claim, { force: true });
+    try {
+      rmSync(claim, { force: true });
+    } catch {
+      // held by a scanner: the listener deletes it later
+    }
   }
   // A terminal shows systemMessage. For the other apps that is not documented, so there the assistant says it.
   const shown = app === 'cli';

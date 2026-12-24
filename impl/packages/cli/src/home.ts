@@ -24,7 +24,7 @@
 //   lock         held while a command reads and writes state
 //   listener.lock  held for its lifetime by the one inbound consumer (`rdv listen` or `rdv-mcp`)
 import type { WaitingMessages } from './waiting.js';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { type BoardState, emptyState, emptyTaskState, type FilePart, type InvokeCounters, type NegotiationState, type TaskEngineState, type TaskPart } from '@rendezvous/a2a';
@@ -535,6 +535,22 @@ export class Home {
   get newsToldPath() {
     return join(this.dir, 'news-told');
   }
+  /** Delete claims to tell a news line (`.news-told.<n>`, claimNews) older than `ms` that were left behind. Never throws. */
+  dropNewsClaims(ms = 0): void {
+    try {
+      for (const f of readdirSync(this.dir)) {
+        if (!/^\.news-told\.\d+$/.test(f)) continue;
+        const p = join(this.dir, f);
+        try {
+          if (ms === 0 || Date.now() - statSync(p).mtimeMs > ms) rmSync(p, { force: true });
+        } catch {
+          // gone, or held: next time
+        }
+      }
+    } catch {
+      // no home yet
+    }
+  }
   get eventsLockPath() {
     return join(this.dir, 'events.lock');
   }
@@ -808,6 +824,7 @@ export class Home {
 
       rmSync(p, { force: true });
     }
+    this.dropNewsClaims(); // event numbers start at 1 again
   }
 }
 
