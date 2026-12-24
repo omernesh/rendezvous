@@ -461,7 +461,9 @@ function admitRate(r: GroupRecord, c: MemberChain, msg: GroupMsg, now: Date): { 
     windows[i] = w;
     const start = Math.floor(at / lim.windowMs) * lim.windowMs;
     const count = (w[start] ?? 0) + 1;
-    if (count > lim.count) return { ok: false, count, limit: specs[i] };
+    // Where all that is older counts too: room for one group resend on top. Not uncounted, or an old date would lift the limit.
+    const room = start <= oldest ? GROUP_MSG_LIMITS.resendSpan : 0;
+    if (count > lim.count + room) return { ok: false, count, limit: specs[i] };
     hit.push([w, start]);
   }
   for (const [w, start] of hit) w[start] = (w[start] ?? 0) + 1;

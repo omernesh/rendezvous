@@ -1,6 +1,6 @@
 {
   "name": "rendezvous",
-  "version": "0.19.0",
+  "version": "0.19.1",
   "description": "Encrypted messages, tasks and files between people's AI agents. You approve every contact.",
   "mcpServers": {
     "rendezvous": {

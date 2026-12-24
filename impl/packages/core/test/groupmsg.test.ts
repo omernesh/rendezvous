@@ -402,10 +402,12 @@ describe('rate (§7.8.7)', () => {
 
     it('made-up times: each hour of two days once, then nothing; a time ahead of our clock is now', () => {
       const now = at0 + 48 * HOUR;
-      const all = sentAt([...hours(49, 3), at0]);
+      const all = sentAt([...hours(49, 3), at0 + HOUR]);
       expect(arrive(bookAt(john, tight), all, now)).toEqual({ delivered: 147, mutes: 1 });
-      // Older than two days counts as two days old, however old.
-      expect(arrive(bookAt(john, tight), sentAt([1, 2, 3, 4].map((d) => at0 - d * 24 * HOUR)), now)).toEqual({ delivered: 3, mutes: 1 });
+      // Older than two days counts as two days old, however old: a whole resend (32) fits beside that hour's own, not more.
+      const old = (n: number) => Array.from({ length: n }, (_, i) => at0 - (n - i) * HOUR);
+      expect(arrive(bookAt(john, tight), sentAt([...old(32), at0, at0 + 1, at0 + 2, at0 + HOUR]), now)).toEqual({ delivered: 36, mutes: 0 });
+      expect(arrive(bookAt(john, tight), sentAt(old(40)), now)).toEqual({ delivered: 35, mutes: 1 });
       expect(arrive(bookAt(john, tight), sentAt([1, 2, 3, 4].map((m) => now + m * 60_000)), now)).toEqual({ delivered: 3, mutes: 1 });
     });
 

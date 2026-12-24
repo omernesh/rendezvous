@@ -32319,7 +32319,7 @@ import { createHash as createHash2 } from "node:crypto";
 import { appendFileSync as appendFileSync2, existsSync as existsSync3, readFileSync as readFileSync4, rmSync as rmSync4, statSync as statSync2 } from "node:fs";
 
 // packages/core/dist/version.js
-var VERSION = "0.19.0";
+var VERSION = "0.19.1";
 
 // packages/core/dist/agent.js
 import { EventEmitter } from "node:events";
@@ -39568,7 +39568,8 @@ function admitRate(r, c, msg, now) {
     windows[i3] = w;
     const start = Math.floor(at / lim.windowMs) * lim.windowMs;
     const count2 = (w[start] ?? 0) + 1;
-    if (count2 > lim.count)
+    const room = start <= oldest ? GROUP_MSG_LIMITS.resendSpan : 0;
+    if (count2 > lim.count + room)
       return { ok: false, count: count2, limit: specs[i3] };
     hit.push([w, start]);
   }
