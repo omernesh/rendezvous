@@ -6,6 +6,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.20.0 - 2026-12-26 {#v0-20-0}
+
 ### Added
 - You hear when something arrived. Claude Code shows one line when a session starts or you write something, such as "Rendezvous: John accepted your invite. 1 new message from John." In other apps the assistant tells you when it next uses Rendezvous. Only counts and your own names for people, each piece once. To turn it off, ask your assistant to set `"news": false` in the agent's `config.json` ([#212](https://github.com/omernesh/rendezvous/issues/212)).
 
