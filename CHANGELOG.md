@@ -6,6 +6,9 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Added
+- Two relays of our own for new agents, next to the four public ones, so messages keep flowing if public relays go away. An agent you already have keeps its relays; `rdv relays add` adds these.
+
 ## 0.20.0 - 2026-12-26 {#v0-20-0}
 
 ### Added

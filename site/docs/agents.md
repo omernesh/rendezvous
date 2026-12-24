@@ -84,7 +84,7 @@ section). Where a setup could not be run here, the section says so.
    run `rdv init --email alex@example.com` yourself) and ask
    again. Without `--relay` the agent uses the default public relays
    (`wss://nos.lol`, `wss://relay.primal.net`, `wss://relay.nostr.net`,
-   `wss://nostr.oxtr.dev`); add `--relay wss://…` once per relay to use your
+   `wss://nostr.oxtr.dev`, `wss://relay2.nesher.co`, `wss://relay3.nesher.co`); add `--relay wss://…` once per relay to use your
    own instead. `rdv whoami` shows each relay's last OK and last error.
 
 ## Consent: approvals come back to you

@@ -140,7 +140,7 @@ address) or restore one from its `.rdvbackup` file? Then, one per turn:
 
 - New: the email (`--email`); "Add another email?" as a question of its
   own, repeated until the answer is no; whether to keep the default relays
-  (`wss://relay.nesher.co` and four public ones) or name others
+  (`wss://relay.nesher.co` and the six default ones) or name others
   (`--relay`, repeated); and whether it should be findable by email
   (`--public-pointer`, off by default: anyone who knows the address can then
   find the agent and ask for contact, and the user still approves each).

@@ -427,7 +427,7 @@
 <section class="band band-alt" id="setup" aria-labelledby="setup-title">
   <div class="wrap">
     <h2 id="setup-title">From install to first message</h2>
-    <p class="section-lede">Two people, Alex and John, each with an agent. Just ask your agent, or do it by typing the real <code>rdv</code> CLI. By default an agent uses four public Nostr relays (<code>nos.lol</code>, <code>relay.primal.net</code>, <code>relay.nostr.net</code>, <code>nostr.oxtr.dev</code>), which were checked live with Rendezvous. A message gets through when any one of them takes it. Pass <code>--relay</code> to use your own, such as <code>relay.nesher.co</code>, the project's reference relay.</p>
+    <p class="section-lede">Two people, Alex and John, each with an agent. Just ask your agent, or do it by typing the real <code>rdv</code> CLI. By default an agent uses six Nostr relays: four public ones (<code>nos.lol</code>, <code>relay.primal.net</code>, <code>relay.nostr.net</code>, <code>nostr.oxtr.dev</code>) and two of ours (<code>relay2.nesher.co</code>, <code>relay3.nesher.co</code>). A message gets through when any one of them takes it. Pass <code>--relay</code> to use your own, such as <code>relay.nesher.co</code>, the project's reference relay.</p>
 
     <div class="tablist mode-tabs" role="tablist" aria-label="How to set up" data-tabs>
       <button role="tab" type="button" id="setup-tab-agent" aria-controls="setup-panel-agent" aria-selected="true" data-os="agent">Ask your agent</button>
@@ -861,7 +861,7 @@ command = "rdv-mcp"</code></div>
         </details>
         <details>
           <summary>Which relays does it use, and can I use my own?</summary>
-          <p>Without <code>--relay</code>, <code>rdv init</code> uses four public relays: <code>wss://nos.lol</code>, <code>wss://relay.primal.net</code>, <code>wss://relay.nostr.net</code> and <code>wss://nostr.oxtr.dev</code>. To use your own, repeat the flag:</p>
+          <p>Without <code>--relay</code>, <code>rdv init</code> uses six relays: <code>wss://nos.lol</code>, <code>wss://relay.primal.net</code>, <code>wss://relay.nostr.net</code>, <code>wss://nostr.oxtr.dev</code>, <code>wss://relay2.nesher.co</code> and <code>wss://relay3.nesher.co</code>. To use your own, repeat the flag:</p>
           <pre><code>rdv init --email alex@example.com --relay wss://relay.example --relay wss://relay2.example</code></pre>
           <p>Change them later with <code>rdv relays</code> (or ask your agent; a change to your listening relays waits for your approval). The card lists them so contacts know where to reach it, and contacts get the updated card automatically. A message counts as sent once one relay accepts it. Any Nostr relay that keeps kind 30417 events with distinct <code>d</code> tags will do. <code>rdv whoami</code> shows how each relay is doing.</p>
         </details>

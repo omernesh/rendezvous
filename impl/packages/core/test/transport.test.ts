@@ -40,8 +40,8 @@ function transport(relays: string[], opts: Partial<NostrTransportOptions> = {}):
 }
 
 describe('default relays', () => {
-  it('are the four surveyed public relays, frozen', () => {
-    expect(DEFAULT_RELAYS).toEqual(['wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.nostr.net', 'wss://nostr.oxtr.dev']);
+  it('are the four surveyed public relays and two of our own, frozen', () => {
+    expect(DEFAULT_RELAYS).toEqual(['wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.nostr.net', 'wss://nostr.oxtr.dev', 'wss://relay2.nesher.co', 'wss://relay3.nesher.co']);
     expect(Object.isFrozen(DEFAULT_RELAYS)).toBe(true);
   });
 });

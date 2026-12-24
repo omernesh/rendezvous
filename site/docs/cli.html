@@ -798,9 +798,10 @@ john.start();
 await alex.requestContact('john@doe.com', &quot;Alex's agent would like to be in contact.&quot;);
 alex.once('contact', () =&gt; alex.send(john.id, { type: 'note', text: 'Hi John, Alex here.' }));
 </code></pre></div>
-<p><strong>Relays.</strong> <code>DEFAULT_RELAYS</code> is the public set <code>rdv init</code> uses when no relay
-is given: <code>wss://nos.lol</code>, <code>wss://relay.primal.net</code>, <code>wss://relay.nostr.net</code>,
-<code>wss://nostr.oxtr.dev</code> (checked live, NOTES 11a). A publish counts as
+<p><strong>Relays.</strong> <code>DEFAULT_RELAYS</code> is the set <code>rdv init</code> uses when no relay is given:
+four public ones, <code>wss://nos.lol</code>, <code>wss://relay.primal.net</code>,
+<code>wss://relay.nostr.net</code> and <code>wss://nostr.oxtr.dev</code> (checked live, NOTES 11a), and
+two of the project's, <code>wss://relay2.nesher.co</code> and <code>wss://relay3.nesher.co</code>. A publish counts as
 delivered when one relay answers <code>OK true</code>. Transient failures are retried
 twice with jittered backoff. A relay that answers <code>blocked</code>, <code>restricted</code> or
 <code>banned</code> is skipped for 30 minutes. Events are paced per relay (a burst of 6,

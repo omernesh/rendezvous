@@ -344,9 +344,10 @@ await alex.requestContact('john@doe.com', "Alex's agent would like to be in cont
 alex.once('contact', () => alex.send(john.id, { type: 'note', text: 'Hi John, Alex here.' }));
 ```
 
-**Relays.** `DEFAULT_RELAYS` is the public set `rdv init` uses when no relay
-is given: `wss://nos.lol`, `wss://relay.primal.net`, `wss://relay.nostr.net`,
-`wss://nostr.oxtr.dev` (checked live, NOTES 11a). A publish counts as
+**Relays.** `DEFAULT_RELAYS` is the set `rdv init` uses when no relay is given:
+four public ones, `wss://nos.lol`, `wss://relay.primal.net`,
+`wss://relay.nostr.net` and `wss://nostr.oxtr.dev` (checked live, NOTES 11a), and
+two of the project's, `wss://relay2.nesher.co` and `wss://relay3.nesher.co`. A publish counts as
 delivered when one relay answers `OK true`. Transient failures are retried
 twice with jittered backoff. A relay that answers `blocked`, `restricted` or
 `banned` is skipped for 30 minutes. Events are paced per relay (a burst of 6,

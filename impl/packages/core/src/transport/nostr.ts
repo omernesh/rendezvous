@@ -41,13 +41,17 @@ export const ENVELOPE_KIND = 30417;
  * needs a web of trust, payment or NIP-05, or banned a modest test volume.
  * Core never applies it on its own (a `NostrTransport` always takes explicit
  * relays); `rdv init` and `rdv_init` do, and an agent keeps whatever relays it
- * was created with. Ordered by preference (the card's `pref`).
+ * was created with. Ordered by preference (the card's `pref`). The last two are
+ * the project's own (deploy/relay/public, NOTES 154); an invite link names the
+ * first three, which its table knows, so it stays short.
  */
 export const DEFAULT_RELAYS: readonly string[] = Object.freeze([
   'wss://nos.lol',
   'wss://relay.primal.net',
   'wss://relay.nostr.net',
   'wss://nostr.oxtr.dev',
+  'wss://relay2.nesher.co',
+  'wss://relay3.nesher.co',
 ]);
 
 /**
@@ -68,6 +72,8 @@ export const DEFAULT_MIRROR_RELAYS: readonly string[] = Object.freeze([
   'wss://relay.primal.net',
   'wss://relay.nostr.net',
   'wss://nostr.oxtr.dev',
+  'wss://relay2.nesher.co',
+  'wss://relay3.nesher.co',
   'wss://nostr.mom',
   'wss://nostr.data.haus',
   'wss://nostr-01.yakihonne.com',
