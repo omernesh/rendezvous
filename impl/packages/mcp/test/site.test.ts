@@ -257,6 +257,7 @@ describe('internal links', () => {
     else if (q.startsWith('/')) file = q.slice(1);
     else file = join(page.split('/').slice(0, -1).join('/'), q).split('\\').join('/');
     if (file === '' || file.endsWith('/')) file += 'index.html';
+    if (file === 'to') file = 'to.html'; // the host serves /to as to.html (site/_headers)
     return { file, frag };
   }
 
@@ -266,6 +267,8 @@ describe('internal links', () => {
       const t = target(page, m[1]);
       if (!t || /^(mailto|data):/i.test(m[1])) continue;
       expect(FILES, `${page}: ${m[1]}`).toContain(t.file);
+      // On these pages the fragment is the link's payload (a contact, an invite), not an anchor.
+      if (t.file === 'to.html' && t.frag.length === 46) continue;
       if (t.frag && t.file.endsWith('.html')) {
         expect(ids.get(t.file)?.has(t.frag), `${page}: ${m[1]} (no id "${t.frag}" in ${t.file})`).toBe(true);
       }

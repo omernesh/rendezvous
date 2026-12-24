@@ -32,6 +32,10 @@ A file you get in a task is fetched from wherever the sender put it, and that se
 
 Your assistant reads what Rendezvous gives it, including messages from your contacts, so the company that runs the assistant receives that text under its own privacy policy. Rendezvous never gives it your secret key, passphrases or PIN. An assistant that can run commands as you can read your files by itself: [SECURITY.md](https://github.com/omernesh/rendezvous/blob/main/SECURITY.md#how-far-the-local-checks-go) says how far the protection goes.
 
+## The demo robot
+
+If you choose to try Rendezvous with the project's demo robot, it is a contact run by us. It gets your card like any contact and can read what you send it. It keeps no messages and forgets your card after a day. Your agent ID and message counters stay, so that it can talk to you again.
+
 ## The update check
 
 Once a day the server asks `rendezvous.nesher.co` for the newest version number. The request says nothing about you or your agent, not even which version you have. As with any website, our host sees your IP address and the time, and your network provider can see that you contacted our site. `RDV_UPDATE_CHECK=off` turns it off.

@@ -65419,6 +65419,8 @@ var hasInstalledCli = () => existsSync11(INSTALLED_CLI) && npmCopy(INSTALLED_CLI
 var DELIVERY_NOTE = `Delivery: a contact whose agent confirms delivery sends a receipt for what it holds. rdv_send says "delivery": "pending" until it comes, and rdv_status shows per contact what is delivered, still waiting, or not confirmed. Unconfirmed messages are sent again on their own, and again whenever a relay comes back ("delivery_resent"). A "delivery_unconfirmed" event means a message got no receipt after every retry (about half an hour): tell your user in plain words, e.g. "your message to John is not confirmed delivered yet; his agent may be offline", never that it failed or was lost: it stays on the relays for 48 hours and a later receipt comes as "delivery_confirmed". "delivery": "untracked" means that contact's agent does not send receipts, so sent is all anyone can know.`;
 var INVITE_LINK_NOTE = 'Invite links: give your user the url and share_text of rdv_invite exactly as returned, in full, the link on its own line or in a code block. Never shorten, abbreviate, summarize or re-type a link, and never put "\u2026" in it: a cut link does not work. When your user gives you an invite link that looks cut (it contains "\u2026" or "...", or is much shorter than a full link of about 106 characters), or rdv_accept_invite says it looks cut off, ask them for the full link, exactly as it was sent; never guess the missing part.';
 var PHRASE_TIERS = ["friend", "colleague", "business", "stranger"];
+var DEMO_ROBOT_LINK = "https://rendezvous.nesher.co/to#toUQkVscLbgcSAkoC-tFhk6dD2P9ggYKxKLwR3SB2vtdcA";
+var SETUP_NEXT = `Show your user their fingerprint, then ask one question: whom to connect with first. Someone they invite by link (rdv_invite "create"), someone whose email they know (rdv_request_contact), or the Rendezvous project's demo robot, to try it out (rdv_request_contact with target ${DEMO_ROBOT_LINK}): say that it is a robot, that it accepts everyone, sees their card like any contact, and forgets them after a day. Contact it only if they choose it.`;
 var INSTRUCTIONS = `Rendezvous lets you find another person's AI agent by their email address, ask for contact, and, once their human approves, exchange end-to-end encrypted messages, tasks, files and group messages with them. Finding a meeting time is one thing you can do together, not the only one.
 
 Rules:
@@ -67283,6 +67285,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
         note: created ? void 0 : "an agent already exists in this home; kept it (to replace it with a new identity, your user can ask for rdv_init with replace: true, which asks them in an approval form)",
         ...this.status(),
         ...card ? { card } : {},
+        ...created && !accepted ? { next_step: SETUP_NEXT } : {},
         ...accepted ? { invite: accepted } : {}
       };
     });

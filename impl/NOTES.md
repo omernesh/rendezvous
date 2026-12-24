@@ -5731,6 +5731,9 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       visitor would see a rolled-back chain; the newest 5000 are kept.
     - Two robots can't talk forever: it answers four notes per contact.
     - Not part of a release: `npm run bundle:demo` builds it for its host.
+    - **Offered, never contacted unasked.** `rdv_init` names it in `next_step`,
+      the guided setup has it as a choice, and the site links to its contact
+      page. It receives the visitor's card like any contact, so the texts say so.
 
 135. **`rdv connect`** (issue #171). Adds one entry for `rdv-mcp` to an AI
     app's config (`packages/cli/src/connect.ts`).

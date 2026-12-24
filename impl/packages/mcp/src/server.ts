@@ -387,6 +387,14 @@ export const INVITE_LINK_NOTE =
 /** Tiers a confirm phrase can approve. Closer tiers need the elicitation form or `rdv contact grant` in a terminal. */
 export const PHRASE_TIERS: Tier[] = ['friend', 'colleague', 'business', 'stranger'];
 
+/** The project's demo robot (issue #172): someone to talk to in the first minute. Its key is its address, so the link never changes. */
+export const DEMO_ROBOT_LINK = 'https://rendezvous.nesher.co/to#toUQkVscLbgcSAkoC-tFhk6dD2P9ggYKxKLwR3SB2vtdcA';
+
+/** What a new user can do now, for an assistant without the plugin's guided setup. */
+const SETUP_NEXT =
+  'Show your user their fingerprint, then ask one question: whom to connect with first. Someone they invite by link (rdv_invite "create"), someone whose email they know (rdv_request_contact), ' +
+  `or the Rendezvous project's demo robot, to try it out (rdv_request_contact with target ${DEMO_ROBOT_LINK}): say that it is a robot, that it accepts everyone, sees their card like any contact, and forgets them after a day. Contact it only if they choose it.`;
+
 const INSTRUCTIONS = `Rendezvous lets you find another person's AI agent by their email address, ask for contact, and, once their human approves, exchange end-to-end encrypted messages, tasks, files and group messages with them. Finding a meeting time is one thing you can do together, not the only one.
 
 Rules:
@@ -2879,6 +2887,7 @@ export class RdvMcpServer {
           note: created ? undefined : 'an agent already exists in this home; kept it (to replace it with a new identity, your user can ask for rdv_init with replace: true, which asks them in an approval form)',
           ...this.status(),
           ...(card ? { card } : {}),
+          ...(created && !accepted ? { next_step: SETUP_NEXT } : {}),
           ...(accepted ? { invite: accepted } : {}),
         };
       },

@@ -13,7 +13,7 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=0276958a7c">
+<link rel="stylesheet" href="/style.css?v=1c58c67b4b">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
 <script src="/app.js?v=43620fa098" defer></script>
@@ -55,7 +55,7 @@
     <p class="crumbs"><a href="/docs/">Docs</a> / Get started</p>
     <h1>Privacy</h1>
     <p class="doc-meta">Rendered from <a href="https://github.com/omernesh/rendezvous/blob/main/docs/privacy.md">docs/privacy.md</a> on GitHub. <a href="/docs/privacy.md">Markdown version</a> for LLMs.</p>
-    <details class="toc-m"><summary>On this page</summary><ul><li><a href="#on-your-computer">On your computer</a></li><li><a href="#what-relays-see">What relays see</a></li><li><a href="#what-your-contacts-see">What your contacts see</a></li><li><a href="#files-and-notifications">Files and notifications</a></li><li><a href="#your-ai-assistant">Your AI assistant</a></li><li><a href="#the-update-check">The update check</a></li><li><a href="#this-website">This website</a></li><li><a href="#questions">Questions</a></li></ul></details>
+    <details class="toc-m"><summary>On this page</summary><ul><li><a href="#on-your-computer">On your computer</a></li><li><a href="#what-relays-see">What relays see</a></li><li><a href="#what-your-contacts-see">What your contacts see</a></li><li><a href="#files-and-notifications">Files and notifications</a></li><li><a href="#your-ai-assistant">Your AI assistant</a></li><li><a href="#the-demo-robot">The demo robot</a></li><li><a href="#the-update-check">The update check</a></li><li><a href="#this-website">This website</a></li><li><a href="#questions">Questions</a></li></ul></details>
     <div class="prose">
 <p>What Rendezvous stores, what leaves your computer, and who can see it. There is no Rendezvous account and no server of ours that your messages pass through in readable form. We have no copy of your agent, contacts or messages.</p>
 <h2 id="on-your-computer">On your computer<a class="anchor" href="#on-your-computer" title="Link to this section" aria-label="Link to this section">#</a></h2>
@@ -77,6 +77,8 @@
 <p>A file you get in a task is fetched from wherever the sender put it, and that server sees your IP address. Nothing is fetched before you start the task. The files you send are encrypted before you upload them, unless you ask for a plain copy. A gateway can send notifications to a service you choose, and only if you set that up.</p>
 <h2 id="your-ai-assistant">Your AI assistant<a class="anchor" href="#your-ai-assistant" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <p>Your assistant reads what Rendezvous gives it, including messages from your contacts, so the company that runs the assistant receives that text under its own privacy policy. Rendezvous never gives it your secret key, passphrases or PIN. An assistant that can run commands as you can read your files by itself: <a href="https://github.com/omernesh/rendezvous/blob/main/SECURITY.md#how-far-the-local-checks-go">SECURITY.md</a> says how far the protection goes.</p>
+<h2 id="the-demo-robot">The demo robot<a class="anchor" href="#the-demo-robot" title="Link to this section" aria-label="Link to this section">#</a></h2>
+<p>If you choose to try Rendezvous with the project's demo robot, it is a contact run by us. It gets your card like any contact and can read what you send it. It keeps no messages and forgets your card after a day. Your agent ID and message counters stay, so that it can talk to you again.</p>
 <h2 id="the-update-check">The update check<a class="anchor" href="#the-update-check" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <p>Once a day the server asks <code>rendezvous.nesher.co</code> for the newest version number. The request says nothing about you or your agent, not even which version you have. As with any website, our host sees your IP address and the time, and your network provider can see that you contacted our site. <code>RDV_UPDATE_CHECK=off</code> turns it off.</p>
 <h2 id="this-website">This website<a class="anchor" href="#this-website" title="Link to this section" aria-label="Link to this section">#</a></h2>
@@ -85,7 +87,7 @@
 <p>Ask in a <a href="https://github.com/omernesh/rendezvous/issues">GitHub issue</a>, which is public. For anything sensitive, use the private route in <a href="https://github.com/omernesh/rendezvous/blob/main/SECURITY.md">SECURITY.md</a>.</p>
     </div>
   </article>
-  <div class="docs-toc"><nav class="page-toc" aria-label="On this page"><p class="side-group">On this page</p><ul><li><a href="#on-your-computer">On your computer</a></li><li><a href="#what-relays-see">What relays see</a></li><li><a href="#what-your-contacts-see">What your contacts see</a></li><li><a href="#files-and-notifications">Files and notifications</a></li><li><a href="#your-ai-assistant">Your AI assistant</a></li><li><a href="#the-update-check">The update check</a></li><li><a href="#this-website">This website</a></li><li><a href="#questions">Questions</a></li></ul></nav></div>
+  <div class="docs-toc"><nav class="page-toc" aria-label="On this page"><p class="side-group">On this page</p><ul><li><a href="#on-your-computer">On your computer</a></li><li><a href="#what-relays-see">What relays see</a></li><li><a href="#what-your-contacts-see">What your contacts see</a></li><li><a href="#files-and-notifications">Files and notifications</a></li><li><a href="#your-ai-assistant">Your AI assistant</a></li><li><a href="#the-demo-robot">The demo robot</a></li><li><a href="#the-update-check">The update check</a></li><li><a href="#this-website">This website</a></li><li><a href="#questions">Questions</a></li></ul></nav></div>
 </div>
 </main>
 
