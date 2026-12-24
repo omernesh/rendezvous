@@ -1690,12 +1690,11 @@ change</strong>, issue #104).</p>
   by card (16 peers x 64 envelopes).
   A gap shows only once a later envelope arrives; receipts (§6.4.2) tell the
   sender what arrived, so a lost last envelope is sent again too.</li>
-<li><strong>Expired in the chain</strong> (<strong>spec change</strong>, issue #220). An envelope that
-  expired on its way must not hold back what follows.</li>
+<li><strong>Expired in the chain</strong> (issue #220). An envelope that expired on its way
+  must not hold back what follows.</li>
 <li>From a sender it buffers for, a receiver verifies an expired envelope. If
-    it is the next one (<code>seq</code>, <code>prev</code>), the chain moves on; behind a gap it
-    waits like any other; else it is dropped and changes nothing (no new
-    chain, fork or re-sync).</li>
+    it is next (<code>seq</code>, <code>prev</code>), the chain moves on; behind a gap it waits;
+    else it is dropped (no new chain, fork or re-sync).</li>
 <li>Its payload is not delivered, and the receiver tells its human that a
     message was lost. Only <code>rdv/contact-grant</code>, <code>rdv/revoke</code> and
     <code>rdv/card-update</code>, signed and dated on their own, still count.</li>
@@ -1708,7 +1707,7 @@ change</strong>, issue #104).</p>
     even behind a gap, or two sides could wait for each other.</li>
 <li>The receiver gives a gap up, and tells its human, once 7 days (the
     longest <code>ttl</code>) have passed since the <code>created</code> of the first envelope
-    behind it that came in time: what is missing is older.</li>
+    behind it that came in time.</li>
 <li>Persistence: a sender SHOULD commit the new <code>seq</code>, <code>prev</code> and its outbox to
   durable storage before the envelope leaves, so a crash cannot reuse a
   <code>seq</code>. The worst case is then a payload delivered twice.</li>
