@@ -26,7 +26,7 @@
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
 <link rel="preload" href="/fonts/sora-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=1c58c67b4b">
+<link rel="stylesheet" href="/style.css?v=298ee8f8f8">
 <script src="/theme.js?v=dcb4f26629"></script>
 <script src="/app.js?v=43620fa098" defer></script>
 </head>
@@ -82,7 +82,7 @@
           <button role="tab" type="button" id="hero-tab-win" aria-controls="hero-panel-win" aria-selected="false" tabindex="-1" data-os="win">Windows</button>
         </div>
         <div role="tabpanel" id="hero-panel-unix" aria-labelledby="hero-tab-unix" class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh</code></div>
-        <div role="tabpanel" id="hero-panel-win" aria-labelledby="hero-tab-win" class="cmd cmd-hero" hidden><code>irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+        <div role="tabpanel" id="hero-panel-win" aria-labelledby="hero-tab-win" class="cmd cmd-hero cmd-ps" hidden><code>irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
         <p class="fine">Needs only Node.js 20+. No sudo. <a href="#install">What the installer does</a></p>
         <div class="works-with">
           <p class="ww-label" id="ww-label">Works with</p>
@@ -497,7 +497,7 @@
       <p class="cmd-label">Install it and connect the app, on macOS or Linux</p>
       <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- cursor</code></div>
       <p class="cmd-label">On Windows (PowerShell)</p>
-      <div class="cmd"><code>$env:RDV_CONNECT='cursor'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+      <div class="cmd cmd-ps"><code>$env:RDV_CONNECT='cursor'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
       <p>It needs Node.js 20 or newer. Then restart the app and tell it: <strong>Set up Rendezvous</strong>.</p>
       <details class="by-hand"><summary>Or do it by hand</summary>
       <p class="cmd-label">Add to <code>~/.cursor/mcp.json</code></p>
@@ -520,7 +520,7 @@
       <p class="cmd-label">Install it and connect the app, on macOS or Linux</p>
       <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- vscode</code></div>
       <p class="cmd-label">On Windows (PowerShell)</p>
-      <div class="cmd"><code>$env:RDV_CONNECT='vscode'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+      <div class="cmd cmd-ps"><code>$env:RDV_CONNECT='vscode'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
       <p>It needs Node.js 20 or newer. Then restart the app and tell it: <strong>Set up Rendezvous</strong>.</p>
       <details class="by-hand"><summary>Or do it by hand</summary>
       <p class="cmd-label">Add to <code>.vscode/mcp.json, or your user mcp.json</code></p>
@@ -542,7 +542,7 @@
       <p class="cmd-label">Install it and connect the app, on macOS or Linux</p>
       <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- codex</code></div>
       <p class="cmd-label">On Windows (PowerShell)</p>
-      <div class="cmd"><code>$env:RDV_CONNECT='codex'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+      <div class="cmd cmd-ps"><code>$env:RDV_CONNECT='codex'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
       <p>It needs Node.js 20 or newer. Then restart the app and tell it: <strong>Set up Rendezvous</strong>.</p>
       <details class="by-hand"><summary>Or do it by hand</summary>
       <p class="cmd-label">Run</p>
@@ -560,7 +560,7 @@ command = "rdv-mcp"</code></div>
       <p class="cmd-label">Install it and connect the app, on macOS or Linux</p>
       <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- gemini</code></div>
       <p class="cmd-label">On Windows (PowerShell)</p>
-      <div class="cmd"><code>$env:RDV_CONNECT='gemini'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+      <div class="cmd cmd-ps"><code>$env:RDV_CONNECT='gemini'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
       <p>It needs Node.js 20 or newer. Then restart the app and tell it: <strong>Set up Rendezvous</strong>.</p>
       <details class="by-hand"><summary>Or do it by hand</summary>
       <p class="cmd-label">Run</p>
@@ -575,7 +575,7 @@ command = "rdv-mcp"</code></div>
       <p class="cmd-label">Install it and connect the app, on macOS or Linux</p>
       <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- windsurf</code></div>
       <p class="cmd-label">On Windows (PowerShell)</p>
-      <div class="cmd"><code>$env:RDV_CONNECT='windsurf'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+      <div class="cmd cmd-ps"><code>$env:RDV_CONNECT='windsurf'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
       <p>It needs Node.js 20 or newer. Then restart the app and tell it: <strong>Set up Rendezvous</strong>.</p>
       <details class="by-hand"><summary>Or do it by hand</summary>
       <p class="cmd-label">Add to <code>~/.config/devin/mcp_config.json (Windows: %APPDATA%\devin\mcp_config.json)</code></p>
@@ -597,7 +597,7 @@ command = "rdv-mcp"</code></div>
       <p class="cmd-label">Install it and connect the app, on macOS or Linux</p>
       <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- grok</code></div>
       <p class="cmd-label">On Windows (PowerShell)</p>
-      <div class="cmd"><code>$env:RDV_CONNECT='grok'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+      <div class="cmd cmd-ps"><code>$env:RDV_CONNECT='grok'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
       <p>It needs Node.js 20 or newer. Then restart the app and tell it: <strong>Set up Rendezvous</strong>.</p>
       <details class="by-hand"><summary>Or do it by hand</summary>
       <p class="cmd-label">Run</p>
@@ -625,7 +625,7 @@ command = "rdv-mcp"</code></div>
       <p class="cmd-label">Install it and connect the app, on macOS or Linux</p>
       <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- hermes</code></div>
       <p class="cmd-label">On Windows (PowerShell)</p>
-      <div class="cmd"><code>$env:RDV_CONNECT='hermes'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+      <div class="cmd cmd-ps"><code>$env:RDV_CONNECT='hermes'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
       <p>It needs Node.js 20 or newer. Then restart the app and tell it: <strong>Set up Rendezvous</strong>.</p>
       <p class="cmd-label">And the skill</p>
       <div class="cmd"><code>hermes skills install omernesh/rendezvous/plugins/rendezvous/skills/rendezvous</code></div>
@@ -644,7 +644,7 @@ command = "rdv-mcp"</code></div>
       <p class="cmd-label">Install it and connect the app, on macOS or Linux</p>
       <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- muse</code></div>
       <p class="cmd-label">On Windows (PowerShell)</p>
-      <div class="cmd"><code>$env:RDV_CONNECT='muse'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+      <div class="cmd cmd-ps"><code>$env:RDV_CONNECT='muse'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
       <p>It needs Node.js 20 or newer. Then restart the app and tell it: <strong>Set up Rendezvous</strong>.</p>
       <details class="by-hand"><summary>Or do it by hand</summary>
       <p class="cmd-label">Add to <code>~/.config/muse/settings.json</code></p>
@@ -778,7 +778,7 @@ command = "rdv-mcp"</code></div>
           <button role="tab" type="button" id="inst-tab-win" aria-controls="inst-panel-win" aria-selected="false" tabindex="-1" data-os="win">Windows (PowerShell)</button>
         </div>
         <div role="tabpanel" id="inst-panel-unix" aria-labelledby="inst-tab-unix" class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh</code></div>
-        <div role="tabpanel" id="inst-panel-win" aria-labelledby="inst-tab-win" class="cmd cmd-hero" hidden><code>irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+        <div role="tabpanel" id="inst-panel-win" aria-labelledby="inst-tab-win" class="cmd cmd-hero cmd-ps" hidden><code>irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
       </div>
       <p>Read it first if you like: <a href="/install.sh">install.sh</a> · <a href="/install.ps1">install.ps1</a>. Run it again to update. To build from source instead, set <code>RDV_FROM_SOURCE=1</code>; that needs git and npm too.</p>
     </div>
