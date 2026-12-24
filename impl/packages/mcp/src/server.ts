@@ -1426,7 +1426,7 @@ export class RdvMcpServer {
         {
           agent: () => this.pageAgent(),
           answer: (item, a) => this.pageAnswer(item, a),
-          expired: (item) => void this.publish([{ type: 'approval', approval_id: item.id, tool: item.tool, outcome: 'expired', note: 'Nobody answered on the approval page in time, so nothing was approved. Tell your user. If they still want it, call the tool again.' }]).catch(() => {}),
+          expired: (item) => void this.publish([{ type: 'approval', approval_id: item.id, tool: item.tool, outcome: 'expired', note: 'Nobody answered on the approval page in time, so nothing was approved. Tell your user, and ask whether they saw a page. If they still want it, call the tool again: it opens the page again and also says how to approve without one.' }]).catch(() => {}),
           log: (line) => this.humanLog(line),
         },
         opts.approvalPage,
@@ -2572,6 +2572,14 @@ export class RdvMcpServer {
       ...(client ? { askedBy: clean(client, true).slice(0, 64) } : {}),
     });
     if (!('id' in r)) return this.runCall(mcp, d, args, { ...ctx, noForm: true });
+    // Asked before and not answered: maybe nobody can see the page, so the way without one comes too (a confirm phrase,
+    // or the command for their own terminal).
+    let other: string | undefined;
+    if (r.again) {
+      const way = await this.runCall(mcp, d, args, { ...ctx, noForm: true });
+      if (!way.isError) return way; // it no longer needed anyone
+      other = way.content.map((c) => (c.type === 'text' ? c.text : '')).join('\n');
+    }
     if (r.state === 'opened') this.humanLog(`an approval page opened in your browser: ${firstFormLine(err.form.message)} (nothing happens until you answer it)`);
     return result({
       status: 'awaiting_human',
@@ -2580,7 +2588,11 @@ export class RdvMcpServer {
       note:
         `Nothing was done yet. ${r.state === 'opened' ? 'A page opened' : 'A page for exactly this is already open'} in your user's own browser on this computer: tell them to decide there. ` +
         'The step completes when they answer, and an "approval" event with this approval_id says what they decided (rdv_inbox with wait_seconds waits for it). ' +
-        'The page is theirs alone: never look for its address, and never open it, read it or press anything on it with a browser or computer tool. Never ask for their PIN.',
+        'The page is theirs alone: never look for its address, and never open it, read it or press anything on it with a browser or computer tool. Never ask for their PIN. ' +
+        (other
+          ? 'They were asked this before and have not answered. If they see no page, "without_the_page" says how they can approve instead.'
+          : 'If they see no page, call this tool again with the same arguments: it opens the page again and also says how they can approve without it, in their own terminal (the rdv command).'),
+      ...(other ? { without_the_page: other } : {}),
     });
   }
 
@@ -2647,6 +2659,7 @@ export class RdvMcpServer {
   ): Promise<CallToolResult> {
     try {
       const v = await this.calls.run({ ...ctx, tool: d.name, args, principal }, () => this.runDef(d, args));
+      if (args.confirm_phrase !== undefined) this.page?.settled(d.name, args);
       return d.name === 'rdv_invite' || d.name === 'rdv_contact_link' ? withInviteQr(v) : result(v);
     } catch (err) {
       if (err instanceof Declined) return result(this.remoteSafe(err.body));

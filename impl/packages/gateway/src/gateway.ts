@@ -51,6 +51,7 @@ import {
   RateLimiter,
   randomToken,
   readForm,
+  requestUrl,
   readJson,
   redirect,
   safeEqual,
@@ -610,7 +611,7 @@ export class Gateway {
       const host = String(req.headers.host ?? '').toLowerCase();
       // DNS rebinding: a page elsewhere that resolves its own name to 127.0.0.1 still sends its own Host.
       if (!this.allowedHosts.has(host)) throw new HttpError(421, 'unknown host', 'misdirected');
-      const url = new URL(req.url ?? '/', 'http://gateway.invalid');
+      const url = requestUrl(req);
       const full = url.pathname;
       // /a/<name>/… is one agent's: its MCP, SSE, REST and OpenAPI, the same routes as at the root (NOTES 104).
       const under = AGENT_PATH.exec(full);

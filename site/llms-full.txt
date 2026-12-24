@@ -94,7 +94,10 @@ meeting. `rdv_grant` and `rdv_negotiate` succeed only when the human decides:
 - **Clients with MCP elicitation** show you an approval form (the requester's
   fingerprint, how the request arrived, the greeting marked untrusted, a tier
   and a label). The model never sees the form.
-- **Clients without elicitation**: the human types the confirm phrase shown by
+- **Clients without elicitation, on your own computer**: a page opens in your
+  browser with the same form. The first time, you choose a PIN; you type it once,
+  and that browser remembers it. The agent is told only that you are deciding.
+- **No browser there** (over SSH, or a server): the human types the confirm phrase shown by
   `rdv contact pending` in their own terminal to the agent. The agent passes it as
   `confirm_phrase`. Phrases are single-use and no tool result ever contains one.
 - Or approve in your own terminal with `rdv contact grant`.
@@ -121,7 +124,7 @@ Elicitation support, as far as it could be checked:
 | Claude Code | yes (interactive sessions, not `-p`) | `impl/packages/mcp/README.md` |
 | Cursor | yes, verified: the MCP docs list elicitation as "Supported" | [Cursor MCP docs](https://cursor.com/docs/mcp) |
 | Hermes Agent | yes, form mode, through its normal approval surface (on by default) | [Hermes MCP docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp) |
-| Claude Desktop, VS Code, Codex CLI, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code | not confirmed in their docs | treat as no: use the confirm phrase |
+| Claude Desktop, VS Code, Codex CLI, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code | not confirmed in their docs | treat as no: the approval page opens in your browser |
 
 The plugin's consent guard (a hook that refuses the consent commands) exists
 only in Claude Code. Elsewhere the consent gate is the boundary, and the skill's
@@ -173,7 +176,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
   Claude Desktop's own skill upload is not covered by this page.
 - **Verify:** ask "What's my rendezvous status?". Logs: `~/Library/Logs/Claude`
   or `%APPDATA%\Claude\logs` (`mcp-server-rendezvous.log`).
-- **Consent:** elicitation not confirmed; use the confirm phrase.
+- **Consent:** a page opens in your browser. You choose a PIN the first time and are not asked for it again in that browser.
 - Docs: [Connect to local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
 
 ## Cursor
@@ -237,7 +240,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
 - **Skill:** `npx skills add omernesh/rendezvous` and pick Codex (installs under
   `~/.codex/skills`); not run per client.
 - **Verify:** `codex mcp list`, then ask "What's my rendezvous status?".
-- **Consent:** elicitation not mentioned in Codex's MCP docs; use the confirm phrase.
+- **Consent:** elicitation not mentioned in Codex's MCP docs; a page opens in your browser instead.
 - Docs: [Codex MCP](https://developers.openai.com/codex/mcp).
 
 ## Gemini CLI
@@ -260,7 +263,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
 - **Skill:** `npx skills add omernesh/rendezvous` and pick Gemini CLI; not run.
 - **Verify:** `gemini mcp list`, or `/mcp` in a session, then ask "What's my
   rendezvous status?".
-- **Consent:** elicitation not mentioned in its docs; use the confirm phrase.
+- **Consent:** elicitation not mentioned in its docs; a page opens in your browser instead.
 - Docs: [Gemini CLI MCP servers](https://geminicli.com/docs/tools/mcp-server/).
 
 ## Windsurf
@@ -277,7 +280,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
   Windows: `"command": "node", "args": ["C:\\Users\\<you>\\.rendezvous\\src\\impl\\packages\\mcp\\dist\\src\\bin.js"]`.
 - **Skill:** `npx skills add omernesh/rendezvous` and pick the agent; not run.
 - **Verify:** refresh the MCP list in Cascade, then ask "What's my rendezvous status?".
-- **Consent:** elicitation not mentioned; use the confirm phrase.
+- **Consent:** elicitation not mentioned; a page opens in your browser instead.
 - Docs: [Cascade MCP](https://docs.devin.ai/desktop/cascade/mcp).
 
 ## Grok Build
@@ -302,7 +305,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
 - **Skill:** `npx skills add omernesh/rendezvous` and pick Grok; not run.
 - **Verify:** `grok mcp doctor` (stderr logs: `~/.grok/logs/mcp/rendezvous.stderr.log`),
   then ask "What's my rendezvous status?".
-- **Consent:** elicitation not mentioned; use the confirm phrase.
+- **Consent:** elicitation not mentioned; a page opens in your browser instead.
 - Docs: [Grok Build MCP servers](https://docs.x.ai/build/features/mcp-servers).
 
 ## OpenClaw
@@ -332,7 +335,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
   (or `.ps1`); see [Maintainers](#maintainers-the-skill-branch).
 - **Verify:** `openclaw mcp doctor rendezvous --probe`, then ask "What's my
   rendezvous status?".
-- **Consent:** elicitation not mentioned; use the confirm phrase.
+- **Consent:** elicitation not mentioned; a page opens in your browser instead.
 - Docs: [openclaw skills](https://docs.openclaw.ai/cli/skills), [openclaw mcp](https://docs.openclaw.ai/cli/mcp/registry).
 
 ## Hermes Agent
@@ -389,7 +392,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
   (puts it in `~/.claude/skills`), or copy the folder
   `plugins/rendezvous/skills/rendezvous` to `~/.agents/skills/rendezvous`. Not run here.
 - **Verify:** ask "What's my rendezvous status?".
-- **Consent:** elicitation unknown; use the confirm phrase.
+- **Consent:** elicitation unknown; a page opens in your browser instead.
 
 ## Maintainers: the skill branch
 
@@ -1423,6 +1426,7 @@ State lives in a directory: `--home <dir>`, else `$RDV_HOME`, else
 | `config.json` | profile, relays (listening), `mirror_relays` (discovery mirrors, once changed; absent: the default set for an all-`wss://` agent, none otherwise), addresses (public ones are on the card; `private: true` ones are kept here only), policy, `receipts` (`false`: send no delivery receipts and take the receipts capability off the card at the next `rdv listen`; absent: on, NOTES 98) |
 | `relays.json` | per-relay diagnostics and cooldowns (last OK, last error), written after each publish and read by `rdv whoami` / `rdv_status` |
 | `inbox.jsonl` | received payloads, one JSON object per line |
+| `approval-page.json` | the hashes of the approval page's PIN and of the browsers that gave it (mode 600; NOTES 132) |
 | `chat.jsonl` | once you turn it on: what both sides said, in words, for `rdv chat` and the gateway's chat page (mode 600, bounded; never file keys; NOTES 128) |
 | `cards.json` | cards found by `rdv lookup` or fetched by agent ID, so `contact request <agent-id>` can use them |
 | `negotiations.json` | meeting (dinner) negotiations, an example use (the a2a engine state) |
@@ -2043,7 +2047,7 @@ answer counts once. A form stays open `RDV_ELICIT_TIMEOUT_MS` (default a day),
 then it is withdrawn. A decline, or Accept with the box unticked, changes
 nothing (a declined task is refused and a declined dinner released, as
 before); neither a dismissal nor an expiry ever approves. The confirm phrase
-stays for clients without forms. `RDV_ELICIT=off` turns forms off entirely.
+stays for clients without forms. `RDV_ELICIT=off` turns forms, and the approval page, off entirely.
 `rdv_status` shows the mode in `approval`.
 
 ## Update notices
@@ -2146,7 +2150,18 @@ one of these:
    `accept` with `approve: true` grants; the human's tier and label win over
    the model's. The model never sees or answers this form. A probe answer
    gets the same form, with the probed address as the label.
-2. **Confirm phrase.** Otherwise each pending request gets a random phrase
+2. **The approval page.** If the client shows no forms, and this computer
+   likely has a browser (Windows, macOS, or a Linux desktop, and not over SSH),
+   the server opens the same form as a page in the user's own browser. The first
+   page asks them to choose a PIN; they type it once, and that browser is
+   remembered until they press "Forget this browser". The tool returns
+   `awaiting_human` with `via: "approval page"` and never the page's address.
+   If they see no page, the same call again, or a call after the page ran out,
+   opens it again and also gives the confirm phrase route (or, for a step
+   without a phrase, its terminal command). A browser is forgotten after 30 days
+   without use. See [the page's threat model](#the-approval-page-who-could-press-approve).
+   `RDV_APPROVAL_PAGE=off` turns it off.
+3. **Confirm phrase.** Otherwise (or when no browser opens) each pending request gets a random phrase
    (three words and three digits, about 28 bits), shown only on human
    channels: this server's stderr and `rdv contact pending` in text mode (not
    `--json`). `consent.json` (mode 600) keeps only a salted scrypt hash, so
@@ -2161,7 +2176,36 @@ one of these:
    use; 5 wrong tries replace the phrase. A phrase can approve tiers `friend`
    and below; `family`/`spouse` need the form or `rdv contact grant --tier …`
    in a terminal.
-3. **The terminal.** The human runs `rdv contact grant <id>` themselves.
+4. **The terminal.** The human runs `rdv contact grant <id>` themselves.
+
+### The approval page: who could press Approve
+
+It listens on `127.0.0.1` at a random port, only while something waits (an ask
+expires after 10 minutes). `approval-page.json` in the home (mode 600) holds only
+hashes: the PIN's (scrypt) and the remembered browsers'.
+
+| Who | What stops them |
+|---|---|
+| The assistant, through its tools | No result, event or log has the address, and the address works once |
+| Another website in the browser | The exact Host and Origin, `Sec-Fetch-Site`, `SameSite=Strict` cookies and a CSRF token; the page can't be framed |
+| Another local server on `127.0.0.1`, also one that takes the page's port later | The pages' path and session end when the page closes. The remembered browser's cookie goes only to a path that no tab or opened address shows, and it only skips the PIN: a one-time address is always needed too |
+| Another person's account on this computer, or another browser | The one-time address, then the PIN, with a growing wait after five misses |
+| Whoever finds a tab from before | Each answer is bound to the form shown; a decided or expired ask is gone |
+
+**Not stopped:**
+
+- **An assistant that controls the user's own browser** (a browser extension or
+  computer use). The PIN is typed once per browser, so it could press Approve in
+  an open tab. The tools tell it never to. Anyone who lets an assistant do that
+  can set `RDV_APPROVAL_PAGE=off` and use the confirm phrase.
+- **A program or a shell running as the user.** It can read the agent's key too
+  (see [`SECURITY.md`](https://github.com/omernesh/rendezvous/blob/main/SECURITY.md#how-far-the-local-checks-go)).
+- **Someone else at the unlocked computer**, in a remembered browser.
+- **The first page.** Whoever opens it chooses the PIN. The opener gets the
+  address as a program argument, which another account on a shared Mac or Linux
+  machine could read and open first. The user then sees "This tab was opened
+  before" instead of the page. If you share a computer with someone you don't
+  trust, set `RDV_APPROVAL_PAGE=off`.
 
 **Each meeting too (issue #8).** The server answers dinner proposals from the
 calendar, but the slot it picks is only held tentatively ("confirm-needed")
@@ -5214,6 +5258,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Added
 - A permanent link and QR code for your agent, for a business card, an email signature or a website: ask your assistant for your contact link, or run `rdv contact link`. The short form reads `rendezvous.nesher.co/to#alex@example.com`. People who open it can only ask to connect; you decide each time. It needs a public card.
+- Approvals in Claude Desktop, and in other apps that show no approval forms, open as a page in your browser instead of needing a terminal. You choose a PIN the first time and type it once per browser. If you let an assistant control your browser, set `RDV_APPROVAL_PAGE=off`.
 - Invite by QR code: every new invite also gives a link that shows it as a QR code, for a friend next to you to scan. The code is drawn in your browser, so our site never sees the invite. Each code connects one person.
 - The QR code also comes as a picture, so your assistant can show it in the chat or send it by WhatsApp, Telegram or email. The gateway's approval page shows it too.
 - People you invite can ask your assistant for anything, not only meetings: questions, files, forms, tasks. You approve each request before it starts and each answer before it leaves. You can leave this out on the invite form, or with `rdv invite create --no-requests`. Existing contacts and invites are not changed. Links your assistant makes without asking still allow messages only. On the gateway's settings page a separate switch, off by default, lets them allow requests too.
