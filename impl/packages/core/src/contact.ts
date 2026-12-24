@@ -541,6 +541,9 @@ export interface GrantCandidate {
   received: string;
 }
 
+/** How long after our request its target's resend requests are answered. */
+export const REQUEST_ANSWER_MS = 30 * 24 * 3_600_000;
+
 export interface OutstandingRequest {
   to_hint: string;
   sent: string;
@@ -784,10 +787,18 @@ export class ContactBook {
     };
   }
 
-  /** Relays to reach `peer` on while a request of ours to it is open: its card's, or none known (then our own). Null: nothing is open. */
-  requestRelays(peer: string): string[] | null {
-    const open = Object.values(this.state.outstanding).filter((o) => o.to === peer);
-    return open.length ? [...new Set(open.flatMap((o) => o.relays ?? []))] : null;
+  /**
+   * Our open request to `peer`, by agent ID: since when, and the relays to
+   * reach it on (its card's; none known means our own). Only for
+   * REQUEST_ANSWER_MS: we answer it although it is no contact of ours, and
+   * that shows that we are online (NOTES 148).
+   */
+  openRequest(peer: string, now = new Date()): { since: number; relays: string[] } | null {
+    const open = Object.values(this.state.outstanding).flatMap((o) => {
+      const sent = o.to === peer ? parseTimestamp(o.sent) : null;
+      return sent !== null && now.getTime() - sent < REQUEST_ANSWER_MS ? [{ sent, relays: o.relays ?? [] }] : [];
+    });
+    return open.length ? { since: Math.min(...open.map((o) => o.sent)), relays: [...new Set(open.flatMap((o) => o.relays))] } : null;
   }
 
   /** Agent IDs we have sent a still-outstanding request to (by card). */

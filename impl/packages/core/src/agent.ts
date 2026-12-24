@@ -964,7 +964,19 @@ export class Agent extends EventEmitter<AgentEvents> {
     this.book.revoke(peer);
     this.groups.forgetPeer(peer);
     delete this.delivery[peer]; // nothing of this contact period is waited for any more
-    if (c) await this.deliver(peer, createRevoke(this.key, peer, c.grantId), relaysOf(c.card));
+    const revoke = c && createRevoke(this.key, peer, c.grantId);
+    this.dropOutbox(peer, revoke);
+    if (c && revoke) await this.deliver(peer, revoke, relaysOf(c.card));
+  }
+
+  /** The contact ends: nothing we wrote in it leaves again, whoever asks for it later. Only the revoke and what follows may. */
+  private dropOutbox(peer: string, revoke?: { type: string }): void {
+    delete this.outbox[peer];
+    const c = this.channels.state[peer];
+    if (!c) return;
+    c.outFloor = c.outSeq + 1;
+    if (revoke) c.outRevoke = revoke;
+    else delete c.outRevoke;
   }
 
   /**
@@ -981,7 +993,9 @@ export class Agent extends EventEmitter<AgentEvents> {
     if (!answer.ok && answer.code === 'rate' && answer.abuse && c) {
       const abuse = answer.abuse;
       this.book.revoke(peer);
-      this.enqueue(() => this.deliver(peer, createRevoke(this.key, peer, c.grantId), relaysOf(c.card)).then(() => undefined));
+      const revoke = createRevoke(this.key, peer, c.grantId);
+      this.dropOutbox(peer, revoke);
+      this.enqueue(() => this.deliver(peer, revoke, relaysOf(c.card)).then(() => undefined));
       this.emit('task-abuse', abuse);
     }
     return answer;
@@ -1285,6 +1299,7 @@ export class Agent extends EventEmitter<AgentEvents> {
    * clock, `since` its own request or grant) is ignored (review of #112).
    */
   private newContactPeriod(peer: string, since: string): void {
+    delete this.channels.state[peer]?.outRevoke;
     this.delivery[peer] = { acked: 0, pending: [], ack_floor: receiptFloor(since) };
   }
 
@@ -1713,13 +1728,13 @@ export class Agent extends EventEmitter<AgentEvents> {
       if (!holes.length) return; // the gap was given up
       // The peer's own request behind a gap: asking back each time would go on for good when neither can fill it.
       if (payload.type === 'rdv/resend' && !this.book.admitControl('resend-back', env.from, RESEND_BACK_LIMIT)) return;
-      // Every message behind the gap asks again. More than the peer answers only pushes what it still needs out of our outbox.
-      if (!this.book.admitControl('resend-ask', env.from, RESEND_LIMIT)) return;
       // A contact, or a co-member (group traffic between non-contacts rides this channel too, §7.8.2).
       const card = this.book.contact(env.from)?.card ?? (this.groups.admittedPeers(this.id).has(env.from) ? this.groups.memberCard(env.from) : undefined);
       // Someone we asked, whose yes we may have missed: no card yet, so on our own relays.
-      if (card || this.book.outstandingTargets().has(env.from)) {
+      if (card || this.book.openRequest(env.from)) {
         for (const [from, to] of holes) {
+          // Every message behind the gap asks again. More than the peer answers only pushes what it still needs out of our outbox.
+          if (!this.book.admitControl('resend-ask', env.from, RESEND_LIMIT)) return;
           const resend: Payload = { type: 'rdv/resend', from_seq: from, to_seq: to };
           await this.deliver(env.from, resend, card ? relaysOf(card) : []);
         }
@@ -1909,6 +1924,7 @@ export class Agent extends EventEmitter<AgentEvents> {
         if (this.book.receiveRevoke(payload, this.id)) {
           this.groups.forgetPeer(from);
           delete this.delivery[from];
+          this.dropOutbox(from);
           this.emit('revoked', from);
         }
         return;
@@ -2013,7 +2029,7 @@ export class Agent extends EventEmitter<AgentEvents> {
         const c = this.book.contact(from);
         const member = this.groups.admittedPeers(this.id).has(from);
         // Someone we ask again after a revoke that never reached it: it holds our request back until it has the revoke (NOTES 148).
-        const asked = c || member || payload.group !== undefined ? null : this.book.requestRelays(from);
+        const asked = c || member || payload.group !== undefined ? null : this.book.openRequest(from);
         if (!c && !member && !asked) return;
         if (payload.group === undefined) this.noteLost(from, Number(payload.from_seq), Number(payload.to_seq));
         if (!this.book.admitControl('resend', from, RESEND_LIMIT)) return this.drop('resend rate-limited', from);
@@ -2026,18 +2042,25 @@ export class Agent extends EventEmitter<AgentEvents> {
         }
         const card = c?.card ?? this.groups.memberCard(from);
         if (!card && !asked) return;
-        const relays = card ? relaysOf(card) : asked!;
+        const relays = card ? relaysOf(card) : asked!.relays;
         const lo = Number(payload.from_seq);
         const hi = Number(payload.to_seq);
         // After our restore: a notice the peer missed (asked for again) or one that expired unanswered is sent
         // fresh, never replayed: an expired envelope would only be dropped there (NOTES 91).
         let replaced: string | undefined;
-        if (this.restoreNoticeStale(from, (seq) => seq >= lo && seq <= hi)) {
+        // Not a contact: the notice that went out goes again while it is valid, since what we sealed after it would not count after a new one.
+        if (this.restoreNoticeStale(from, card ? (seq) => seq >= lo && seq <= hi : undefined)) {
           replaced = this.channels.state[from].restoreNotice;
           this.channels.state[from].restoreNotice = 'due';
-          await this.deliverTo(from, this.restoredNotice(from));
+          await this.deliver(from, this.restoredNotice(from), relays);
+          // Everything older is a replay to the peer now, our revoke too, and without it a new request is refused as a contact's.
+          const revoke = card ? undefined : this.channels.state[from].outRevoke;
+          if (revoke) await this.deliver(from, revoke, relays);
         }
+        const floor = this.channels.state[from]?.outFloor ?? Number.POSITIVE_INFINITY;
         for (const e of this.outbox[from] ?? []) {
+          // Not a contact: our revoke, and what we sealed since we asked again. Never what we wrote before.
+          if (!card && e.seq < floor && !((parseTimestamp(e.created) ?? 0) >= asked!.since)) continue;
           if (e.seq >= lo && e.seq <= hi && !(replaced && envelopeHash(e) === replaced)) await this.transport.sendEnvelope(e, relays);
         }
         return;
