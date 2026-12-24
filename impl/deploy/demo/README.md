@@ -20,6 +20,11 @@ It needs Docker, outgoing HTTPS and nothing else: no ports, no address, no secre
 The log ends with `listening; contact link: https://rendezvous.nesher.co/to#…`.
 That link is public: the site and the onboarding use it.
 
+If the log says `no relay took the card`, nobody new can find the robot. The
+line gives each relay's reason. When they all time out or can't be reached, the
+host's name server is often slow or down: set one in `docker-compose.yml`
+(`dns`, see the comment there) and run `docker compose up -d` again.
+
 **Back up `data/robot.json` once.** It holds the robot's key. Without it a new
 robot has another link, and the published one leads nowhere. Keep it private:
 whoever has it can speak as the robot. Never run two robots on one key.

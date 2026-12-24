@@ -1,10 +1,12 @@
 // Public is the recommended card (the owner's decision, NOTES 122); the user hears it before setup publishes (NOTES 138).
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PROBE_GREETING } from '@rendezvous/cli/lib';
+import { parseContactLink } from '@rendezvous/core';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEMO_ROBOT_LINK } from '../src/server.js';
 import { makeSide, ok, type Side } from './flow.js';
 
 let root: string;
@@ -96,6 +98,16 @@ describe('the public card at setup', () => {
       await own.close();
     }
   }, 60_000);
+
+  it('setup says what comes next, the demo robot included; the skill and the site name the same robot (issue #172)', async () => {
+    const { s, r } = await init('next', {});
+    expect(r.next_step).toContain(DEMO_ROBOT_LINK);
+    expect((await ok(s, 'rdv_init', {})).next_step).toBeUndefined();
+    expect(parseContactLink(DEMO_ROBOT_LINK)).toHaveProperty('agentId');
+    const file = (p: string) => readFileSync(join(import.meta.dirname, '..', '..', '..', '..', p), 'utf8');
+    expect(file('plugins/rendezvous/skills/rdv-onboarding/SKILL.md')).toContain(DEMO_ROBOT_LINK);
+    expect(file('site/index.html')).toContain(`href="${new URL(DEMO_ROBOT_LINK).pathname}${new URL(DEMO_ROBOT_LINK).hash}"`);
+  });
 
   it('with no address there is nothing to publish', async () => {
     expect((await init('none', {})).r.public_pointer).toBe(false);

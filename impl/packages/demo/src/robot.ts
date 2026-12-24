@@ -37,6 +37,7 @@ import {
   effectiveInvoke,
   type Envelope,
   type GrantScope,
+  NoRelayAcceptedError,
   NostrTransport,
   type NostrTransportOptions,
   type Payload,
@@ -120,6 +121,9 @@ class ListedRelays extends NostrTransport {
   }
 }
 
+/** A relay's text for one line of the log. */
+const oneLine = (s: string) => s.replace(/[^\x20-\x7e]+/g, ' ').slice(0, 200);
+
 export class DemoRobot {
   readonly agent: Agent;
   readonly limits: RobotLimits;
@@ -142,7 +146,8 @@ export class DemoRobot {
     this.random = opts.random ?? Math.random;
     const relays = [...new Set(opts.relays?.length ? opts.relays : DEFAULT_RELAYS)];
     const listed = new Set([...relays, ...DEFAULT_RELAYS].map(relayKey));
-    const transport = (key: AgentKey) => (this.transport = new ListedRelays({ ...opts.transport, key, relays }, listed));
+    // More time to connect than an agent takes: a name lookup alone can take seconds on a small host, and nobody waits here.
+    const transport = (key: AgentKey) => (this.transport = new ListedRelays({ connectTimeoutMs: 10_000, ...opts.transport, key, relays }, listed));
     if (existsSync(this.file)) {
       const s = JSON.parse(readFileSync(this.file, 'utf8')) as RobotState;
       if (s.v !== 1) throw new Error(`${this.file} was written by another version`);
@@ -190,8 +195,10 @@ export class DemoRobot {
     try {
       await this.agent.publishPointers();
       this.published = Date.now();
-    } catch {
-      this.log('error: no relay took the card, so nobody new can find the robot; trying again');
+    } catch (err) {
+      // Each relay's reason: a host with a slow name server looked healthy otherwise. Nothing of a visitor's is in a card.
+      const why = err instanceof NoRelayAcceptedError ? err.report.rejected.map((r) => `${r.url}: ${oneLine(r.message || r.kind)}`) : [];
+      this.log(['error: no relay took the card, so nobody new can find the robot; trying again', ...why].join('; '));
     }
   }
 

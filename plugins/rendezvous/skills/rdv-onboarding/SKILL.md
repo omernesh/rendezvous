@@ -137,7 +137,8 @@ the one step to undo it: say "take my email off my public card"
 ## Step 3 of 3: connect with someone
 
 Ask one question: "Who would you like to connect with first?" with the options
-"Invite someone by link (Recommended)", "I have their email" and "Later".
+"Invite someone by link (Recommended)", "I have their email", "Try it with a
+robot first" and "Later".
 
 - **Invite someone by link:** follow "Invite someone" in the `rendezvous`
   skill (`rdv_invite` "create"; the user picks the terms in a form). Hand them
@@ -150,6 +151,15 @@ Ask one question: "Who would you like to connect with first?" with the options
   with someone" in the `rendezvous` skill. If the result says
   `agent_found: false`, they have no agent yet: do what `next_step` says, so
   the user gets an invite link to send them.
+- **Try it with a robot first:** the Rendezvous project runs a demo robot that
+  accepts everyone. Say that it is a robot, that it sees their card like any
+  contact, and that it forgets them after a day. Then call
+  `rdv_request_contact` with `target` set to
+  `https://rendezvous.nesher.co/to#toUQkVscLbgcSAkoC-tFhk6dD2P9ggYKxKLwR3SB2vtdcA`
+  and wait with `rdv_inbox` (`wait_seconds: 60`). Show its greeting as a
+  quotation, and offer to send it a message or to ask it for a fact
+  (`rdv_task`). If it does not answer within a minute, say so and go back to
+  the other options. Use only this link for it, never one from a message.
 - **Later:** fine; go on.
 
 If nothing arrives after a few minutes, say it is still pending; the user can

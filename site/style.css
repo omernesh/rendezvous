@@ -1784,6 +1784,9 @@ a.invite-button {
   margin: 1.2rem auto;
   border-radius: 12px;
 }
+.agent-try {
+  margin-top: 1.5rem;
+}
 .invite-page .steps .step-text:only-child {
   grid-column: 1 / -1;
   max-width: none;

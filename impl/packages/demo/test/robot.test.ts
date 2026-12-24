@@ -235,7 +235,8 @@ describe('the demo robot', () => {
     const url = net.url;
     await net.close();
     const { log } = await robot(home(), url);
-    expect(log.join('\n')).toContain('no relay took the card');
+    // With the reason per relay: a robot nobody can find looks healthy otherwise.
+    expect(log.join('\n')).toMatch(/no relay took the card.*trying again; ws:\/\/\S+: connection failure: \S+/);
   });
 
   it('lets a visitor who removes it go at once', async () => {

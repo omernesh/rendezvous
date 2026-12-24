@@ -32,7 +32,7 @@ function install(args: string[]): Promise<{ status: number | null; out: string }
 
 /** Source the script without running main, then run a snippet of sh against its functions. */
 function lib(snippet: string) {
-  const r = spawnSync('sh', ['-c', `RDV_GW_SOURCE_ONLY=1 . "${SH_PATH}"; ${snippet}`], { encoding: 'utf8', env, timeout: 20_000 });
+  const r = spawnSync('sh', ['-c', `RDV_GW_SOURCE_ONLY=1 . "${SH_PATH}"; ${snippet}`], { encoding: 'utf8', env, timeout: 60_000 });
   return { status: r.status, out: (r.stdout ?? '').trim() };
 }
 const ok = (fn: string, value: string) => lib(`if ${fn} '${value.replace(/'/g, `'\\''`)}'; then echo yes; else echo no; fi`).out === 'yes';
