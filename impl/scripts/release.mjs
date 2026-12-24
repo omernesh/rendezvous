@@ -1,6 +1,7 @@
 // Makes the ready-made files the installers download, and pins them there (NOTES 131).
 //
 //   npm run release        build, write impl/release/, and pin its version and SHA-256 sums in site/install.sh and install.ps1
+//                          It also writes rendezvous.mcpb, the Claude Desktop extension (mcpb.mjs).
 //
 // The sums are served by the project's site and the files by GitHub, so changing what people install takes both.
 // Publishing is by hand (CONTRIBUTING.md, "Releasing"): the files must be on GitHub before the site carries their sums.
@@ -9,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { bundle, impl, licenses } from './bundle.mjs';
+import { mcpb } from './mcpb.mjs';
 
 const FILES = ['rdv.mjs', 'rdv-mcp.mjs', 'THIRD-PARTY-LICENSES.txt'];
 const INSTALLERS = [
@@ -16,7 +18,7 @@ const INSTALLERS = [
   { name: 'install.ps1', keys: ['$Release', '$ShaRdv', '$ShaRdvMcp', '$ShaLicenses'], line: (k) => new RegExp(`^(  \\${k} = )'([^']*)'(?=\\r?$)`, 'm') },
 ];
 
-export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+export const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 
 /** The release's files, by name. */
 export async function releaseFiles() {
@@ -54,6 +56,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     writeFileSync(join(out, name), files[name]);
     console.log(`${sha256(files[name])}  ${name} (${Math.round(files[name].length / 1024)} KB)`);
   }
+  const extension = mcpb(VERSION, files);
+  writeFileSync(join(out, 'rendezvous.mcpb'), extension);
+  console.log(`${sha256(extension)}  rendezvous.mcpb (${Math.round(extension.length / 1024)} KB)`);
   for (const { path, text } of pinned) writeFileSync(path, text);
   console.log(`\nWrote impl/release/ and pinned ${VERSION} in site/install.sh and site/install.ps1.`);
   console.log('Next: CONTRIBUTING.md, "Releasing". The site must not be deployed before the files are on GitHub.');

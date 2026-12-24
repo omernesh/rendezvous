@@ -5693,6 +5693,21 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       the email form leads to the new agent if it lists the address. Contacts
       already made are touched by none of these except the new agent, which
       starts without them.
+133. **A Claude Desktop extension** (issue #169). `npm run release` also writes
+    `rendezvous.mcpb`: a zip with a manifest, the icon and the plugin's one-file
+    server, byte for byte (`impl/scripts/mcpb.mjs`). Claude Desktop runs it with
+    its own Node.js, so the person needs no terminal.
+    - **Trust.** The site links to the file on GitHub's latest release and the
+      browser downloads it, so nothing checks a sum as the installer does. It is
+      not signed. `npm run release` prints its SHA-256, and building the tag
+      again gives the same bytes (the zip is stored, with fixed dates).
+    - **One agent.** It uses the same home as `rdv`, so someone who installs the
+      extension later keeps their agent and contacts.
+    - **Updates.** The manifest sets `RDV_INSTALL=extension`, so an update
+      notice says to download the file again.
+    - **Not checked in the real app.** Tests unpack it and start it the way the
+      manifest says. A bug report says one Windows build of Claude Desktop
+      installs no local extension at all, so the installer stays beside it.
 
 ## Not implemented yet
 
