@@ -436,6 +436,25 @@ describe('the approval page on this computer (issue #169)', () => {
     }
   }, 60_000);
 
+  it('"Don\'t ask again" and the closest tiers take the PIN again; nothing else does', async () => {
+    const c = await asked();
+    await c.grant();
+    const b = new Browser();
+    const form = await choosePin(b, await b.go(c.opened[0]));
+    for (const risky of [{ f_always_allow: '1' }, { f_tier: 'family' }, { f_tier: 'spouse' }]) {
+      const again = await b.submit(form, { decision: 'approve', ...risky });
+      expect(again.status).toBe(403);
+      expect(again.body).toContain('Your approval PIN');
+      expect((await b.submit(form, { decision: 'approve', ...risky, pin: 'not-the-pin' })).body).toContain('not the PIN');
+      expect((await ok(c.john, 'rdv_status')).contacts).toEqual([]);
+    }
+    // What the owner chose is kept on the page that asks.
+    const again = await b.submit(form, { decision: 'approve', f_tier: 'family' });
+    expect(defaults(again).f_tier).toBe('family');
+    expect((await b.submit(again, { decision: 'approve', pin: PIN })).body).toContain('<h1>Approved</h1>');
+    expect((await ok(c.john, 'rdv_status')).contacts).toMatchObject([{ tier: 'family' }]);
+  }, 60_000);
+
   it('a malformed path is a 400', async () => {
     const c = await asked();
     await c.grant();

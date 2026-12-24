@@ -80,6 +80,13 @@ interface Hooks {
 
 type Waiting = PendingApproval & { openedAt: number; timer: ReturnType<typeof setTimeout> };
 
+/** A yes that outlives this one step ("Don't ask again", the closest tiers) takes the PIN each time, in a remembered browser too. */
+function needsPin(form: ApprovalForm, answer: URLSearchParams): boolean {
+  if (answer.get('decision') !== 'approve') return false;
+  const has = (name: string) => Object.hasOwn(form.properties, name);
+  return (has('always_allow') && answer.has('f_always_allow')) || (has('tier') && ['family', 'spouse'].includes(answer.get('f_tier') ?? ''));
+}
+
 export class LocalApprovals {
   private readonly file: string;
   private readonly pin: OwnerPin;
@@ -380,6 +387,14 @@ export class LocalApprovals {
     checkPagePost(req, form, mine, csrf);
     // Reading the body can take a while: it may have been decided, or expired, since.
     if (this.items.get(rest) !== item) return gone();
+    if (needsPin(item.form, form)) {
+      const again = (message: Flash) => html(403, pages.approvalPage({ item, agent, csrf, entered: form, askPin: true, message }));
+      const pin = form.get('pin') ?? '';
+      if (pin === '') return again({ text: 'Nothing was done yet. This choice goes further than one approval, so type your PIN for it.' });
+      const bad = await this.checkPin(pin);
+      if (typeof bad === 'object') return again(bad);
+      if (this.items.get(rest) !== item) return gone();
+    }
     const out = await decide({
       pages,
       item,
@@ -419,11 +434,18 @@ export class LocalApprovals {
         throw err;
       }
     }
-    const check = await this.pin.check(pin, this.now());
-    if (!check.ok) return no(check.lockedFor ? `Too many wrong PINs. Try again in ${Math.ceil(check.lockedFor / 60_000)} minute(s).` : 'That is not the PIN.');
+    const pinSetAt = await this.checkPin(pin);
+    if (typeof pinSetAt === 'object') return pinSetAt;
     const token = randomToken(32);
-    await this.update((d) => void (d.browsers = [...d.browsers.filter((b) => b.pinSetAt === check.pinSetAt), { hash: sha256(token), pinSetAt: check.pinSetAt, used: this.now() }].slice(-MAX_BROWSERS)));
+    await this.update((d) => void (d.browsers = [...d.browsers.filter((b) => b.pinSetAt === pinSetAt), { hash: sha256(token), pinSetAt, used: this.now() }].slice(-MAX_BROWSERS)));
     return { token };
+  }
+
+  /** When the PIN was set, if `pin` is it; otherwise what to tell the owner. */
+  private async checkPin(pin: string): Promise<string | Flash> {
+    const check = await this.pin.check(pin, this.now());
+    if (check.ok) return check.pinSetAt;
+    return { text: check.lockedFor ? `Too many wrong PINs. Try again in ${Math.ceil(check.lockedFor / 60_000)} minute(s).` : 'That is not the PIN.', bad: true };
   }
 
   private pinPage(pages: Pages, csrf: string, next: string, message?: Flash): string {

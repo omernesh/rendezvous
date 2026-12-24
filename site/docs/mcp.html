@@ -417,8 +417,11 @@ hashes: the PIN's (scrypt) and the remembered browsers'.</p>
 <ul>
 <li><strong>An assistant that controls the user's own browser</strong> (a browser extension or
     computer use). The PIN is typed once per browser, so it could press Approve in
-    an open tab. The tools tell it never to. Anyone who lets an assistant do that
-    can set <code>RDV_APPROVAL_PAGE=off</code> and use the confirm phrase.</li>
+    an open tab. It could not tick "Don't ask again" or grant <code>family</code> or <code>spouse</code>:
+    those take the PIN each time. The tools tell it never to. Anyone who lets an assistant do that
+    can set <code>RDV_APPROVAL_PAGE=off</code> and use the confirm phrase.
+    Wrong PINs it sends also count, so it can make the owner wait up to an hour
+    before the right PIN works; the terminal still approves meanwhile.</li>
 <li><strong>A program or a shell running as the user.</strong> It can read the agent's key too
     (see <a href="https://github.com/omernesh/rendezvous/blob/main/SECURITY.md#how-far-the-local-checks-go"><code>SECURITY.md</code></a>).</li>
 <li><strong>Someone else at the unlocked computer</strong>, in a remembered browser.</li>

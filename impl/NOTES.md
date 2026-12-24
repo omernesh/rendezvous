@@ -5615,7 +5615,8 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
        the gateway to `@rendezvous/mcp/page`, unchanged.
      - **The PIN is typed once per browser** (the owner's choice: no nagging). It
        keeps out other browsers and people, not an assistant that controls the
-       user's own browser. The README's threat model says so.
+       user's own browser. The README's threat model says so. "Don't ask again"
+       and the `family` and `spouse` tiers, which outlive one step, take it each time.
      - Cookies ignore the port, so a remembered browser survives the random port
        and restarts, and any server on 127.0.0.1 could be sent its cookie. So that
        cookie has a random path of its own, named only in a redirect, and it only

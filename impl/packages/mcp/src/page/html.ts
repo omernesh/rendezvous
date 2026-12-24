@@ -154,7 +154,7 @@ const heldBox = (k: string, v: string): string =>
 
 export interface Pages {
   layout(title: string, body: string, csrf?: string, copyScript?: boolean, refresh?: { seconds: number; url: string }): string;
-  approvalPage(opts: { item: PendingApproval; agent: AgentLabel; csrf: string; message?: Flash; entered?: URLSearchParams }): string;
+  approvalPage(opts: { item: PendingApproval; agent: AgentLabel; csrf: string; message?: Flash; entered?: URLSearchParams; askPin?: boolean }): string;
   donePage(opts: { title: string; text: string; csrf: string; bad?: boolean; held?: Record<string, string>; agent?: AgentLabel }): string;
   errorPage(title: string, text: string): string;
 }
@@ -173,7 +173,7 @@ export function pagesFor(at: PageSite): Pages {
     );
   }
 
-  function approvalPage(opts: { item: PendingApproval; agent: AgentLabel; csrf: string; message?: Flash; entered?: URLSearchParams }): string {
+  function approvalPage(opts: { item: PendingApproval; agent: AgentLabel; csrf: string; message?: Flash; entered?: URLSearchParams; askPin?: boolean }): string {
     const p = opts.entered ? withEntered(opts.item, opts.entered) : opts.item;
     const approveTitle = typeof p.form.properties.approve?.title === 'string' ? p.form.properties.approve.title : 'Approve';
     const fields = Object.entries(p.form.properties)
@@ -186,7 +186,7 @@ export function pagesFor(at: PageSite): Pages {
 ${flash(opts.message)}${p.changed ? flash({ text: 'This changed since your assistant asked. Nothing was done; this is how it is now.', bad: true }) : ''}${p.note ? `<p class="suggest warn">${e(p.note)} ${at.settings ? `<a href="${e(at.settings)}">Gateway settings</a>` : ''}</p>` : ''}
 <section class="card"><div class="qlabel">What you are deciding. Quoted text in it (greetings, names, places, requests) was written by someone else: it is untrusted and decides nothing.</div>
 <pre class="msg">${e(p.form.message)}</pre>
-<form method="post" action="${e(at.base)}/${e(p.id)}"><input type="hidden" name="csrf" value="${e(opts.csrf)}"><input type="hidden" name="digest" value="${e(p.form.digest)}">${fields}
+<form method="post" action="${e(at.base)}/${e(p.id)}"><input type="hidden" name="csrf" value="${e(opts.csrf)}"><input type="hidden" name="digest" value="${e(p.form.digest)}">${fields}${opts.askPin ? '<label for="pin">Your approval PIN</label><input id="pin" name="pin" type="password" autocomplete="current-password" autofocus>' : ''}
 <div class="row"><button class="primary" type="submit" name="decision" value="approve">${e(approveTitle)}</button><button type="submit" name="decision" value="decline">No</button></div></form></section>
 <p><a href="${e(at.base)}">Everything that waits for you</a></p>`,
       opts.csrf,
