@@ -237,7 +237,6 @@ import {
   CONTACT_LINK_TAKE_BACK,
   contactLinksOf,
   contactTarget,
-  defaultGreeting,
   type LoggedEvent,
   isJunk,
   meetingCode,
@@ -3032,7 +3031,13 @@ export class RdvMcpServer {
         'If the result says no agent was found for the address ("agent_found": false), follow its next_step: the person gets an invite link to install Rendezvous and connect.',
       {
         target: z.string().max(600).describe('Email, +phone, agent ID (rdv1:…), or a contact link (https://rendezvous.nesher.co/to#…), from rdv_discover or pasted by your user'),
-        greeting: z.string().max(280).optional().describe('Short note shown to the other human'),
+        greeting: z
+          .string()
+          .max(280)
+          .optional()
+          .describe(
+            'Short note shown to the other human. For an email or phone the relays can read it, and it is all the other human sees of who asks: suggest one that says who your user is, and send their name only if they agree. Left out, it names nobody.',
+          ),
         label: z
           .string()
           .max(LABEL_MAX)
@@ -3052,8 +3057,8 @@ export class RdvMcpServer {
               'A contact requested by agent_id gets no local_label: send to it by agent_id after showing your user its fingerprint, or name it with rdv_label (your user approves the name).',
           );
         }
-        const { r, invite } = await this.withAgent(async (agent, config) => {
-          const r = await requestContactTo(home, agent, target, greeting ?? defaultGreeting(config.profile, cardAgentName(agent.card)), { label: given });
+        const { r, invite } = await this.withAgent(async (agent) => {
+          const r = await requestContactTo(home, agent, target, greeting, { label: given });
           return { r, invite: await this.inviteNext(agent, r) };
         });
         return {

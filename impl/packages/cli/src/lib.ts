@@ -15,6 +15,7 @@ export {
   contactLinksOf,
   contactTarget,
   defaultGreeting,
+  PROBE_GREETING,
   agentNameOf,
   changeRelays,
   fetchCardById,

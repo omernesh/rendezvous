@@ -1516,7 +1516,7 @@ Contact needs consent from both humans. Nothing is granted on its own.
 | `rdv contact grant <request-id> [--tier friend] [--scope-file s.json] [--label john@doe.com]` | Approve (`--label`: your local name for them) |
 | `rdv contact label <agent-id> <label>` | Name a contact locally; sending by name (`rdv_send` `to`) resolves through this, never through the addresses its card claims. Yours to run: an assistant may only suggest a label, which you approve with the contact (NOTES 62). From chat: the `rdv_label` tool, which asks you in an approval form |
 | `rdv contact alias add\|remove <agent-id> <name>` / `rdv contact alias list` | A contact's nicknames besides its label (at most 8, 64 characters each, a name belongs to one contact only): sending by name resolves them too, also as "Ran's agent" or "agent of Ran". Yours to run, in your own terminal; from chat: `rdv_label` "add-alias" / "remove-alias" (an approval form) (NOTES 103) |
-| `rdv agent-name set <name>` / `rdv agent-name clear` | Name your agent (e.g. Sammie): it goes on the card, where contacts see it only as what your agent calls itself, and the default greeting uses it. Re-signs and republishes the card and sends it to contacts. Yours to run, in your own terminal; also `rdv init --agent-name`; from chat: `rdv_agent_name` (an approval form) |
+| `rdv agent-name set <name>` / `rdv agent-name clear` | Name your agent (e.g. Sammie): it goes on the card, where contacts see it only as what your agent calls itself, and the default greeting uses it, except for a request by email or phone, which relays can read. Re-signs and republishes the card and sends it to contacts. Yours to run, in your own terminal; also `rdv init --agent-name`; from chat: `rdv_agent_name` (an approval form) |
 | `rdv contact grant <agent-id> [--tier …] [--scope-file …] [--invoke <capability-uri>]… [--no-meetings]` | Give a contact you requested rights towards you (by default it may write, not propose meetings); the contact gets a reverse grant, so it can then propose (NOTES 60) |
 | `rdv contact confirm <grant-id>` / `rdv contact reject <grant-id> [--block]` | Accept or turn down an answer to your topic probe (anyone who saw the probe can answer; check the fingerprint) |
 | `rdv contact decline <request-id> [--block]` | Decline |
@@ -5305,7 +5305,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ## Unreleased
 
 ### Changed
-- **Security:** asking someone for contact by email or phone no longer shows your name, email or phone to the relays. They follow encrypted, once you confirmed who answered. The first request still shows your greeting, so keep it short.
+- **Security:** asking someone for contact by email or phone no longer shows your name, email or phone to the relays. They follow encrypted, once you confirmed who answered. The first request still shows your greeting. If you write none, it names nobody; to say who you are, write one.
 
 ## 0.17.0 - 2026-12-24 {#v0-17-0}
 

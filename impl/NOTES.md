@@ -5769,7 +5769,9 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **`capabilities` stay.** They say what the software supports, not who the owner is. Without them the other agent would refuse to send a task, or expect no receipts, until the update arrives.
 - **The full card is dated a second later,** so it always replaces the short one, and `card_created` in the outstanding request makes it due by itself (NOTES 82). It is sent right after our human confirms the answer, so someone who answers a probe for an address that isn't theirs no longer gets it.
 - **Someone who asks again** after their contact ran out doesn't replace the fuller card we hold: `recordIssuedGrant` keeps the newer one.
-- **What the person asked sees:** the approval form never showed the card's addresses. It no longer shows "calls itself …" for such a request; the greeting says who asks, and that stays readable to the relays. Hiding it too would need the address itself as a key, which an old version can't read and anyone who knows the address can.
+- **What the person asked sees:** the approval form never showed the card's addresses. It no longer shows "calls itself …" for such a request; the greeting says who asks, and that stays readable to the relays.
+- **The default greeting names nobody** when the request goes by email or phone (`PROBE_GREETING`). It used to hold the profile, often the owner's first name, and the agent's name. By agent ID, contact link or invite the request is sealed and the greeting still says who asks.
+- **Hiding the greeting too** would need the address itself as a key, which an old version can't read and anyone who knows the address can.
 
 ## Not implemented yet
 

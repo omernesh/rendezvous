@@ -2,6 +2,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PROBE_GREETING } from '@rendezvous/cli/lib';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PUBLIC_CARD_BY_DEFAULT } from '../src/server.js';
@@ -57,6 +58,31 @@ describe('public card by default', () => {
     const { s } = await init('kept', { emails: ['alex.kept@example.com'], public_pointer: false });
     expect(await ok(s, 'rdv_init', { profile: 'alex', emails: ['alex.kept@example.com'] })).toMatchObject({ created: false, public_pointer: false });
   });
+
+  it('asking by email or phone without a greeting tells the relays no name', async () => {
+    const own = await startTestRelay();
+    try {
+      const { s, r } = await init('asker', { relays: [own.url], emails: ['alex@example.com'], public_pointer: false });
+      for (const target of ['john@doe.com', '+14155550199']) {
+        const before = own.events.length;
+        await ok(s, 'rdv_request_contact', { target });
+        const seen = JSON.stringify(own.events.slice(before));
+        expect(seen).toContain(PROBE_GREETING);
+        expect(seen).not.toMatch(/alex's|alex@/i);
+      }
+      // By agent ID the request is encrypted, so it still says who asks, and the relay can't read that.
+      const { s: john, r: j } = await init('asked', { relays: [own.url], profile: 'john', emails: ['john.other@doe.com'] });
+      await ok(john, 'rdv_publish_card');
+      await ok(s, 'rdv_request_contact', { target: String(j.agent_id) });
+      await expect
+        .poll(async () => JSON.stringify(await ok(john, 'rdv_pending_requests')), { timeout: 15_000 })
+        .toContain("alex's agent would like to get in touch.");
+      expect(JSON.stringify(own.events)).not.toMatch(/alex's agent/i);
+      expect(r.created).toBe(true);
+    } finally {
+      await own.close();
+    }
+  }, 60_000);
 
   it('with no address there is nothing to publish', async () => {
     expect((await init('none', {})).r.public_pointer).toBe(false);

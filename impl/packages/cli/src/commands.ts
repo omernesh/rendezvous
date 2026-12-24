@@ -261,6 +261,12 @@ export function defaultGreeting(profile: string, agentName?: string | null): str
   return agentName ? `${agentName}, ${profile}'s agent, would like to get in touch.` : `${profile}'s agent would like to get in touch.`;
 }
 
+/**
+ * The same for a request by email or phone. Relays can read that greeting (NOTES 137), and the profile is usually the
+ * owner's first name, so it says nothing about who asks unless the owner writes it.
+ */
+export const PROBE_GREETING = 'Hello, I would like to get in touch.';
+
 /** What goes with an accepted invite when nobody wrote a greeting. */
 export function acceptGreeting(profile: string): string {
   return profile === 'default' ? 'Hello, I accept your invite.' : `${profile}'s agent accepts your invite.`;
@@ -993,7 +999,8 @@ export async function requestContactTo(
   home: Home,
   agent: Agent,
   target: string,
-  greeting: string,
+  /** What the owner wrote; none: a default that fits who can read it. */
+  greeting: string | undefined,
   opts: { inPerson?: boolean; allowFile?: boolean; label?: string } = {},
 ): Promise<{ id: string; to: string; via: 'topic' | 'card'; binding: 'in-person' | 'claimed'; label?: string; fetched?: boolean }> {
   target = contactTarget(target);
@@ -1031,15 +1038,15 @@ export async function requestContactTo(
   }
   if (typeof to !== 'string' && to.id === agent.id) throw new CliError('that card is your own');
   const binding = opts.inPerson ? ('in-person' as const) : ('claimed' as const);
-  const req = await agent.requestContact(to, greeting, { binding, label: labelOf(opts.label) });
+  const text = greeting ?? (via === 'topic' ? PROBE_GREETING : defaultGreeting(home.readConfig().profile, cardAgentName(agent.card)));
+  const req = await agent.requestContact(to, text, { binding, label: labelOf(opts.label) });
   const label = agent.book.state.outstanding[req.id]?.label;
   return { id: req.id, to: req.to_hint, via, binding, ...(label ? { label } : {}), ...(fetched ? { fetched } : {}) };
 }
 
 export async function contactRequest({ home, out, values, positionals }: Ctx): Promise<void> {
-  const res = await withAgent(home, async (agent, config) => {
-    const greeting = str(values.greeting) ?? defaultGreeting(config.profile, cardAgentName(agent.card));
-    const sent = await requestContactTo(home, agent, positionals[0], greeting, {
+  const res = await withAgent(home, async (agent) => {
+    const sent = await requestContactTo(home, agent, positionals[0], str(values.greeting), {
       inPerson: values['in-person'] === true,
       allowFile: true,
       label: str(values.label),
