@@ -5842,6 +5842,11 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **The owner sees all of it:** `rdv kept` lists the messages with their text, and `rdv kept drop <agent-id>` drops them. `rdv_status` counts them, for everyone something is kept for, and never shows the text.
 - **Not in a backup,** like the inbox. A message to an agent that is neither a contact nor asked now says so, instead of pointing at the server log.
 
+## 146. The setup skill holds the consent rules itself (issue #213)
+
+- Setup sent the assistant to the `rendezvous` skill's file for the consent rules, and Claude Code asked the user to allow that read: one question for the inviter and one for the invited. `rdv-onboarding` now holds the same rules, word for word. A test keeps the two equal, except for one link's path.
+- **Nothing is pre-approved.** `allowed-tools` for `rdv_status` was tried in Claude Code 2.1.358 and dropped. A skill that has it makes Claude Code ask "Use skill?" first, so one question replaces another. `rdv_status` also returns text others wrote (`calls_itself`, `unverified_claims`, a relay's error).
+
 ## Not implemented yet
 
 
