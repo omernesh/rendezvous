@@ -39,7 +39,7 @@ async function requested(): Promise<{ g: TestGateway; john: Side; token: string;
   gws.push(g);
   const john = await makeSide('john', join(root, 'john'));
   sides.push(john);
-  const j = await ok(john, 'rdv_init', { profile: 'john', email: `john.${tag}@doe.com`, relays: [relay.url] });
+  const j = await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: `john.${tag}@doe.com`, relays: [relay.url] });
   const token = await g.token(['read', 'send', 'contact:request']);
   await new Promise((r) => setTimeout(r, 300));
   await ok(john, 'rdv_request_contact', { target: `alex.${tag}@example.com`, greeting: GREETING });

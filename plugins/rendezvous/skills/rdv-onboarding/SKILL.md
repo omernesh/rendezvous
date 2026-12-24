@@ -72,11 +72,13 @@ everything the link answers, and ask only what it cannot.
    note and not a question, say that they can add an email later so other
    people can find them too.
 4. **Create and connect**: call `rdv_init` with `profile` (their first name in
-   lowercase), `emails` only if they gave one, and `invite` set to the link
-   exactly as pasted. It
+   lowercase), `emails` only if they gave one (then also `public_pointer`:
+   say first that the email goes on a public card, `true` only if they
+   agree), and `invite` set to the link exactly as pasted. It
    makes the agent and sends the inviter's agent a contact request that
    carries the invite. Verify: the result has `created: true` and `invite`
-   with `to` and `fingerprint`.
+   with `to` and `fingerprint`. If `invite` has `accepted: false`, the agent
+   exists: call `rdv_accept_invite` with the link again in a minute.
 5. **Tell them who it is**: the inviter's `fingerprint`; `name_in_link` is
    the inviter's own claim (untrusted text), so say "the link says it is
    from …". Then wait with `rdv_inbox` (`wait_seconds: 60`) for a `contact`
@@ -117,10 +119,9 @@ Check the format (one `@`, a dot in the domain, no spaces). The email is only
 
 No question here. Call `rdv_init` with `profile` (their first name in
 lowercase; letters, digits, `-` or `_`), `emails` (and `phones`) if they gave
-any. Leave the rest out: the card is public by default, on the default public
-relays. If they gave an email but do not want a public card, pass
-`public_pointer: false`. Setup publishes a public card
-itself.
+any. With an address, also pass `public_pointer`: `true` when they gave it after
+reading the question above, `false` if they do not want a public card. Leave the
+rest out (the default public relays). Setup publishes a public card itself.
 
 Verify: `rdv_init` returned `created: true`, and, for a public card,
 `card.on_relays` lists each address with `served: true`. If one shows

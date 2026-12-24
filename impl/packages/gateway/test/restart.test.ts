@@ -157,7 +157,7 @@ describe('gateway restart', () => {
   it('local mode has no gateway_started_at', { timeout: 60_000 }, async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-gw-restart-'));
     side = await makeSide('john', join(root, 'john'));
-    await ok(side, 'rdv_init', { profile: 'john', email: `john.${process.pid}@doe.com`, relays: [relay.url] });
+    await ok(side, 'rdv_init', { public_pointer: true, profile: 'john', email: `john.${process.pid}@doe.com`, relays: [relay.url] });
     expect(await ok(side, 'rdv_status')).not.toHaveProperty('gateway_started_at');
   });
 });

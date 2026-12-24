@@ -62,7 +62,7 @@ describe('rdv_group across three MCP servers', () => {
     const dana = await makeSide('dana', join(root, 'dana'), { elicit: danaForms });
     sides.push(alex, john, dana);
     const tag = randomBytes(3).toString('hex');
-    const o = await ok(alex, 'rdv_init', { profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
+    const o = await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
     const j = await ok(john, 'rdv_init', { profile: 'john', email: `john+${tag}@doe.com`, relays: [relay.url], public_pointer: true });
     const d = await ok(dana, 'rdv_init', { profile: 'dana', email: `dana+${tag}@example.com`, relays: [relay.url], public_pointer: true });
     await ok(john, 'rdv_publish_card');
@@ -284,7 +284,7 @@ describe('rdv_group across three MCP servers', () => {
     const john = await makeSide('john', join(root, 'john'));
     sides.push(alex, john);
     const tag = randomBytes(3).toString('hex');
-    await ok(alex, 'rdv_init', { profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
     const j = await ok(john, 'rdv_init', { profile: 'john', email: `john+${tag}@doe.com`, relays: [relay.url], public_pointer: true });
     await ok(john, 'rdv_publish_card');
     await new Promise((r) => setTimeout(r, 300));

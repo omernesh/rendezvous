@@ -46,7 +46,7 @@ async function side(name: string, opts: { elicit?: ElicitHandler; formWaitMs?: n
   // The test relay is ws://127.0.0.1: allowed only through the test option (review of PR #120); `strict` leaves it out.
   const s = await makeSide(name, join(root, name), { ...opts, ...(opts.strict ? {} : { unsafeInviteRelays: [relay.url] }) });
   sides.push(s);
-  if (init) await ok(s, 'rdv_init', { profile: name, email: `${name}+${randomBytes(3).toString('hex')}@example.com`, relays: [relay.url] });
+  if (init) await ok(s, 'rdv_init', { public_pointer: true, profile: name, email: `${name}+${randomBytes(3).toString('hex')}@example.com`, relays: [relay.url] });
   return s;
 }
 
@@ -169,6 +169,19 @@ describe('invite links from the chat', () => {
     expect([strictInit.isError, strictInit.text]).toEqual([true, expect.stringMatching(/not a usable invite link.*wss:\/\//)]);
     expect(strict.home.initialized()).toBe(false);
   }, 90_000);
+
+  it("setup with an invite whose relay is down: the agent and its card are out, and the result says the invite was not sent", async () => {
+    root = mkdtempSync(join(tmpdir(), 'rdv-invite-mcp-'));
+    const alex = await side('alex', { elicit: human({}).handler });
+    const made = await ok(alex, 'rdv_invite', { action: 'create' });
+    const dead = 'ws://127.0.0.1:9';
+    const url = inviteUrl({ ...parseInvite(made.url, { unsafeAllowRelays: [relay.url] }), relays: [dead] });
+    const dana = await makeSide('dana', join(root, 'dana'), { unsafeInviteRelays: [relay.url, dead] });
+    sides.push(dana);
+    const r = await ok(dana, 'rdv_init', { profile: 'dana', email: 'dana.down@example.com', public_pointer: true, relays: [relay.url], invite: url });
+    expect(r).toMatchObject({ created: true, card: { published: true, on_relays: [{ served: true }] }, invite: { accepted: false, note: expect.stringContaining('rdv_accept_invite') } });
+    expect((await ok(alex, 'rdv_discover', { address: 'dana.down@example.com' })).found).toBe(1);
+  }, 60_000);
 
   it('M1: approved after the call returned, the link is kept out of events.jsonl and handed to the asking client once', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-invite-mcp-'));

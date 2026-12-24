@@ -68,8 +68,8 @@ async function connected(forms: { alex?: Human; john?: Human } = {}) {
   const johnAt = `john+${tag}@doe.com`;
   const cal = { alex: join(root, 'alex-cal.json'), john: join(root, 'john-cal.json') };
   writeCalendars(cal.alex, cal.john);
-  const o = await ok(alex, 'rdv_init', { profile: 'alex', email: alexAt, relays: [relay.url], calendar: cal.alex, window: WINDOW, tz: TZ });
-  const j = await ok(john, 'rdv_init', { profile: 'john', email: johnAt, relays: [relay.url], calendar: cal.john, window: WINDOW, tz: TZ });
+  const o = await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: alexAt, relays: [relay.url], calendar: cal.alex, window: WINDOW, tz: TZ });
+  const j = await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: johnAt, relays: [relay.url], calendar: cal.john, window: WINDOW, tz: TZ });
   await new Promise((r) => setTimeout(r, 300));
   await ok(alex, 'rdv_request_contact', { target: johnAt });
   const req = await waitEvent(john, (e) => e.type === 'contact_request', 'the request', 10_000);
@@ -441,8 +441,8 @@ describe('rdv_grant limits: per-capability limits from MCP (issue #63), enforced
     sides.push(alex, john);
     const tag = randomBytes(3).toString('hex');
     const johnAt = `john+${tag}@doe.com`;
-    await ok(alex, 'rdv_init', { profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
-    await ok(john, 'rdv_init', { profile: 'john', email: johnAt, relays: [relay.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
+    await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: johnAt, relays: [relay.url] });
     await new Promise((r) => setTimeout(r, 300));
     await ok(alex, 'rdv_request_contact', { target: johnAt });
     const req = await waitEvent(john, (e) => e.type === 'contact_request', 'the request', 10_000);

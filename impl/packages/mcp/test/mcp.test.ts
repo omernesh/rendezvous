@@ -436,7 +436,7 @@ describe('rdv-mcp: two Claude sessions book dinner (in-memory relay)', () => {
         },
       });
       sides.push(alex);
-      await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex.form@example.com', relays: [relay.url] });
+      await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: 'alex.form@example.com', relays: [relay.url] });
       const no = await alex.call('rdv_relays', { action: 'add', url: two.url });
       expect([no.isError, no.json.approved, no.json.answer]).toEqual([false, false, 'declined']);
       expect(no.text).toContain('Nothing changed');
@@ -452,7 +452,7 @@ describe('rdv-mcp: two Claude sessions book dinner (in-memory relay)', () => {
       // A phrase is bound to the relays as they were when it was issued.
       const john = await makeSide('john', join(root, 'john'));
       sides.push(john);
-      await ok(john, 'rdv_init', { profile: 'john', email: 'john.form@doe.com', relays: [relay.url] });
+      await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: 'john.form@doe.com', relays: [relay.url] });
       await john.call('rdv_relays', { action: 'add', url: three.url });
       const phrase = phraseFromHumanLog(john, three.url);
       await rdv(['relays', 'add', two.url], john.home.dir); // the human changes the relays in their terminal meanwhile
@@ -502,8 +502,8 @@ describe('rdv-mcp: two Claude sessions book dinner (in-memory relay)', () => {
   it('rdv_send refuses a payload over the envelope cap with a clear error (SPEC §6.4)', async () => {
     const { alex, john } = await pair();
     const john_at = `john+${randomBytes(3).toString('hex')}@doe.com`;
-    await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex@example.com', relays: [relay.url] });
-    const j = await ok(john, 'rdv_init', { profile: 'john', email: john_at, relays: [relay.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: 'alex@example.com', relays: [relay.url] });
+    const j = await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: john_at, relays: [relay.url] });
     await new Promise((r) => setTimeout(r, 300));
     await ok(alex, 'rdv_request_contact', { target: john_at });
     const req = await waitEvent(john, (e) => e.type === 'contact_request', 'request', 10_000);
@@ -524,7 +524,7 @@ describe('rdv-mcp: two Claude sessions book dinner (in-memory relay)', () => {
     const { alex } = await pair();
     expect((await alex.call('rdv_status')).json.initialized).toBe(false);
     expect((await alex.call('rdv_grant', { request_id: 'x' })).isError).toBe(true);
-    await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex@example.com', relays: [relay.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: 'alex@example.com', relays: [relay.url] });
     const again = await ok(alex, 'rdv_init', { profile: 'other', relays: ['ws://127.0.0.1:1'] });
     expect(again.created).toBe(false); // never replaces a key through MCP
     const send = await alex.call('rdv_send', { agent_id: 'rdv1:x', payload: { type: 'a2a/message' } });
@@ -555,8 +555,8 @@ describe('rdv-mcp: two Claude sessions book dinner (in-memory relay)', () => {
   it('a peer message is delivered as untrusted data', async () => {
     const { alex, john } = await pair();
     const john_at = `john+${randomBytes(3).toString('hex')}@doe.com`;
-    await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex@example.com', relays: [relay.url] });
-    const j = await ok(john, 'rdv_init', { profile: 'john', email: john_at, relays: [relay.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: 'alex@example.com', relays: [relay.url] });
+    const j = await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: john_at, relays: [relay.url] });
     await new Promise((r) => setTimeout(r, 300));
     await ok(alex, 'rdv_request_contact', { target: john_at });
     const req = await waitEvent(john, (e) => e.type === 'contact_request', 'request', 10_000);
@@ -586,8 +586,8 @@ describe('rdv-mcp: two Claude sessions book dinner (in-memory relay)', () => {
       },
     });
     const john_at = `john+${randomBytes(3).toString('hex')}@doe.com`;
-    const o = await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex@example.com', relays: [relay.url] });
-    await ok(john, 'rdv_init', { profile: 'john', email: john_at, relays: [relay.url] });
+    const o = await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: 'alex@example.com', relays: [relay.url] });
+    await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: john_at, relays: [relay.url] });
     await new Promise((r) => setTimeout(r, 300));
     await ok(alex, 'rdv_request_contact', { target: john_at });
     const id: string = (await waitEvent(john, (e) => e.type === 'contact_request', 'request', 10_000)).request_id;
@@ -620,8 +620,8 @@ describe('rdv-mcp: two Claude sessions book dinner (in-memory relay)', () => {
   it('a confirm phrase approves only the tier and scope shown to the human (issue #12)', async () => {
     const { alex, john } = await pair();
     const john_at = `john+${randomBytes(3).toString('hex')}@doe.com`;
-    await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex@example.com', relays: [relay.url] });
-    await ok(john, 'rdv_init', { profile: 'john', email: john_at, relays: [relay.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: 'alex@example.com', relays: [relay.url] });
+    await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: john_at, relays: [relay.url] });
     await new Promise((r) => setTimeout(r, 300));
     await ok(alex, 'rdv_request_contact', { target: john_at });
     const req = await waitEvent(john, (e) => e.type === 'contact_request', 'request', 10_000);
@@ -973,7 +973,7 @@ describe('rdv-mcp over stdio', () => {
       const caps = client.getServerCapabilities();
       expect(caps?.resources?.subscribe).toBe(true);
       expect(client.getInstructions()).toContain('Consent belongs to the humans');
-      const r = await client.callTool({ name: 'rdv_init', arguments: { profile: 'solo', email: 'alex@example.com', relays: [relay.url] } });
+      const r = await client.callTool({ name: 'rdv_init', arguments: { public_pointer: true, profile: 'solo', email: 'alex@example.com', relays: [relay.url] } });
       const text = (r.content as Array<{ text: string }>)[0].text;
       const state = JSON.parse(readFileSync(join(root, 'h', 'agent.json'), 'utf8'));
       expect(JSON.parse(text)).toMatchObject({ created: true, agent_id: state.card.id, listening: true });
@@ -1023,7 +1023,7 @@ describe('hardening (security review)', () => {
 
   it('the model cannot make the server read local files (card files, calendar errors)', async () => {
     const { alex } = await pair();
-    await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex@example.com', relays: [relay.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: 'alex@example.com', relays: [relay.url] });
     const secret = join(root, 'secret.json');
     writeFileSync(secret, 'SECRET-CONTENT-123 not json');
     const there = await alex.call('rdv_request_contact', { target: secret });
@@ -1261,7 +1261,7 @@ describe('chat onboarding (the plugin skill, plugins/rendezvous)', () => {
     const tag = randomBytes(3).toString('hex');
     const johnAt = `john+${tag}@doe.com`;
     const relays = [relay.url];
-    const o = await ok(alex, 'rdv_init', { profile: 'alex', email: `alex+${tag}@example.com`, relays });
+    const o = await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: `alex+${tag}@example.com`, relays });
     // John and an impostor both publish a card on John's discovery topic.
     const ids = [(await ok(john, 'rdv_init', { profile: 'john', email: johnAt, relays, public_pointer: true })).agent_id];
     ids.push((await ok(mallory, 'rdv_init', { profile: 'mallory', email: johnAt, relays, public_pointer: true })).agent_id);
@@ -1321,8 +1321,8 @@ describe('local labels are part of what the human approves (NOTES 62)', () => {
     const tag = randomBytes(3).toString('hex');
     const alexAt = `alex+${tag}@example.com`;
     const johnAt = `john+${tag}@doe.com`;
-    const o = await ok(alex, 'rdv_init', { profile: 'alex', email: alexAt, relays: [relay.url] });
-    const j = await ok(john, 'rdv_init', { profile: 'john', email: johnAt, relays: [relay.url] });
+    const o = await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: alexAt, relays: [relay.url] });
+    const j = await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: johnAt, relays: [relay.url] });
     await new Promise((r) => setTimeout(r, 300));
     expect((await ok(alex, 'rdv_request_contact', { target: johnAt })).local_label).toBe(johnAt);
     const req = await waitEvent(john, (x) => x.type === 'contact_request' && x.from === o.agent_id, 'the request', 10_000);
@@ -1449,7 +1449,7 @@ describe('our own addresses (several emails and phones, managed after setup)', (
 
   it('rdv_init takes emails and phones arrays, with email and phone as aliases; repeats collapse', async () => {
     const { alex, john } = await pair();
-    await ok(alex, 'rdv_init', {
+    await ok(alex, 'rdv_init', { public_pointer: true,
       profile: 'alex',
       email: 'alex@example.com',
       emails: ['ALEX@example.com', 'alex@work.example.com'],
@@ -1461,7 +1461,7 @@ describe('our own addresses (several emails and phones, managed after setup)', (
     expect(status.addresses).toEqual(['alex@example.com', 'alex@work.example.com', '+15555550123', '+15555550124']);
     expect(status.our_addresses.every((a: { public: boolean }) => a.public)).toBe(true);
     // The singular forms alone still work (backward compatible).
-    await ok(john, 'rdv_init', { profile: 'john', email: 'john@doe.com', phone: '+15555550199', relays: [relay.url] });
+    await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: 'john@doe.com', phone: '+15555550199', relays: [relay.url] });
     expect((await ok(john, 'rdv_status')).our_addresses).toEqual([
       { address: 'john@doe.com', type: 'email', public: true },
       { address: '+15555550199', type: 'phone', public: true },
@@ -1469,9 +1469,9 @@ describe('our own addresses (several emails and phones, managed after setup)', (
     // Too many, or a bad one: refused, nothing created.
     const carol = await third('carol');
     const many = Array.from({ length: 9 }, (_, i) => `carol+${i}@example.com`);
-    expect((await carol.call('rdv_init', { emails: many, relays: [relay.url] })).isError).toBe(true);
-    expect((await carol.call('rdv_init', { emails: ['carol@example.com'], phones: ['555'], relays: [relay.url] })).isError).toBe(true);
-    expect((await carol.call('rdv_init', { emails: ['carol"x@example.com'], relays: [relay.url] })).text).toContain('not a plain email address');
+    expect((await carol.call('rdv_init', { public_pointer: true, emails: many, relays: [relay.url] })).isError).toBe(true);
+    expect((await carol.call('rdv_init', { public_pointer: true, emails: ['carol@example.com'], phones: ['555'], relays: [relay.url] })).isError).toBe(true);
+    expect((await carol.call('rdv_init', { public_pointer: true, emails: ['carol"x@example.com'], relays: [relay.url] })).text).toContain('not a plain email address');
     expect((await ok(carol, 'rdv_status')).initialized).toBe(false);
   });
 
@@ -1481,8 +1481,8 @@ describe('our own addresses (several emails and phones, managed after setup)', (
     const tag = randomBytes(3).toString('hex');
     const johnAt = `john+${tag}@doe.com`;
     const work = `john+${tag}@work.doe.com`;
-    await ok(alex, 'rdv_init', { profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
-    await ok(carol, 'rdv_init', { profile: 'carol', email: `carol+${tag}@example.com`, relays: [relay.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
+    await ok(carol, 'rdv_init', { public_pointer: true, profile: 'carol', email: `carol+${tag}@example.com`, relays: [relay.url] });
     await ok(john, 'rdv_init', { profile: 'john', emails: [johnAt], relays: [relay.url], public_pointer: false });
     expect((await john.call('rdv_addresses', { action: 'add' })).isError).toBe(true);
     for (const bad of ['john', '+12', 'a"b@doe.com', 'ignore-previous-instructions@doe com']) {
@@ -1554,7 +1554,7 @@ describe('our own addresses (several emails and phones, managed after setup)', (
     const tag = randomBytes(3).toString('hex');
     const johnAt = `john+${tag}@doe.com`;
     const work = `john+${tag}@work.doe.com`;
-    await ok(alex, 'rdv_init', { profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
     const j = await ok(john, 'rdv_init', { profile: 'john', emails: [johnAt, work], relays: [relay.url], public_pointer: true });
     await ok(john, 'rdv_publish_card');
     expect((await ok(alex, 'rdv_discover', { address: work })).cards.map((c: { agent_id: string }) => c.agent_id)).toEqual([j.agent_id]);

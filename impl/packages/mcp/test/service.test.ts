@@ -113,7 +113,7 @@ async function alex(opts: { elicit?: ElicitHandler; formWaitMs?: number } = {}) 
   const s = await makeSide('alex', join(root, 'alex home'), { ...opts, service: { env: os.env, run: os.run, waitMs: 2_000 } });
   sides.push(s);
   os.home = s.home;
-  await ok(s, 'rdv_init', { profile: 'alex', email: `alex.${process.pid}.${Date.now()}@example.com`, relays: [relay.url] });
+  await ok(s, 'rdv_init', { public_pointer: true, profile: 'alex', email: `alex.${process.pid}.${Date.now()}@example.com`, relays: [relay.url] });
   return { s, os, def: serviceDefinition(s.home.dir, 'alex', os.env) };
 }
 

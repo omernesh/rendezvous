@@ -68,7 +68,7 @@ describe('pending approvals cannot be flooded away', () => {
     const t = await g.token(['read', 'contact:request'], 'flood');
     const john = await makeSide('john', join(root, 'john'));
     sides.push(john);
-    await ok(john, 'rdv_init', { profile: 'john', email: `john.h${process.pid}.${n}@doe.com`, relays: [relay.url] });
+    await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: `john.h${process.pid}.${n}@doe.com`, relays: [relay.url] });
     await new Promise((r) => setTimeout(r, 300));
     const tokenId = g.gw.store.listTokens()[0].id;
     for (let i = 0; i < MAX_APPROVALS_PER_PRINCIPAL; i++) g.gw.approvals.ask(fakeAsk(i, tokenId));
@@ -130,7 +130,7 @@ describe('sessions, limits, paths', () => {
     const t = await g.token(['read', 'contact:request']);
     const john = await makeSide('john', join(root, 'john'));
     sides.push(john);
-    const j = await ok(john, 'rdv_init', { profile: 'john', email: `john.l${process.pid}.${n}@doe.com`, relays: [relay.url] });
+    const j = await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: `john.l${process.pid}.${n}@doe.com`, relays: [relay.url] });
     await new Promise((r) => setTimeout(r, 300));
     await ok(john, 'rdv_request_contact', { target: g.home.readConfig().addresses[0].value });
     const ev = await waitApi(g.base, t, (e) => e.type === 'contact_request', 'the request');
@@ -152,7 +152,7 @@ describe('sessions, limits, paths', () => {
     const t = await g.token(['read', 'contact:request']);
     const john = await makeSide('john', join(root, 'john'));
     sides.push(john);
-    const j = await ok(john, 'rdv_init', { profile: 'john', email: `john.b${process.pid}.${n}@doe.com`, relays: [relay.url] });
+    const j = await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: `john.b${process.pid}.${n}@doe.com`, relays: [relay.url] });
     await new Promise((r) => setTimeout(r, 300));
     await ok(john, 'rdv_request_contact', { target: g.home.readConfig().addresses[0].value });
     const ev = await waitApi(g.base, t, (e) => e.type === 'contact_request', 'the request');
@@ -185,7 +185,7 @@ describe('sessions, limits, paths', () => {
     const sideFor = async (name: string) => {
       const side = await makeSide(name, join(root, name));
       sides.push(side);
-      const info = await ok(side, 'rdv_init', { profile: name, email: `${name}.c${process.pid}.${n}@doe.com`, relays: [relay.url] });
+      const info = await ok(side, 'rdv_init', { public_pointer: true, profile: name, email: `${name}.c${process.pid}.${n}@doe.com`, relays: [relay.url] });
       await new Promise((r) => setTimeout(r, 300));
       await ok(side, 'rdv_request_contact', { target: g.home.readConfig().addresses[0].value });
       return info;

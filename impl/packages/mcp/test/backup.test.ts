@@ -48,7 +48,7 @@ describe('rdv_backup', () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-backup-mcp-'));
     const plain = await makeSide('plain', join(root, 'plain'));
     sides.push(plain);
-    await ok(plain, 'rdv_init', { profile: 'p', email: 'p@example.com', relays: [relay.url] });
+    await ok(plain, 'rdv_init', { public_pointer: true, profile: 'p', email: 'p@example.com', relays: [relay.url] });
     const file = join(root, 'p.rdvbackup');
     const r = await plain.call('rdv_backup', { action: 'create', path: file, passphrase: PASS });
     expect(r.isError).toBe(true);
@@ -70,7 +70,7 @@ describe('rdv_backup', () => {
     const johnForms = human([{}]);
     const john = await makeSide('john', join(root, 'john'), { elicit: johnForms.handler });
     sides.push(alex, john);
-    const o = await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex.bk@example.com', relays: [relay.url] });
+    const o = await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: 'alex.bk@example.com', relays: [relay.url] });
     const j = await ok(john, 'rdv_init', { profile: 'john', email: 'john.bk@doe.com', relays: [relay.url], public_pointer: true });
     await ok(john, 'rdv_publish_card');
     await new Promise((r) => setTimeout(r, 300));

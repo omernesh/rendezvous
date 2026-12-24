@@ -75,7 +75,7 @@ describe('relay NOTICE text', () => {
       await answer(1);
       send({ jsonrpc: '2.0', method: 'notifications/initialized' });
       // The agent listens on the hostile relay: its connection and every message get the NOTICE.
-      send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'rdv_init', arguments: { profile: 'alex', email: 'alex@example.com', relays: [url] } } });
+      send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'rdv_init', arguments: { public_pointer: true, profile: 'alex', email: 'alex@example.com', relays: [url] } } });
       const init = await answer(2);
       expect(JSON.stringify(init)).not.toContain('FORGED');
       // Give the listening connection time to receive several NOTICEs, then ask again.

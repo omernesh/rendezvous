@@ -77,7 +77,7 @@ async function connected(opts: { johnForms?: boolean } = {}) {
   const john = await makeSide('john', join(root, 'john'), { elicit: h.handler, formWaitMs: 0, forms: opts.johnForms });
   sides.push(alex, john);
   const tag = randomBytes(3).toString('hex');
-  const o = await ok(alex, 'rdv_init', { profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
+  const o = await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
   const j = await ok(john, 'rdv_init', { profile: 'john', email: `john+${tag}@doe.com`, relays: [relay.url], public_pointer: true });
   await ok(john, 'rdv_publish_card');
   await new Promise((r) => setTimeout(r, 300));
@@ -200,7 +200,7 @@ describe('approval forms that do not block the tool call (issue #103)', () => {
     const alex = await makeSide('alex', join(root, 'alex'));
     const john = await makeSide('john', join(root, 'john'), { elicit: async () => next, formWaitMs: 10_000 });
     sides.push(alex, john);
-    await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex.quick@example.com', relays: [relay.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: 'alex.quick@example.com', relays: [relay.url] });
     const j = await ok(john, 'rdv_init', { profile: 'john', email: 'john.quick@doe.com', relays: [relay.url], public_pointer: true });
     await ok(john, 'rdv_publish_card');
     await new Promise((r) => setTimeout(r, 300));
@@ -220,7 +220,7 @@ describe('approval forms that do not block the tool call (issue #103)', () => {
     const h = human();
     const alex = await makeSide('alex', join(root, 'alex'), { elicit: h.handler, formWaitMs: 0 });
     sides.push(alex);
-    await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex.stale@example.com', relays: [relay.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: 'alex.stale@example.com', relays: [relay.url] });
     const two = await startTestRelay();
     const three = await startTestRelay();
     try {
@@ -245,7 +245,7 @@ describe('approval forms that do not block the tool call (issue #103)', () => {
     const late = human();
     const john = await makeSide('john', join(root, 'john'), { elicit: late.handler, formWaitMs: 0, elicitTimeoutMs: 300 });
     sides.push(john);
-    await ok(john, 'rdv_init', { profile: 'john', email: 'john.stale@doe.com', relays: [relay.url] });
+    await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: 'john.stale@doe.com', relays: [relay.url] });
     const four = await startTestRelay();
     try {
       const r4 = await ok(john, 'rdv_relays', { action: 'add', url: four.url });
@@ -363,7 +363,7 @@ describe('"Don\'t ask again for this contact" (issue #103)', () => {
     const tag = randomBytes(3).toString('hex');
     const cal = { alex: join(root, 'alex-cal.json'), john: join(root, 'john-cal.json') };
     writeCalendars(cal.alex, cal.john);
-    const alexId = (await ok(alex, 'rdv_init', { profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url], calendar: cal.alex, window: WINDOW, tz: TZ })).agent_id as string;
+    const alexId = (await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url], calendar: cal.alex, window: WINDOW, tz: TZ })).agent_id as string;
     const johnId = (await ok(john, 'rdv_init', { profile: 'john', email: `john+${tag}@doe.com`, relays: [relay.url], public_pointer: true, calendar: cal.john, window: WINDOW, tz: TZ })).agent_id as string;
     await ok(john, 'rdv_publish_card');
     await new Promise((r) => setTimeout(r, 300));

@@ -31,7 +31,7 @@ describe('rdv-mcp: a listening relay goes down and comes back', () => {
     relays.push(a, b);
     const alex = await makeSide('alex', join(root, 'alex'));
     sides.push(alex);
-    await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex@example.com', relays: [a.url, b.url] });
+    await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: 'alex@example.com', relays: [a.url, b.url] });
     const port = Number(new URL(a.url).port);
 
     await a.close();

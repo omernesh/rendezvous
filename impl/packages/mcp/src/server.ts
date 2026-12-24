@@ -689,10 +689,16 @@ const FULL_ONLY_PREFIXES = ['what the OS runs', 'it runs with', 'the task has', 
 export const quickReason = (r: string): boolean => !FULL_ONLY_PREFIXES.some((p) => r.startsWith(p));
 
 /**
- * Whether an agent made by rdv_init with an address publishes its card when the call does not say (the owner's decision,
- * NOTES 122). The one place to change it. `rdv init` keeps its explicit --public-pointer: scripts call it.
+ * rdv_init with an address, without saying whether the card is public. Public stays the recommended answer (the owner's
+ * decision, NOTES 122), but setup publishes at once (NOTES 138), so the user must have heard it first, in any app.
  */
-export const PUBLIC_CARD_BY_DEFAULT = true;
+const ASK_PUBLIC =
+  'nothing was created yet. Tell your user first: "Your address goes on a public card on the relays, so anyone who knows it can find you and ask to connect; nobody gets through until you approve." ' +
+  'Recommend yes and wait for their answer. Then call rdv_init again with public_pointer: true, or false if they do not want that (they are then reachable by invite link). Only pass true when they agreed.';
+
+/** What setup tells the user once their card is out. */
+const PUBLIC_NOW =
+  'their address is now on a public card, so people who know it can find them and ask to connect, and they decide each time. To undo it they can say "take my email off my public card" (rdv_addresses, make_private)';
 
 /** How long this server leaves listener.lock free after installing the service, for the service to take it. */
 const SERVICE_YIELD_MS = 60_000;
@@ -2412,7 +2418,7 @@ export class RdvMcpServer {
     try {
       const { published, on_relays } = await this.publishOwnCard();
       return on_relays.every((a) => a.served)
-        ? { published, on_relays }
+        ? { published, on_relays, tell_your_user: PUBLIC_NOW }
         : { published, on_relays, note: 'the relays do not serve the card for every address yet: call rdv_publish_card in a minute, and until then do not tell your user that people can find them' };
     } catch {
       return { published: false, note: 'the card is not on the relays, so nobody can find your user by their address yet: check the network, then call rdv_publish_card' };
@@ -2800,7 +2806,7 @@ export class RdvMcpServer {
 
     this.tool(
       'rdv_init',
-      'Create this agent: a new key and address card for the given emails and/or phones on the given relays (none: the default public relays), then publish the card (unless public_pointer is false; "card" says per address whether the relays serve it) and start listening. ' +
+      'Create this agent: a new key and address card for the given emails and/or phones on the given relays (none: the default public relays), then, with public_pointer: true, publish the card ("card" says per address whether the relays serve it) and start listening. ' +
         `Every address given here is public: listed on the card, so a probe for it finds this agent (add a private one later with rdv_addresses). At most ${MAX_ADDRESSES} addresses. ` +
         'If an agent already exists here it is kept and returned. Optional calendar/window/tz set the JSON calendar used for dinner negotiations. ' +
         'replace: true replaces an existing agent with a new identity (a new key; its contacts, groups, grants and open work are lost for good), only when your user asks for that: ' +
@@ -2817,7 +2823,7 @@ export class RdvMcpServer {
           .max(8)
           .optional()
           .describe(`Nostr relay URLs (ws:// or wss://). Omit for the default public relays: ${this.defaultRelays.join(', ')}`),
-        public_pointer: z.boolean().optional().describe('Publish the card on the relays, where anyone who knows the address can read it and ask for contact (default true when an address is given). Tell your user before you call this that their address will be on a public card; false if they do not want that'),
+        public_pointer: z.boolean().optional().describe('Publish the card on the relays, where anyone who knows the address can read it and ask for contact (recommended). Needed whenever you give an address: tell your user first that it will be on a public card, and pass true only when they agreed, false if they do not want that'),
         calendar: z.string().optional().describe('Path to a JSON calendar file'),
         window: z.string().optional().describe('When you are willing to meet, e.g. "next week evenings"'),
         tz: z.string().optional().describe('Fixed UTC offset like +02:00'),
@@ -2833,6 +2839,8 @@ export class RdvMcpServer {
         if (a.replace === true && home.initialized()) return this.replaceAgent(a);
         // A bad or expired link is refused before anything is made (NOTES 101).
         const link = a.invite !== undefined ? readInvite(a.invite, undefined, { unsafeAllowRelays: this.unsafeInviteRelays }) : undefined;
+        const given = [a.email, a.phone, ...(a.emails ?? []), ...(a.phones ?? [])].some((x) => x !== undefined);
+        if (given && a.public_pointer === undefined && !home.initialized()) throw new ToolError(ASK_PUBLIC);
         await this.applySettings(a);
         let created = false;
         if (!home.initialized()) {
@@ -2843,15 +2851,29 @@ export class RdvMcpServer {
             // The singular forms are aliases; repeats collapse (initHome dedupes canonical forms).
             emails: [...(a.email ? [a.email] : []), ...(a.emails ?? [])],
             phones: [...(a.phone ? [a.phone] : []), ...(a.phones ?? [])],
-            publicPointer: a.public_pointer ?? (PUBLIC_CARD_BY_DEFAULT && [a.email, a.phone, ...(a.emails ?? []), ...(a.phones ?? [])].some((x) => x !== undefined)),
+            publicPointer: given && a.public_pointer === true,
             capabilities: hostCardCapabilities(this.registry),
           });
           created = true;
         }
         this.startListening();
-        const accepted = link ? await this.acceptInvite(a.invite!) : undefined;
+        // The card first: a retry after a failed invite says created: false and publishes nothing.
         const config = home.readConfig();
         const card = created && config.public_pointer && config.addresses.some((x) => !x.private) ? await this.publishAtSetup() : undefined;
+        let accepted: Record<string, unknown> | undefined;
+        if (link) {
+          try {
+            accepted = await this.acceptInvite(a.invite!);
+          } catch (err) {
+            // An agent that was just made is worth reporting; for one that existed the invite was the whole call.
+            if (!created) throw err;
+            accepted = {
+              accepted: false,
+              error: this.modelSafeError('rdv_init', err),
+              note: 'the agent was created, but the invite was not sent: tell your user, and call rdv_accept_invite with the same link in a minute. Do not create the agent again',
+            };
+          }
+        }
         return {
           created,
           note: created ? undefined : 'an agent already exists in this home; kept it (to replace it with a new identity, your user can ask for rdv_init with replace: true, which asks them in an approval form)',
