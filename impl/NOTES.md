@@ -5893,6 +5893,16 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **What a peer can do with it.** Only give up a part of its own chain, which it can do anyway by not sending. The envelope is signed, and what is skipped can't come back as a replay.
 - **Still not freed sooner:** a pair where one side has a version without this. There the 7 days stay.
 
+## 150. The daily limit counts the day a message was sent (**spec change**)
+
+Issue #223. `max_frequency` counted a message when it arrived. After two days off, two days of messages counted as one, and the contact ended. Tasks had the same fault: `outboundLimit` counts when the sender sent them, `admitTask` counted when they arrived, so tasks the sender was allowed to send were refused.
+
+- **What counts is the envelope's `created`.** It is signed by the sender, and sending the same envelope again doesn't change it. No wire format changes; only the receiver has to update.
+- **Never ahead of our clock, never before what we counted last** (`countedAt`). So the counted times only go up, one window of them is enough to keep, and a sender's clock that steps back counts a little later, not twice.
+- **What a made-up date allows.** An envelope is accepted for at most 7 days after its `created` (`MAX_TTL_MS`). Somebody who never wrote before can send 8 days' worth at once, 800 messages at 100 a day. Each made-up day can be used once, so the average stays at the limit. For a limit per hour or minute the burst is larger, up to 7 days of it, just as when those messages had really waited. `max_open` still holds for tasks, whatever the date.
+- **Rejections (gross abuse) count when they happen,** as before.
+- **Not changed:** the sender's side counts nothing towards the grant-wide limit, so it can't warn before a contact ends. Groups (`member_rate`, the group terms) still count by arrival.
+
 ## Not implemented yet
 
 

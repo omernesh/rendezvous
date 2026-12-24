@@ -4,7 +4,8 @@
 import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { RECEIPTS_EXTENSION } from '@rendezvous/core';
+import { REQUEST_URI, TASKS_URI } from '@rendezvous/a2a';
+import { Agent, RECEIPTS_EXTENSION } from '@rendezvous/core';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initHome, withAgent } from '../src/commands.js';
@@ -60,6 +61,28 @@ describe('messages kept until the other side answers', () => {
     return events.map((e) => e.obj);
   }
   const to = (id: string) => relay.events.map((e) => e.content).filter((c) => JSON.parse(c).to === id);
+
+  it('tells the limiter when a task was sent, not when it arrived (issue #223)', async () => {
+    const c = await asked();
+    await c.grant();
+    await receive(c.john, to(c.johnId));
+    await withAgent(c.alex, (a) => void a.book.allowInbound(c.johnId, { tier: 'friend', scope: { may_initiate: true, invoke: { [REQUEST_URI]: { max_frequency: '1/day' } } } }));
+    const message = (taskId: string) => ({
+      type: 'a2a/message',
+      message: {
+        kind: 'message', messageId: crypto.randomUUID(), taskId, contextId: crypto.randomUUID(), role: 'agent',
+        parts: [{ kind: 'data', data: { rdv: 'task/request', capability: REQUEST_URI } }, { kind: 'text', text: 'please' }], extensions: [TASKS_URI, REQUEST_URI],
+      },
+    });
+    const env = await withAgent(c.john, (a) => a.sendGated(c.peer, message(crypto.randomUUID()) as never));
+    const admit = vi.spyOn(Agent.prototype, 'admitTask');
+    try {
+      await receive(c.alex, [JSON.stringify(env)]);
+      expect(admit.mock.calls.map((x) => x[2]?.sent)).toEqual([env.created]);
+    } finally {
+      admit.mockRestore();
+    }
+  });
 
   it('keeps for an agent we asked, sends in order when it answers, and only once', async () => {
     const c = await asked();

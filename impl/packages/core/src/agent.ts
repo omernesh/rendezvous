@@ -993,7 +993,7 @@ export class Agent extends EventEmitter<AgentEvents> {
    * `idle()`), and `task-abuse` is emitted for the human. Synchronous, so a
    * task engine can call it as its limiter.
    */
-  admitTask(peer: string, capability: string, opts: { open?: number; maxOpen?: number } = {}, now = new Date()): TaskAdmission {
+  admitTask(peer: string, capability: string, opts: { open?: number; maxOpen?: number; sent?: string } = {}, now = new Date()): TaskAdmission {
     const c = this.book.contact(peer, now);
     const answer = this.book.admitTask(peer, capability, opts, now);
     if (!answer.ok && answer.code === 'rate' && answer.abuse && c) {
@@ -2189,7 +2189,7 @@ export class Agent extends EventEmitter<AgentEvents> {
         return;
       }
       default:
-        if (!this.book.admitInbound(from)) return this.drop('no grant for sender', from);
+        if (!this.book.admitInbound(from, new Date(), env.created)) return this.drop('no grant for sender', from);
         this.emit('message', from, payload, env);
     }
   }

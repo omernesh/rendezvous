@@ -36980,6 +36980,10 @@ function within(list2, windowMs, now) {
     return [];
   return list2.map((t) => typeof t === "number" && Number.isFinite(t) && t <= now ? t : now).filter((t) => t > now - windowMs).sort((a, b) => a - b);
 }
+function countedAt(list2, sent, now) {
+  const at = sent === void 0 ? now : parseTimestamp(sent) ?? now;
+  return Math.min(now, Math.max(at, list2.at(-1) ?? at));
+}
 function pendingRank(p) {
   return [BINDING_STRENGTH[p.binding] ?? 0, p.direct === true ? 1 : 0, p.received];
 }
@@ -37634,7 +37638,8 @@ var ContactBook = class {
    * May `peer` open one more task for `capability` now (§5.3, issue #28)?
    * Call it once per new task, after every other check (capability known,
    * input valid), right before the task would be kept: an admitted task
-   * counts towards the capability's `max_frequency`.
+   * counts towards the capability's `max_frequency`, at the time it was
+   * `sent` (its envelope's `created`; without it, now).
    *
    * - No current contact, a blocked one, or a grant (our human's, inbound)
    *   that does not allow the capability: `scope`, and nothing is counted (a
@@ -37672,7 +37677,9 @@ var ContactBook = class {
     const freq = parseFrequency(limits.max_frequency);
     const maxOpen2 = Number.isSafeInteger(opts.maxOpen) && opts.maxOpen >= 1 ? opts.maxOpen : limits.max_open;
     const open2 = Number.isSafeInteger(opts.open) && opts.open >= 0 ? opts.open : 0;
-    const admitted = freq ? within(r.admitted[capability2], freq.windowMs, t) : [];
+    const kept = within(r.admitted[capability2], Infinity, t);
+    const sent = countedAt(kept, opts.sent, t);
+    const admitted = freq ? within(kept, freq.windowMs, sent) : [];
     let over = null;
     if (open2 >= maxOpen2)
       over = { limit: "max_open", reason: `too many open tasks for this capability (max_open ${maxOpen2})` };
@@ -37680,12 +37687,12 @@ var ContactBook = class {
       over = { limit: "max_frequency", reason: `over this capability's max_frequency (${limits.max_frequency})` };
     if (!over) {
       if (freq)
-        r.admitted[capability2] = [...admitted, t];
+        r.admitted[capability2] = [...admitted, sent];
       all[peer] = r;
       return { ok: true };
     }
     if (freq)
-      r.admitted[capability2] = admitted;
+      r.admitted[capability2] = kept;
     const rejected = [...within(r.rejected[capability2], TASK_RATE.dayMs, t), t].slice(-TASK_RATE.rejectedKept);
     r.rejected[capability2] = rejected;
     r.total += 1;
@@ -37727,9 +37734,10 @@ var ContactBook = class {
   }
   /**
    * May `peer` deliver a (non-contact-request) message to us now? Enforces
-   * `max_frequency`; exceeding it revokes the grant (§10).
+   * `max_frequency`, counted at the time it was `sent` (the envelope's
+   * `created`; without it, now); exceeding it revokes the grant (§10).
    */
-  admitInbound(peer, now = /* @__PURE__ */ new Date()) {
+  admitInbound(peer, now = /* @__PURE__ */ new Date(), sent) {
     if (!Number.isFinite(now.getTime()))
       return false;
     const c = this.contact(peer, now);
@@ -37738,8 +37746,10 @@ var ContactBook = class {
     const limit = parseFrequency(c.inboundScope?.max_frequency);
     if (!limit)
       return true;
-    const window = within(this.state.rate[peer], limit.windowMs, now.getTime());
-    window.push(now.getTime());
+    const list2 = within(this.state.rate[peer], Infinity, now.getTime());
+    const at = countedAt(list2, sent, now.getTime());
+    const window = within(list2, limit.windowMs, at);
+    window.push(at);
     this.state.rate[peer] = window;
     if (window.length > limit.count) {
       this.revoke(peer);
@@ -41967,7 +41977,7 @@ var Agent = class _Agent extends EventEmitter {
         return;
       }
       default:
-        if (!this.book.admitInbound(from))
+        if (!this.book.admitInbound(from, /* @__PURE__ */ new Date(), env.created))
           return this.drop("no grant for sender", from);
         this.emit("message", from, payload, env);
     }
@@ -53003,7 +53013,7 @@ async function sendAll(agent, step) {
   }
   return errors;
 }
-async function tasksInbound(home, registry2, agent, entries, sweep) {
+async function tasksInbound(home, registry2, agent, entries, sweep, sentAt) {
   const run = { steps: [], events: [], notices: [], errors: [] };
   if (entries.length === 0 && !sweep)
     return run;
@@ -53020,7 +53030,7 @@ async function tasksInbound(home, registry2, agent, entries, sweep) {
       continue;
     }
     const ctx = inboundTaskCtx(registry2, agent.book.contact(e.from), s2.engine, files.payload, now);
-    const step = receiveTask(s2.engine, e.from, files.payload, { ...ctx, limit: (cap, o) => agent.admitTask(e.from, cap, o, now) });
+    const step = receiveTask(s2.engine, e.from, files.payload, { ...ctx, limit: (cap, o) => agent.admitTask(e.from, cap, { ...o, sent: sentAt?.get(e) }, now) });
     applyEffects(lane(s2), step, now, "grant", audits);
     s2.engine = step.state;
     for (const ev of step.events)
@@ -54726,6 +54736,7 @@ async function handleLocked(home, real, feed, opts, sweep, events, timeoutMs) {
     const grants = [];
     const inbox = [];
     const messageEvents = /* @__PURE__ */ new Map();
+    const sentAt = /* @__PURE__ */ new Map();
     const groupIn = { deliveries: [], departures: [] };
     let flushed = 0;
     const save2 = () => {
@@ -54791,6 +54802,7 @@ async function handleLocked(home, real, feed, opts, sweep, events, timeoutMs) {
     agent.on("message", (from, payload, env) => {
       const entry = { ts: (/* @__PURE__ */ new Date()).toISOString(), from, seq: env.seq, payload };
       inbox.push(entry);
+      sentAt.set(entry, env.created);
       const ev = { obj: { event: "message", ...entry }, human: `message ${inboxText(entry)}` };
       messageEvents.set(entry, ev);
       events.push(ev);
@@ -54847,7 +54859,7 @@ async function handleLocked(home, real, feed, opts, sweep, events, timeoutMs) {
       }
     }
     await agent.idle();
-    await routeInbound(home, opts, agent, inbox, messageEvents, sweep, events);
+    await routeInbound(home, opts, agent, inbox, messageEvents, sentAt, sweep, events);
     await agent.idle();
     await groupTasks(home, opts, agent, groupIn, sweep, events);
     await agent.idle();
@@ -54867,7 +54879,7 @@ async function handleLocked(home, real, feed, opts, sweep, events, timeoutMs) {
     await appendEvents(home, events.map((e) => e.obj), { negotiated: opts.negotiate !== void 0 });
   }, { timeoutMs });
 }
-async function routeInbound(home, opts, agent, inbox, messageEvents, sweep, events) {
+async function routeInbound(home, opts, agent, inbox, messageEvents, sentAt, sweep, events) {
   const transfers = inbox.filter((e) => isTransferPayload(e.payload));
   if (transfers.length) {
     for (const e of transfers) {
@@ -54898,7 +54910,7 @@ async function routeInbound(home, opts, agent, inbox, messageEvents, sweep, even
   }
   if (!route) {
     if (opts.negotiate)
-      await negotiateInbound(home, opts.negotiate, agent, inbox.filter((e) => isA2APayload(e.payload)), sweep, events);
+      await negotiateInbound(home, opts.negotiate, agent, inbox.filter((e) => isA2APayload(e.payload)), sentAt, sweep, events);
     return;
   }
   for (const e of route.tasks) {
@@ -54907,10 +54919,10 @@ async function routeInbound(home, opts, agent, inbox, messageEvents, sweep, even
       m.obj.routed = "tasks";
   }
   if (opts.negotiate)
-    await negotiateInbound(home, opts.negotiate, agent, route.rest.filter((e) => isA2APayload(e.payload)), sweep, events);
+    await negotiateInbound(home, opts.negotiate, agent, route.rest.filter((e) => isA2APayload(e.payload)), sentAt, sweep, events);
   if (route.tasks.length === 0 && !(sweep && tasksExpiring(home)))
     return;
-  const run = await tasksInbound(home, opts.tasks?.registry ?? hostRegistry(), agent, route.tasks, sweep);
+  const run = await tasksInbound(home, opts.tasks?.registry ?? hostRegistry(), agent, route.tasks, sweep, sentAt);
   for (const ev of run.events)
     events.push({ obj: taskEventView(ev), human: taskEventText(ev) });
   for (const n of run.notices) {
@@ -54943,7 +54955,7 @@ async function groupTasks(home, opts, agent, groupIn, sweep, events) {
     events.push({ obj: { event: "error", message: err.message }, human: `error: ${clean4(err.message)}` });
   }
 }
-async function negotiateInbound(home, n, agent, a2a, sweep, events) {
+async function negotiateInbound(home, n, agent, a2a, sentAt, sweep, events) {
   if (a2a.length === 0 && !sweep)
     return;
   let state2 = home.readNegotiations();
@@ -54954,7 +54966,7 @@ async function negotiateInbound(home, n, agent, a2a, sweep, events) {
     const now = /* @__PURE__ */ new Date();
     const ctx = await buildCtx(n, inboundMeetingScope(agent.book.contact(e.from), state2, e.payload), now);
     const autoConfirmPeerStarted = !ctx.autoConfirm && peerStarted(state2, e.from, e.payload) && meetingAutoApproved(home, subjectOf(agent), e.from, now);
-    const step = receive(state2, e.from, e.payload, { ...ctx, autoConfirmPeerStarted, limit: (cap, o) => agent.admitTask(e.from, cap, o, now) });
+    const step = receive(state2, e.from, e.payload, { ...ctx, autoConfirmPeerStarted, limit: (cap, o) => agent.admitTask(e.from, cap, { ...o, sent: sentAt.get(e) }, now) });
     for (const ev of step.events) {
       if (ev.autoConfirmed && ev.taskId)
         audits.push(meetingAuditLine(now, ev.peer, ev.taskId, ev.kind, ev.slot));

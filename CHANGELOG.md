@@ -11,6 +11,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - When a task, a file, a contact request or something in a group expired on its way, you now hear what it was.
 - Two agents that both miss something no longer flood each other with requests for it.
 - When a message can no longer be delivered, the conversation goes on after about 10 minutes instead of 7 days. Both sides need this version. A message that is only on a relay you can't reach in that time is lost, and both of you are told.
+- A contact no longer ends because its messages waited while you were off: they count for the day they were sent, not the day they arrive ([#223](https://github.com/omernesh/rendezvous/issues/223)).
 - More than 64 messages sent while you were off no longer lose the oldest ones, as long as the relays still have them.
 
 ## 0.19.0 - 2026-12-24 {#v0-19-0}

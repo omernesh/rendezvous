@@ -989,7 +989,11 @@ capped.</p>
   Revocation (§5.4) removes whatever a reverse grant set. Only the owner's
   own grant triggers one; an agent never sends one on its own.
 - <strong><code>max_frequency</code></strong> is <code>"&lt;n&gt;/&lt;minute|hour|day&gt;"</code>; exceeding it revokes the
-  grant (§10).
+  grant (§10). A message counts at the time it was sent, its envelope's
+  signed <code>created</code>, not when it arrives, so what waited while the receiver
+  was off does not count as sent at once (<strong>spec change</strong>, issue #223). The
+  receiver reads a <code>created</code> ahead of its own clock as now, and one before
+  the last message it counted as that one's time.
 - <strong><code>scope.invoke</code></strong> is an object whose keys are capability URIs the grantee
   may invoke on the grantor, each mapping to its limits:</p>
 <p><code>json
@@ -1030,8 +1034,9 @@ capped.</p>
     the capability: a task from anyone else is refused before any counter
     changes. A task counts towards its capability's <code>max_frequency</code> once it
     is admitted, after every other check (capability supported, input
-    valid, room for the peer); the window slides, so a task admitted at <em>t</em>
-    stops counting at <em>t</em> plus the window. A refusal for <code>max_open</code> or
+    valid, room for the peer), at the time it was sent, read as above; the
+    window slides, so a task sent at <em>t</em> stops counting at <em>t</em> plus the
+    window. A refusal for <code>max_open</code> or
     <code>max_frequency</code> is a per-capability rejection, and the peer is told
     (<code>rejected</code>, reason <code>rate</code>). It counts towards (b) twice: for its
     capability, within that capability's <code>max_frequency</code> window (a

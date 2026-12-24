@@ -764,3 +764,35 @@ describe('the sender says that a message is gone (SPEC §7, NOTES 149)', { timeo
     expect(john.agent.toJSON().channels[alex.agent.id].refused).toBeUndefined();
   });
 });
+
+describe('the daily limit counts the day a message was sent (issue #223, NOTES 150)', () => {
+  it('60 a day while the other side was off for two days: all arrive, and the contact stays', async () => {
+    const pipe = new Pipe();
+    pipe.stored = [];
+    const { alex, john } = await connected(pipe);
+    pipe.off.add(john.agent.id);
+    for (let i = 0; i < 60; i++) await note(alex, john, String(i));
+    later(25 * HOUR);
+    for (let i = 60; i < 120; i++) await note(alex, john, String(i));
+    later(22 * HOUR);
+    pipe.off.clear();
+    for (const e of pipe.stored.slice()) pipe.on.get(john.agent.id)?.(e);
+    await settle();
+    expect(john.agent.book.contact(alex.agent.id)?.inboundScope?.max_frequency).toBe('100/day');
+    expect(john.notes).toHaveLength(120);
+  });
+
+  it('more than the limit in one day still ends the contact, also when it waited', async () => {
+    const pipe = new Pipe();
+    pipe.stored = [];
+    const { alex, john } = await connected(pipe);
+    pipe.off.add(john.agent.id);
+    for (let i = 0; i < 101; i++) await note(alex, john, String(i));
+    later(30 * HOUR);
+    pipe.off.clear();
+    for (const e of pipe.stored.slice()) pipe.on.get(john.agent.id)?.(e);
+    await settle();
+    expect(john.notes).toHaveLength(100);
+    expect(john.agent.book.contact(alex.agent.id)).toBeUndefined();
+  });
+});

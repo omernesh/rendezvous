@@ -3408,7 +3408,11 @@ Rules:
   Revocation (§5.4) removes whatever a reverse grant set. Only the owner's
   own grant triggers one; an agent never sends one on its own.
 - **`max_frequency`** is `"<n>/<minute|hour|day>"`; exceeding it revokes the
-  grant (§10).
+  grant (§10). A message counts at the time it was sent, its envelope's
+  signed `created`, not when it arrives, so what waited while the receiver
+  was off does not count as sent at once (**spec change**, issue #223). The
+  receiver reads a `created` ahead of its own clock as now, and one before
+  the last message it counted as that one's time.
 - **`scope.invoke`** is an object whose keys are capability URIs the grantee
   may invoke on the grantor, each mapping to its limits:
 
@@ -3451,8 +3455,9 @@ Rules:
     the capability: a task from anyone else is refused before any counter
     changes. A task counts towards its capability's `max_frequency` once it
     is admitted, after every other check (capability supported, input
-    valid, room for the peer); the window slides, so a task admitted at *t*
-    stops counting at *t* plus the window. A refusal for `max_open` or
+    valid, room for the peer), at the time it was sent, read as above; the
+    window slides, so a task sent at *t* stops counting at *t* plus the
+    window. A refusal for `max_open` or
     `max_frequency` is a per-capability rejection, and the peer is told
     (`rejected`, reason `rate`). It counts towards (b) twice: for its
     capability, within that capability's `max_frequency` window (a
@@ -5382,6 +5387,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - When a task, a file, a contact request or something in a group expired on its way, you now hear what it was.
 - Two agents that both miss something no longer flood each other with requests for it.
 - When a message can no longer be delivered, the conversation goes on after about 10 minutes instead of 7 days. Both sides need this version. A message that is only on a relay you can't reach in that time is lost, and both of you are told.
+- A contact no longer ends because its messages waited while you were off: they count for the day they were sent, not the day they arrive ([#223](https://github.com/omernesh/rendezvous/issues/223)).
 - More than 64 messages sent while you were off no longer lose the oldest ones, as long as the relays still have them.
 
 ## 0.19.0 - 2026-12-24 {#v0-19-0}

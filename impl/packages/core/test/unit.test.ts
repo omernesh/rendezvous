@@ -1216,6 +1216,50 @@ describe('per-capability task limits and the gross-abuse threshold (issue #28)',
     expect(abuseOf(b.admitTask(john.id, LOOKUP, { open: 1 }, at(DAY + 1)))).toMatchObject({ trigger: 'daily' });
   });
 
+  describe('counted at the time of sending (issue #223)', () => {
+    const iso = (ms: number) => at(ms).toISOString();
+    /** How many get in at `now`, sent at `times`. */
+    const messages = (b: ContactBook, now: number, times: number[]) => times.filter((t) => b.admitInbound(john.id, at(now), iso(t))).length;
+    const five = (t: number) => Array.from({ length: 5 }, (_, i) => t + i);
+
+    it('messages: each day has its own limit, and a day that was used stays used', () => {
+      const b = book({}, '5/day');
+      expect(messages(b, 3 * DAY, [...five(0), ...five(DAY + 10), ...five(2 * DAY + 20)])).toBe(15);
+      // An older date than one we counted counts as that one: no way back to an empty day.
+      expect(messages(b, 3 * DAY, [0])).toBe(0);
+      expect(b.contact(john.id)).toBeUndefined();
+    });
+
+    it('messages: a date ahead of our clock counts as now, one that cannot be read too', () => {
+      const b = book({}, '5/day');
+      expect(messages(b, 0, five(MIN))).toBe(5);
+      expect(b.state.rate[john.id]).toEqual([T0, T0, T0, T0, T0].map((d) => d.getTime()));
+      const c = book({}, '5/day');
+      for (let i = 0; i < 5; i++) expect(c.admitInbound(john.id, at(DAY), 'yesterday')).toBe(true);
+      expect(c.admitInbound(john.id, at(DAY), 'yesterday')).toBe(false);
+    });
+
+    it('messages: made-up dates over a week give 8 days at once, and then nothing until a day has passed', () => {
+      const b = book({}, '5/day');
+      const days = Array.from({ length: 8 }, (_, d) => five(d * DAY + d * 10)).flat();
+      expect(messages(b, 7 * DAY + 100, days)).toBe(40);
+      expect(b.state.rate[john.id]).toHaveLength(5); // only the last window is kept
+      expect(messages(restart(b), 7 * DAY + 200, [0])).toBe(0);
+      expect(messages(b, 8 * DAY + 200, five(8 * DAY + 100))).toBe(5);
+    });
+
+    it('tasks: what the sender could send counts by its day here too; a refused one frees no older day', () => {
+      const b = book();
+      const task = (now: number, sent: number, open = 0) => b.admitTask(john.id, REVIEW, { open, sent: iso(sent) }, at(now)).ok;
+      for (const t of [...five(0), ...five(DAY + 10)]) expect(task(2 * DAY, t)).toBe(true);
+      expect(task(2 * DAY, DAY + 20)).toBe(false);
+      // Refused for open tasks with a new date: the older day is still full.
+      expect(task(2 * DAY + 100, 2 * DAY + 100, 2)).toBe(false);
+      expect(task(2 * DAY + 100, DAY + 20)).toBe(false);
+      expect(task(2 * DAY + 100, 2 * DAY + 100)).toBe(true);
+    });
+  });
+
   it('counters are bounded: rejection times per capability never exceed what the thresholds need', () => {
     const b = book({ [LOOKUP]: { max_open: 1, max_frequency: '1000/day' } });
     for (let i = 0; i < 500; i++) b.admitTask(john.id, LOOKUP, { open: 1 }, at(i));
