@@ -5617,8 +5617,12 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
        keeps out other browsers and people, not an assistant that controls the
        user's own browser. The README's threat model says so.
      - Cookies ignore the port, so a remembered browser survives the random port
-       and restarts. The random path in the cookie keeps it from other servers on
-       127.0.0.1.
+       and restarts, and any server on 127.0.0.1 could be sent its cookie. So that
+       cookie has a random path of its own, named only in a redirect, and it only
+       skips the PIN. The pages have another path and a session, both new at each
+       start, and only a one-time address gives a session. (The first version
+       kept the cookie on the pages' path; a security review found that a stale
+       tab could hand it to whoever took the port.)
      - The address is given to the opener only, and works once.
      - Passphrases (backup, owner passphrase) are never asked for on the page.
      - A new tab opens at most six times a minute, and for the same ask at most
