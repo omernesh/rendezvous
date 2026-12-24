@@ -100,7 +100,10 @@ describe('rdv invite', () => {
       await rdv(['init', '--profile', 'dave', '--relay', relay.url], daveHome);
       const sent = await rdv(['invite', 'accept', made.url], daveHome);
       expect(sent.lines[0]).toMatchObject({ event: 'request-sent', via: 'invite', to: alexId });
-      await alexL.waitFor((l) => l.event === 'request' && l.id === sent.lines[0].request_id, 'dave waits', 15_000);
+      const asked = await alexL.waitFor((l) => l.event === 'request' && l.id === sent.lines[0].request_id, 'dave waits', 15_000);
+      // Dave never agreed to send his name (issue #195).
+      expect(asked.greeting).toBe('Hello, I accept your invite.');
+      expect(JSON.stringify(asked)).not.toMatch(/dave/i);
       expect(alexL.lines.filter((l) => l.event === 'invite-redeemed')).toHaveLength(1);
 
       const list = (await rdv(['invite', 'list'], alexHome)).lines;

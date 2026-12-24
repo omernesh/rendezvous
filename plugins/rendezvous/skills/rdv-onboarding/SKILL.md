@@ -1,6 +1,6 @@
 ---
 name: rdv-onboarding
-description: Sets up Rendezvous in about a minute. Asks one question (first name and the email people should find you by), creates the agent with good defaults, publishes its card, then offers to connect with someone or invite them by link; it asks one question at a time and verifies every step. Resumes where a previous run stopped. With an invite link ("accept this invite <link>", "set me up from this invite"), it asks nothing: it creates the agent and connects it to the inviter. Use when the user types /rdv-onboarding, asks to set up, onboard or get started with Rendezvous, or pastes a Rendezvous invite link (https://rendezvous.nesher.co/i#…) or contact link (https://rendezvous.nesher.co/to#…).
+description: Sets up Rendezvous in about a minute. Asks one question (first name and the email people should find you by), creates the agent with good defaults, publishes its card, then offers to connect with someone or invite them by link; it asks one question at a time and verifies every step. Resumes where a previous run stopped. With an invite link ("accept this invite <link>", "set me up from this invite"), it creates the agent and connects it to the inviter, with no questions once the user said to accept. Use when the user types /rdv-onboarding, asks to set up, onboard or get started with Rendezvous, or pastes a Rendezvous invite link (https://rendezvous.nesher.co/i#…) or contact link (https://rendezvous.nesher.co/to#…).
 license: Apache-2.0
 ---
 
@@ -57,8 +57,13 @@ never pass it to `rdv_accept_invite` or as `invite`.
 
 When the user pastes an invite link (`https://rendezvous.nesher.co/i#…`) or
 says "accept this invite <link>", "set me up from this invite" or "accept my
-Rendezvous invite <link>", someone already chose to connect with them: ask
-nothing, make their agent and connect.
+Rendezvous invite <link>", someone already chose to connect with them.
+
+**Is it a yes?** "Accept", "set me up" or "connect us" is one: ask nothing
+more. A link alone, or a question about it, is not. Answer the question if
+there is one, then ask once: "Connect you to whoever sent this?" Do nothing
+with the link before they agree. This also holds when they already have an
+agent.
 
 1. **The link.** Keep it; never ask for it twice.
    Use it exactly as pasted, in full. If it looks cut (it contains "…" or
@@ -68,7 +73,9 @@ nothing, make their agent and connect.
 2. **Already set up** (`rdv_status` shows `initialized`): call
    `rdv_accept_invite` with the link exactly as pasted. Go to 5.
 3. **No questions.** If you already know their first name from this session,
-   use it, and say so. If not, go on without one; do not ask.
+   use it for `profile`, and say so. If not, go on without one; do not ask.
+   It stays on this computer: the inviter gets a greeting without a name.
+   If they want to say who they are, they can write to the contact later.
 4. **Create and connect**: call `rdv_init` with `profile` (their first name in
    lowercase, if you know it; else leave it out), `emails` only if they gave
    one (then also `public_pointer`:

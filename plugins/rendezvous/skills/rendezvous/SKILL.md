@@ -396,9 +396,12 @@ whole link, show the fingerprint, and say that the other person decides.
 When the user pastes an invite link (`https://rendezvous.nesher.co/i#…`) or
 says "accept this invite <link>":
 
+- **A link alone is not a yes.** Unless they said to accept it or to set them
+  up from it, ask once: "Connect you to whoever sent this?" Do nothing with
+  the link before they agree.
 - **No agent yet** (`rdv_status` shows `initialized: false`): load the
-  `rdv-onboarding` skill and take its invite shortcut. It asks
-  nothing and calls `rdv_init` with `invite`.
+  `rdv-onboarding` skill and take its invite shortcut. It then
+  asks nothing more and calls `rdv_init` with `invite`.
 - **A Muse Network link** (`https://muse.ai/peer/…`) is not ours: it connects two
   Muses only. Never open it. Say they can accept it in their own Muse app, and
   offer a Rendezvous invite for that person instead ("Invite someone").

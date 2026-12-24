@@ -267,10 +267,8 @@ export function defaultGreeting(profile: string, agentName?: string | null): str
  */
 export const PROBE_GREETING = 'Hello, I would like to get in touch.';
 
-/** What goes with an accepted invite when nobody wrote a greeting. */
-export function acceptGreeting(profile: string): string {
-  return profile === 'default' ? 'Hello, I accept your invite.' : `${profile}'s agent accepts your invite.`;
-}
+/** What goes with an accepted invite when the owner wrote no greeting. Names nobody: the profile is usually their first name (NOTES 141). */
+export const ACCEPT_GREETING = 'Hello, I accept your invite.';
 
 /** An agent name from the owner (`--agent-name`, rdv_init), checked before anything is written. */
 export function agentNameOf(v: unknown): string | undefined {
@@ -378,7 +376,7 @@ export async function init({ home, out, values, tty }: Ctx): Promise<void> {
     }
   }
   if (link) {
-    const sent = await acceptAfterInit(home, link, profile);
+    const sent = await acceptAfterInit(home, link);
     out.emit({ event: 'request-sent', via: 'invite', ...sent }, acceptText(sent, profileArg(profile)));
   }
   // Setup is where the owner is surely at their own terminal: offer the owner passphrase now (issue #47), so it

@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
-import { acceptGreeting, defaultGreeting } from '../src/commands.js';
+import { defaultGreeting } from '../src/commands.js';
 import { spawn as spawnChild } from 'node:child_process';
 import { Listener, RDV_BIN, rdv, until } from '../scenarios/harness.js';
 import { acquireLock, LockTimeoutError, writeAtomic } from '../src/fsutil.js';
@@ -39,7 +39,6 @@ describe('a profile without an agent (issue #174)', () => {
     expect(defaultGreeting('default')).toBe('Hello, I would like to get in touch.');
     expect(defaultGreeting('default', 'Sammie')).toBe('Sammie would like to get in touch.');
     expect(defaultGreeting('alex')).toBe("alex's agent would like to get in touch.");
-    expect(acceptGreeting('default')).not.toContain('default');
   });
 });
 
