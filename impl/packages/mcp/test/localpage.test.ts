@@ -339,6 +339,8 @@ describe('the approval page on this computer (issue #169)', () => {
     const first = await c.grant();
     expect(first.without_the_page).toBeUndefined();
     expect(first.note).toContain('their own terminal');
+    // This server runs from the source, with no installed rdv beside it, as the extension and the plugin do.
+    expect(first.note).toContain('comes with the installer');
     const second = await c.grant();
     expect(second).toMatchObject({ status: 'awaiting_human', approval_id: first.approval_id });
     expect(second.without_the_page).toContain('rdv contact pending');
