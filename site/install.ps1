@@ -292,6 +292,16 @@
     Write-Host "Until then, call it by full path:" -ForegroundColor Yellow
     Write-Host "  & `"$(Join-Path $BinDir 'rdv.cmd')`" --help"
   }
+  $guide = 'https://github.com/omernesh/rendezvous/blob/main/docs/agents.md'
+  # Versions before "rdv connect" get the guide alone.
+  $ErrorActionPreference = 'Continue'
+  $apps = (& (Join-Path $BinDir 'rdv.cmd') connect 2>$null | Out-String).Trim()
+  $ErrorActionPreference = 'Stop'
+  if ($LASTEXITCODE -eq 0 -and $apps) {
+    $others = "$apps`nGuide: $guide"
+  } else {
+    $others = "Other agents (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf,`nGrok Build, OpenClaw, Hermes, Muse Code): $guide"
+  }
   Write-Host @"
 
 Next steps:
@@ -307,8 +317,7 @@ Or let your agent do the rest. With Claude Code, in this terminal:
 In Claude Code's chat, /rdv-onboarding starts the same setup. (Without the plugin:
   claude mcp add rendezvous -- node "$($Targets['rdv-mcp'])")
 
-Other agents (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf,
-Grok Build, OpenClaw, Hermes, Muse Code): https://github.com/omernesh/rendezvous/blob/main/docs/agents.md
+$others
 
 Update later by running the installer again. Docs: https://rendezvous.nesher.co
 "@

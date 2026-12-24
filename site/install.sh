@@ -265,6 +265,15 @@ main() {
       printf '  export PATH="%s:$PATH"\n' "$BIN_DIR" >&2
       ;;
   esac
+  GUIDE='https://github.com/omernesh/rendezvous/blob/main/docs/agents.md'
+  # Versions before `rdv connect` get the guide alone.
+  if APPS=$("$BIN_DIR/rdv" connect 2>/dev/null) && [ -n "$APPS" ]; then
+    OTHERS="$APPS
+Guide: $GUIDE"
+  else
+    OTHERS="Other agents (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf,
+Grok Build, OpenClaw, Hermes, Muse Code): $GUIDE"
+  fi
   cat <<EOF
 
 Next steps:
@@ -280,8 +289,7 @@ Or let your agent do the rest. With Claude Code, in this terminal:
 In Claude Code's chat, /rdv-onboarding starts the same setup. (Without the plugin:
   claude mcp add rendezvous -- rdv-mcp)
 
-Other agents (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf,
-Grok Build, OpenClaw, Hermes, Muse Code): https://github.com/omernesh/rendezvous/blob/main/docs/agents.md
+$OTHERS
 
 Update later by running the installer again. Docs: https://rendezvous.nesher.co
 EOF

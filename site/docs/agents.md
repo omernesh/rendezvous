@@ -35,10 +35,23 @@ section). Where a setup could not be run here, the section says so.
    To switch it to the ready-made files, delete `~/.rendezvous/src` and run the
    installer again; your agent is kept.
 
-2. **Register `rdv-mcp`** with your agent (the config in its section), then
-   restart the agent or reload its MCP servers.
+2. **Connect your agent.** From version 0.17.0, one command does it:
 
-3. **Windows: use the `node` form.** The installer writes `rdv-mcp.cmd`. A client
+   ```bash
+   rdv connect            # lists the apps found on this computer
+   rdv connect cursor     # adds Rendezvous to one, and says what to restart
+   ```
+
+   It adds one entry to the app's config, with the full paths that apps started
+   from the dock or the start menu need. The rest of the file stays, and so does
+   a copy of it as it was. The names: `claude-desktop`, `cursor`, `vscode`,
+   `codex`, `gemini`, `windsurf`, `grok`, `hermes`, `muse`. For `claude-code` and
+   `openclaw` it prints their own command. `--dry-run` only shows the entry.
+
+   By hand instead: add the config in your agent's section, then restart the
+   agent or reload its MCP servers.
+
+3. **Windows, by hand: use the `node` form.** The installer writes `rdv-mcp.cmd`. A client
    that starts servers without a shell cannot run a `.cmd` file: a bare
    `rdv-mcp` fails with `ENOENT` (reproduced here with a no-shell spawn from
    Node 25; `cmd /c rdv-mcp` and a shell spawn both worked). Whether each client
