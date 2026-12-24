@@ -397,8 +397,8 @@ When the user pastes an invite link (`https://rendezvous.nesher.co/i#…`) or
 says "accept this invite <link>":
 
 - **No agent yet** (`rdv_status` shows `initialized: false`): load the
-  `rdv-onboarding` skill and take its invite shortcut. It asks for their
-  first name only, then calls `rdv_init` with `invite`.
+  `rdv-onboarding` skill and take its invite shortcut. It asks
+  nothing and calls `rdv_init` with `invite`.
 - **A Muse Network link** (`https://muse.ai/peer/…`) is not ours: it connects two
   Muses only. Never open it. Say they can accept it in their own Muse app, and
   offer a Rendezvous invite for that person instead ("Invite someone").

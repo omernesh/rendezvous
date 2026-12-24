@@ -1828,6 +1828,16 @@ describe('invite links (NOTES 101)', () => {
   it('and says to use rdv_invite "create"', () => expect(checkCommand('rdv invite create --tier friend')).toMatch(/rdv_invite "create"/));
   it.each(allowed)('the guard allows %s', (c) => expect(checkCommand(c)).toBeUndefined());
 
+  it('setup from an invite link asks nothing (issue #195)', () => {
+    const md = readFileSync(ONBOARDING, 'utf8');
+    const shortcut = md.slice(md.indexOf('## Shortcut: set up from an invite link'), md.indexOf('## Step 1 of 3')).replace(/\s+/g, ' ');
+    expect(shortcut).toContain('**No questions.**');
+    expect(shortcut).not.toMatch(/One question|What's your first name/);
+    // Two things stay the user's: a public card, and the contact's name.
+    expect(shortcut).toContain('say first that the email goes on a public card');
+    expect(shortcut).toContain('Never use `name_in_link` as the label on your own');
+  });
+
   it('both skills know the invite triggers and the tools', () => {
     const onboarding = readFileSync(ONBOARDING, 'utf8');
     const skill = readFileSync(join(SKILL_DIR, 'SKILL.md'), 'utf8');

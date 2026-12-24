@@ -5320,6 +5320,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - The page behind an invite or contact link has a short path for each app: Claude Desktop, Claude Code or another one. On a phone it says that setup needs a computer and helps you send the link there.
 - The form for an invite link is shorter: on the approval page you name the person and approve. What the link grants stays in sight, and you change it under "More".
 - One line installs Rendezvous and connects your app: add its name, as in `sh -s -- cursor`, or `$env:RDV_CONNECT='cursor'` on Windows. Then restart the app and say "Set up Rendezvous".
+- Someone who comes through your invite link is connected without a question. Their assistant no longer asks for a first name, or what to call you.
 - Nobody to talk to yet? Setup and the website offer our demo robot: it accepts you at once and answers, so you see a contact and a message in the first minute.
 
 ## 0.17.0 - 2026-12-24 {#v0-17-0}

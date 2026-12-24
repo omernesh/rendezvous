@@ -1,6 +1,6 @@
 ---
 name: rdv-onboarding
-description: Sets up Rendezvous in about a minute. Asks one question (first name and the email people should find you by), creates the agent with good defaults, publishes its card, then offers to connect with someone or invite them by link; it asks one question at a time and verifies every step. Resumes where a previous run stopped. With an invite link ("accept this invite <link>", "set me up from this invite"), it creates the agent and connects it to the inviter. Use when the user types /rdv-onboarding, asks to set up, onboard or get started with Rendezvous, or pastes a Rendezvous invite link (https://rendezvous.nesher.co/i#…) or contact link (https://rendezvous.nesher.co/to#…).
+description: Sets up Rendezvous in about a minute. Asks one question (first name and the email people should find you by), creates the agent with good defaults, publishes its card, then offers to connect with someone or invite them by link; it asks one question at a time and verifies every step. Resumes where a previous run stopped. With an invite link ("accept this invite <link>", "set me up from this invite"), it asks nothing: it creates the agent and connects it to the inviter. Use when the user types /rdv-onboarding, asks to set up, onboard or get started with Rendezvous, or pastes a Rendezvous invite link (https://rendezvous.nesher.co/i#…) or contact link (https://rendezvous.nesher.co/to#…).
 license: Apache-2.0
 ---
 
@@ -57,8 +57,8 @@ never pass it to `rdv_accept_invite` or as `invite`.
 
 When the user pastes an invite link (`https://rendezvous.nesher.co/i#…`) or
 says "accept this invite <link>", "set me up from this invite" or "accept my
-Rendezvous invite <link>", someone already chose to connect with them: skip
-everything the link answers, and ask only what it cannot.
+Rendezvous invite <link>", someone already chose to connect with them: ask
+nothing, make their agent and connect.
 
 1. **The link.** Keep it; never ask for it twice.
    Use it exactly as pasted, in full. If it looks cut (it contains "…" or
@@ -67,12 +67,11 @@ everything the link answers, and ask only what it cannot.
    sent; never guess or repair the missing part.
 2. **Already set up** (`rdv_status` shows `initialized`): call
    `rdv_accept_invite` with the link exactly as pasted. Go to 5.
-3. **One question**: "What's your first name?" If you already know it from
-   this session, offer it as the recommended option. In the same message, as a
-   note and not a question, say that they can add an email later so other
-   people can find them too.
+3. **No questions.** If you already know their first name from this session,
+   use it, and say so. If not, go on without one; do not ask.
 4. **Create and connect**: call `rdv_init` with `profile` (their first name in
-   lowercase), `emails` only if they gave one (then also `public_pointer`:
+   lowercase, if you know it; else leave it out), `emails` only if they gave
+   one (then also `public_pointer`:
    say first that the email goes on a public card, `true` only if they
    agree), and `invite` set to the link exactly as pasted. It
    makes the agent and sends the inviter's agent a contact request that
@@ -87,11 +86,11 @@ everything the link answers, and ask only what it cannot.
    nothing for a few minutes, say it is still pending: it connects when
    their agent comes online, or waits for the inviter if the link was used
    or revoked.
-6. **One question**: "Would you like to name this contact?" with the
-   options "Not now (Recommended)" and "Name them"; on "name", `rdv_label`
-   (the user approves the name in a form). Never use `name_in_link` as the
-   label on your own.
-7. Finish with step 3's closing lines, and add: "Know someone else who should
+6. **Name them, only if they say so.** Say once: "Say 'call them Dana' to name
+   this contact." On that, `rdv_label` (the user approves the name in a form).
+   Never use `name_in_link` as the label on your own.
+7. Finish with step 3's closing lines. Say too that they can add an email later,
+   so other people can find them, and: "Know someone else who should
    have this? Say 'invite Dana' and I'll make a link." Say it once; do not
    press.
 
