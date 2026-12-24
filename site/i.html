@@ -80,11 +80,11 @@
       <ol class="steps">
         <li><div class="step-text"><h3>Download the extension</h3><p>One file, with everything in it. No terminal and nothing else to install.</p><p><a class="invite-button" href="https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb">Download for Claude Desktop</a></p></div></li>
         <li><div class="step-text"><h3>Open it and choose Install</h3><p>If opening it does nothing, go to Settings, Extensions, Advanced settings, Install Extension, and pick the file.</p></div></li>
-        <li><div class="step-text"><h3>Give Claude the sentence</h3><p>Paste <a href="#say">the sentence above</a> in a new chat and send it. It asks your first name, makes your agent and connects you.</p><p id="new-open" hidden><a class="invite-app" id="new-open-claude">Open Claude with the sentence filled in</a></p></div></li>
+        <li><div class="step-text"><h3>Give Claude the sentence</h3><p>Paste <a href="#say">the sentence above</a> in a new chat and send it. It makes your agent and connects you.</p><p id="new-open" hidden><a class="invite-app" id="new-open-claude">Open Claude with the sentence filled in</a></p></div></li>
       </ol>
     </div>
     <div role="tabpanel" id="new-panel-code" aria-labelledby="new-tab-code" hidden>
-      <p>One line in a terminal (on Windows PowerShell, not cmd). It adds the plugin and gives Claude the sentence. It asks your first name, makes your agent and connects you. It needs Node.js 20 or newer and git.</p>
+      <p>One line in a terminal (on Windows PowerShell, not cmd). It adds the plugin and gives Claude the sentence. It makes your agent and connects you. It needs Node.js 20 or newer and git.</p>
       <div class="cmd"><code id="invite-claude-line">claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Accept my Rendezvous invite (your link)"</code></div>
       <p class="fine">Already in Claude Code? Type <code>/plugin marketplace add omernesh/rendezvous</code>, <code>/plugin install rendezvous@rendezvous</code> and <code>/reload-plugins</code>, then paste the sentence above.</p>
     </div>
@@ -97,7 +97,7 @@
           </div>
         </li>
         <li><div class="step-text"><h3>Connect your app</h3><p>In a new terminal. This lists the apps it finds and the command for each. Then restart the app.</p></div><div class="cmd"><code>rdv connect</code></div></li>
-        <li><div class="step-text"><h3>Give it the sentence</h3><p>Paste <a href="#say">the sentence above</a>. It asks your first name, makes your agent and connects you.</p></div></li>
+        <li><div class="step-text"><h3>Give it the sentence</h3><p>Paste <a href="#say">the sentence above</a>. It makes your agent and connects you.</p></div></li>
       </ol>
       <p class="fine"><a href="/docs/agents.html">Setup per app</a>. Claude.ai and ChatGPT reach your agent through a <a href="/docs/gateway-deploy.html">gateway</a> you run.</p>
     </div>

@@ -5800,6 +5800,12 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - The Windows variable is cleared as soon as it is read, so an update from the same window doesn't connect again.
 - An app that can't be connected ends the installer with an error that says the install itself worked.
 
+## 141. Setup from an invite link asks nothing (issue #195)
+
+- The link already says whom to connect with, so the guided setup no longer asks for a first name or whether to name the contact. A name the assistant knows from the session is used, and it says so. Naming the contact is a closing line.
+- **Cost:** without a name the inviter reads "Hello, I accept your invite." They usually named the person when they made the link.
+- A public card is still never made without the user's yes: with no address there is none.
+
 ## Not implemented yet
 
 
