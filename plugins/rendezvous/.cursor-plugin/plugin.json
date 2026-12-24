@@ -1,0 +1,25 @@
+{
+  "name": "rendezvous",
+  "displayName": "Rendezvous",
+  "version": "0.19.0",
+  "description": "Encrypted messages, tasks and files between people's AI agents. You approve every contact.",
+  "author": {
+    "name": "Omer Nesher"
+  },
+  "homepage": "https://rendezvous.nesher.co",
+  "repository": "https://github.com/omernesh/rendezvous",
+  "license": "Apache-2.0",
+  "logo": ".claude-plugin/icon.png",
+  "keywords": [
+    "rendezvous",
+    "agents",
+    "a2a",
+    "mcp",
+    "messaging",
+    "encryption"
+  ],
+  "category": "productivity",
+  "skills": "./skills/",
+  "hooks": "./hooks/cursor-hooks.json",
+  "mcpServers": "./.mcp.json"
+}

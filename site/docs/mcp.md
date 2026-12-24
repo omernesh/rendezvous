@@ -91,9 +91,11 @@ Approval forms need a client that supports MCP elicitation; Claude Code does in
 interactive sessions (not in `-p`). Elsewhere approvals use the confirm phrase
 the human reads in their own terminal (`rdv contact pending`), below.
 
-A form never blocks the tool call (issue #103: Claude Code shows a form only
-after the assistant's turn ends, which can't happen while the call waits). When
-a step needs the human, the server sends the form and the tool returns at once
+The call waits a while for the form (45 s; 2 minutes in Claude Code from
+2.1.358), and an answer within that time is its result, so the assistant goes
+on by itself (issue #209). In an older Claude Code it does not wait: there a
+form shows only after the assistant's turn ends (issue #103). Without an answer
+in that time the tool returns
 `{status: "awaiting_human", via: "approval form", approval_id}`: the model
 ends its turn and the form appears. The human's answer runs the step again,
 bound to the form's digest (built again from the state then: a changed item
@@ -159,7 +161,7 @@ arrive, so a client that subscribes needn't poll.
 Events: `contact_request`, `contact_candidate` (an answer to our discovery
 probe, confirmed through the same human gate as a grant), `contact`, `message`, `revoked`, `dropped`, `error`,
 `relay_down` (a listening relay unreachable for 10 minutes or more), `relay_up`, `relays_degraded` (fewer than two healthy listening relays; the server never swaps relays itself),
-`delivery_resent` (a relay came back and messages a contact had not confirmed were sent again), `delivery_unconfirmed` (no receipt after every retry, about 30 minutes: "not confirmed delivered", never "failed"), `delivery_confirmed` (a late receipt for those),
+`delivery_resent` (a relay came back and messages a contact had not confirmed were sent again), `delivery_unconfirmed` (no receipt after every retry, about 30 minutes: "not confirmed delivered", never "failed"), `delivery_confirmed` (a late receipt for those), `delivery_expired` (it never arrived: it expired before that agent was back), `message_expired` (a contact's message came too late and is lost),
 `contact_restored` (a contact restored its agent from a backup),
 `reverse_grant` (what a contact's human now lets us do: `may_propose_meetings` and `invoke`, the capability URIs),
 `group_task` (a task on a group board, SPEC §7.8.4: kind posted / claimed / assigned / released / reopened / input / status / artifact / canceled / expired; what members wrote as `untrusted_peer_text`), a `task` event with `group_id` for a task a group member gave this agent,

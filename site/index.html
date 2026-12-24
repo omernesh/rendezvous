@@ -441,6 +441,7 @@
       <button role="tab" type="button" id="agent-tab-cursor" aria-controls="agent-panel-cursor" aria-selected="false" tabindex="-1" data-os="agent-cursor">Cursor</button>
       <button role="tab" type="button" id="agent-tab-vscode" aria-controls="agent-panel-vscode" aria-selected="false" tabindex="-1" data-os="agent-vscode">VS Code</button>
       <button role="tab" type="button" id="agent-tab-codex" aria-controls="agent-panel-codex" aria-selected="false" tabindex="-1" data-os="agent-codex">Codex CLI</button>
+      <button role="tab" type="button" id="agent-tab-antigravity" aria-controls="agent-panel-antigravity" aria-selected="false" tabindex="-1" data-os="agent-antigravity">Antigravity</button>
       <button role="tab" type="button" id="agent-tab-gemini" aria-controls="agent-panel-gemini" aria-selected="false" tabindex="-1" data-os="agent-gemini">Gemini CLI</button>
       <button role="tab" type="button" id="agent-tab-windsurf" aria-controls="agent-panel-windsurf" aria-selected="false" tabindex="-1" data-os="agent-windsurf">Windsurf</button>
       <button role="tab" type="button" id="agent-tab-grok" aria-controls="agent-panel-grok" aria-selected="false" tabindex="-1" data-os="agent-grok">Grok Build</button>
@@ -482,7 +483,7 @@
 
     <div role="tabpanel" id="agent-panel-claude-desktop" aria-labelledby="agent-tab-claude-desktop" hidden>
       <ol class="steps">
-        <li><div class="step-text"><h3>Download the extension</h3><p>One file, with everything in it. No terminal and nothing else to install.</p><p><a class="invite-button" href="https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb">Download for Claude Desktop</a></p><!-- mcpb-sha256 --><p class="fine">Version 0.18.0, SHA-256 <code class="sum">17b245cdd8490e0057eb3243459fef36ad57d41cd7e6b4163f683e88097a97b8</code></p><!-- /mcpb-sha256 --></div></li>
+        <li><div class="step-text"><h3>Download the extension</h3><p>One file, with everything in it. No terminal and nothing else to install.</p><p><a class="invite-button" href="https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb">Download for Claude Desktop</a></p><!-- mcpb-sha256 --><p class="fine">Version 0.19.0, SHA-256 <code class="sum">8f582137304a0ba4543e8e7182bd4831dd89f215e0b68da6b7b84ed94f4bf50d</code></p><!-- /mcpb-sha256 --></div></li>
         <li><div class="step-text"><h3>Open it and choose Install</h3><p>If opening it does nothing, go to Settings, Extensions, Advanced settings, Install Extension, and pick the file.</p></div></li>
         <li><div class="step-text"><h3>Ask Claude to set it up</h3><p>It asks for your first name and email, and creates your agent.</p></div><div class="cmd cmd-chat"><code>Set up Rendezvous</code></div></li>
       </ol>
@@ -493,7 +494,7 @@
     </div>
 
     <div role="tabpanel" id="agent-panel-cursor" aria-labelledby="agent-tab-cursor" hidden>
-      <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4xOC4wIl19">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p><!-- /add-cursor -->
+      <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4xOS4wIl19">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p><!-- /add-cursor -->
       <p class="cmd-label">Or run the installer, which also gives you the <code>rdv</code> command. On macOS or Linux</p>
       <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- cursor</code></div>
       <p class="cmd-label">On Windows (PowerShell)</p>
@@ -516,7 +517,7 @@
     </div>
 
     <div role="tabpanel" id="agent-panel-vscode" aria-labelledby="agent-tab-vscode" hidden>
-      <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.18.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p><!-- /add-vscode -->
+      <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.19.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p><!-- /add-vscode -->
       <p class="cmd-label">Or run the installer, which also gives you the <code>rdv</code> command. On macOS or Linux</p>
       <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- vscode</code></div>
       <p class="cmd-label">On Windows (PowerShell)</p>
@@ -554,6 +555,21 @@ command = "rdv-mcp"</code></div>
       </div>
       </details>
       <p class="fine agent-fine"><a href="/docs/agents.html#codex-cli">Install, skill, consent and Windows details</a></p>
+    </div>
+
+    <div role="tabpanel" id="agent-panel-antigravity" aria-labelledby="agent-tab-antigravity" hidden>
+      <p class="cmd-label">Install it and connect the app, on macOS or Linux</p>
+      <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- antigravity</code></div>
+      <p class="cmd-label">On Windows (PowerShell)</p>
+      <div class="cmd cmd-ps"><code>$env:RDV_CONNECT='antigravity'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+      <p>It needs Node.js 20 or newer. Then restart the app and tell it: <strong>Set up Rendezvous</strong>.</p>
+      <details class="by-hand"><summary>Or do it by hand</summary>
+      <p class="cmd-label">Run, if you have its CLI</p>
+      <div class="cmd-stack">
+        <div class="cmd"><code>agy mcp add rendezvous -- rdv-mcp</code></div>
+      </div>
+      </details>
+      <p class="fine agent-fine">Its app, IDE and CLI share one file, ~/.gemini/config/mcp_config.json. <a href="/docs/agents.html#antigravity">Consent and Windows details</a></p>
     </div>
 
     <div role="tabpanel" id="agent-panel-gemini" aria-labelledby="agent-tab-gemini" hidden>

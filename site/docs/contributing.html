@@ -110,15 +110,19 @@ See <a href="/docs/cli.html"><code>impl/README.md</code></a> and <a href="https:
 against SHA-256 sums that they hold themselves. The files are on GitHub and the
 sums on our site, so changing what people install takes access to both.</p>
 <ol>
-<li>Raise the version (<code>plugins/rendezvous/.claude-plugin/plugin.json</code> and
-    <code>impl/packages/core/src/version.ts</code>) and date the changelog section.</li>
+<li>Raise the version and date the changelog section. It is in
+    <code>impl/packages/core/src/version.ts</code>, <code>.claude-plugin/marketplace.json</code>,
+    <code>gemini-extension.json</code>, and <code>plugin.json</code> in both
+    <code>plugins/rendezvous/.claude-plugin/</code> and <code>.cursor-plugin/</code>. Tests compare
+    them.</li>
 <li>In <code>impl/</code>: <code>npm run bundle</code>, then <code>npm run release</code>. The second writes
     <code>impl/release/</code> (not committed; <code>rendezvous.mcpb</code> in it is the Claude Desktop
     extension) and the version and sums into
     <code>site/install.sh</code> and <code>site/install.ps1</code>, and the extension's sum into
     <code>site/index.html</code>. Then <code>python site/build_docs.py</code>. Commit and merge.</li>
 <li>Tag that commit <code>v&lt;version&gt;</code> and create the GitHub release with every file
-    directly in <code>impl/release/</code> (not the <code>npm/</code> folder). Building the tag again gives the same files. Put the SHA-256 of
+    directly in <code>impl/release/</code> (not the <code>npm/</code> folder), marked as a
+    pre-release for now. Building the tag again gives the same files. Put the SHA-256 of
     <code>rendezvous.mcpb</code>, which <code>npm run release</code> prints, in the release notes.</li>
 <li>The owner publishes <code>rdv-mcp-&lt;version&gt;.tgz</code> on npm and then <code>server.json</code>
     in the MCP registry, both from that release
@@ -127,9 +131,11 @@ sums on our site, so changing what people install takes access to both.</p>
     <code>npm view rdv-mcp@&lt;version&gt; version</code>. If npm has to wait, set <code>NPM_LIVE</code> in
     <code>impl/scripts/npm.mjs</code> to <code>false</code> and run <code>npm run release</code> again before
     step 5: the files stay the same, the buttons go.</li>
-<li>Only then deploy the site. Before the files are on GitHub, an installer that
-    pins them fails, and so does the site's Claude Desktop download, which always
-    takes <code>rendezvous.mcpb</code> from the latest release (not a pre-release).</li>
+<li>Only then deploy the site, and mark the release as the latest at the same
+    moment. Before the files are on GitHub, an installer that pins them fails.
+    The site's Claude Desktop download always takes <code>rendezvous.mcpb</code> from the
+    latest release, and the page shows that file's sum. That is why the release
+    stays a pre-release until the page with the new sum is out.</li>
 </ol>
 <p>A release never changes: a fix gets a new version. While no release is pinned,
 the installers build from source.</p>

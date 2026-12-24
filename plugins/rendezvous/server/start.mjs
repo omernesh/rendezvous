@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 if (Number(process.versions.node.split('.')[0]) < 20) {
   process.stderr.write(
     `[rdv-mcp] Rendezvous needs Node.js 20 or newer (this is ${process.versions.node}).\n` +
-      '[rdv-mcp] Install the current LTS from https://nodejs.org, then close Claude Code and its terminal and open both again.\n',
+      '[rdv-mcp] Install the current LTS from https://nodejs.org, then close this app and its terminal and open both again.\n',
   );
   process.exit(1);
 }
@@ -33,7 +33,7 @@ if (!existsSync(built) && process.env.RDV_DIR) {
       '[rdv-mcp] Unset RDV_DIR to use the server that comes with the plugin, or install it there:\n' +
       '[rdv-mcp]   macOS / Linux: curl -fsSL https://rendezvous.nesher.co/install.sh | sh\n' +
       '[rdv-mcp]   Windows:       irm https://rendezvous.nesher.co/install.ps1 | iex\n' +
-      '[rdv-mcp] Then run /reload-plugins (or restart Claude Code).\n',
+      '[rdv-mcp] Then restart this app (in Claude Code, /reload-plugins is enough).\n',
   );
   process.exit(1);
 }

@@ -5808,11 +5808,65 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **A link alone is not a yes.** Whoever only pastes it, or asks what it is, is asked once: "Connect you to whoever sent this?" The contact may write to them afterwards, so somebody has to have wanted it. Both skills, `rdv_accept_invite`, `rdv_init` and the invite page say so. It is guidance for the assistant: the tools can't see what the user said.
 - A public card is still never made without the user's yes: with no address there is none.
 
+## 142. The Cursor plugin and the Gemini CLI extension (issue #173)
+
+- **One plugin, three manifests.** `plugins/rendezvous/.cursor-plugin/plugin.json` and `gemini-extension.json` start the same server file and the same guard as the Claude Code plugin. A test keeps the versions equal.
+- **Gemini CLI wants its manifest and hooks at the top of the repo,** so `gemini-extension.json` and `hooks/hooks.json` lie there. It installs the source of the latest release, the whole repo. It gets no skills: it finds them only in a top-level `skills/` folder, and a second copy would drift.
+- **The guard answers each app in its own form** (`permission`, `decision`, `hookSpecificOutput`) and knows their names for fields (`dir_path`, `target_file`, `glob_pattern` and so on). When it allows a call it says nothing, in all three: an "allow" could skip the app's own question.
+- **Cursor's hook has a path relative to the plugin,** where Cursor starts it. On Windows it runs through PowerShell, which would read `${CURSOR_PLUGIN_ROOT}` as a variable of its own and find nothing.
+- **`rdv connect antigravity`:** Google moved the free users of Gemini CLI to Antigravity. Its app, IDE and CLI read `~/.gemini/config/mcp_config.json`, says its documentation; not tried in the app.
+- **Tried** in Gemini CLI 0.74.1 with a stand-in model: it installs, lists the tools, calls `rdv_status`, and the guard stops `rdv contact grant`. **Not tried** in Cursor, whose manifests pass its published schema, nor on Windows.
+
+- **The Add buttons on Windows:** `npx -y rdv-mcp@0.18.0` starts through `cmd /c npx` and through `cross-spawn` (tried from npm). With Node's own `spawn` it fails with ENOENT, so a button works only in an app that finds `npx.cmd` itself. The buttons have not been tried in Cursor or VS Code there.
+
+## 143. A call waits for the human's answer (issue #209)
+
+- **Why.** We played the first five minutes of two new users. After the inviter approved the invite, the app stayed silent: the call had returned `awaiting_human` before the answer, so the link needed a question and a second call. This replaces the "at once" of 96.
+- **How long.** 45 s, since many clients give a call up after 60 s. Claude Code gives one hours, and 2.1.358 shows a form while the call waits (tried), so from there on 2 minutes. Older versions showed it only after the turn (96) and get no wait: it would be 2 minutes of nothing. Which version was the first to show it is not known.
+- **No answer in time, or the call was given up:** as before. `awaiting_human`, the step completes on the answer, and an `approval` event says so.
+- **The approval page** (132) gets the same 45 s. When the same thing is asked again there is no wait: that result names the other way to approve, which someone who sees no page needs at once.
+- **The link** of an invite approved on the page is in the waiting call's result, since that call is the client that asked. The `approval` event still never carries it.
+- **What a yes means did not change:** the same form, bound to the same digest, and the step runs again with the answer.
+- **When the step stopped needing anyone** while the page was open, the call's own result says so (`approval_outcome: "not_needed"`), as the event and the page already did.
+
+## 144. A first message is kept until the other side answers (issue #210)
+
+- **Why.** Someone who accepts an invite wants to write at once. The inviter's computer may be off for hours, and until its agent answers there is no contact, so the message was refused.
+- **What.** `rdv_send` and `rdv send` to an agent we asked for contact, by its ID and with no answer yet, keep the message in `waiting.json` (mode 600). The listener sends it, in order, when that agent is a contact. `rdv_status` lists `unanswered_requests` with how many are kept, and `rdv_send` with `forget_kept` drops them.
+- **Consent is unchanged.** Nothing leaves before the other human's yes. An invite made earlier is such a yes, as before.
+- **Only by agent ID.** A name in the link is the inviter's own claim and picks nobody. `to` with an unknown name says who has not answered and asks for the ID. A request by email or phone keeps nothing: it is not known who will answer, and the user still has to confirm that person.
+- **Limits:** 5 messages of 8 KB for one agent, 20 agents, 30 days (as long as the longest invite). What is dropped is said.
+- **Sent once, and a loss is said.** A message stays in the file until a relay took it. Before its envelope is saved, the file notes that envelope's hash. After a crash, or with every relay down, the next try publishes the same envelope, and the receiver drops it if it has it. A new envelope is made only when that one was never saved or has expired (48 h). Retries come after 30 s, then ever later up to 10 minutes, and later messages wait their turn. A contact that confirms delivery has its own resend (98), so there the file lets go at once. If no relay takes it for 48 hours it expires there: that is a loss, and both sides are told (147).
+- **Twice is still possible in one case,** by reading only: the relay took the message, the program crashed before noting it, and it came back more than 48 hours later. The old envelope has expired, so a new one is made. A lost message would be worse, so it stays.
+- **It ends with the contact.** Revoke and block end every open request of ours to that agent, so a late yes to an older one no longer brings it back, and drop what is kept for it. Anything still kept for someone who is neither a contact nor asked is dropped at the next inbound item, and said.
+- **Every result is reported,** also what `rdv_send` and `rdv send` find out about older messages: as events in the shared log.
+- **The owner sees all of it:** `rdv kept` lists the messages with their text, and `rdv kept drop <agent-id>` drops them. `rdv_status` counts them, for everyone something is kept for, and never shows the text.
+- **Not in a backup,** like the inbox. A message to an agent that is neither a contact nor asked now says so, instead of pointing at the server log.
+
 ## 145. One line for "Another app" on the invite page (issue #211)
 
 - The invite and contact pages (`site/i.html`, `site/to.html`) had a plain install and then `rdv connect` in a new terminal, which fails where `~/.local/bin` is not on the PATH. They now have the front page's one line, with a picker that puts the app's name in it (`site/invite.js`). Without scripts the line is Cursor's.
-- **Only apps the released installer knows.** The site and the release go out at different times, so an app that is new in `rdv connect` joins the picker with its release.
+- **Only apps the released installer knows.** The site and the release go out at different times, so an app that is new in `rdv connect` joins the picker with its release (Antigravity: 0.19.0).
 - "Only a terminal" keeps the plain installer, because that person needs `rdv` itself, and says what to do when it is not found.
+
+## 146. The setup skill holds the consent rules itself (issue #213)
+
+- Setup sent the assistant to the `rendezvous` skill's file for the consent rules, and Claude Code asked the user to allow that read: one question for the inviter and one for the invited. `rdv-onboarding` now holds the same rules, word for word. A test keeps the two equal, except for one link's path.
+- **Nothing is pre-approved.** `allowed-tools` for `rdv_status` was tried in Claude Code 2.1.358 and dropped. A skill that has it makes Claude Code ask "Use skill?" first, so one question replaces another. `rdv_status` also returns text others wrote (`calls_itself`, `unverified_claims`, a relay's error).
+
+## 147. A message that expired on its way does not block the next ones (issue #220, **spec change**)
+
+- **The bug,** in every version up to 0.18.0. The receiver dropped an expired envelope before looking at its place in the chain. After 48 hours offline, everything the sender wrote later waited behind that gap, and a resend brought the same expired envelope again. Nobody was told.
+- **No byte on the wire changes.** The receiver now lets an expired envelope take its place in the chain and does not show it (SPEC §7). An old sender already resends expired envelopes from its outbox, so updating the receiver alone frees a stuck pair at the sender's next message. Checked with a 0.18.0 build on the sending side. If both directions are stuck, both sides must update, and it can still take about 7 days: two 0.18.0 agents ask each other without end, which pushes the lost message out of the outbox, so only giving the gap up frees them. Messages written meanwhile can be lost.
+- **Why the content is not shown late.** `ttl` is the sender's word on how long it holds, and the receiver can't tell a default from a choice. Only a grant, a revoke and a card are used late: each is signed and dated by itself, and a yes that came over a long weekend should not be lost.
+- **The sender learns it from `rdv/resend`,** which already means "I don't have these". The receiver sends one before the receipt that covers a lost message, else the receipt would pass for its delivery. So a request must never name what only waits in the buffer.
+- **What an old sender sees.** 0.18.0 does not read a resend request that way: it may say "delivered" for the lost message once the later receipt comes. Holding the receipt back would leave every later message unconfirmed there, which is worse.
+- **Waiting is not expiring.** A message that came in time and waited for a gap was checked again when the gap closed, and could expire then. No more.
+- **An expired envelope can only move a chain forward,** as the next one with the right `prev`. Anyone may publish an old one again, so it never causes a fork, a re-sync or a new chain, and none from a stranger is kept.
+- **A gap nobody can fill** (more than 64 messages behind) is given up after 7 days, the longest `ttl`. When both sides have one, each request behind a gap used to call for another, without end. Such answers are now limited to 3 an hour per contact.
+- **A reconnect sends expired envelopes too,** within the same limits, and does not report them as sent again. It is how both sides learn of the loss when nothing new is written.
+- **A kept message (144) that was sent anew** after its first envelope expired: the receiver may hear that one is lost, and then get it.
+- **A revoke also ends the pending requests of its sender** that are older. Approving such a leftover made a contact only one side had, and that side then refused every new request as "already a contact". A pair already in that state is not repaired: revoke there, and ask again.
 
 ## Not implemented yet
 

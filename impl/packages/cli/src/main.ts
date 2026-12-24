@@ -415,6 +415,18 @@ const COMMANDS: Record<string, Command> = {
     options: { json: { type: 'string' }, payload: { type: 'string' } },
     run: cmd.send,
   },
+  kept: {
+    usage: 'rdv kept',
+    summary: 'List the messages kept for people who have not answered your contact request yet',
+    args: 0,
+    run: cmd.kept,
+  },
+  'kept drop': {
+    usage: 'rdv kept drop <agent-id>',
+    summary: 'Drop the messages kept for that agent, so they are never sent',
+    args: 1,
+    run: cmd.keptDrop,
+  },
   'dinner propose': {
     usage:
       'rdv dinner propose <agent-id> --calendar cal.json --window "next week evenings" [--tz +02:00] [--minutes 120] [--place "…"] [--area "…"] [--expires <rfc3339>]',

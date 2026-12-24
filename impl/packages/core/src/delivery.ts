@@ -63,6 +63,8 @@ export interface PendingEnvelope {
   unconfirmed?: true;
   /** Reconnects that republished it after it was reported (at most `maxRetries`). */
   flushes?: number;
+  /** Our agent's own (a card, a resend request): its loss is not news for the human. */
+  internal?: true;
 }
 
 /** Per contact: what we wait for, and what we owe it. */
@@ -92,6 +94,10 @@ export interface PeerDelivery {
   ack_floor?: string;
   /** When a reconnect last republished to this peer (one per `retryAfterMs`). */
   flushed_at?: string;
+  /** Envelopes of ours that expired before the peer got them, newest last (at most 64). A receipt covers their place in the chain, not their content (NOTES 147). */
+  lost?: number[];
+  /** Envelopes of the peer's that came too late: it is told before the receipt that covers them (NOTES 147). */
+  lost_owed?: number[];
 }
 
 /**
@@ -122,6 +128,17 @@ export function ackSeq(payload: Record<string, unknown>): number | null {
   if (keys !== 'seq,type,v' || payload.v !== 1) return null;
   const seq = payload.seq;
   return typeof seq === 'number' && Number.isSafeInteger(seq) && seq >= 1 ? seq : null;
+}
+
+/** `seqs` as inclusive ranges, in order: a resend request names only what is missing (NOTES 147). */
+export function seqRanges(seqs: readonly number[]): Array<[from: number, to: number]> {
+  const out: Array<[number, number]> = [];
+  for (const s of [...new Set(seqs)].sort((a, b) => a - b)) {
+    const last = out.at(-1);
+    if (last && last[1] === s - 1) last[1] = s;
+    else out.push([s, s]);
+  }
+  return out;
 }
 
 const ms = (iso: string | undefined): number => (iso === undefined ? Number.NaN : Date.parse(iso));
@@ -169,7 +186,9 @@ export interface DeliverySummary {
   waiting: number;
   /** Retries spent and no receipt. */
   not_confirmed: number;
-  /** When the oldest of those was sent (ISO), or null. */
+  /** Expired before they reached it, of the last ones sent (at most 64). */
+  expired: number;
+  /** When the oldest one not confirmed or waiting was sent (ISO), or null. */
   oldest_since: string | null;
 }
 
@@ -180,15 +199,17 @@ export function deliverySummary(d: PeerDelivery | undefined, card: AddressCard |
     confirmed_seq: typeof d?.acked === 'number' ? d.acked : 0,
     waiting: pending.filter((p) => !p.unconfirmed).length,
     not_confirmed: pending.filter((p) => p.unconfirmed).length,
+    expired: Array.isArray(d?.lost) ? d.lost.length : 0,
     oldest_since: pending.length ? pending[0].sent : null,
   };
 }
 
-/** What became of one envelope we sent: confirmed, still waiting, not confirmed after every retry, or not tracked. */
-export type DeliveryState = 'delivered' | 'pending' | 'not_confirmed' | 'untracked';
+/** What became of one envelope we sent: confirmed, still waiting, not confirmed after every retry, expired before it arrived, or not tracked. */
+export type DeliveryState = 'delivered' | 'pending' | 'not_confirmed' | 'expired' | 'untracked';
 
 export function deliveryOf(d: PeerDelivery | undefined, seq: number): DeliveryState {
   if (!d) return 'untracked';
+  if (d.lost?.includes(seq)) return 'expired';
   const p = d.pending.find((x) => x.seq === seq);
   if (p) return p.unconfirmed ? 'not_confirmed' : 'pending';
   // Only what was tracked here: an envelope from before (another epoch, before receipts) is not known delivered.

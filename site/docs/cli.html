@@ -147,6 +147,10 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 <td>received payloads, one JSON object per line</td>
 </tr>
 <tr>
+<td><code>waiting.json</code></td>
+<td>messages kept for people who have not answered yet, until they can be sent (mode 600)</td>
+</tr>
+<tr>
 <td><code>approval-page.json</code></td>
 <td>the hashes of the approval page's PIN and of the browsers that gave it (mode 600; NOTES 132)</td>
 </tr>
@@ -346,6 +350,10 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 <tr>
 <td><code>rdv send &lt;agent-id&gt; --json '{"type":"note","text":"hi"}'</code></td>
 <td>Send a free message (<code>--payload '…'</code> is the same without JSON output). Only <code>note</code> payloads: tasks, dinners, files and groups go through <code>rdv task</code>, <code>rdv dinner</code>, <code>rdv file</code> and <code>rdv group</code> and their gates, and <code>rdv send</code> refuses their types (NOTES 108)</td>
+</tr>
+<tr>
+<td><code>rdv kept</code> · <code>rdv kept drop &lt;agent-id&gt;</code></td>
+<td>List the messages kept for people who have not answered your contact request yet, with their text, or drop them (NOTES 144)</td>
 </tr>
 <tr>
 <td><code>rdv inbox [--follow]</code></td>

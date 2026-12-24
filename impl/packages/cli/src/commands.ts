@@ -111,6 +111,8 @@ import {
   type TaskRun,
 } from './tasks.js';
 
+import { appendEvents } from './events.js';
+import { awaitsAnswer, dropWaiting, keepMessage, sendWaiting, type WaitingResult, waitingText } from './waiting.js';
 import { type Attachment, attachFiles, declineTransfer, describeFile, fetchIncoming, fileSummaries, outgoingView, prepareFile, transferEventText, transferView } from './files.js';
 import { cardSyncText } from './cardupdate.js';
 import { auditBackup, createBackup, describeBackup, readBackupFile, restoreBackup, writeBackupFile } from './backup.js';
@@ -1160,6 +1162,7 @@ export async function contactReject({ home, out, values, positionals }: Ctx): Pr
   const from = await withAgent(home, async (agent) => {
     const c = agent.rejectCandidate(positionals[0], { block });
     if (!c) throw new CliError(`no grant candidate ${positionals[0]}`);
+    if (block) dropWaiting(home, c.grant.from);
     return c.grant.from;
   });
   out.emit({ event: 'rejected', id: positionals[0], from, blocked: block }, `rejected ${positionals[0]}${block ? ` and blocked ${from}` : ''}`);
@@ -1243,6 +1246,7 @@ export async function contactDecline({ home, out, values, positionals }: Ctx): P
     const p = agent.book.state.pending[positionals[0]];
     if (!p) throw new CliError(`no pending request ${positionals[0]}`);
     agent.decline(positionals[0], { block });
+    if (block) dropWaiting(home, p.request.from);
     return p.request.from;
   });
   out.emit(
@@ -1600,11 +1604,13 @@ export async function audit({ home, out, values }: Ctx): Promise<void> {
 
 export async function contactRevoke({ home, out, positionals }: Ctx): Promise<void> {
   const peer = positionals[0];
-  await withAgent(home, async (agent) => {
+  const dropped = await withAgent(home, async (agent) => {
     if (!agent.book.contact(peer)) throw new CliError(`no active contact ${peer}`);
+    const n = dropWaiting(home, peer);
     await agent.revoke(peer);
+    return n;
   });
-  out.emit({ event: 'revoked', peer }, `revoked ${peer}`);
+  out.emit({ event: 'revoked', peer, ...(dropped ? { kept_messages_dropped: dropped } : {}) }, `revoked ${peer}${dropped ? `, and dropped ${dropped} message${dropped === 1 ? '' : 's'} kept for them` : ''}`);
 }
 
 /** --stdin used to read a piped line; these commands now need your own terminal, where it uses the hidden prompt instead (a pipe is refused, issue #126). */
@@ -1763,13 +1769,46 @@ export async function send({ home, out, values, positionals }: Ctx): Promise<voi
   const refused = plainSendRefusal(payload.type, 'rdv send');
   if (refused) throw new CliError(refused, 2);
   const peer = positionals[0];
-  const { env, delivery } = await withAgent(home, async (agent) => {
+  let before: WaitingResult[] = [];
+  const res = await withAgent(home, async (agent) => {
+    if (awaitsAnswer(agent, peer)) return { kept: keepMessage(home, peer, payload) };
+    before = await sendWaiting(home, agent); // what was kept goes first
+    // In the shared log too, whatever becomes of this message: the assistant hears it there.
+    if (before.length) await appendEvents(home, before.map((r) => ({ ...r })));
     const env = await agent.send(peer, payload);
     return { env, delivery: agent.deliveryOf(peer, env.seq) };
+  }).finally(() => {
+    for (const r of before) out.emit({ ...r }, waitingText(r));
   });
+  if ('kept' in res) {
+    out.emit({ event: 'kept', to: peer, type: payload.type, messages: res.kept }, `kept: ${peer} has not answered your contact request yet. rdv listen sends it when they do.`);
+    return;
+  }
+  const { env, delivery } = res;
   // Receipts (issue #104): a contact whose agent confirms delivery is waited for; the listener resends and reports.
   const note = delivery === 'pending' ? '; its receipt is awaited (rdv listen resends it if none comes)' : '';
   out.emit({ event: 'sent', to: peer, seq: env.seq, type: payload.type, delivery }, `sent ${payload.type} to ${peer} (#${env.seq})${note}`);
+}
+
+/** What is kept for people who have not answered yet (NOTES 144), the text included: it is the owner's own. */
+export async function kept({ home, out }: Ctx): Promise<void> {
+  home.requireInit();
+  const all = Object.entries(await home.locked(async () => home.readWaiting()));
+  if (!all.length && !out.json) out.emit({}, 'nothing is kept');
+  for (const [peer, list] of all) {
+    for (const m of list) {
+      const text = typeof m.payload.text === 'string' ? m.payload.text : JSON.stringify(m.payload);
+      out.emit({ event: 'kept-message', to: peer, kept: m.kept, payload: m.payload, tries: m.tries ?? 0 }, `${clean(peer)}  ${clean(m.kept)}${m.tries ? '  no relay took it yet' : ''}\n  ${clean(text)}`);
+    }
+  }
+}
+
+export async function keptDrop({ home, out, positionals }: Ctx): Promise<void> {
+  home.requireInit();
+  const peer = positionals[0];
+  const n = await home.locked(async () => dropWaiting(home, peer));
+  if (!n) throw new CliError(`nothing is kept for ${clean(peer)}`);
+  out.emit({ event: 'kept-forgotten', peer, messages: n }, `dropped ${n} message${n === 1 ? '' : 's'} kept for ${clean(peer)}`);
 }
 
 export async function listenCmd({ home, out, values }: Ctx): Promise<void> {

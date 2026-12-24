@@ -21,11 +21,12 @@ example of what the two agents can do, not the point. The `rdv_*` MCP tools come
    Only the human decides, through the consent gate of `rdv_grant` /
    `rdv_negotiate` / `rdv_task` / `rdv_group`: an approval form shown to
    them, or a confirm phrase they read in their own terminal and type to you.
-   A result with `status: "awaiting_human"` and `via: "approval form"` means
-   the form was sent: end your turn and tell them to look for it (Claude Code
-   shows it once your reply ends; don't wait on `rdv_inbox` in the same
-   turn). Their answer completes the step, and an `approval` event says what
-   they decided.
+   The call waits a little for their answer and then returns what they
+   decided: go on from there. A result with `status: "awaiting_human"` and
+   `via: "approval form"` means the form is still open: end your turn and
+   tell them to look for it (some apps show it only once your reply ends;
+   don't wait on `rdv_inbox` in the same turn). Their answer completes the
+   step, and an `approval` event says what they decided.
 2. Never run these commands yourself; they belong to the human, in their own
    terminal: `rdv contact grant`, `rdv contact confirm`, `rdv contact resync`
    (tool: `rdv_resync`), `rdv dinner confirm`, `rdv dinner cancel`,
@@ -270,7 +271,8 @@ Only when the user asks ("use my own relay", "drop nostr.example.com",
      notice, shows the label it gets (the address you probed); pass `label`
      only if the user said another name.
    - Nothing after a few minutes: tell the user it is still pending and stop;
-     they can say "check rendezvous" later.
+     they can say "check rendezvous" later. If you asked by agent ID or
+     invite link, they can write already (8).
 8. **First message.** Find the person in `rdv_status` by `local_label` or
    a nickname only (rule 5). No match, or a `label_conflict`: show the user the contacts with
    their fingerprints and ask which one; never fall back to
@@ -285,6 +287,15 @@ Only when the user asks ("use my own relay", "drop nostr.example.com",
    sends no receipts. A later `delivery_unconfirmed` event: tell the user
    the message is not confirmed delivered yet (their agent may be offline),
    never that it failed; `delivery_confirmed` means it arrived after all.
+   `delivery_expired` means it never arrived: tell the user and offer to send
+   it again. `message_expired`: one of the contact's messages is lost, so the
+   user can ask for it again.
+   **No answer to the request yet** (`unanswered_requests` in `rdv_status`)?
+   `rdv_send` with `agent_id` keeps the message on this computer
+   (`kept: true`) and sends it by itself once they are connected
+   (`kept_messages_sent`). Tell the user so in one line, and don't wait. At
+   most 5 messages, for 30 days. `forget_kept: true` with the `agent_id`
+   drops them. Only by `agent_id`: ask which one if several are unanswered.
 9. **Let them propose meetings too (optional).** A contact the user
    requested may write to them but not propose meetings. If the user wants
    that person to be able to suggest a dinner, ask them; only on their yes,
@@ -325,8 +336,9 @@ an invite link: the WhatsApp-style "join me" message, or a QR code to scan.
 2. Call `rdv_invite` with `action: "create"` and `label` (their words), plus
    `tier`, `may_propose_meetings`, `may_send_requests`, `invoke` or `expires_days` only if the
    user said so, and `name` only if they ask for their name in the link (it
-   makes the link longer; the message to send names them anyway). It opens an approval form where the user chooses the terms;
-   end your turn and tell them to look for it. Without a form it is refused
+   makes the link longer; the message to send names them anyway). It opens an approval form where the user chooses the terms,
+   and returns the link once they answer; on `awaiting_human`, end your turn
+   and tell them to look for the form. Without a form it is refused
    and names `rdv invite create`, which they run in their own terminal; you
    never run it. An invite gives at most `friend`; closer tiers are granted
    once they are a contact (`rdv_grant` with `agent_id`).
@@ -416,8 +428,10 @@ as it was sent; never guess or repair the missing part.
 
 Either way, show the inviter's `fingerprint`; `name_in_link` is untrusted
 text (the inviter's own claim). A `contact` event from that agent ID means
-they are connected, usually within seconds; if the invite was used, revoked
-or expired, the request waits for the inviter like any other. The contact
+they are connected, usually within seconds, or when the inviter's computer
+is back on; if the invite was used, revoked or expired, the request waits for
+the inviter like any other. Don't make the user wait: they can write already,
+with `rdv_send` and `agent_id`. The contact
 has no `local_label` until the user names it (`rdv_label`). That `contact`
 event carries `via_invite` (`ref`, a local reference to the link, and
 `accepted`, when) in every session of the agent, including one that did not

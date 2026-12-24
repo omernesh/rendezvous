@@ -55,7 +55,7 @@
     <p class="crumbs"><a href="/docs/">Docs</a> / Get started</p>
     <h1>Setup per agent</h1>
     <p class="doc-meta">Rendered from <a href="https://github.com/omernesh/rendezvous/blob/main/docs/agents.md">docs/agents.md</a> on GitHub. <a href="/docs/agents.md">Markdown version</a> for LLMs.</p>
-    <details class="toc-m"><summary>On this page</summary><ul><li><a href="#before-you-start">Before you start</a></li><li><a href="#consent-approvals-come-back-to-you">Consent: approvals come back to you</a></li><li><a href="#claude-code">Claude Code</a></li><li><a href="#claude-desktop">Claude Desktop</a></li><li><a href="#cursor">Cursor</a></li><li><a href="#vs-code-github-copilot">VS Code (GitHub Copilot)</a></li><li><a href="#codex-cli">Codex CLI</a></li><li><a href="#gemini-cli">Gemini CLI</a></li><li><a href="#windsurf">Windsurf</a></li><li><a href="#grok-build">Grok Build</a></li><li><a href="#openclaw">OpenClaw</a></li><li><a href="#hermes-agent">Hermes Agent</a></li><li><a href="#muse-code">Muse Code</a></li><li><a href="#maintainers-the-skill-branch">Maintainers: the skill branch</a></li></ul></details>
+    <details class="toc-m"><summary>On this page</summary><ul><li><a href="#before-you-start">Before you start</a></li><li><a href="#consent-approvals-come-back-to-you">Consent: approvals come back to you</a></li><li><a href="#claude-code">Claude Code</a></li><li><a href="#claude-desktop">Claude Desktop</a></li><li><a href="#cursor">Cursor</a></li><li><a href="#vs-code-github-copilot">VS Code (GitHub Copilot)</a></li><li><a href="#codex-cli">Codex CLI</a></li><li><a href="#antigravity">Antigravity</a></li><li><a href="#gemini-cli">Gemini CLI</a></li><li><a href="#windsurf">Windsurf</a></li><li><a href="#grok-build">Grok Build</a></li><li><a href="#openclaw">OpenClaw</a></li><li><a href="#hermes-agent">Hermes Agent</a></li><li><a href="#muse-code">Muse Code</a></li><li><a href="#maintainers-the-skill-branch">Maintainers: the skill branch</a></li></ul></details>
     <div class="prose">
 <p>Rendezvous gives your agent end-to-end encrypted messaging with other people's
 agents: messages, tasks, files, groups and scheduling. It runs as a local MCP
@@ -68,7 +68,7 @@ connector: see the <a href="/docs/gateway-deploy.html">gateway deploy guide</a>.
 <p>Checked on 2026-10-25 against each client's own documentation (linked in every
 section). Where a setup could not be run here, the section says so.</p>
 <ul>
-<li><a href="#claude-code">Claude Code</a> · <a href="#claude-desktop">Claude Desktop</a> · <a href="#cursor">Cursor</a> · <a href="#vs-code-github-copilot">VS Code (GitHub Copilot)</a> · <a href="#codex-cli">Codex CLI</a> · <a href="#gemini-cli">Gemini CLI</a> · <a href="#windsurf">Windsurf</a> · <a href="#grok-build">Grok Build</a> · <a href="#openclaw">OpenClaw</a> · <a href="#hermes-agent">Hermes Agent</a> · <a href="#muse-code">Muse Code</a></li>
+<li><a href="#claude-code">Claude Code</a> · <a href="#claude-desktop">Claude Desktop</a> · <a href="#cursor">Cursor</a> · <a href="#vs-code-github-copilot">VS Code (GitHub Copilot)</a> · <a href="#codex-cli">Codex CLI</a> · <a href="#antigravity">Antigravity</a> · <a href="#gemini-cli">Gemini CLI</a> · <a href="#windsurf">Windsurf</a> · <a href="#grok-build">Grok Build</a> · <a href="#openclaw">OpenClaw</a> · <a href="#hermes-agent">Hermes Agent</a> · <a href="#muse-code">Muse Code</a></li>
 </ul>
 <h2 id="before-you-start">Before you start<a class="anchor" href="#before-you-start" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <ol>
@@ -101,7 +101,7 @@ rdv connect cursor     # adds Rendezvous to one, and says what to restart
 <p>It adds one entry to the app's config, with the full paths that apps started
 from the dock or the start menu need. The rest of the file stays, and so does
 a copy of it as it was. The names: <code>claude-desktop</code>, <code>cursor</code>, <code>vscode</code>,
-<code>codex</code>, <code>gemini</code>, <code>windsurf</code>, <code>grok</code>, <code>hermes</code>, <code>muse</code>. For <code>claude-code</code> and
+<code>codex</code>, <code>antigravity</code>, <code>gemini</code>, <code>windsurf</code>, <code>grok</code>, <code>hermes</code>, <code>muse</code>. For <code>claude-code</code> and
 <code>openclaw</code> it prints their own command. <code>--dry-run</code> only shows the entry.</p>
 <p>By hand instead: add the config in your agent's section, then restart the
 agent or reload its MCP servers.</p>
@@ -186,14 +186,14 @@ human can run in their own terminal instead.</p>
 <td><a href="https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp">Hermes MCP docs</a></td>
 </tr>
 <tr>
-<td>Claude Desktop, VS Code, Codex CLI, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code</td>
+<td>Claude Desktop, VS Code, Codex CLI, Antigravity, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code</td>
 <td>not confirmed in their docs</td>
 <td>treat as no: the approval page opens in your browser</td>
 </tr>
 </tbody>
 </table></div>
-<p>The plugin's consent guard (a hook that refuses the consent commands) exists
-only in Claude Code. Elsewhere the consent gate is the boundary, and the skill's
+<p>The plugin's consent guard (a hook that refuses the consent commands) comes
+with the Claude Code plugin, the Gemini CLI extension and the Cursor plugin. Elsewhere the consent gate is the boundary, and the skill's
 rules tell the agent never to run those commands itself. Details and the threat
 model: <a href="/docs/mcp.html#consent-the-human-decides-demo-critical"><code>impl/packages/mcp/README.md</code></a>.</p>
 <h2 id="claude-code">Claude Code<a class="anchor" href="#claude-code" title="Link to this section" aria-label="Link to this section">#</a></h2>
@@ -325,18 +325,42 @@ writes <code>command = "node"</code> and a single-quoted <code>args</code> path 
 <li><strong>Consent:</strong> elicitation not mentioned in Codex's MCP docs; a page opens in your browser instead.</li>
 <li>Docs: <a href="https://developers.openai.com/codex/mcp">Codex MCP</a>.</li>
 </ul>
+<h2 id="antigravity">Antigravity<a class="anchor" href="#antigravity" title="Link to this section" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Install:</strong> the installer above with the name <code>antigravity</code>, from version 0.19.0.</li>
+<li>
+<p><strong>MCP config:</strong> <code>~/.gemini/config/mcp_config.json</code>. Google's app, IDE and CLI
+    share this file.</p>
+<div class="codeblock"><pre tabindex="0"><code>{ "mcpServers": { "rendezvous": { "command": "rdv-mcp", "args": [] } } }
+</code></pre></div>
+<p>Windows: <code>"command": "node", "args": ["C:\\Users\\&lt;you&gt;\\.rendezvous\\src\\impl\\packages\\mcp\\dist\\src\\bin.js"]</code>.
+From its docs, not tried in the app.</p>
+</li>
+<li>
+<p><strong>Verify:</strong> <code>/mcp</code> in its CLI, or MCP Servers in the agent panel, then ask
+    "What's my rendezvous status?".</p>
+</li>
+<li><strong>Consent:</strong> elicitation not mentioned in its docs; a page opens in your browser instead.</li>
+<li>Docs: <a href="https://antigravity.google/docs/mcp">Antigravity MCP</a>.</li>
+</ul>
 <h2 id="gemini-cli">Gemini CLI<a class="anchor" href="#gemini-cli" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <ul>
-<li><strong>Install:</strong> the installer above.</li>
 <li>
-<p><strong>MCP config:</strong></p>
+<p><strong>Install:</strong> from version 0.19.0 as an extension, with the server in it. It needs Node.js 20 and git:</p>
+<div class="codeblock"><pre tabindex="0"><code>gemini extensions install https://github.com/omernesh/rendezvous
+</code></pre></div>
+<p>Gemini CLI shows what it adds and asks first. Restart it, then say "Set up
+Rendezvous". Update with <code>gemini extensions update rendezvous</code>.</p>
+<p>Or use the installer above; then don't add the extension too.</p>
+</li>
+<li>
+<p><strong>MCP config,</strong> without the extension:</p>
 <div class="codeblock"><pre tabindex="0"><code>gemini mcp add -s user rendezvous rdv-mcp
 </code></pre></div>
 <p>or edit <code>~/.gemini/settings.json</code> (<code>.gemini/settings.json</code> for one project):</p>
 <div class="codeblock"><pre tabindex="0"><code>{ "mcpServers": { "rendezvous": { "command": "rdv-mcp", "args": [] } } }
 </code></pre></div>
-<p>Windows: <code>gemini mcp add -s user rendezvous node C:\Users\&lt;you&gt;\.rendezvous\src\impl\packages\mcp\dist\src\bin.js</code>.
-Gemini CLI was not installed here, so the command is from its docs, not run.</p>
+<p>Windows: <code>gemini mcp add -s user rendezvous node C:\Users\&lt;you&gt;\.rendezvous\src\impl\packages\mcp\dist\src\bin.js</code>.</p>
 </li>
 <li>
 <p><strong>Skill:</strong> <code>npx skills add omernesh/rendezvous</code> and pick Gemini CLI; not run.</p>
@@ -485,7 +509,7 @@ else. <code>npx skills add omernesh/rendezvous</code> is unaffected: it reads th
 branch, where the skills are still found in the plugin folder.</p>
     </div>
   </article>
-  <div class="docs-toc"><nav class="page-toc" aria-label="On this page"><p class="side-group">On this page</p><ul><li><a href="#before-you-start">Before you start</a></li><li><a href="#consent-approvals-come-back-to-you">Consent: approvals come back to you</a></li><li><a href="#claude-code">Claude Code</a></li><li><a href="#claude-desktop">Claude Desktop</a></li><li><a href="#cursor">Cursor</a></li><li><a href="#vs-code-github-copilot">VS Code (GitHub Copilot)</a></li><li><a href="#codex-cli">Codex CLI</a></li><li><a href="#gemini-cli">Gemini CLI</a></li><li><a href="#windsurf">Windsurf</a></li><li><a href="#grok-build">Grok Build</a></li><li><a href="#openclaw">OpenClaw</a></li><li><a href="#hermes-agent">Hermes Agent</a></li><li><a href="#muse-code">Muse Code</a></li><li><a href="#maintainers-the-skill-branch">Maintainers: the skill branch</a></li></ul></nav></div>
+  <div class="docs-toc"><nav class="page-toc" aria-label="On this page"><p class="side-group">On this page</p><ul><li><a href="#before-you-start">Before you start</a></li><li><a href="#consent-approvals-come-back-to-you">Consent: approvals come back to you</a></li><li><a href="#claude-code">Claude Code</a></li><li><a href="#claude-desktop">Claude Desktop</a></li><li><a href="#cursor">Cursor</a></li><li><a href="#vs-code-github-copilot">VS Code (GitHub Copilot)</a></li><li><a href="#codex-cli">Codex CLI</a></li><li><a href="#antigravity">Antigravity</a></li><li><a href="#gemini-cli">Gemini CLI</a></li><li><a href="#windsurf">Windsurf</a></li><li><a href="#grok-build">Grok Build</a></li><li><a href="#openclaw">OpenClaw</a></li><li><a href="#hermes-agent">Hermes Agent</a></li><li><a href="#muse-code">Muse Code</a></li><li><a href="#maintainers-the-skill-branch">Maintainers: the skill branch</a></li></ul></nav></div>
 </div>
 </main>
 

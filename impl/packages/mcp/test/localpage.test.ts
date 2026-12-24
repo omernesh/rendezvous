@@ -98,11 +98,12 @@ const hidden = (p: Res) => Object.fromEntries([...p.body.matchAll(/<input type="
 const approval = (id: string) => (e: { type: string; approval_id?: string }) => e.type === 'approval' && e.approval_id === id;
 
 /** John's client shows no forms, but there is a browser; Alex asked John for contact. */
-async function asked(page: { now?: () => number; ttlMs?: number; lingerMs?: number; open?: (u: string) => Promise<boolean> } = {}) {
+async function asked(page: { now?: () => number; ttlMs?: number; lingerMs?: number; open?: (u: string) => Promise<boolean> } = {}, pageWaitMs = 0) {
   root = mkdtempSync(join(tmpdir(), 'rdv-page-'));
   const opened: string[] = [];
   const alex = await makeSide('alex', join(root, 'alex'));
   const john = await makeSide('john', join(root, 'john'), {
+    pageWaitMs,
     approvalPage: {
       open: async (u) => {
         opened.push(u);
@@ -257,6 +258,42 @@ describe('the approval page on this computer (issue #169)', () => {
     const ev = await waitEvent(c.john, approval(r.approval_id), 'the invite', T);
     const link = await ok(c.john, 'rdv_invite', { action: 'link', approval_id: ev.approval_id });
     expect(done.body).toContain(String(link.url).split('#')[1]);
+  }, 60_000);
+
+  it('the call waits for the page: the link, a yes and a no come back in it', async () => {
+    const c = await asked({}, 20_000);
+    const b = new Browser();
+    const tab = async (n: number) => {
+      while (c.opened.length <= n) await new Promise((r) => setTimeout(r, 20));
+      return b.go(c.opened[n]);
+    };
+    let call = ok(c.john, 'rdv_invite', { action: 'create' });
+    const done = await b.submit(await choosePin(b, await tab(0)), { decision: 'approve' });
+    const invite = await call;
+    expect(done.body).toContain(String(invite.url).split('#')[1]);
+    expect(String(invite.share_text)).toContain(String(invite.url));
+
+    call = c.grant();
+    expect((await b.submit(await tab(1), { decision: 'decline' })).body).toContain('Declined');
+    expect(await call).toMatchObject({ approved: false, answer: 'declined' });
+    call = c.grant();
+    expect((await b.submit(await tab(2), { decision: 'approve', f_label: 'Alex' })).body).toContain('Approved');
+    expect(await call).toMatchObject({ granted: true });
+  }, 60_000);
+
+  it('a step that stopped needing anyone while the page was open: the waiting call says so itself', async () => {
+    const c = await asked({}, 20_000);
+    const b = new Browser();
+    const call = c.grant();
+    while (!c.opened.length) await new Promise((r) => setTimeout(r, 20));
+    const form = await choosePin(b, await b.go(c.opened[0]));
+    // The state moved: the same call now runs without asking anyone.
+    const defs = (c.john.server as unknown as { defs: Array<{ name: string; fn: () => Promise<unknown> }> }).defs;
+    defs.find((d) => d.name === 'rdv_grant')!.fn = async () => ({ unchanged: true });
+    expect((await b.submit(form, { decision: 'approve', f_label: 'Alex' })).body).toContain('No longer needed you');
+    const r = await call;
+    expect(r).toMatchObject({ unchanged: true, approval_outcome: 'not_needed' });
+    expect(r.approval_note).toContain('do not say they approved it');
   }, 60_000);
 
   it('a tab never shows the remembered cookie\'s path, and that cookie alone approves nothing', async () => {

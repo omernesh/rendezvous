@@ -1,7 +1,5 @@
 // Approval forms answered, or not, while the tool call still waits (issues
-// #65, #64, #103). The real server never waits (formWaitMs 0: Claude Code shows
-// a form only after the model's turn ends; see asyncforms.test.ts); these
-// sides wait, so an answer, a dismissal or a form withdrawn at the timeout is
+// #65, #64, #103). What comes after the wait is in asyncforms.test.ts. Here an answer, a dismissal or a form withdrawn at the timeout is
 // that call's own result, as before: a cancelled or withdrawn form falls back
 // to the confirm phrase for that call and never approves anything; a decline
 // is a plain "no" result. The next gate asks with a form again.

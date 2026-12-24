@@ -6,9 +6,10 @@
 // (`nextDeliveryDue`) and runs an empty item then: `handleInbound` ends every
 // item with `deliveryTick`. A relay that comes back runs a reconnect item
 // (`FeedTransport.feedReconnect`), which republishes what is unconfirmed.
-import { type DeliveryNews, type DeliveryResent, type DeliveryUnconfirmed, fingerprint, nextDeliveryDue, RECEIPT_TIMING, type ReceiptTiming } from '@rendezvous/core';
+import { type DeliveryNews, type DeliveryResent, type DeliveryUnconfirmed, fingerprint, type MessageExpired, nextDeliveryDue, RECEIPT_TIMING, type ReceiptTiming } from '@rendezvous/core';
 import type { Home } from './home.js';
 import { clean } from './output.js';
+import { nextWaitingDue } from './waiting.js';
 
 /**
  * `RDV_ACK_DELAY_MS` and `RDV_RECEIPT_RETRY_MS` shorten the receipt timing
@@ -72,7 +73,8 @@ export class DeliveryClock {
     if (this.stopped) return;
     let due: number | null;
     try {
-      due = nextDeliveryDue(this.home.readAgentState().delivery, this.timing);
+      const dues = [nextDeliveryDue(this.home.readAgentState().delivery, this.timing), nextWaitingDue(this.home)].filter((x) => x !== null);
+      due = dues.length ? Math.min(...dues) : null;
     } catch {
       return; // mid-write: the next check looks again
     }
@@ -125,4 +127,20 @@ export function confirmedView(c: DeliveryNews, label?: string) {
 
 export function confirmedText(c: DeliveryNews, label?: string): string {
   return `delivered after all: ${who(c.peer, label)} confirmed ${plural(c.seqs.length, 'message')} reported as not confirmed`;
+}
+
+export function neverArrivedView(x: DeliveryNews, label?: string) {
+  return { event: 'delivery-expired', peer: x.peer, label, seqs: x.seqs };
+}
+
+export function neverArrivedText(x: DeliveryNews, label?: string): string {
+  return `never arrived: ${plural(x.seqs.length, 'message')} to ${who(x.peer, label)} expired before their agent was back. Send it again if it still matters.`;
+}
+
+export function messageExpiredView(x: MessageExpired, label?: string) {
+  return { event: 'message-expired', peer: x.peer, label, messages: x.messages, sent: x.sent };
+}
+
+export function messageExpiredText(x: MessageExpired, label?: string): string {
+  return `lost: ${plural(x.messages, 'message')} from ${who(x.peer, label)}${x.sent ? ` (sent ${clean(x.sent)})` : ''} came too late to be shown. Ask them to send it again.`;
 }

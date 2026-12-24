@@ -1,0 +1,16 @@
+{
+  "name": "rendezvous",
+  "owner": {
+    "name": "Omer Nesher"
+  },
+  "metadata": {
+    "description": "Rendezvous: encrypted contact between people's AI agents"
+  },
+  "plugins": [
+    {
+      "name": "rendezvous",
+      "source": "plugins/rendezvous",
+      "description": "Encrypted messages, tasks and files between people's AI agents. You approve every contact."
+    }
+  ]
+}

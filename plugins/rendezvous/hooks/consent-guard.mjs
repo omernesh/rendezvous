@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PreToolUse hook: keeps the assistant away from the Rendezvous commands and
+// PreToolUse hook (Claude Code; also Cursor's preToolUse and Gemini CLI's BeforeTool, NOTES 142): keeps the assistant away from the Rendezvous commands and
 // files that belong to the human. Consent (granting a contact, confirming a
 // probe answer or a meeting, canceling an agreed one, starting a peer's task
 // or releasing a result to it, auto-grant/auto-confirm listeners, the direct-transfer setting), naming a contact (`rdv contact label`: a label decides who
@@ -1594,8 +1594,30 @@ export function checkToolInput(toolName, input, cwd = process.cwd()) {
   return undefined;
 }
 
-/** The hook decision for one PreToolUse input, or undefined to allow. */
+/** Which app calls: Claude Code (PreToolUse), Cursor (preToolUse) or Gemini CLI (BeforeTool). Each reads its own form of a refusal. */
+function appOf(input) {
+  if (input?.hook_event_name === 'BeforeTool') return 'gemini';
+  return input?.hook_event_name === 'preToolUse' ? 'cursor' : 'claude';
+}
+
+/** Cursor's and Gemini CLI's names for the same fields, under the names this guard checks. Nothing is taken away. */
+function sameNames(input) {
+  const i = { ...(input.tool_input && typeof input.tool_input === 'object' ? input.tool_input : {}) };
+  let cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd();
+  const dir = [i.dir_path, i.target_directory, i.working_directory].find((v) => typeof v === 'string' && v);
+  if (dir !== undefined) {
+    if (i.command !== undefined) cwd = resolve(cwd, dir);
+    else i.path ??= dir;
+  }
+  i.file_path ??= i.target_file;
+  i.glob ??= i.glob_pattern ?? i.include_pattern;
+  return { tool_name: input.tool_name, tool_input: i, cwd };
+}
+
+/** The hook decision for one tool call, or undefined to allow. */
 export function decide(input) {
+  const app = appOf(input);
+  if (app !== 'claude') input = { ...input, ...sameNames(input) };
   let reason;
   try {
     reason = fresh(BUDGET_MS, () => checkToolInput(input?.tool_name, input?.tool_input ?? {}, typeof input?.cwd === 'string' ? input.cwd : process.cwd()));
@@ -1603,6 +1625,8 @@ export function decide(input) {
     reason = err instanceof Refusal ? err.message : `The consent guard failed (${err?.message ?? err}), so it refuses rather than guess.`;
   }
   if (!reason) return undefined;
+  if (app === 'gemini') return { decision: 'deny', reason };
+  if (app === 'cursor') return { permission: 'deny', user_message: reason, agent_message: reason };
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
 }
 

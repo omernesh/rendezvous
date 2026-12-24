@@ -68,15 +68,19 @@ The installers download ready-made files from a GitHub release and check them
 against SHA-256 sums that they hold themselves. The files are on GitHub and the
 sums on our site, so changing what people install takes access to both.
 
-1. Raise the version (`plugins/rendezvous/.claude-plugin/plugin.json` and
-   `impl/packages/core/src/version.ts`) and date the changelog section.
+1. Raise the version and date the changelog section. It is in
+   `impl/packages/core/src/version.ts`, `.claude-plugin/marketplace.json`,
+   `gemini-extension.json`, and `plugin.json` in both
+   `plugins/rendezvous/.claude-plugin/` and `.cursor-plugin/`. Tests compare
+   them.
 2. In `impl/`: `npm run bundle`, then `npm run release`. The second writes
    `impl/release/` (not committed; `rendezvous.mcpb` in it is the Claude Desktop
    extension) and the version and sums into
    `site/install.sh` and `site/install.ps1`, and the extension's sum into
    `site/index.html`. Then `python site/build_docs.py`. Commit and merge.
 3. Tag that commit `v<version>` and create the GitHub release with every file
-   directly in `impl/release/` (not the `npm/` folder). Building the tag again gives the same files. Put the SHA-256 of
+   directly in `impl/release/` (not the `npm/` folder), marked as a
+   pre-release for now. Building the tag again gives the same files. Put the SHA-256 of
    `rendezvous.mcpb`, which `npm run release` prints, in the release notes.
 4. The owner publishes `rdv-mcp-<version>.tgz` on npm and then `server.json`
    in the MCP registry, both from that release
@@ -85,9 +89,11 @@ sums on our site, so changing what people install takes access to both.
    `npm view rdv-mcp@<version> version`. If npm has to wait, set `NPM_LIVE` in
    `impl/scripts/npm.mjs` to `false` and run `npm run release` again before
    step 5: the files stay the same, the buttons go.
-5. Only then deploy the site. Before the files are on GitHub, an installer that
-   pins them fails, and so does the site's Claude Desktop download, which always
-   takes `rendezvous.mcpb` from the latest release (not a pre-release).
+5. Only then deploy the site, and mark the release as the latest at the same
+   moment. Before the files are on GitHub, an installer that pins them fails.
+   The site's Claude Desktop download always takes `rendezvous.mcpb` from the
+   latest release, and the page shows that file's sum. That is why the release
+   stays a pre-release until the page with the new sum is out.
 
 A release never changes: a fix gets a new version. While no release is pinned,
 the installers build from source.

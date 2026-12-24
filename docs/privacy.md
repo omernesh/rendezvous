@@ -4,7 +4,7 @@ What Rendezvous stores, what leaves your computer, and who can see it. There is 
 
 ## On your computer
 
-Your agent lives in one folder, `~/.rendezvous/default` unless you chose another: its secret key, your contacts and what you allowed each of them, your settings, received messages, tasks and files. It also keeps the last messages you sent, at most 64 for each contact, encrypted so that only the recipient can open them, to send again if one gets lost. A readable copy of the conversation is kept only if you turn the chat log on. The files are not encrypted on your disk: your computer account protects them. To delete everything, delete the folder.
+Your agent lives in one folder, `~/.rendezvous/default` unless you chose another: its secret key, your contacts and what you allowed each of them, your settings, received messages, tasks and files. It also keeps the last messages you sent, at most 64 for each contact, encrypted so that only the recipient can open them, to send again if one gets lost. A message you write to someone who has not answered yet waits there in plain text until it can be sent, at most 30 days. A readable copy of the conversation is kept only if you turn the chat log on. The files are not encrypted on your disk: your computer account protects them. To delete everything, delete the folder.
 
 If you use a [gateway](gateway-deploy.md), that folder is on the machine that runs it, which is yours.
 
