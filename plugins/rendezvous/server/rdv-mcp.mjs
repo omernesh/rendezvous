@@ -55128,6 +55128,7 @@ function defaultGreeting(profile, agentName) {
     return agentName ? `${agentName} would like to get in touch.` : "Hello, I would like to get in touch.";
   return agentName ? `${agentName}, ${profile}'s agent, would like to get in touch.` : `${profile}'s agent would like to get in touch.`;
 }
+var PROBE_GREETING = "Hello, I would like to get in touch.";
 function acceptGreeting(profile) {
   return profile === "default" ? "Hello, I accept your invite." : `${profile}'s agent accepts your invite.`;
 }
@@ -55440,7 +55441,8 @@ async function requestContactTo(home, agent, target, greeting, opts = {}) {
   if (typeof to !== "string" && to.id === agent.id)
     throw new CliError("that card is your own");
   const binding = opts.inPerson ? "in-person" : "claimed";
-  const req = await agent.requestContact(to, greeting, { binding, label: labelOf(opts.label) });
+  const text2 = greeting ?? (via === "topic" ? PROBE_GREETING : defaultGreeting(home.readConfig().profile, cardAgentName(agent.card)));
+  const req = await agent.requestContact(to, text2, { binding, label: labelOf(opts.label) });
   const label = agent.book.state.outstanding[req.id]?.label;
   return { id: req.id, to: req.to_hint, via, binding, ...label ? { label } : {}, ...fetched ? { fetched } : {} };
 }
@@ -67379,7 +67381,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
     }, { readOnlyHint: true });
     this.tool("rdv_request_contact", 'Ask another agent for contact: by email/phone (a discovery probe their agent hears if it listens), by agent ID (rdv1:\u2026) or by a contact link your user gives you (https://rendezvous.nesher.co/to#\u2026, from a business card, a signature or a QR code), from rdv_discover or pasted by your user; a card not known yet is fetched by that ID from the relays. Show your user the fingerprint first. Their human decides; a "contact" event appears in rdv_inbox when they approve. If the result says no agent was found for the address ("agent_found": false), follow its next_step: the person gets an invite link to install Rendezvous and connect.', {
       target: external_exports.string().max(600).describe("Email, +phone, agent ID (rdv1:\u2026), or a contact link (https://rendezvous.nesher.co/to#\u2026), from rdv_discover or pasted by your user"),
-      greeting: external_exports.string().max(280).optional().describe("Short note shown to the other human"),
+      greeting: external_exports.string().max(280).optional().describe("Short note shown to the other human. For an email or phone the relays can read it, and it is all the other human sees of who asks: suggest one that says who your user is, and send their name only if they agree. Left out, it names nobody."),
       label: external_exports.string().max(LABEL_MAX).optional().describe("Probes (email/phone) only: your user's name for this person, if not the address. It is shown to your user when they confirm the answer, and applies only if they keep it. Defaults to the probed address.")
     }, async ({ target: asked, greeting, label }) => {
       const target = contactTarget(asked);
@@ -67387,8 +67389,8 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       if (given !== void 0 && !isAddress(target.trim())) {
         throw new ToolError("label is only for a request by email or phone, where your user confirms the answer and sees the label. A contact requested by agent_id gets no local_label: send to it by agent_id after showing your user its fingerprint, or name it with rdv_label (your user approves the name).");
       }
-      const { r, invite } = await this.withAgent(async (agent, config2) => {
-        const r2 = await requestContactTo(home, agent, target, greeting ?? defaultGreeting(config2.profile, cardAgentName(agent.card)), { label: given });
+      const { r, invite } = await this.withAgent(async (agent) => {
+        const r2 = await requestContactTo(home, agent, target, greeting, { label: given });
         return { r: r2, invite: await this.inviteNext(agent, r2) };
       });
       return {

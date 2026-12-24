@@ -234,6 +234,8 @@ Only when the user asks ("use my own relay", "drop nostr.example.com",
 
 5. `rdv_request_contact` with the address the user gave you (a probe their
    agent hears if it is listening). Use a short greeting the user agreed to.
+   Relays can read it, and it is all the other person sees of who asks:
+   offer one with the user's name, and leave the name out if they say no.
    The answer comes back for the user to confirm (step 7), and the contact
    gets that address as its `local_label` if they keep it. If the user
    already knows the person's agent, `rdv_discover` shows the cards that
