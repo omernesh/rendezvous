@@ -332,6 +332,53 @@ describe('the approval page on this computer (issue #169)', () => {
     expect(((await ok(c.john, 'rdv_invite', { action: 'list' })).invites as unknown[]).length).toBe(1);
   }, 60_000);
 
+  it('a page nobody saw: asking again, or after it ran out, also gives the confirm phrase, which settles the page', async () => {
+    const c = await asked();
+    const first = await c.grant();
+    expect(first.without_the_page).toBeUndefined();
+    expect(first.note).toContain('their own terminal');
+    const second = await c.grant();
+    expect(second).toMatchObject({ status: 'awaiting_human', approval_id: first.approval_id });
+    expect(second.without_the_page).toContain('rdv contact pending');
+    const phrase = phraseFromHumanLog(c.john, c.requestId);
+    expect(JSON.stringify(second)).not.toContain(phrase);
+    const b = new Browser();
+    await choosePin(b, await b.go(c.opened[0]));
+    expect(await ok(c.john, 'rdv_grant', { request_id: c.requestId, confirm_phrase: phrase })).toMatchObject({ granted: true });
+    expect((await b.raw(b.url)).status).toBe(404);
+  }, 60_000);
+
+  it('a step without a phrase names its terminal command when asked again after it ran out', async () => {
+    const c = await asked({ ttlMs: 200 });
+    const r = await ok(c.john, 'rdv_invite', { action: 'create' });
+    expect((await waitEvent(c.john, approval(r.approval_id), 'expiry', T)).note).toContain('without one');
+    const again = await ok(c.john, 'rdv_invite', { action: 'create' });
+    expect(again.approval_id).not.toBe(r.approval_id);
+    expect(again.without_the_page).toContain('rdv invite create');
+  }, 60_000);
+
+  it('a browser unused for 30 days gives the PIN again; a used one does not', async () => {
+    let now = Date.now();
+    const c = await asked({ now: () => now });
+    await c.grant();
+    const b = new Browser();
+    await choosePin(b, await b.go(c.opened[0]));
+    for (const [days, pin] of [[20, false], [20, false], [31, true]] as const) {
+      now += days * 24 * 3600_000;
+      b.jar.delete('rdv_page');
+      await c.grant();
+      expect((await b.go(c.opened.at(-1)!)).body.includes('type="password"'), `${days}`).toBe(pin);
+    }
+  }, 60_000);
+
+  it('a malformed path is a 400', async () => {
+    const c = await asked();
+    await c.grant();
+    const u = new URL(c.opened[0]);
+    const status = await new Promise((resolve, reject) => request({ host: u.hostname, port: u.port, path: '//x:y:z' }, (res) => (res.resume(), resolve(res.statusCode))).on('error', reject).end());
+    expect(status).toBe(400);
+  }, 60_000);
+
   it('no answer in time expires, and the page goes away once nothing waits', async () => {
     const c = await asked({ ttlMs: 300, lingerMs: 50 });
     const r = await c.grant();

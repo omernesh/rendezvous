@@ -356,7 +356,10 @@ one of these:</p>
     page asks them to choose a PIN; they type it once, and that browser is
     remembered until they press "Forget this browser". The tool returns
     <code>awaiting_human</code> with <code>via: "approval page"</code> and never the page's address.
-    See <a href="#the-approval-page-who-could-press-approve">the page's threat model</a>.
+    If they see no page, the same call again, or a call after the page ran out,
+    opens it again and also gives the confirm phrase route (or, for a step
+    without a phrase, its terminal command). A browser is forgotten after 30 days
+    without use. See <a href="#the-approval-page-who-could-press-approve">the page's threat model</a>.
     <code>RDV_APPROVAL_PAGE=off</code> turns it off.</li>
 <li><strong>Confirm phrase.</strong> Otherwise (or when no browser opens) each pending request gets a random phrase
     (three words and three digits, about 28 bits), shown only on human
@@ -377,7 +380,7 @@ one of these:</p>
 </ol>
 <h3 id="the-approval-page-who-could-press-approve">The approval page: who could press Approve<a class="anchor" href="#the-approval-page-who-could-press-approve" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <p>It listens on <code>127.0.0.1</code> at a random port, only while something waits (an ask
-expires after an hour). <code>approval-page.json</code> in the home (mode 600) holds only
+expires after 10 minutes). <code>approval-page.json</code> in the home (mode 600) holds only
 hashes: the PIN's (scrypt) and the remembered browsers'.</p>
 <div class="tablewrap" tabindex="0"><table>
 <thead>

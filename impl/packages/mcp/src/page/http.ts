@@ -18,6 +18,15 @@ export function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(x, y);
 }
 
+/** The request's path and query. */
+export function requestUrl(req: IncomingMessage): URL {
+  try {
+    return new URL(req.url ?? '/', 'http://page.invalid');
+  } catch {
+    throw new HttpError(400, 'bad path'); // e.g. //x:y:z
+  }
+}
+
 export class HttpError extends Error {
   constructor(
     readonly status: number,

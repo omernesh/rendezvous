@@ -5624,6 +5624,9 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
        kept the cookie on the pages' path; a security review found that a stale
        tab could hand it to whoever took the port.)
      - The address is given to the opener only, and works once.
+     - `browserLikely` and an opener that exits 0 don't prove that anyone saw the
+       page (a service, another desktop). So a first ask names the way back, and an
+       ask made again or after it ran out also carries the route without the page.
      - Passphrases (backup, owner passphrase) are never asked for on the page.
      - A new tab opens at most six times a minute, and for the same ask at most
        every 15 seconds.

@@ -28,12 +28,12 @@ import { openBrowser } from './browser.js';
 import { decide } from './decide.js';
 import type { PendingApproval } from './forms.js';
 import { type AgentLabel, agentTag, CSS, firstLine, type Flash, flash, PAGE_CSP, type Pages, pagesFor } from './html.js';
-import { checkPagePost, escapeHtml as e, hmac, HttpError, parseCookies, RateLimiter, randomToken, readForm, redirect, safeEqual, securityHeaders, sendHtml, sha256 } from './http.js';
+import { checkPagePost, escapeHtml as e, hmac, HttpError, parseCookies, RateLimiter, randomToken, readForm, redirect, requestUrl, safeEqual, securityHeaders, sendHtml, sha256 } from './http.js';
 import { OwnerPin, PIN_MAX, PIN_MIN, type PinData, PinChangedError, pinRuleError } from './pin.js';
 
 export const LOCAL_PAGE_FILE = 'approval-page.json';
 /** How long an ask stays open on the page. */
-export const LOCAL_ASK_TTL_MS = 60 * 60_000;
+export const LOCAL_ASK_TTL_MS = 10 * 60_000;
 export const MAX_LOCAL_ASKS = 32;
 /** The page stays up this long after the last answer, for a reload or the Copy buttons. */
 const LINGER_MS = 2 * 60_000;
@@ -42,15 +42,16 @@ const ENTRY_TTL_MS = 5 * 60_000;
 /** The same ask made again opens a new tab only after this long. */
 const REOPEN_MS = 15_000;
 const MAX_BROWSERS = 10;
-/** Browsers keep a cookie at most about this long; it is renewed at each visit. */
-const COOKIE_S = 400 * 24 * 3600;
+/** A remembered browser gives the PIN again after this long without an approval page; each visit starts it anew. */
+const IDLE_MS = 30 * 24 * 3600_000;
+const COOKIE_S = IDLE_MS / 1000;
 const BODY_MAX = 64 * 1024;
 
 interface PageData extends PinData {
   v: 1;
   /** The path of the remembered browsers' cookie. A cookie goes to 127.0.0.1 on any port, so its path keeps it from other local servers. */
   path: string;
-  browsers: Array<{ hash: string; pinSetAt: string }>;
+  browsers: Array<{ hash: string; pinSetAt: string; used: number }>;
 }
 
 export interface LocalPageOptions {
@@ -89,6 +90,8 @@ export class LocalApprovals {
   private readonly sessions = new Map<string, { browser?: string }>();
   /** The path every page is under, new at each start. */
   private base = '';
+  /** Forms (digest) that ran out with no answer: their page may never have been seen. */
+  private readonly unanswered = new Set<string>();
   private readonly key = randomBytes(32);
   private readonly tabs: RateLimiter;
   private readonly now: () => number;
@@ -108,12 +111,18 @@ export class LocalApprovals {
     this.tabs = new RateLimiter(6, 60_000, this.now);
   }
 
-  /** Show `a` on the page. `full` and `failed` (no browser opened) recorded nothing: the caller asks another way. */
-  async ask(a: LocalAsk): Promise<{ state: 'opened' | 'waiting'; id: string } | { state: 'full' | 'failed' }> {
+  /**
+   * Show `a` on the page. `full` and `failed` (no browser opened) recorded
+   * nothing: the caller asks another way. `again`: this was asked before and
+   * nobody answered. A tab that opened is no proof that anyone saw it (a
+   * service, another desktop), so the caller then offers another way too.
+   */
+  async ask(a: LocalAsk): Promise<{ state: 'opened' | 'waiting'; id: string; again: boolean } | { state: 'full' | 'failed' }> {
     const same = [...this.items.values()].find((p) => p.form.digest === a.form.digest);
+    const again = same !== undefined || this.unanswered.has(a.form.digest);
     if (!same && this.items.size >= MAX_LOCAL_ASKS) return { state: 'full' };
-    if (same && this.now() - same.openedAt < REOPEN_MS) return { state: 'waiting', id: same.id };
-    if (this.tabs.take('tab') > 0) return same ? { state: 'waiting', id: same.id } : { state: 'full' };
+    if (same && this.now() - same.openedAt < REOPEN_MS) return { state: 'waiting', id: same.id, again };
+    if (this.tabs.take('tab') > 0) return same ? { state: 'waiting', id: same.id, again } : { state: 'full' };
     const item: Waiting = same ?? { ...a, suggestions: [], created: this.now(), openedAt: 0, timer: undefined as never };
     if (!same) {
       this.items.set(item.id, item);
@@ -130,10 +139,16 @@ export class LocalApprovals {
     } catch (err) {
       this.hooks.log(`the approval page could not start: ${(err as Error).message}`);
     }
-    if (ok) return { state: 'opened', id: item.id };
-    if (same) return { state: 'waiting', id: item.id };
+    if (ok) return { state: 'opened', id: item.id, again };
+    if (same) return { state: 'waiting', id: item.id, again };
     this.drop(item.id);
     return { state: 'failed' };
+  }
+
+  /** The user decided this call another way (a confirm phrase): its page has nothing left to ask. */
+  settled(tool: string, args: Record<string, unknown>): void {
+    const key = (x: Record<string, unknown>) => JSON.stringify(Object.entries(x).filter(([k]) => k !== 'confirm_phrase').sort(([a], [b]) => (a < b ? -1 : 1)));
+    for (const p of [...this.items.values()]) if (p.tool === tool && !p.busy && key(p.args) === key(args)) this.drop(p.id);
   }
 
   private entry(id: string, step: 'open' | 'remember'): string {
@@ -167,6 +182,8 @@ export class LocalApprovals {
       return;
     }
     this.drop(item.id);
+    if (this.unanswered.size >= 100) this.unanswered.clear();
+    this.unanswered.add(item.form.digest);
     this.hooks.expired(item);
   }
 
@@ -283,7 +300,7 @@ export class LocalApprovals {
 
   private async route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const base = this.base;
-    const path = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+    const path = requestUrl(req).pathname;
     if (req.method !== 'GET' && req.method !== 'POST') throw new HttpError(405, 'GET or POST');
     const jar = parseCookies(req.headers.cookie);
     const remember = await this.cookiePath();
@@ -300,6 +317,7 @@ export class LocalApprovals {
       if (id === undefined) return usedUp();
       const token = jar.get('rdv_owner') ?? '';
       const known = this.remembered(this.read(), sha256(token));
+      if (known) await this.update((d) => d.browsers.forEach((b) => b.hash === sha256(token) && (b.used = this.now())));
       const session = randomToken(32);
       this.sessions.set(session, known ? { browser: sha256(token) } : {});
       return redirect(res, at(id), { 'Set-Cookie': [cookie('rdv_page', session, base), ...(known ? [cookie('rdv_owner', token, remember, COOKIE_S)] : [])] });
@@ -363,7 +381,10 @@ export class LocalApprovals {
       csrf,
       answer: (a) => this.hooks.answer(item, a),
       replaceForm: (f) => Object.assign(item, { form: f, changed: true }),
-      drop: () => this.drop(item.id),
+      drop: () => {
+        this.unanswered.delete(item.form.digest);
+        this.drop(item.id);
+      },
       log: (line) => this.hooks.log(`approval ${item.id} (${item.tool}): ${line}`),
     });
     return html(out.status, out.html, [], out.csp);
@@ -373,7 +394,7 @@ export class LocalApprovals {
 
   private remembered(d: PageData, h: string): boolean {
     if (!d.owner) return false;
-    return d.browsers.some((b) => safeEqual(b.hash, h) && b.pinSetAt === d.owner!.created);
+    return d.browsers.some((b) => safeEqual(b.hash, h) && this.now() - b.used < IDLE_MS && b.pinSetAt === d.owner!.created);
   }
 
   /** The PIN form: the first PIN is chosen here, later browsers give it. A right one makes this browser remembered. */
@@ -394,7 +415,7 @@ export class LocalApprovals {
     const check = await this.pin.check(pin, this.now());
     if (!check.ok) return no(check.lockedFor ? `Too many wrong PINs. Try again in ${Math.ceil(check.lockedFor / 60_000)} minute(s).` : 'That is not the PIN.');
     const token = randomToken(32);
-    await this.update((d) => void (d.browsers = [...d.browsers.filter((b) => b.pinSetAt === check.pinSetAt), { hash: sha256(token), pinSetAt: check.pinSetAt }].slice(-MAX_BROWSERS)));
+    await this.update((d) => void (d.browsers = [...d.browsers.filter((b) => b.pinSetAt === check.pinSetAt), { hash: sha256(token), pinSetAt: check.pinSetAt, used: this.now() }].slice(-MAX_BROWSERS)));
     return { token };
   }
 

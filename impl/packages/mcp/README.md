@@ -214,7 +214,10 @@ one of these:
    page asks them to choose a PIN; they type it once, and that browser is
    remembered until they press "Forget this browser". The tool returns
    `awaiting_human` with `via: "approval page"` and never the page's address.
-   See [the page's threat model](#the-approval-page-who-could-press-approve).
+   If they see no page, the same call again, or a call after the page ran out,
+   opens it again and also gives the confirm phrase route (or, for a step
+   without a phrase, its terminal command). A browser is forgotten after 30 days
+   without use. See [the page's threat model](#the-approval-page-who-could-press-approve).
    `RDV_APPROVAL_PAGE=off` turns it off.
 3. **Confirm phrase.** Otherwise (or when no browser opens) each pending request gets a random phrase
    (three words and three digits, about 28 bits), shown only on human
@@ -236,7 +239,7 @@ one of these:
 ### The approval page: who could press Approve
 
 It listens on `127.0.0.1` at a random port, only while something waits (an ask
-expires after an hour). `approval-page.json` in the home (mode 600) holds only
+expires after 10 minutes). `approval-page.json` in the home (mode 600) holds only
 hashes: the PIN's (scrypt) and the remembered browsers'.
 
 | Who | What stops them |
