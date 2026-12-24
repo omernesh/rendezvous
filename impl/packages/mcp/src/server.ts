@@ -1039,6 +1039,9 @@ function resolveLabel(agent: Agent, to: string): string {
   );
 }
 
+/** The page was answered after the step stopped needing an approval (the state moved): it ran as asked. */
+const NOT_NEEDED_NOTE =
+  'This changed while the approval page was open and no longer needed your user\'s decision: it ran as you asked, and their answer decided nothing. Tell them that, and do not say they approved it.';
 const GENERIC_ERROR = 'Something failed while handling an inbound item; the details are in the rdv-mcp server log (stderr).';
 
 function result(obj: unknown): CallToolResult {
@@ -2731,7 +2734,7 @@ export class RdvMcpServer {
       if (out?.kind === 'error') return failure(out.error);
       if (out?.kind === 'done') {
         // The link is for the client that asked, which is this call. Its held copy stays, should this result get lost.
-        const v = { ...(out.value as Record<string, unknown>), ...out.held, approval_id: r.id };
+        const v = { ...(out.value as Record<string, unknown>), ...out.held, approval_id: r.id, ...(out.unneeded ? { approval_outcome: 'not_needed', approval_note: NOT_NEEDED_NOTE } : {}) };
         return d.name === 'rdv_invite' ? withInviteQr(v) : result(v);
       }
     }

@@ -5825,6 +5825,7 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **The approval page** (132) gets the same 45 s. When the same thing is asked again there is no wait: that result names the other way to approve, which someone who sees no page needs at once.
 - **The link** of an invite approved on the page is in the waiting call's result, since that call is the client that asked. The `approval` event still never carries it.
 - **What a yes means did not change:** the same form, bound to the same digest, and the step runs again with the answer.
+- **When the step stopped needing anyone** while the page was open, the call's own result says so (`approval_outcome: "not_needed"`), as the event and the page already did.
 
 ## Not implemented yet
 
