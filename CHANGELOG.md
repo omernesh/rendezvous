@@ -6,6 +6,11 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Fixed
+- You revoke someone while their computer is off, and later ask them again: they now see the new request. Before, it could stay hidden for a week.
+- When a task, a file, a contact request or something in a group expired on its way, you now hear what it was.
+- Two agents that both miss something no longer flood each other with requests for it.
+
 ## 0.19.0 - 2026-12-24 {#v0-19-0}
 
 ### Changed

@@ -37011,6 +37011,11 @@ var ContactBook = class {
       ...state2
     };
   }
+  /** Relays to reach `peer` on while a request of ours to it is open: its card's, or none known (then our own). Null: nothing is open. */
+  requestRelays(peer) {
+    const open2 = Object.values(this.state.outstanding).filter((o) => o.to === peer);
+    return open2.length ? [...new Set(open2.flatMap((o) => o.relays ?? []))] : null;
+  }
   /** Agent IDs we have sent a still-outstanding request to (by card). */
   outstandingTargets() {
     const out = /* @__PURE__ */ new Set();
@@ -37058,10 +37063,10 @@ var ContactBook = class {
    * went to a specific card; omit it for a topic probe (anyone may answer, and
    * the binding is then always `claimed`).
    */
-  trackOutstanding(req, binding = "claimed", to, label, inviteRef2) {
+  trackOutstanding(req, binding = "claimed", to, label, inviteRef2, relays) {
     const l = label !== void 0 ? this.freeLabel(label, to) : to ? void 0 : req.to_hint;
     const card = typeof req.card?.created === "string" ? { card_created: req.card.created } : {};
-    this.state.outstanding[req.id] = to ? { to_hint: req.to_hint, sent: req.ts, binding, to, ...l ? { label: l } : {}, ...card, ...inviteRef2 ? { invite_ref: inviteRef2 } : {} } : { to_hint: req.to_hint, sent: req.ts, binding: "claimed", ...l ? { label: l } : {}, ...card };
+    this.state.outstanding[req.id] = to ? { to_hint: req.to_hint, sent: req.ts, binding, to, ...l ? { label: l } : {}, ...card, ...inviteRef2 ? { invite_ref: inviteRef2 } : {}, ...relays?.length ? { relays } : {} } : { to_hint: req.to_hint, sent: req.ts, binding: "claimed", ...l ? { label: l } : {}, ...card };
   }
   /**
    * The contacts our human named `name`: by label or alias (labelKey), and
@@ -37767,6 +37772,22 @@ var RECEIPT_TIMING = Object.freeze({
   maxRetries: 4,
   reackPerDay: REACK_DAILY_CAP
 });
+var LOST_KINDS = ["message", "task", "file", "contact-request", "group-invite", "group-message", "group-change"];
+function lostKind(type) {
+  if (type === "rdv/contact-request")
+    return "contact-request";
+  if (type === "rdv/group-invite")
+    return "group-invite";
+  if (type === "rdv/group-msg")
+    return "group-message";
+  if (type.startsWith("rdv/group-"))
+    return "group-change";
+  if (type === "rdv/transfer")
+    return "file";
+  if (type.startsWith("a2a/"))
+    return "task";
+  return type.startsWith("rdv/") ? null : "message";
+}
 function receiptTimingOf(t) {
   const pick2 = (v, def, min) => typeof v === "number" && Number.isFinite(v) && v >= min ? v : def;
   return {
@@ -40505,7 +40526,7 @@ var Agent = class _Agent extends EventEmitter {
     const toHint = typeof target === "string" ? target : target.id;
     const binding = typeof target === "string" ? "claimed" : opts.binding ?? "claimed";
     const req = createContactRequest(this.key, typeof target === "string" ? probeCard(this.key, this.card) : this.card, { toHint, greeting });
-    this.book.trackOutstanding(req, binding, typeof target === "string" ? void 0 : target.id, opts.label);
+    this.book.trackOutstanding(req, binding, typeof target === "string" ? void 0 : target.id, opts.label, void 0, typeof target === "string" ? void 0 : relaysOf(target));
     if (typeof target === "string") {
       const topic = topicForHint(target);
       if (!topic)
@@ -40958,15 +40979,18 @@ var Agent = class _Agent extends EventEmitter {
       return;
     d.pending = d.pending.filter((p) => !lost.includes(p));
     d.lost = [...d.lost ?? [], ...lost.map((p) => p.seq)].slice(-OUTBOX_LIMIT);
-    const seqs = lost.filter((p) => !p.internal).map((p) => p.seq);
-    if (seqs.length)
-      this.emit("delivery-expired", { peer, seqs });
+    const byKind = /* @__PURE__ */ new Map();
+    for (const p of lost)
+      if (!p.internal)
+        byKind.set(p.what ?? "message", [...byKind.get(p.what ?? "message") ?? [], p.seq]);
+    for (const [what, seqs] of byKind)
+      this.emit("delivery-expired", { peer, seqs, what });
   }
   /** An envelope of ours to `peer` that wants a receipt: kept until the peer confirms it. */
-  trackPending(peer, env, internal) {
+  trackPending(peer, env, what) {
     const d = this.peerDelivery(peer);
     d.from ??= env.seq;
-    d.pending.push({ seq: env.seq, hash: envelopeHash(env), sent: env.created, tries: 0, ...internal ? { internal: true } : {} });
+    d.pending.push({ seq: env.seq, hash: envelopeHash(env), sent: env.created, tries: 0, ...what === null ? { internal: true } : what === "message" ? {} : { what } });
     if (d.pending.length <= OUTBOX_LIMIT)
       return;
     const gone = d.pending.splice(0, d.pending.length - OUTBOX_LIMIT).filter((p) => !p.unconfirmed);
@@ -41240,7 +41264,7 @@ var Agent = class _Agent extends EventEmitter {
     if (box.length > OUTBOX_LIMIT)
       box.splice(0, box.length - OUTBOX_LIMIT);
     if (this.tracksDelivery(peer))
-      this.trackPending(peer, env, CONTROL_TYPES.has(payload.type));
+      this.trackPending(peer, env, lostKind(payload.type));
     await this.beforeSend?.(this);
     this.emit("sent", peer, payload, env);
     if (send)
@@ -41345,9 +41369,9 @@ var Agent = class _Agent extends EventEmitter {
       d.lost_owed = [...d.lost_owed ?? [], env.seq].slice(-OUTBOX_LIMIT);
     }
     this.oweAck(env, payload);
-    if (CONTROL_TYPES.has(payload.type) || !this.book.contact(peer))
-      return this.drop("expired", { peer, seq: env.seq, type: payload.type });
-    this.emit("message-expired", { peer, messages: 1, sent: env.created });
+    const what = lostKind(payload.type);
+    if (what !== null)
+      this.emit("message-expired", { peer, messages: 1, what, sent: env.created });
   }
   async handleOpened(env, payload) {
     if (env.seq === 0)
@@ -41371,6 +41395,8 @@ var Agent = class _Agent extends EventEmitter {
       if (!holes.length)
         return;
       if (payload.type === "rdv/resend" && !this.book.admitControl("resend-back", env.from, RESEND_BACK_LIMIT))
+        return;
+      if (!this.book.admitControl("resend-ask", env.from, RESEND_LIMIT))
         return;
       const card = this.book.contact(env.from)?.card ?? (this.groups.admittedPeers(this.id).has(env.from) ? this.groups.memberCard(env.from) : void 0);
       if (card || this.book.outstandingTargets().has(env.from)) {
@@ -41531,7 +41557,7 @@ var Agent = class _Agent extends EventEmitter {
       return false;
     buf.splice(0, at);
     if (this.book.contact(peer))
-      this.emit("message-expired", { peer, messages: Math.min(missing2, OUTBOX_LIMIT * 1e3), sent: null });
+      this.emit("message-expired", { peer, messages: Math.min(missing2, OUTBOX_LIMIT * 1e3), what: null, sent: null });
     return true;
   }
   async dispatch(env, payload) {
@@ -41700,7 +41726,8 @@ var Agent = class _Agent extends EventEmitter {
       case "rdv/resend": {
         const c = this.book.contact(from);
         const member = this.groups.admittedPeers(this.id).has(from);
-        if (!c && !member)
+        const asked = c || member || payload.group !== void 0 ? null : this.book.requestRelays(from);
+        if (!c && !member && !asked)
           return;
         if (payload.group === void 0)
           this.noteLost(from, Number(payload.from_seq), Number(payload.to_seq));
@@ -41715,8 +41742,9 @@ var Agent = class _Agent extends EventEmitter {
           return;
         }
         const card = c?.card ?? this.groups.memberCard(from);
-        if (!card)
+        if (!card && !asked)
           return;
+        const relays = card ? relaysOf(card) : asked;
         const lo = Number(payload.from_seq);
         const hi = Number(payload.to_seq);
         let replaced;
@@ -41727,7 +41755,7 @@ var Agent = class _Agent extends EventEmitter {
         }
         for (const e of this.outbox[from] ?? []) {
           if (e.seq >= lo && e.seq <= hi && !(replaced && envelopeHash(e) === replaced))
-            await this.transport.sendEnvelope(e, relaysOf(card));
+            await this.transport.sendEnvelope(e, relays);
         }
         return;
       }
@@ -51818,17 +51846,39 @@ function confirmedView(c, label) {
 function confirmedText(c, label) {
   return `delivered after all: ${who(c.peer, label)} confirmed ${plural2(c.seqs.length, "message")} reported as not confirmed`;
 }
+var LOST_WORDS = {
+  message: ["message", "messages"],
+  task: ["task or meeting message", "task or meeting messages"],
+  file: ["file transfer message", "file transfer messages"],
+  "contact-request": ["contact request", "contact requests"],
+  "group-invite": ["group invite", "group invites"],
+  "group-message": ["group message", "group messages"],
+  "group-change": ["notice about a group (a member or a change)", "notices about a group (members or changes)"]
+};
+function lostWords(what, n) {
+  const w = LOST_WORDS[LOST_KINDS.includes(what) ? what : "message"];
+  return `${n} ${w[n === 1 ? 0 : 1]}`;
+}
+function lostNext(what, mine) {
+  if (what === "group-message")
+    return `If it was about a task on the group's board, it comes again by itself; otherwise ${mine ? "send it again if it still matters" : "ask them to send it again"}.`;
+  if (what === "group-change")
+    return "If the group now looks different to the two of you, ask the group's admin.";
+  if (what === "contact-request" || what === "group-invite")
+    return mine ? "Ask again if you still want to." : "Ask them to try again.";
+  return mine ? "Send it again if it still matters." : "Ask them to send it again.";
+}
 function neverArrivedView(x, label) {
-  return { event: "delivery-expired", peer: x.peer, label, seqs: x.seqs };
+  return { event: "delivery-expired", peer: x.peer, label, seqs: x.seqs, what: x.what };
 }
 function neverArrivedText(x, label) {
-  return `never arrived: ${plural2(x.seqs.length, "message")} to ${who(x.peer, label)} expired before their agent was back. Send it again if it still matters.`;
+  return `never arrived: ${lostWords(x.what, x.seqs.length)} to ${who(x.peer, label)} expired before their agent was back. ${lostNext(x.what, true)}`;
 }
 function messageExpiredView(x, label) {
-  return { event: "message-expired", peer: x.peer, label, messages: x.messages, sent: x.sent };
+  return { event: "message-expired", peer: x.peer, label, messages: x.messages, what: x.what, sent: x.sent };
 }
 function messageExpiredText(x, label) {
-  return `lost: ${plural2(x.messages, "message")} from ${who(x.peer, label)}${x.sent ? ` (sent ${clean4(x.sent)})` : ""} came too late to be shown. Ask them to send it again.`;
+  return `lost: ${lostWords(x.what, x.messages)} from ${who(x.peer, label)}${x.sent ? ` (sent ${clean4(x.sent)})` : ""} came too late to be used. ${lostNext(x.what, false)}`;
 }
 
 // packages/cli/dist/src/files.js
@@ -65320,8 +65370,9 @@ function toModelEvent(e, negotiating) {
         fingerprint: fp(e.peer),
         local_label: typeof e.label === "string" ? safe4(e.label) : null,
         messages: n,
-        summary: `${n} message(s) to ${labelOr(e)} never arrived: they expired before that agent was back online.`,
-        next_step: "Tell your user, and send it again only if they want that. Later messages are not affected."
+        what: e.what == null ? null : oneOf(LOST_KINDS)(e.what),
+        summary: `${lostWords(e.what, n)} to ${labelOr(e)} never arrived: expired before that agent was back online.`,
+        next_step: `Tell your user: "${lostNext(e.what, true)}" Send nothing again unless they want it. Later messages are not affected.`
       };
     }
     case "message-expired":
@@ -65331,9 +65382,10 @@ function toModelEvent(e, negotiating) {
         fingerprint: fp(e.peer),
         local_label: typeof e.label === "string" ? safe4(e.label) : null,
         messages: count(e.messages),
+        what: e.what == null ? null : oneOf(LOST_KINDS)(e.what),
         sent: typeof e.sent === "string" ? safe4(e.sent) : null,
-        summary: `${count(e.messages)} message(s) from ${labelOr(e)} came too late and are lost; what they wrote after that arrives.`,
-        next_step: "Tell your user that something from this contact is missing, so they can ask for it again."
+        summary: `${lostWords(e.what, Number(count(e.messages)) || 1)} from ${labelOr(e)} came too late and is lost; what they sent after that arrives.`,
+        next_step: `Tell your user that something from this contact is missing: "${lostNext(e.what, false)}"`
       };
     case "card-update": {
       const list2 = (v, max, shape) => Array.isArray(v) ? v.slice(0, max).map(shape) : [];

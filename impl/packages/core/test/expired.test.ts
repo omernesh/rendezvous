@@ -100,7 +100,7 @@ describe('a message that expired on its way (issue #220)', () => {
     await settle();
     await ticks(alex, john);
     expect(john.notes).toEqual(['one', 'two', 'three']);
-    expect(john.lost).toEqual([{ peer: alex.agent.id, messages: 1, sent: gone.created }]);
+    expect(john.lost).toEqual([{ peer: alex.agent.id, messages: 1, what: 'message', sent: gone.created }]);
     expect(alex.never).toEqual([gone.seq]);
     // A receipt covers the lost one's place in the chain, and never says that it was delivered.
     expect(alex.agent.deliveryOf(john.agent.id, gone.seq)).toBe('expired');
@@ -222,7 +222,7 @@ describe('a message that expired on its way (issue #220)', () => {
     await note(alex, john, 'day 7');
     await settle();
     expect(john.notes).toEqual(['waits', 'day 6', 'day 7']);
-    expect(john.lost).toEqual([{ peer: alex.agent.id, messages: 3, sent: null }]);
+    expect(john.lost).toEqual([{ peer: alex.agent.id, messages: 3, what: null, sent: null }]);
   });
 
   it('two gaps nobody can fill do not make the sides ask each other for ever', async () => {
@@ -239,6 +239,38 @@ describe('a message that expired on its way (issue #220)', () => {
     await settle();
     await settle();
     expect(pipe.sent.length - before).toBeLessThan(12);
+  });
+
+  it('many messages behind a gap do not ask more often than the other side answers', async () => {
+    const pipe = new Pipe();
+    let { alex, john } = await connected(pipe);
+    pipe.off.add(john.agent.id);
+    await note(alex, john, 'gone');
+    alex = restart(pipe, alex, (s) => void (s.outbox = {}));
+    pipe.off.clear();
+    const before = pipe.sent.filter((e) => e.from === john.agent.id).length;
+    for (let i = 0; i < 30; i++) await note(alex, john, String(i));
+    await settle();
+    expect(pipe.sent.filter((e) => e.from === john.agent.id).length - before).toBe(10);
+  });
+
+  it('says what was lost: a task, a file, a group message; and nothing about the agents\' own housekeeping', async () => {
+    const pipe = new Pipe();
+    const { alex, john } = await connected(pipe);
+    const never: string[] = [];
+    alex.agent.on('delivery-expired', (e) => never.push(`${e.seqs.length} ${e.what}`));
+    const c = alex.agent.toJSON().channels[john.agent.id];
+    pipe.off.add(john.agent.id);
+    const deliver = (type: string) => (alex.agent as unknown as { deliverTo(p: string, x: object): Promise<unknown> }).deliverTo(john.agent.id, { type });
+    expect(c.outSeq).toBeGreaterThan(0);
+    for (const t of ['a2a/message', 'a2a/task-update', 'rdv/transfer', 'rdv/group-msg', 'rdv/group-members', 'rdv/resend']) await deliver(t);
+    later(49 * HOUR);
+    pipe.off.clear();
+    await note(alex, john, 'now');
+    await settle();
+    expect(john.lost.map((l) => l.what)).toEqual(['task', 'task', 'file', 'group-message', 'group-change']);
+    expect(never).toEqual(['2 task', '1 file', '1 group-message', '1 group-change']);
+    expect(john.notes).toEqual(['now']);
   });
 
   it('an old envelope published again changes nothing: not a stranger, not a fork, not a chain already past it', async () => {
@@ -263,6 +295,41 @@ describe('a message that expired on its way (issue #220)', () => {
 });
 
 describe('a revoke ends what its sender asked before', () => {
+  it('a revoke that expired on its way still ends the contact when the one who revoked asks again', async () => {
+    const pipe = new Pipe();
+    const { alex, john } = await connected(pipe);
+    pipe.off.add(john.agent.id);
+    await alex.agent.revoke(john.agent.id);
+    later(49 * HOUR);
+    pipe.off.clear();
+    await alex.agent.requestContact(john.agent.card, 'again');
+    await settle();
+    expect(john.agent.book.contact(alex.agent.id)).toBeUndefined();
+    expect(Object.values(john.agent.book.state.pending).map((p) => p.request.greeting)).toEqual(['again']);
+    // Nothing is a contact before John's human says yes.
+    expect(alex.agent.book.contact(john.agent.id)).toBeUndefined();
+    await john.agent.grant(Object.keys(john.agent.book.state.pending)[0], { tier: 'friend' });
+    await settle();
+    await note(alex, john, 'friends again');
+    await settle();
+    expect(john.notes).toEqual(['friends again']);
+  });
+
+  it('somebody we revoked and did not ask again gets nothing resent', async () => {
+    const pipe = new Pipe();
+    const { alex, john } = await connected(pipe);
+    pipe.off.add(john.agent.id);
+    await alex.agent.revoke(john.agent.id);
+    pipe.off.clear();
+    const before = pipe.sent.filter((e) => e.from === alex.agent.id).length;
+    await john.agent.sendGated(alex.agent.id, { type: 'note', text: 'x' });
+    const c = john.agent.toJSON().channels[alex.agent.id];
+    const ask = sealEnvelope(john.agent.key, alex.agent.id, { type: 'rdv/resend', from_seq: 1, to_seq: 99 } as never, { seq: c.outSeq + 1, prev: c.outPrev });
+    pipe.on.get(alex.agent.id)?.(ask);
+    await settle();
+    expect(pipe.sent.filter((e) => e.from === alex.agent.id)).toHaveLength(before);
+  });
+
   it('a leftover request goes with it, so a later one is not refused as "already a contact"', async () => {
     const pipe = new Pipe();
     const [alex, john] = [make(pipe), make(pipe)];

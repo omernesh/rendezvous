@@ -46,6 +46,8 @@ import {
   RECEIPT_TIMING,
   type ReceiptTiming,
   receiptTimingOf,
+  type LostKind,
+  lostKind,
   retryDue,
   seqRanges,
 } from './delivery.js';
@@ -321,6 +323,8 @@ export interface CreatedInvite {
 export interface MessageExpired {
   peer: string;
   messages: number;
+  /** What it was; null when it never came at all. */
+  what: LostKind | null;
   /** When the lost one was sent (its `created`), or null when it is not known. */
   sent: string | null;
 }
@@ -390,7 +394,7 @@ export interface AgentEvents {
   /** A contact confirmed envelopes we had reported as not confirmed: they arrived after all. */
   'delivery-confirmed': [DeliveryNews];
   /** Envelopes of ours expired before the contact got them, and it says so: tell the human they never arrived (NOTES 147). */
-  'delivery-expired': [DeliveryNews];
+  'delivery-expired': [DeliveryNews & { what: LostKind }];
   /** Messages of a contact came too late or never: they are lost, and what it wrote after them goes on (NOTES 147). */
   'message-expired': [MessageExpired];
   dropped: [reason: string, detail?: unknown];
@@ -837,7 +841,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     const binding: Binding = typeof target === 'string' ? 'claimed' : (opts.binding ?? 'claimed');
     // A topic is public: only the short card goes there. An envelope is sealed and carries the whole one.
     const req = createContactRequest(this.key, typeof target === 'string' ? probeCard(this.key, this.card) : this.card, { toHint, greeting });
-    this.book.trackOutstanding(req, binding, typeof target === 'string' ? undefined : target.id, opts.label);
+    this.book.trackOutstanding(req, binding, typeof target === 'string' ? undefined : target.id, opts.label, undefined, typeof target === 'string' ? undefined : relaysOf(target));
     if (typeof target === 'string') {
       const topic = topicForHint(target);
       if (!topic) throw new Error(`cannot derive a discovery topic from "${target}"`);
@@ -1310,15 +1314,16 @@ export class Agent extends EventEmitter<AgentEvents> {
     if (!lost.length) return;
     d.pending = d.pending.filter((p) => !lost.includes(p));
     d.lost = [...(d.lost ?? []), ...lost.map((p) => p.seq)].slice(-OUTBOX_LIMIT);
-    const seqs = lost.filter((p) => !p.internal).map((p) => p.seq);
-    if (seqs.length) this.emit('delivery-expired', { peer, seqs });
+    const byKind = new Map<LostKind, number[]>();
+    for (const p of lost) if (!p.internal) byKind.set(p.what ?? 'message', [...(byKind.get(p.what ?? 'message') ?? []), p.seq]);
+    for (const [what, seqs] of byKind) this.emit('delivery-expired', { peer, seqs, what });
   }
 
   /** An envelope of ours to `peer` that wants a receipt: kept until the peer confirms it. */
-  private trackPending(peer: string, env: Envelope, internal: boolean): void {
+  private trackPending(peer: string, env: Envelope, what: LostKind | null): void {
     const d = this.peerDelivery(peer);
     d.from ??= env.seq;
-    d.pending.push({ seq: env.seq, hash: envelopeHash(env), sent: env.created, tries: 0, ...(internal ? { internal: true as const } : {}) });
+    d.pending.push({ seq: env.seq, hash: envelopeHash(env), sent: env.created, tries: 0, ...(what === null ? { internal: true as const } : what === 'message' ? {} : { what }) });
     if (d.pending.length <= OUTBOX_LIMIT) return;
     // Out of the outbox too, so it can no longer be resent: say so rather than forget it.
     const gone = d.pending.splice(0, d.pending.length - OUTBOX_LIMIT).filter((p) => !p.unconfirmed);
@@ -1577,7 +1582,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     const box = (this.outbox[peer] ??= []);
     box.push(env);
     if (box.length > OUTBOX_LIMIT) box.splice(0, box.length - OUTBOX_LIMIT);
-    if (this.tracksDelivery(peer)) this.trackPending(peer, env, CONTROL_TYPES.has(payload.type));
+    if (this.tracksDelivery(peer)) this.trackPending(peer, env, lostKind(payload.type));
     await this.beforeSend?.(this);
     this.emit('sent', peer, payload as Payload, env);
     if (send) await send(env);
@@ -1683,8 +1688,9 @@ export class Agent extends EventEmitter<AgentEvents> {
       d.lost_owed = [...(d.lost_owed ?? []), env.seq].slice(-OUTBOX_LIMIT);
     }
     this.oweAck(env, payload);
-    if (CONTROL_TYPES.has(payload.type) || !this.book.contact(peer)) return this.drop('expired', { peer, seq: env.seq, type: payload.type });
-    this.emit('message-expired', { peer, messages: 1, sent: env.created });
+    // Housekeeping between the agents (a resend request, say): nothing the human wrote or waits for is lost.
+    const what = lostKind(payload.type);
+    if (what !== null) this.emit('message-expired', { peer, messages: 1, what, sent: env.created });
   }
 
   private async handleOpened(env: Envelope, payload: Payload): Promise<void> {
@@ -1707,6 +1713,8 @@ export class Agent extends EventEmitter<AgentEvents> {
       if (!holes.length) return; // the gap was given up
       // The peer's own request behind a gap: asking back each time would go on for good when neither can fill it.
       if (payload.type === 'rdv/resend' && !this.book.admitControl('resend-back', env.from, RESEND_BACK_LIMIT)) return;
+      // Every message behind the gap asks again. More than the peer answers only pushes what it still needs out of our outbox.
+      if (!this.book.admitControl('resend-ask', env.from, RESEND_LIMIT)) return;
       // A contact, or a co-member (group traffic between non-contacts rides this channel too, §7.8.2).
       const card = this.book.contact(env.from)?.card ?? (this.groups.admittedPeers(this.id).has(env.from) ? this.groups.memberCard(env.from) : undefined);
       // Someone we asked, whose yes we may have missed: no card yet, so on our own relays.
@@ -1857,7 +1865,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     if (!this.channels.skipTo(peer, buf[at].seq, buf[at].prev, created - 1)) return false;
     buf.splice(0, at);
     // The count is the peer's own claim: bounded, it is only shown.
-    if (this.book.contact(peer)) this.emit('message-expired', { peer, messages: Math.min(missing, OUTBOX_LIMIT * 1000), sent: null });
+    if (this.book.contact(peer)) this.emit('message-expired', { peer, messages: Math.min(missing, OUTBOX_LIMIT * 1000), what: null, sent: null });
     return true;
   }
 
@@ -2004,7 +2012,9 @@ export class Agent extends EventEmitter<AgentEvents> {
       case 'rdv/resend': {
         const c = this.book.contact(from);
         const member = this.groups.admittedPeers(this.id).has(from);
-        if (!c && !member) return;
+        // Someone we ask again after a revoke that never reached it: it holds our request back until it has the revoke (NOTES 148).
+        const asked = c || member || payload.group !== undefined ? null : this.book.requestRelays(from);
+        if (!c && !member && !asked) return;
         if (payload.group === undefined) this.noteLost(from, Number(payload.from_seq), Number(payload.to_seq));
         if (!this.book.admitControl('resend', from, RESEND_LIMIT)) return this.drop('resend rate-limited', from);
         if (payload.group !== undefined) {
@@ -2015,7 +2025,8 @@ export class Agent extends EventEmitter<AgentEvents> {
           return;
         }
         const card = c?.card ?? this.groups.memberCard(from);
-        if (!card) return;
+        if (!card && !asked) return;
+        const relays = card ? relaysOf(card) : asked!;
         const lo = Number(payload.from_seq);
         const hi = Number(payload.to_seq);
         // After our restore: a notice the peer missed (asked for again) or one that expired unanswered is sent
@@ -2027,7 +2038,7 @@ export class Agent extends EventEmitter<AgentEvents> {
           await this.deliverTo(from, this.restoredNotice(from));
         }
         for (const e of this.outbox[from] ?? []) {
-          if (e.seq >= lo && e.seq <= hi && !(replaced && envelopeHash(e) === replaced)) await this.transport.sendEnvelope(e, relaysOf(card));
+          if (e.seq >= lo && e.seq <= hi && !(replaced && envelopeHash(e) === replaced)) await this.transport.sendEnvelope(e, relays);
         }
         return;
       }

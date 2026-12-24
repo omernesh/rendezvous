@@ -48,6 +48,21 @@ export const RECEIPT_TIMING: Readonly<ReceiptTiming> = Object.freeze({
   reackPerDay: REACK_DAILY_CAP,
 });
 
+/** What a lost envelope was, for the human's words (NOTES 148). */
+export const LOST_KINDS = ['message', 'task', 'file', 'contact-request', 'group-invite', 'group-message', 'group-change'] as const;
+export type LostKind = (typeof LOST_KINDS)[number];
+
+/** By payload type; null for the agents' own housekeeping, whose loss changes nothing for the human. */
+export function lostKind(type: string): LostKind | null {
+  if (type === 'rdv/contact-request') return 'contact-request';
+  if (type === 'rdv/group-invite') return 'group-invite';
+  if (type === 'rdv/group-msg') return 'group-message';
+  if (type.startsWith('rdv/group-')) return 'group-change';
+  if (type === 'rdv/transfer') return 'file';
+  if (type.startsWith('a2a/')) return 'task';
+  return type.startsWith('rdv/') ? null : 'message';
+}
+
 /** An envelope of ours the peer has not confirmed yet. */
 export interface PendingEnvelope {
   seq: number;
@@ -65,6 +80,8 @@ export interface PendingEnvelope {
   flushes?: number;
   /** Our agent's own (a card, a resend request): its loss is not news for the human. */
   internal?: true;
+  /** What it was, when not a plain message. */
+  what?: LostKind;
 }
 
 /** Per contact: what we wait for, and what we owe it. */

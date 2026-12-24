@@ -5868,6 +5868,13 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **A kept message (144) that was sent anew** after its first envelope expired: the receiver may hear that one is lost, and then get it.
 - **A revoke also ends the pending requests of its sender** that are older. Approving such a leftover made a contact only one side had, and that side then refused every new request as "already a contact". A pair already in that state is not repaired: revoke there, and ask again.
 
+## 148. After a loss: whom we answer, how often we ask, and what we say (follows 147)
+
+- **Someone we ask again is answered.** We revoke a contact whose agent is off, the revoke expires, and we ask again. The other agent misses the revoke, so our request waits behind that gap, and it asks us for what is missing. We ignored that, since it is no contact of ours any more: it kept the contact for 7 days and its human never saw the request. Now an open request of ours, by agent ID, is enough to answer. What goes out is what was sealed for that agent before, on the relays of the card our human picked. An invite link's relays are never used for it (their connections are guarded), so there it is our own relays.
+- **We ask at most 10 times an hour,** which is all a contact answers. Every message behind a gap asks again, and each request takes a place in our own outbox of 64: two 0.18.0 agents that ask each other without end push the very message out that the other one needs.
+- **The human hears what was lost:** a message, a task or meeting message, a file transfer, a contact request, a group invite, a group message, or a notice about a group. Before, all but the first came as "dropped: expired". The sender's side says the same. Requests for resends, receipts and the like stay quiet. Only a message on a group's task board comes again by itself (SPEC §7.8.6), so only there we say so.
+- **`llms-full.txt`** has the changelog's five newest versions only. It had come within 4 bytes of its limit.
+
 ## Not implemented yet
 
 

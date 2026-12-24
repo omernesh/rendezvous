@@ -5,8 +5,8 @@
 // see @rendezvous/cli events.ts), so a restart doesn't reset the cursor and
 // every rdv-mcp on the home sees the same events.
 import { describeSlot, isA2APayload, REASON_CODES, type Slot, TASK_LIFECYCLE_STATES, TASK_STATES } from '@rendezvous/a2a';
-import { fingerprint } from '@rendezvous/core';
-import { appendEvents, eventsStamp, type Home, type LoggedEvent, readEvents, STRANGER_DROPS } from '@rendezvous/cli/lib';
+import { fingerprint, LOST_KINDS } from '@rendezvous/core';
+import { appendEvents, eventsStamp, type Home, type LoggedEvent, lostNext, lostWords, readEvents, STRANGER_DROPS } from '@rendezvous/cli/lib';
 import { address, agentId, capability, fileView, isPlain, oneOf, relayUrl, safe, sha256, token, untrusted, uuid } from './untrusted.js';
 
 const TIERS = ['spouse', 'family', 'friend', 'colleague', 'business', 'stranger'];
@@ -502,8 +502,9 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         fingerprint: fp(e.peer),
         local_label: typeof e.label === 'string' ? safe(e.label) : null,
         messages: n,
-        summary: `${n} message(s) to ${labelOr(e)} never arrived: they expired before that agent was back online.`,
-        next_step: 'Tell your user, and send it again only if they want that. Later messages are not affected.',
+        what: e.what == null ? null : oneOf(LOST_KINDS)(e.what),
+        summary: `${lostWords(e.what, n)} to ${labelOr(e)} never arrived: expired before that agent was back online.`,
+        next_step: `Tell your user: "${lostNext(e.what, true)}" Send nothing again unless they want it. Later messages are not affected.`,
       };
     }
     case 'message-expired':
@@ -513,9 +514,10 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         fingerprint: fp(e.peer),
         local_label: typeof e.label === 'string' ? safe(e.label) : null,
         messages: count(e.messages),
+        what: e.what == null ? null : oneOf(LOST_KINDS)(e.what),
         sent: typeof e.sent === 'string' ? safe(e.sent) : null,
-        summary: `${count(e.messages)} message(s) from ${labelOr(e)} came too late and are lost; what they wrote after that arrives.`,
-        next_step: 'Tell your user that something from this contact is missing, so they can ask for it again.',
+        summary: `${lostWords(e.what, Number(count(e.messages)) || 1)} from ${labelOr(e)} came too late and is lost; what they sent after that arrives.`,
+        next_step: `Tell your user that something from this contact is missing: "${lostNext(e.what, false)}"`,
       };
     case 'card-update': {
       // A contact's newer card (NOTES 82, issue #45). Its relays and capabilities are the peer's text: strict shape, else quarantined.

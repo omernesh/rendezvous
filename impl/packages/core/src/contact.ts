@@ -554,6 +554,8 @@ export interface OutstandingRequest {
   card_created?: string;
   /** Set only by `acceptInvite` on this agent: a local reference to the invite link this request redeems (`inviteRef`). Never sent. */
   invite_ref?: string;
+  /** The relays of the card our human picked, to resend there what the target misses (NOTES 148). Never an invite link's. */
+  relays?: string[];
 }
 
 /** A probe got more answers than we keep: someone may be flooding it. */
@@ -782,6 +784,12 @@ export class ContactBook {
     };
   }
 
+  /** Relays to reach `peer` on while a request of ours to it is open: its card's, or none known (then our own). Null: nothing is open. */
+  requestRelays(peer: string): string[] | null {
+    const open = Object.values(this.state.outstanding).filter((o) => o.to === peer);
+    return open.length ? [...new Set(open.flatMap((o) => o.relays ?? []))] : null;
+  }
+
   /** Agent IDs we have sent a still-outstanding request to (by card). */
   outstandingTargets(): Set<string> {
     const out = new Set<string>();
@@ -828,12 +836,12 @@ export class ContactBook {
    * went to a specific card; omit it for a topic probe (anyone may answer, and
    * the binding is then always `claimed`).
    */
-  trackOutstanding(req: ContactRequestBody, binding: Binding = 'claimed', to?: string, label?: string, inviteRef?: string): void {
+  trackOutstanding(req: ContactRequestBody, binding: Binding = 'claimed', to?: string, label?: string, inviteRef?: string, relays?: string[]): void {
     // A probe is labeled with the address our human probed, unless they named the peer otherwise.
     const l = label !== undefined ? this.freeLabel(label, to) : to ? undefined : req.to_hint;
     const card = typeof req.card?.created === 'string' ? { card_created: req.card.created } : {};
     this.state.outstanding[req.id] = to
-      ? { to_hint: req.to_hint, sent: req.ts, binding, to, ...(l ? { label: l } : {}), ...card, ...(inviteRef ? { invite_ref: inviteRef } : {}) }
+      ? { to_hint: req.to_hint, sent: req.ts, binding, to, ...(l ? { label: l } : {}), ...card, ...(inviteRef ? { invite_ref: inviteRef } : {}), ...(relays?.length ? { relays } : {}) }
       : { to_hint: req.to_hint, sent: req.ts, binding: 'claimed', ...(l ? { label: l } : {}), ...card };
   }
 
