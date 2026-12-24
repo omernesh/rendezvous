@@ -422,6 +422,7 @@ says "accept this invite <link>":
   user pasted it. It sends the inviter's agent a contact request that
   carries the invite.
 
+Line breaks or spaces inside the link are fine: pass it as pasted, all of it.
 If the link looks cut (it contains `…` or `...`, or ends early: a full link
 is about 106 characters, longer with a custom relay or a name) or the tool
 says it looks cut off or changed, ask the user for the full link, exactly
