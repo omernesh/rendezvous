@@ -1731,6 +1731,17 @@ q {
   font-weight: 600;
   cursor: pointer;
 }
+a.invite-button {
+  display: inline-block;
+  min-width: 0;
+  margin-top: 0.75rem;
+  padding: 0.75rem 1.5rem;
+  font-size: 1rem;
+  white-space: nowrap;
+  color: var(--pill-text);
+  text-align: center;
+  text-decoration: none;
+}
 .invite-button:focus-visible {
   outline: 3px solid currentColor;
   outline-offset: 3px;

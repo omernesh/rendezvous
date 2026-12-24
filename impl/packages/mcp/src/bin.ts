@@ -48,8 +48,9 @@ const server = new RdvMcpServer({
   calendarDirs: [...(values['calendar-dir'] ?? []), ...(process.env.RDV_CALENDAR_DIR ? [process.env.RDV_CALENDAR_DIR] : [])],
   window: values.window ?? process.env.RDV_WINDOW,
   tz: values.tz ?? process.env.RDV_TZ,
-  // Only a full install has the rdv command next to the server; the plugin's bundle is alone.
-  updateCheck: updateCheckFromEnv(process.env, existsSync(INSTALLED_CLI) ? 'full' : 'plugin'),
+  // Only a full install has the rdv command next to the server; the plugin's bundle is alone, and the Claude Desktop
+  // extension says so in its manifest (impl/scripts/mcpb.mjs).
+  updateCheck: updateCheckFromEnv(process.env, process.env.RDV_INSTALL === 'extension' ? 'extension' : existsSync(INSTALLED_CLI) ? 'full' : 'plugin'),
   ...(browserLikely() && !/^(off|0|false|no)$/i.test(process.env.RDV_APPROVAL_PAGE ?? '') ? { approvalPage: {} } : {}),
   ...elicitOptionsFromEnv(process.env, (line) => process.stderr.write(`[rdv-mcp] ${line}\n`)),
 });

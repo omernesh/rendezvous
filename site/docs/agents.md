@@ -139,8 +139,16 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
 
 ## Claude Desktop
 
-- **Install:** the installer above.
-- **MCP config:** `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **Install:** download
+  [`rendezvous.mcpb`](https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb),
+  open it, and choose Install. Nothing else is needed: Claude Desktop brings its own
+  Node.js. Then ask "Set up Rendezvous".
+- **If opening the file does nothing:** in the app, Settings, Extensions (or
+  Settings, Desktop app, Manage), Advanced settings, Install Extension, and pick
+  the file. If that does nothing either (reported for some Windows versions), use
+  the installer above and the MCP config below. Don't set up both.
+- **Update:** download the file again and open it. Your agent and contacts stay.
+- **MCP config, without the extension:** `~/Library/Application Support/Claude/claude_desktop_config.json`
   (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows); in the app,
   Settings, Developer, Edit Config. Restart Claude Desktop completely after saving.
 

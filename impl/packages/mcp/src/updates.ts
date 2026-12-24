@@ -14,7 +14,7 @@ const EVERY_MS = 24 * 60 * 60_000;
 const MAX_BYTES = 1024;
 
 /** How this server was installed, which decides how it is updated. */
-export type InstallKind = 'plugin' | 'full' | 'gateway';
+export type InstallKind = 'plugin' | 'full' | 'gateway' | 'extension';
 
 export interface UpdateCheckOptions {
   kind: InstallKind;
@@ -40,6 +40,7 @@ const HOW: Record<InstallKind, string> = {
   full:
     'They run the installer again in their own terminal (the one-line command at https://rendezvous.nesher.co/#install), then restart this app. ' +
     'With the Claude Code plugin they also type: /plugin marketplace update rendezvous, then /reload-plugins.',
+  extension: 'They download the new extension from https://rendezvous.nesher.co/#install and open it, as they did the first time, then restart this app.',
   gateway: 'On the machine that runs their gateway they run: ./gw update (in the gateway folder).',
 };
 
