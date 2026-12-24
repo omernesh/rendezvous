@@ -57,6 +57,23 @@ describe('a first message before the answer', () => {
     expect(JSON.stringify(got)).toContain('hello Alex');
     expect((await ok(john, 'rdv_status')).unanswered_requests).toEqual([]);
     expect((await send('and again')).json).toMatchObject({ sent: true });
+    // Revoked: a new message is refused, not kept.
+    await ok(john, 'rdv_revoke', { agent_id: acc.to });
+    expect((await send('hello')).text).toContain('not a contact');
+  }, 60_000);
+
+  it('what rdv_send finds out about older kept messages is an event, not lost', async () => {
+    const alex = await side('alex2', true);
+    const john = await side('john2');
+    const a = await ok(alex, 'rdv_init', { profile: 'alex', relays: [relay.url] });
+    await ok(john, 'rdv_init', { profile: 'john', relays: [relay.url] });
+    await ok(john, 'rdv_accept_invite', { invite: (await ok(alex, 'rdv_invite', { action: 'create' })).url });
+    await waitEvent(john, (e) => e.type === 'contact', 'the contact', T);
+    const m = (text: string, days: number) => ({ id: text, payload: { type: 'note', text }, kept: new Date(Date.now() - days * 24 * 3600_000).toISOString() });
+    await john.home.locked(async () => john.home.writeWaiting({ [a.agent_id]: [m('old', 31), m('newer', 1)] }));
+    await ok(john, 'rdv_send', { agent_id: a.agent_id, payload: { type: 'note', text: 'now' } });
+    expect(await waitEvent(john, (e) => e.type === 'kept_messages_dropped', 'the dropped one', T)).toMatchObject({ messages: 1, reason: 'expired' });
+    expect(await waitEvent(john, (e) => e.type === 'kept_messages_sent', 'the sent one', T)).toMatchObject({ messages: 1 });
   }, 60_000);
 
   it('to a stranger: refused in plain words, nothing kept', async () => {

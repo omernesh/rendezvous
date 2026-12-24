@@ -9,6 +9,7 @@
 import { type DeliveryNews, type DeliveryResent, type DeliveryUnconfirmed, fingerprint, nextDeliveryDue, RECEIPT_TIMING, type ReceiptTiming } from '@rendezvous/core';
 import type { Home } from './home.js';
 import { clean } from './output.js';
+import { nextWaitingDue } from './waiting.js';
 
 /**
  * `RDV_ACK_DELAY_MS` and `RDV_RECEIPT_RETRY_MS` shorten the receipt timing
@@ -72,7 +73,8 @@ export class DeliveryClock {
     if (this.stopped) return;
     let due: number | null;
     try {
-      due = nextDeliveryDue(this.home.readAgentState().delivery, this.timing);
+      const dues = [nextDeliveryDue(this.home.readAgentState().delivery, this.timing), nextWaitingDue(this.home)].filter((x) => x !== null);
+      due = dues.length ? Math.min(...dues) : null;
     } catch {
       return; // mid-write: the next check looks again
     }

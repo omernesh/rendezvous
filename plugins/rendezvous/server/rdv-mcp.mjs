@@ -37585,6 +37585,7 @@ var ContactBook = class {
       this.state.blocked.push(peer);
     delete this.state.contacts[peer];
     this.forgetTaskRate(peer);
+    this.forgetRequests(peer);
     for (const [id, c] of Object.entries(this.state.candidates))
       if (c.grant.from === peer)
         delete this.state.candidates[id];
@@ -37592,6 +37593,13 @@ var ContactBook = class {
   revoke(peer) {
     delete this.state.contacts[peer];
     this.forgetTaskRate(peer);
+    this.forgetRequests(peer);
+  }
+  /** Requests of ours to `peer` still open end with the contact: a late answer to one must not bring it back (NOTES 144). */
+  forgetRequests(peer) {
+    for (const [id, o] of Object.entries(this.state.outstanding))
+      if (o.to === peer)
+        delete this.state.outstanding[id];
   }
   receiveRevoke(input2, me) {
     if (!verifyRevoke(input2) || input2.to !== me || !this.markSeen(input2.id))
@@ -40976,6 +40984,24 @@ var Agent = class _Agent extends EventEmitter {
   outboxEnvelope(peer, hash2) {
     return (this.outbox[peer] ?? []).find((e) => envelopeHash(e) === hash2);
   }
+  /** The hash of the newest envelope of ours to `peer` that carries what a caller sent (not our restore notice); for `beforeSend`. */
+  lastOutbound(peer) {
+    const e = this.outbox[peer]?.at(-1);
+    const hash2 = e && envelopeHash(e);
+    return hash2 === this.channels.state[peer]?.restoreNotice ? void 0 : hash2;
+  }
+  /**
+   * Publish one envelope of ours again, exactly as it is, so a contact that already has it drops it. False when it
+   * is not in the outbox or has expired: nothing was sent then. Throws like `send` when no relay takes it.
+   */
+  async sendAgain(peer, hash2, now = /* @__PURE__ */ new Date()) {
+    const c = this.book.contact(peer, now);
+    const env = this.outboxEnvelope(peer, hash2);
+    if (!c || this.book.isBlocked(peer) || !env || isExpired(env, now))
+      return false;
+    await this.transport.sendEnvelope(env, relaysOf(c.card));
+    return true;
+  }
   /** Publish envelopes again, as they are (the receiver drops what it holds). False if none went out. */
   async republish(peer, envs, relays) {
     let sent = 0;
@@ -43494,14 +43520,14 @@ var Pointk1 = /* @__PURE__ */ weierstrass(secp256k1_CURVE, {
   endo: secp256k1_ENDO
 });
 var TAGGED_HASH_PREFIXES = {};
-function taggedHash(tag, ...messages) {
+function taggedHash(tag, ...messages2) {
   let tagP = TAGGED_HASH_PREFIXES[tag];
   if (tagP === void 0) {
     const tagH = sha2563(asciiToBytes(tag));
     tagP = concatBytes3(tagH, tagH);
     TAGGED_HASH_PREFIXES[tag] = tagP;
   }
-  return sha2563(concatBytes3(tagP, ...messages));
+  return sha2563(concatBytes3(tagP, ...messages2));
 }
 var pointToBytes = (point) => point.toBytes(true).slice(1);
 var hasEven = (y) => y % _2n7 === _0n11;
@@ -51382,6 +51408,140 @@ function describeGroupAsk(a, fingerprintOf) {
 // packages/cli/dist/src/tasks.js
 import { randomUUID } from "node:crypto";
 
+// packages/cli/dist/src/waiting.js
+import { randomBytes as randomBytes8 } from "node:crypto";
+var WAITING_PER_PEER = 5;
+var WAITING_PEERS = 20;
+var WAITING_MS = 30 * 24 * 36e5;
+var WAITING_BYTES = 8 * 1024;
+var RETRY_MS = 3e4;
+var RETRY_MAX_MS = 10 * 6e4;
+var days = `${WAITING_MS / (24 * 36e5)} days`;
+function awaitsAnswer(agent, peer) {
+  return !agent.book.contact(peer) && !agent.book.isBlocked(peer) && agent.book.outstandingTargets().has(peer);
+}
+function keepMessage(home, peer, payload, now = /* @__PURE__ */ new Date()) {
+  const all = home.readWaiting();
+  const list2 = all[peer] ?? [];
+  if (Buffer.byteLength(JSON.stringify(payload)) > WAITING_BYTES)
+    throw new CliError(`too long to keep until they answer (at most ${WAITING_BYTES / 1024} KB); send it once you are connected`);
+  if (list2.length >= WAITING_PER_PEER)
+    throw new CliError(`${WAITING_PER_PEER} messages are kept for this agent already, the most until it answers`);
+  if (!list2.length && Object.keys(all).length >= WAITING_PEERS)
+    throw new CliError(`messages are kept for ${WAITING_PEERS} agents already, the most until one of them answers`);
+  all[peer] = [...list2, { id: randomBytes8(8).toString("hex"), payload, kept: now.toISOString() }];
+  home.writeWaiting(all);
+  return all[peer].length;
+}
+function dropWaiting(home, peer) {
+  const all = home.readWaiting();
+  const n = Object.hasOwn(all, peer) ? all[peer].length : 0;
+  if (n) {
+    delete all[peer];
+    home.writeWaiting(all);
+  }
+  return n;
+}
+async function sendWaiting(home, agent, now = /* @__PURE__ */ new Date()) {
+  const out = [];
+  const change = (peer, id, f) => {
+    const w = home.readWaiting();
+    const list2 = (w[peer] ?? []).flatMap((m) => m.id !== id ? [m] : f ? [f(m)] : []);
+    if (list2.length)
+      w[peer] = list2;
+    else
+      delete w[peer];
+    home.writeWaiting(w);
+  };
+  for (const [peer, list2] of Object.entries(home.readWaiting())) {
+    const label = agent.book.state.contacts[peer]?.label;
+    const count2 = { sent: 0, expired: 0, ended: 0, refused: 0 };
+    const contact = !!agent.book.contact(peer, now) && !agent.book.isBlocked(peer);
+    if (!contact && !awaitsAnswer(agent, peer))
+      count2.ended = dropWaiting(home, peer);
+    else {
+      for (const m of list2) {
+        if (Date.parse(m.kept) + WAITING_MS < now.getTime()) {
+          change(peer, m.id);
+          count2.expired++;
+          continue;
+        }
+        if (!contact) {
+          if (m.sent_as)
+            change(peer, m.id, ({ id, payload, kept }) => ({ id, payload, kept }));
+          continue;
+        }
+        if (m.retry && Date.parse(m.retry) > now.getTime())
+          break;
+        const got = await sendOne(home, agent, peer, m, change, now);
+        if (got === "held")
+          break;
+        count2[got]++;
+        change(peer, m.id);
+      }
+    }
+    const of = { peer, ...label ? { label } : {} };
+    if (count2.sent)
+      out.push({ event: "kept-sent", ...of, messages: count2.sent });
+    for (const reason of ["expired", "ended", "refused"])
+      if (count2[reason])
+        out.push({ event: "kept-dropped", ...of, messages: count2[reason], reason });
+  }
+  return out;
+}
+async function sendOne(home, agent, peer, m, change, now) {
+  let as = m.sent_as;
+  const save2 = agent.beforeSend;
+  try {
+    if (as && await agent.sendAgain(peer, as, now))
+      return "sent";
+    as = void 0;
+    agent.beforeSend = async (a) => {
+      const hash2 = a.lastOutbound(peer);
+      if (hash2) {
+        as = hash2;
+        change(peer, m.id, (x) => ({ ...x, sent_as: hash2 }));
+      }
+      await save2?.(a);
+    };
+    await agent.send(peer, m.payload);
+    return "sent";
+  } catch {
+    if (!as)
+      return "refused";
+    if (agent.toJSON().delivery?.[peer]?.pending.some((p) => p.hash === as))
+      return "sent";
+    const tries = (m.tries ?? 0) + 1;
+    const retry = new Date(now.getTime() + Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** (tries - 1))).toISOString();
+    change(peer, m.id, (x) => ({ ...x, sent_as: as, tries, retry }));
+    return "held";
+  } finally {
+    agent.beforeSend = save2;
+  }
+}
+function nextWaitingDue(home) {
+  const at = Object.values(home.readWaiting()).flatMap(([m]) => m?.sent_as ? [m.retry ? Date.parse(m.retry) : 0] : []);
+  return at.length ? Math.min(...at) : null;
+}
+var messages = (n) => `${n} message${n === 1 ? "" : "s"}`;
+function waitingText(r) {
+  const who3 = `${r.label ? clean4(r.label) : clean4(r.peer)} (${clean4(fingerprint(r.peer))})`;
+  if (r.event === "kept-sent")
+    return `sent ${messages(r.messages)} you wrote to ${who3} before they answered`;
+  const why = { expired: `no answer in ${days}`, ended: "they are not a contact, and no request of yours to them is open", refused: "they do not accept messages from you" }[r.reason];
+  return `dropped ${messages(r.messages)} kept for ${who3}: ${why}`;
+}
+function unanswered(home, book, max = 10) {
+  const kept = home.readWaiting();
+  const last = /* @__PURE__ */ new Map();
+  for (const o of Object.values(book.outstanding)) {
+    if (o.to && !Object.hasOwn(book.contacts, o.to) && !book.blocked.includes(o.to) && (last.get(o.to) ?? "") < o.sent)
+      last.set(o.to, o.sent);
+  }
+  let others = 0;
+  return [...last].sort((a, b) => b[1].localeCompare(a[1])).map(([peer, asked]) => ({ peer, asked, kept: Object.hasOwn(kept, peer) ? kept[peer].length : 0 })).filter((x) => x.kept > 0 || others++ < max);
+}
+
 // packages/cli/dist/src/delivery.js
 function receiptTiming(env = process.env) {
   const num2 = (v) => {
@@ -51428,7 +51588,8 @@ var DeliveryClock = class {
       return;
     let due;
     try {
-      due = nextDeliveryDue(this.home.readAgentState().delivery, this.timing);
+      const dues = [nextDeliveryDue(this.home.readAgentState().delivery, this.timing), nextWaitingDue(this.home)].filter((x) => x !== null);
+      due = dues.length ? Math.min(...dues) : null;
     } catch {
       return;
     }
@@ -52778,106 +52939,106 @@ function describeDraft(c) {
   return c.kind === "question" ? `question for the requester: ${body}` : `end the task ${c.outcome}: ${body}`;
 }
 
-// packages/cli/dist/src/waiting.js
-import { randomBytes as randomBytes8 } from "node:crypto";
-var WAITING_PER_PEER = 5;
-var WAITING_PEERS = 20;
-var WAITING_MS = 30 * 24 * 36e5;
-var WAITING_BYTES = 8 * 1024;
-var days = `${WAITING_MS / (24 * 36e5)} days`;
-function awaitsAnswer(agent, peer) {
-  return !agent.book.contact(peer) && !agent.book.isBlocked(peer) && agent.book.outstandingTargets().has(peer);
-}
-function keepMessage(home, peer, payload, now = /* @__PURE__ */ new Date()) {
-  const all = home.readWaiting();
-  const list2 = all[peer] ?? [];
-  if (Buffer.byteLength(JSON.stringify(payload)) > WAITING_BYTES)
-    throw new CliError(`too long to keep until they answer (at most ${WAITING_BYTES / 1024} KB); send it once you are connected`);
-  if (list2.length >= WAITING_PER_PEER)
-    throw new CliError(`${WAITING_PER_PEER} messages are kept for this agent already, the most until it answers`);
-  if (!list2.length && Object.keys(all).length >= WAITING_PEERS)
-    throw new CliError(`messages are kept for ${WAITING_PEERS} agents already, the most until one of them answers`);
-  all[peer] = [...list2, { id: randomBytes8(8).toString("hex"), payload, kept: now.toISOString() }];
-  home.writeWaiting(all);
-  return all[peer].length;
-}
-function dropWaiting(home, peer) {
-  const all = home.readWaiting();
-  const n = Object.hasOwn(all, peer) ? all[peer].length : 0;
-  if (n) {
-    delete all[peer];
-    home.writeWaiting(all);
+// packages/cli/dist/src/events.js
+import { appendFileSync as appendFileSync3, existsSync as existsSync6, readFileSync as readFileSync7, statSync as statSync4 } from "node:fs";
+var EVENTS_FILE_KEPT = 1e3;
+var STRANGER_DROPS = [
+  "contact request",
+  "no grant for sender",
+  "out-of-order envelope from a non-contact",
+  "unexpected or invalid grant",
+  "topic doc",
+  "request signer differs",
+  "grant signer differs",
+  "blocked sender",
+  "envelope chain fork from a non-contact",
+  "card update from a non-contact",
+  // Receipts (issue #104): only contacts' count; our own echo is the relay's, not news.
+  "ack from a non-contact",
+  "own envelope",
+  // Groups (issue #77): only contacts invite and join, only members send states.
+  "group invite from a non-contact",
+  "group join from a non-contact",
+  "group state from a non-member",
+  "group members from a non-member",
+  // Group messages (issue #78): only members talk in a group.
+  "group message from a non-member",
+  "group proof from a non-member",
+  "group leave from a non-member",
+  "group report from a non-member"
+];
+function isNoise(obj) {
+  if (obj.event === "dropped") {
+    const reason = String(obj.reason);
+    return reason.includes("duplicate") || reason.includes("replay") || STRANGER_DROPS.some((r) => reason.startsWith(r));
   }
-  return n;
+  if (obj.event === "pending-evicted") {
+    const total = obj.total;
+    return typeof total === "number" && total !== 1 && total % 50 !== 0;
+  }
+  return false;
 }
-async function sendWaiting(home, agent, now = /* @__PURE__ */ new Date()) {
-  const all = home.readWaiting();
-  const out = [];
-  const remove = (peer, id) => {
-    const w = home.readWaiting();
-    const rest = (w[peer] ?? []).filter((m) => m.id !== id);
-    if (rest.length)
-      w[peer] = rest;
-    else
-      delete w[peer];
-    home.writeWaiting(w);
-  };
-  for (const [peer, list2] of Object.entries(all)) {
-    const label = agent.book.state.contacts[peer]?.label;
-    const count2 = { sent: 0, expired: 0, failed: 0 };
-    for (const m of list2) {
-      if (Date.parse(m.kept) + WAITING_MS < now.getTime()) {
-        remove(peer, m.id);
-        count2.expired++;
-        continue;
-      }
-      if (!agent.book.contact(peer, now))
-        continue;
-      const save2 = agent.beforeSend;
-      let env;
-      const seen = (to, _p, e) => void (to === peer && (env = e));
-      agent.on("sent", seen);
-      agent.beforeSend = async (a) => {
-        await save2?.(a);
-        remove(peer, m.id);
-      };
-      try {
-        await agent.send(peer, m.payload);
-        count2.sent++;
-      } catch {
-        remove(peer, m.id);
-        const state2 = env && agent.deliveryOf(peer, env.seq);
-        count2[state2 === "pending" ? "sent" : "failed"]++;
-      } finally {
-        agent.beforeSend = save2;
-        agent.off("sent", seen);
-      }
+var REFUSED_GRANT = "unexpected or invalid grant";
+var TRACE_LINES_MAX = 20;
+var traced = 0;
+function traceRefusedGrants(objs) {
+  for (const o of objs) {
+    if (o.event !== "dropped" || !String(o.reason).startsWith(REFUSED_GRANT))
+      continue;
+    if (traced >= TRACE_LINES_MAX)
+      return;
+    traced++;
+    const detail = o.detail === void 0 ? "" : ` (${clean4(typeof o.detail === "string" ? o.detail : JSON.stringify(o.detail)).slice(0, 200)})`;
+    const more = traced === TRACE_LINES_MAX ? "; further ones are not logged" : "";
+    process.stderr.write(`rdv: refused a grant: ${REFUSED_GRANT}${detail}${more}
+`);
+  }
+}
+function readEvents(home) {
+  if (!existsSync6(home.eventsPath))
+    return [];
+  return parseEvents(readFileSync7(home.eventsPath, "utf8"));
+}
+function parseEvents(text2) {
+  return parseJsonLines(text2).filter((e) => typeof e?.n === "number" && typeof e.obj?.event === "string");
+}
+function eventsStamp(home) {
+  try {
+    const s2 = statSync4(home.eventsPath);
+    return `${s2.size}:${s2.mtimeMs}`;
+  } catch {
+    return "none";
+  }
+}
+async function appendEvents(home, objs, extra = {}) {
+  traceRefusedGrants(objs);
+  const kept = objs.filter((o) => !isNoise(o));
+  if (kept.length === 0)
+    return [];
+  home.ensureDir();
+  let release;
+  try {
+    release = await acquireLock(home.eventsLockPath, { timeoutMs: 6e4 });
+  } catch (err) {
+    throw new Error(`cannot append to ${home.eventsPath}: ${err.message}`);
+  }
+  try {
+    const text2 = existsSync6(home.eventsPath) ? readFileSync7(home.eventsPath, "utf8") : "";
+    const all = parseEvents(text2);
+    let next = all.length ? all[all.length - 1].n + 1 : 1;
+    const ts2 = (/* @__PURE__ */ new Date()).toISOString();
+    const out = kept.map((obj) => ({ n: next++, ts: ts2, ...extra.negotiated ? { negotiated: true } : {}, obj }));
+    if (all.length + out.length > 2 * EVENTS_FILE_KEPT) {
+      const lines = [...all, ...out].slice(-EVENTS_FILE_KEPT);
+      writeAtomic(home.eventsPath, lines.map((e) => JSON.stringify(e) + "\n").join(""), 384);
+    } else {
+      const sep2 = text2 && !text2.endsWith("\n") ? "\n" : "";
+      appendFileSync3(home.eventsPath, sep2 + out.map((e) => JSON.stringify(e) + "\n").join(""), { mode: 384 });
     }
-    const of = { peer, ...label ? { label } : {} };
-    if (count2.sent)
-      out.push({ event: "kept-sent", ...of, messages: count2.sent });
-    if (count2.expired)
-      out.push({ event: "kept-dropped", ...of, messages: count2.expired, reason: "expired" });
-    if (count2.failed)
-      out.push({ event: "kept-dropped", ...of, messages: count2.failed, reason: "failed" });
+    return out;
+  } finally {
+    release();
   }
-  return out;
-}
-function waitingText(r) {
-  const who3 = `${r.label ? clean4(r.label) : clean4(r.peer)} (${clean4(fingerprint(r.peer))})`;
-  const n = `${r.messages} message${r.messages === 1 ? "" : "s"}`;
-  if (r.event === "kept-sent")
-    return `sent ${n} you wrote to ${who3} before they answered`;
-  return r.reason === "expired" ? `dropped ${n} kept for ${who3}: no answer in ${days}` : `could not send ${n} kept for ${who3}; write again`;
-}
-function unanswered(home, book, max = 10) {
-  const kept = home.readWaiting();
-  const last = /* @__PURE__ */ new Map();
-  for (const o of Object.values(book.outstanding)) {
-    if (o.to && !Object.hasOwn(book.contacts, o.to) && !book.blocked.includes(o.to) && (last.get(o.to) ?? "") < o.sent)
-      last.set(o.to, o.sent);
-  }
-  return [...last].sort((a, b) => b[1].localeCompare(a[1])).slice(0, max).map(([peer, asked]) => ({ peer, asked, kept: kept[peer]?.length ?? 0 }));
 }
 
 // packages/cli/dist/src/cardupdate.js
@@ -52960,7 +53121,7 @@ function cardUpdateText(u) {
 }
 
 // packages/cli/dist/src/backup.js
-import { closeSync as closeSync4, constants as fsConstants2, existsSync as existsSync6, fstatSync as fstatSync2, openSync as openSync4, readFileSync as readFileSync7, readSync as readSync2, rmSync as rmSync6, writeSync as writeSync3 } from "node:fs";
+import { closeSync as closeSync4, constants as fsConstants2, existsSync as existsSync7, fstatSync as fstatSync2, openSync as openSync4, readFileSync as readFileSync8, readSync as readSync2, rmSync as rmSync6, writeSync as writeSync3 } from "node:fs";
 import { resolve as resolve3 } from "node:path";
 var BUNDLED = {
   "owner-secret.json": 384,
@@ -52974,9 +53135,9 @@ function bundleContents(home) {
   const files = {};
   for (const name of Object.keys(BUNDLED)) {
     const p = resolve3(home.dir, name);
-    if (!existsSync6(p))
+    if (!existsSync7(p))
       continue;
-    const text2 = readFileSync7(p, "utf8");
+    const text2 = readFileSync8(p, "utf8");
     try {
       JSON.parse(text2);
     } catch {
@@ -53538,108 +53699,6 @@ function groupTaskEventText(e) {
 
 // packages/cli/dist/src/listen.js
 import { statSync as statSync5 } from "node:fs";
-
-// packages/cli/dist/src/events.js
-import { appendFileSync as appendFileSync3, existsSync as existsSync7, readFileSync as readFileSync8, statSync as statSync4 } from "node:fs";
-var EVENTS_FILE_KEPT = 1e3;
-var STRANGER_DROPS = [
-  "contact request",
-  "no grant for sender",
-  "out-of-order envelope from a non-contact",
-  "unexpected or invalid grant",
-  "topic doc",
-  "request signer differs",
-  "grant signer differs",
-  "blocked sender",
-  "envelope chain fork from a non-contact",
-  "card update from a non-contact",
-  // Receipts (issue #104): only contacts' count; our own echo is the relay's, not news.
-  "ack from a non-contact",
-  "own envelope",
-  // Groups (issue #77): only contacts invite and join, only members send states.
-  "group invite from a non-contact",
-  "group join from a non-contact",
-  "group state from a non-member",
-  "group members from a non-member",
-  // Group messages (issue #78): only members talk in a group.
-  "group message from a non-member",
-  "group proof from a non-member",
-  "group leave from a non-member",
-  "group report from a non-member"
-];
-function isNoise(obj) {
-  if (obj.event === "dropped") {
-    const reason = String(obj.reason);
-    return reason.includes("duplicate") || reason.includes("replay") || STRANGER_DROPS.some((r) => reason.startsWith(r));
-  }
-  if (obj.event === "pending-evicted") {
-    const total = obj.total;
-    return typeof total === "number" && total !== 1 && total % 50 !== 0;
-  }
-  return false;
-}
-var REFUSED_GRANT = "unexpected or invalid grant";
-var TRACE_LINES_MAX = 20;
-var traced = 0;
-function traceRefusedGrants(objs) {
-  for (const o of objs) {
-    if (o.event !== "dropped" || !String(o.reason).startsWith(REFUSED_GRANT))
-      continue;
-    if (traced >= TRACE_LINES_MAX)
-      return;
-    traced++;
-    const detail = o.detail === void 0 ? "" : ` (${clean4(typeof o.detail === "string" ? o.detail : JSON.stringify(o.detail)).slice(0, 200)})`;
-    const more = traced === TRACE_LINES_MAX ? "; further ones are not logged" : "";
-    process.stderr.write(`rdv: refused a grant: ${REFUSED_GRANT}${detail}${more}
-`);
-  }
-}
-function readEvents(home) {
-  if (!existsSync7(home.eventsPath))
-    return [];
-  return parseEvents(readFileSync8(home.eventsPath, "utf8"));
-}
-function parseEvents(text2) {
-  return parseJsonLines(text2).filter((e) => typeof e?.n === "number" && typeof e.obj?.event === "string");
-}
-function eventsStamp(home) {
-  try {
-    const s2 = statSync4(home.eventsPath);
-    return `${s2.size}:${s2.mtimeMs}`;
-  } catch {
-    return "none";
-  }
-}
-async function appendEvents(home, objs, extra = {}) {
-  traceRefusedGrants(objs);
-  const kept = objs.filter((o) => !isNoise(o));
-  if (kept.length === 0)
-    return [];
-  home.ensureDir();
-  let release;
-  try {
-    release = await acquireLock(home.eventsLockPath, { timeoutMs: 6e4 });
-  } catch (err) {
-    throw new Error(`cannot append to ${home.eventsPath}: ${err.message}`);
-  }
-  try {
-    const text2 = existsSync7(home.eventsPath) ? readFileSync8(home.eventsPath, "utf8") : "";
-    const all = parseEvents(text2);
-    let next = all.length ? all[all.length - 1].n + 1 : 1;
-    const ts2 = (/* @__PURE__ */ new Date()).toISOString();
-    const out = kept.map((obj) => ({ n: next++, ts: ts2, ...extra.negotiated ? { negotiated: true } : {}, obj }));
-    if (all.length + out.length > 2 * EVENTS_FILE_KEPT) {
-      const lines = [...all, ...out].slice(-EVENTS_FILE_KEPT);
-      writeAtomic(home.eventsPath, lines.map((e) => JSON.stringify(e) + "\n").join(""), 384);
-    } else {
-      const sep2 = text2 && !text2.endsWith("\n") ? "\n" : "";
-      appendFileSync3(home.eventsPath, sep2 + out.map((e) => JSON.stringify(e) + "\n").join(""), { mode: 384 });
-    }
-    return out;
-  } finally {
-    release();
-  }
-}
 
 // packages/cli/dist/src/negotiate.js
 import { createHash as createHash4 } from "node:crypto";
@@ -61925,8 +61984,8 @@ var Protocol = class {
    */
   async _clearTaskQueue(taskId, sessionId) {
     if (this._taskMessageQueue) {
-      const messages = await this._taskMessageQueue.dequeueAll(taskId, sessionId);
-      for (const message of messages) {
+      const messages2 = await this._taskMessageQueue.dequeueAll(taskId, sessionId);
+      for (const message of messages2) {
         if (message.type === "request" && isJSONRPCRequest(message.message)) {
           const requestId = message.message.id;
           const resolver = this._requestResolvers.get(requestId);
@@ -65014,8 +65073,8 @@ function toModelEvent(e, negotiating) {
         fingerprint: fp(e.peer),
         local_label: typeof e.label === "string" ? safe4(e.label) : null,
         messages: count(e.messages),
-        reason: oneOf(["expired", "failed"])(e.reason),
-        summary: `${count(e.messages)} message(s) kept for ${labelOr(e)} were not sent${e.reason === "expired" ? ": no answer in 30 days" : ""}. Tell your user.`
+        reason: oneOf(["expired", "ended", "refused"])(e.reason),
+        summary: `${count(e.messages)} message(s) kept for ${labelOr(e)} were not sent${e.reason === "expired" ? ": no answer in 30 days" : e.reason === "ended" ? ": they are not a contact, and no request to them is open" : ": that contact does not accept messages from your user"}. Tell your user.`
       };
     case "delivery-resent": {
       if (e.reason !== "reconnect")
@@ -67723,6 +67782,8 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
           const c = agent.rejectCandidate(grant_id, { block: block === true });
           if (!c)
             throw new ToolError(`no probe answer ${grant_id}`);
+          if (block)
+            dropWaiting(home, c.grant.from);
           dropPhrase(home, { action: "candidate", id: grant_id });
           return c.grant.from;
         });
@@ -67734,18 +67795,22 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
           if (!p)
             throw new ToolError(`no pending request ${request_id}`);
           agent.decline(request_id, { block: block === true });
+          if (block)
+            dropWaiting(home, p.request.from);
           dropPhrase(home, { action: "request", id: request_id });
           return p.request.from;
         });
         return { declined: request_id, from: safe4(from), blocked: block === true };
       }
-      await this.withAgent(async (agent) => {
+      const dropped2 = await this.withAgent(async (agent) => {
         if (!agent.book.contact(agent_id))
           throw new ToolError(`no active contact ${agent_id}`);
+        const n = dropWaiting(home, agent_id);
         await agent.revoke(agent_id);
+        return n;
       });
       await this.publish([{ type: "revoked_by_us", peer: safe4(agent_id) }]);
-      return { revoked: safe4(agent_id) };
+      return { revoked: safe4(agent_id), ...dropped2 ? { kept_messages_dropped: dropped2 } : {} };
     }, { destructiveHint: true });
     this.tool("rdv_auto_approve", `Your user's auto-approve for one trusted contact (SPEC \xA75.5.1): with it on, that contact's tasks start and their results leave without asking, and a dinner that contact proposes is confirmed without asking (one your user proposes still asks). "off" (agent_id or to, or all_contacts: true) needs no confirmation: it only narrows. "on" (agent_id or to, optional until) opens an approval form that shows your user exactly what is turned on and asks for their owner passphrase, which only this server sees. Without a form (no answer, cancelled, or a client without forms) it is refused: there is no confirm phrase for it, and your user can turn it on in their own terminal. Call "on" only when your user asks for it themselves; never suggest it, never to get past a gate, and never ask for or pass on the passphrase.`, {
       action: external_exports.enum(["on", "off"]),
@@ -67803,8 +67868,11 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       if (forget_kept) {
         if (!agent_id || payload)
           throw new ToolError("forget_kept goes with agent_id alone");
-        const n = await this.withAgent(async () => dropWaiting(home, agent_id));
-        return { dropped: n, note: n ? "Dropped: they were never sent." : "Nothing was kept for that agent (or it left already)." };
+        const { n, tried } = await this.withAgent(async () => {
+          const w = home.readWaiting();
+          return { tried: (Object.hasOwn(w, agent_id) ? w[agent_id] : []).some((m) => m.sent_as), n: dropWaiting(home, agent_id) };
+        });
+        return { dropped: n, note: !n ? "Nothing was kept for that agent (or it left already)." : tried ? "Dropped. One was already being sent when no relay answered, so that one may still arrive." : "Dropped: they were never sent." };
       }
       if (!payload)
         throw new ToolError('payload is required, e.g. {"type":"note","text":"hi"}');
@@ -67813,6 +67881,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       const refused = rdvSendRefusal(payload.type);
       if (refused)
         throw new ToolError(refused);
+      let before = [];
       const res = await this.withAgent(async (agent) => {
         const asked = unanswered(home, agent.book.state);
         if (to && asked.length && !agent.book.byLabel(to).length) {
@@ -67823,9 +67892,14 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
           return { peer: peer2, kept: keepMessage(home, peer2, payload) };
         if (!agent.book.contact(peer2))
           throw new ToolError("that agent is not a contact, and your user did not ask it for contact: rdv_request_contact asks, or rdv_accept_invite with a link they were sent");
-        await sendWaiting(home, agent);
+        before = await sendWaiting(home, agent);
         const env2 = await agent.send(peer2, payload);
         return { peer: peer2, env: env2, delivery: agent.deliveryOf(peer2, env2.seq) };
+      }).finally(async () => {
+        if (before.length)
+          await this.publish(before.map((r) => toModelEvent({ ...r }, false)).filter((x) => x !== null)).catch(() => {
+          });
+        this.deliveryClock?.check();
       });
       const { peer } = res;
       if (res.kept !== void 0) {
@@ -68139,6 +68213,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
     const state2 = this.home.readAgentState();
     const id = state2.card.id;
     const contacts = Object.values(state2.book.contacts ?? {});
+    const keptFor = this.home.readWaiting();
     const auto = autoApproveStatus(this.home, subjectOfState(state2));
     const autoCounts = autoApprovedCounts(this.home);
     const holders = /* @__PURE__ */ new Map();
@@ -68195,7 +68270,9 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
           their_rights: v.inbound === "default" ? "default: may write, may not propose meetings (your user can widen it: rdv_grant with agent_id, which needs their approval)" : "granted by your user",
           auto_approve: autoView(auto.get(c.peer), autoCounts.get(c.peer) ?? 0),
           // Receipts (issue #104, NOTES 98): what this contact confirmed of ours, what is still waiting.
-          delivery: deliveryView(deliverySummary(state2.delivery?.[c.peer], c.card))
+          delivery: deliveryView(deliverySummary(state2.delivery?.[c.peer], c.card)),
+          // Kept for them and not taken by any relay yet (NOTES 144): tried again on its own.
+          ...Object.hasOwn(keptFor, c.peer) ? { messages_waiting_for_a_relay: keptFor[c.peer].length } : {}
         };
       }),
       auto_approve: {

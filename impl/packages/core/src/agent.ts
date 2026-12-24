@@ -1352,6 +1352,25 @@ export class Agent extends EventEmitter<AgentEvents> {
     return (this.outbox[peer] ?? []).find((e) => envelopeHash(e) === hash);
   }
 
+  /** The hash of the newest envelope of ours to `peer` that carries what a caller sent (not our restore notice); for `beforeSend`. */
+  lastOutbound(peer: string): string | undefined {
+    const e = this.outbox[peer]?.at(-1);
+    const hash = e && envelopeHash(e);
+    return hash === this.channels.state[peer]?.restoreNotice ? undefined : hash;
+  }
+
+  /**
+   * Publish one envelope of ours again, exactly as it is, so a contact that already has it drops it. False when it
+   * is not in the outbox or has expired: nothing was sent then. Throws like `send` when no relay takes it.
+   */
+  async sendAgain(peer: string, hash: string, now = new Date()): Promise<boolean> {
+    const c = this.book.contact(peer, now);
+    const env = this.outboxEnvelope(peer, hash);
+    if (!c || this.book.isBlocked(peer) || !env || isExpired(env, now)) return false;
+    await this.transport.sendEnvelope(env, relaysOf(c.card));
+    return true;
+  }
+
   /** Publish envelopes again, as they are (the receiver drops what it holds). False if none went out. */
   private async republish(peer: string, envs: Envelope[], relays: string[]): Promise<boolean> {
     let sent = 0;

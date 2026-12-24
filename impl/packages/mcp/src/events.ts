@@ -451,8 +451,8 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         fingerprint: fp(e.peer),
         local_label: typeof e.label === 'string' ? safe(e.label) : null,
         messages: count(e.messages),
-        reason: oneOf(['expired', 'failed'])(e.reason),
-        summary: `${count(e.messages)} message(s) kept for ${labelOr(e)} were not sent${e.reason === 'expired' ? ': no answer in 30 days' : ''}. Tell your user.`,
+        reason: oneOf(['expired', 'ended', 'refused'])(e.reason),
+        summary: `${count(e.messages)} message(s) kept for ${labelOr(e)} were not sent${e.reason === 'expired' ? ': no answer in 30 days' : e.reason === 'ended' ? ': they are not a contact, and no request to them is open' : ': that contact does not accept messages from your user'}. Tell your user.`,
       };
     // Delivery receipts (issue #104, NOTES 98): our own bookkeeping, never peer text. The backoff's resends are routine and not shown.
     case 'delivery-resent': {

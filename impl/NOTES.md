@@ -5836,7 +5836,10 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **Consent is unchanged.** Nothing leaves before the other human's yes. An invite made earlier is such a yes, as before.
 - **Only by agent ID.** A name in the link is the inviter's own claim and picks nobody. `to` with an unknown name says who has not answered and asks for the ID. A request by email or phone keeps nothing: it is not known who will answer, and the user still has to confirm that person.
 - **Limits:** 5 messages of 8 KB for one agent, 20 agents, 30 days (as long as the longest invite). What is dropped is said.
-- **Sent once:** a message leaves the file right after its envelope is saved, before it is published. A crash between those two writes sends it again rather than losing it. If the relays refuse it, the usual resend applies, or the user is told it was not sent.
+- **Never lost, never twice.** A message stays in the file until a relay took it. Before its envelope is saved, the file notes that envelope's hash. After a crash, or with every relay down, the next try publishes the same envelope, and the receiver drops it if it has it. A new envelope is made only when that one was never saved or has expired (48 h). Retries come after 30 s, then ever later up to 10 minutes, and later messages wait their turn. A contact that confirms delivery has its own resend (98), so there the file lets go at once.
+- **It ends with the contact.** Revoke and block end every open request of ours to that agent, so a late yes to an older one no longer brings it back, and drop what is kept for it. Anything still kept for someone who is neither a contact nor asked is dropped at the next inbound item, and said.
+- **Every result is reported,** also what `rdv_send` and `rdv send` find out about older messages: as events in the shared log.
+- **The owner sees all of it:** `rdv kept` lists the messages with their text, and `rdv kept drop <agent-id>` drops them. `rdv_status` counts them, for everyone something is kept for, and never shows the text.
 - **Not in a backup,** like the inbox. A message to an agent that is neither a contact nor asked now says so, instead of pointing at the server log.
 
 ## Not implemented yet

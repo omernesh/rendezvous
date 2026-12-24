@@ -1346,12 +1346,19 @@ export class ContactBook {
     if (!this.state.blocked.includes(peer)) this.state.blocked.push(peer);
     delete this.state.contacts[peer];
     this.forgetTaskRate(peer);
+    this.forgetRequests(peer);
     for (const [id, c] of Object.entries(this.state.candidates)) if (c.grant.from === peer) delete this.state.candidates[id];
   }
 
   revoke(peer: string): void {
     delete this.state.contacts[peer];
     this.forgetTaskRate(peer);
+    this.forgetRequests(peer);
+  }
+
+  /** Requests of ours to `peer` still open end with the contact: a late answer to one must not bring it back (NOTES 144). */
+  private forgetRequests(peer: string): void {
+    for (const [id, o] of Object.entries(this.state.outstanding)) if (o.to === peer) delete this.state.outstanding[id];
   }
 
   receiveRevoke(input: unknown, me: string): boolean {

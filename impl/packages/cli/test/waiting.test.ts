@@ -4,13 +4,14 @@
 import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { RECEIPTS_EXTENSION } from '@rendezvous/core';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initHome, withAgent } from '../src/commands.js';
 import { Home } from '../src/home.js';
 import { handleInbound } from '../src/listen.js';
 import { relayTransport } from '../src/transport.js';
-import { awaitsAnswer, dropWaiting, keepMessage, sendWaiting, unanswered, WAITING_MS, WAITING_PER_PEER } from '../src/waiting.js';
+import { awaitsAnswer, dropWaiting, keepMessage, nextWaitingDue, sendWaiting, unanswered, WAITING_MS, WAITING_PER_PEER } from '../src/waiting.js';
 
 const note = (text: string) => ({ type: 'note', text });
 
@@ -28,10 +29,14 @@ describe('messages kept until the other side answers', () => {
   });
 
   /** John asked Alex by card; Alex has not answered. */
-  async function asked() {
+  async function asked(receipts = true) {
     const [alex, john] = ['alex', 'john'].map((who) => new Home(join(root, `${who}${n}`)));
     n++;
     await initHome(alex, { profile: 'alex', relays: [relay.url] });
+    if (!receipts) {
+      alex.writeConfig({ ...alex.readConfig(), receipts: false });
+      await withAgent(alex, (a) => void a.refreshCapabilities(a.card.capabilities.filter((x) => x !== RECEIPTS_EXTENSION), { drop: [RECEIPTS_EXTENSION] }));
+    }
     await initHome(john, { profile: 'john', relays: [relay.url] });
     const card = alex.readAgentState().card;
     const req = await withAgent(john, (a) => a.requestContact(card, 'hi'));
@@ -106,19 +111,102 @@ describe('messages kept until the other side answers', () => {
     expect(c.john.readWaiting()).toEqual({});
   });
 
-  it('a message has left the file before it is published, so it is not sent twice', async () => {
-    const c = await asked();
+  /** Alex answered, and John holds the contact. `receipts: false`: Alex's agent confirms nothing. */
+  async function connected(receipts = true) {
+    const c = await asked(receipts);
     await c.grant();
     await receive(c.john, to(c.johnId));
     keepMessage(c.john, c.peer, note('one'));
-    await withAgent(c.john, async (a) => {
+    keepMessage(c.john, c.peer, note('two'));
+    return c;
+  }
+  const down = async (home: Home, now?: Date) =>
+    withAgent(home, async (a) => {
       a.transport.sendEnvelope = async () => {
-        expect(c.john.readWaiting()).toEqual({});
-        expect(JSON.stringify(c.john.readAgentState().outbox)).toContain(c.peer);
         throw new Error('no relay');
       };
-      // Tracked (Alex's agent confirms): the usual resend carries it.
-      expect(await sendWaiting(c.john, a)).toMatchObject([{ event: 'kept-sent', messages: 1 }]);
+      return sendWaiting(home, a, now);
     });
+  const later = (ms: number) => new Date(Date.now() + ms);
+  const texts = (home: Home) => home.readInbox().map((m) => m.payload.text);
+
+  it('every relay down, a contact that confirms delivery: tracked, so the usual resend carries it', async () => {
+    const c = await connected();
+    expect(await down(c.john)).toMatchObject([{ event: 'kept-sent', messages: 2 }]);
+    expect(c.john.readWaiting()).toEqual({});
+  });
+
+  it('every relay down, a contact without receipts: nothing is lost, and the same envelopes go out later, in order', async () => {
+    const c = await connected(false);
+    expect(await down(c.john)).toEqual([]);
+    const first = c.john.readWaiting()[c.peer];
+    expect(first).toMatchObject([{ payload: note('one'), tries: 1, sent_as: expect.any(String) }, { payload: note('two') }]);
+    expect(nextWaitingDue(c.john)).toBe(Date.parse(first[0].retry!));
+    expect(await withAgent(c.john, (a) => sendWaiting(c.john, a))).toEqual([]); // not due yet
+    expect(await down(c.john, later(31_000))).toEqual([]);
+    expect(c.john.readWaiting()[c.peer][0]).toMatchObject({ tries: 2, sent_as: first[0].sent_as });
+    expect(await withAgent(c.john, (a) => sendWaiting(c.john, a, later(120_000)))).toMatchObject([{ event: 'kept-sent', messages: 2 }]);
+    expect(c.john.readWaiting()).toEqual({});
+    expect(nextWaitingDue(c.john)).toBeNull();
+    await receive(c.alex, to(c.peer));
+    expect(texts(c.alex)).toEqual(['one', 'two']);
+  });
+
+  it('a crash after it was published: the same envelope again, which the receiver drops', async () => {
+    const c = await connected(false);
+    const real = c.john.writeWaiting.bind(c.john);
+    // The process dies before the file forgets the first message.
+    c.john.writeWaiting = (w) => {
+      if (w[c.peer]?.length !== 2) throw new Error('crash');
+      real(w);
+    };
+    await expect(withAgent(c.john, (a) => sendWaiting(c.john, a))).rejects.toThrow('crash');
+    c.john.writeWaiting = real;
+    expect(c.john.readWaiting()[c.peer]).toHaveLength(2);
+    expect(nextWaitingDue(c.john)).toBe(0); // at once, when the listener starts
+    expect(await withAgent(c.john, (a) => sendWaiting(c.john, a))).toMatchObject([{ event: 'kept-sent', messages: 2 }]);
+    await receive(c.alex, to(c.peer));
+    expect(texts(c.alex)).toEqual(['one', 'two']);
+  });
+
+  it('a crash before the envelope was saved: sent as a new one', async () => {
+    const c = await connected(false);
+    const w = c.john.readWaiting();
+    w[c.peer][0].sent_as = 'x'.repeat(43);
+    c.john.writeWaiting(w);
+    expect(await withAgent(c.john, (a) => sendWaiting(c.john, a))).toMatchObject([{ event: 'kept-sent', messages: 2 }]);
+    await receive(c.alex, to(c.peer));
+    expect(texts(c.alex)).toEqual(['one', 'two']);
+  });
+
+  for (const how of ['revoke', 'block'] as const) {
+    it(`${how} ends every open request to that agent: nothing is kept for it any more, and a late yes does not bring it back`, async () => {
+      const c = await asked();
+      const card = c.alex.readAgentState().card;
+      const second = await withAgent(c.john, (a) => a.requestContact(card, 'again'));
+      await c.grant();
+      await receive(c.john, to(c.johnId));
+      keepMessage(c.john, c.peer, note('one'));
+      await withAgent(c.john, async (a) => {
+        if (how === 'revoke') await a.revoke(c.peer);
+        else a.book.block(c.peer);
+        expect(awaitsAnswer(a, c.peer)).toBe(false);
+        expect(Object.values(a.book.state.outstanding).filter((o) => o.to === c.peer)).toEqual([]);
+        // The safety net, for an end nobody typed (abuse): reported, never silent.
+        expect(await sendWaiting(c.john, a)).toMatchObject([{ event: 'kept-dropped', reason: 'ended', messages: 1 }]);
+      });
+      expect(c.john.readWaiting()).toEqual({});
+      await withAgent(c.alex, (a) => (a.book.state.pending[second.id] ? a.grant(second.id) : undefined));
+      await receive(c.john, to(c.johnId));
+      await withAgent(c.john, async (a) => expect(a.book.contact(c.peer)).toBeUndefined());
+    });
+  }
+
+  it('shows everyone something is kept for, however many', () => {
+    const outstanding = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`r${i}`, { to_hint: '', binding: 'claimed', to: `rdv1:${i}`, sent: new Date(1e12 + i * 1000).toISOString() }]));
+    const home = { readWaiting: () => Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`rdv1:${i}`, [{ id: 'x', payload: note('x'), kept: '' }]])) } as unknown as Home;
+    const all = unanswered(home, { outstanding, contacts: {}, blocked: [] } as never);
+    expect(all.filter((x) => x.kept)).toHaveLength(12);
+    expect(all).toHaveLength(22);
   });
 });

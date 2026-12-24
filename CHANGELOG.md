@@ -7,8 +7,11 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ## Unreleased
 
 ### Changed
-- You can write to someone before they answer your contact request or before their computer is on. The message stays on your computer and leaves by itself once you are connected. Before, it was refused.
+- You can write to someone before they answer your contact request or before their computer is on. The message stays on your computer and leaves by itself once you are connected. Before, it was refused. `rdv kept` shows what is waiting.
 - When you approve something, your assistant hears it at once and goes on by itself. Before, you approved an invite and then nothing seemed to happen until you asked for the link.
+
+### Fixed
+- **Security:** when you revoke or block someone, your older unanswered requests to them end too. Before, a late yes to one of those made them a contact again.
 
 ### Added
 - `rdv connect antigravity`, for Google Antigravity's app, IDE and CLI.

@@ -256,6 +256,7 @@ import {
   keepMessage,
   requestContactTo,
   sendWaiting,
+  type WaitingResult,
   unanswered,
   agentIdArg,
   fetchCardById,
@@ -3366,6 +3367,7 @@ export class RdvMcpServer {
           const from = await this.withAgent(async (agent) => {
             const c = agent.rejectCandidate(grant_id, { block: block === true });
             if (!c) throw new ToolError(`no probe answer ${grant_id}`);
+            if (block) dropWaiting(home, c.grant.from);
             dropPhrase(home, { action: 'candidate', id: grant_id });
             return c.grant.from;
           });
@@ -3376,17 +3378,20 @@ export class RdvMcpServer {
             const p = agent.book.state.pending[request_id];
             if (!p) throw new ToolError(`no pending request ${request_id}`);
             agent.decline(request_id, { block: block === true });
+            if (block) dropWaiting(home, p.request.from);
             dropPhrase(home, { action: 'request', id: request_id });
             return p.request.from;
           });
           return { declined: request_id, from: safe(from), blocked: block === true };
         }
-        await this.withAgent(async (agent) => {
+        const dropped = await this.withAgent(async (agent) => {
           if (!agent.book.contact(agent_id!)) throw new ToolError(`no active contact ${agent_id}`);
+          const n = dropWaiting(home, agent_id!);
           await agent.revoke(agent_id!);
+          return n;
         });
         await this.publish([{ type: 'revoked_by_us', peer: safe(agent_id) }]);
-        return { revoked: safe(agent_id) };
+        return { revoked: safe(agent_id), ...(dropped ? { kept_messages_dropped: dropped } : {}) };
       },
       { destructiveHint: true },
     );
@@ -3517,13 +3522,17 @@ export class RdvMcpServer {
         if (!!agent_id === !!to) throw new ToolError('give exactly one of agent_id or to');
         if (forget_kept) {
           if (!agent_id || payload) throw new ToolError('forget_kept goes with agent_id alone');
-          const n = await this.withAgent(async () => dropWaiting(home, agent_id));
-          return { dropped: n, note: n ? 'Dropped: they were never sent.' : 'Nothing was kept for that agent (or it left already).' };
+          const { n, tried } = await this.withAgent(async () => {
+            const w = home.readWaiting();
+            return { tried: (Object.hasOwn(w, agent_id) ? w[agent_id] : []).some((m) => m.sent_as), n: dropWaiting(home, agent_id) };
+          });
+          return { dropped: n, note: !n ? 'Nothing was kept for that agent (or it left already).' : tried ? 'Dropped. One was already being sent when no relay answered, so that one may still arrive.' : 'Dropped: they were never sent.' };
         }
         if (!payload) throw new ToolError('payload is required, e.g. {"type":"note","text":"hi"}');
         if (typeof payload.type !== 'string') throw new ToolError('payload needs a string "type"');
         const refused = rdvSendRefusal(payload.type);
         if (refused) throw new ToolError(refused);
+        let before: WaitingResult[] = [];
         const res = await this.withAgent(async (agent) => {
           const asked = unanswered(home, agent.book.state);
           if (to && asked.length && !agent.book.byLabel(to).length) {
@@ -3535,9 +3544,13 @@ export class RdvMcpServer {
           const peer = agent_id ?? resolveLabel(agent, to!);
           if (awaitsAnswer(agent, peer)) return { peer, kept: keepMessage(home, peer, payload as Payload) };
           if (!agent.book.contact(peer)) throw new ToolError('that agent is not a contact, and your user did not ask it for contact: rdv_request_contact asks, or rdv_accept_invite with a link they were sent');
-          await sendWaiting(home, agent); // what was kept goes first
+          before = await sendWaiting(home, agent); // what was kept goes first
           const env = await agent.send(peer, payload as Payload);
           return { peer, env, delivery: agent.deliveryOf(peer, env.seq) };
+        }).finally(async () => {
+          // Whatever became of this message: what left or was dropped before it is news of its own.
+          if (before.length) await this.publish(before.map((r) => toModelEvent({ ...r }, false)).filter((x) => x !== null)).catch(() => {});
+          this.deliveryClock?.check();
         });
         const { peer } = res;
         if (res.kept !== undefined) {
@@ -3969,6 +3982,7 @@ export class RdvMcpServer {
     const state = this.home.readAgentState() as AgentState;
     const id = state.card.id;
     const contacts = Object.values(state.book.contacts ?? {});
+    const keptFor = this.home.readWaiting();
     // Our user's auto-approve (issues #25, #44): shown here; set only through rdv_auto_approve's passphrase form or the terminal.
     const auto = autoApproveStatus(this.home, subjectOfState(state));
     const autoCounts = autoApprovedCounts(this.home);
@@ -4034,6 +4048,8 @@ export class RdvMcpServer {
           auto_approve: autoView(auto.get(c.peer), autoCounts.get(c.peer) ?? 0),
           // Receipts (issue #104, NOTES 98): what this contact confirmed of ours, what is still waiting.
           delivery: deliveryView(deliverySummary(state.delivery?.[c.peer], c.card)),
+          // Kept for them and not taken by any relay yet (NOTES 144): tried again on its own.
+          ...(Object.hasOwn(keptFor, c.peer) ? { messages_waiting_for_a_relay: keptFor[c.peer].length } : {}),
         };
       }),
       auto_approve: {

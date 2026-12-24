@@ -6,9 +6,10 @@
 //
 // Only for an agent we asked ourselves, named by its agent ID: a name in an
 // invite link is the inviter's own claim and never picks a recipient. Nothing
-// leaves before the other human's yes, and the owner can drop what is kept.
+// leaves before the other human's yes, and the owner can list and drop what
+// is kept (`rdv kept`). It ends with the contact: revoke and block drop it.
 import { randomBytes } from 'node:crypto';
-import { type Agent, type ContactBookState, type DeliveryState, type Envelope, fingerprint, type Payload } from '@rendezvous/core';
+import { type Agent, type ContactBookState, fingerprint, type Payload } from '@rendezvous/core';
 import { CliError, type Home } from './home.js';
 import { clean } from './output.js';
 
@@ -16,6 +17,11 @@ export interface WaitingMessage {
   id: string;
   payload: Payload;
   kept: string;
+  /** The hash of the envelope it was sealed in, from right before that is saved: sent again as it is, so nobody gets it twice. */
+  sent_as?: string;
+  /** No relay took that envelope: how often, and when the next try is due. */
+  tries?: number;
+  retry?: string;
 }
 
 /** By agent ID, oldest first. */
@@ -27,6 +33,8 @@ export const WAITING_PEERS = 20;
 /** As long as the longest invite: a message that leaves much later would surprise the one who wrote it. */
 export const WAITING_MS = 30 * 24 * 3600_000;
 const WAITING_BYTES = 8 * 1024;
+const RETRY_MS = 30_000;
+const RETRY_MAX_MS = 10 * 60_000;
 
 const days = `${WAITING_MS / (24 * 3600_000)} days`;
 
@@ -63,81 +71,122 @@ export interface WaitingResult {
   peer: string;
   label?: string;
   messages: number;
-  /** Dropped: too old, or the relays or the contact's grant refused it. */
-  reason?: 'expired' | 'failed';
+  /** Dropped: too old, the contact or our request ended (revoked, blocked), or the contact's grant refuses it. */
+  reason?: 'expired' | 'ended' | 'refused';
 }
 
 /**
- * Send what was kept for everyone who is a contact now, in order, and drop
- * what is too old. Call under the home lock. Each message leaves the file
- * right after its envelope is saved and before it is published: a crash
- * between the two writes sends it again rather than losing it.
+ * Send what was kept for everyone who is a contact now, in order; drop what
+ * is too old, and what is kept for someone who is neither a contact nor asked
+ * any more. Call under the home lock, and report every result.
+ *
+ * A message stays in the file until a relay took it. Before its envelope is
+ * saved, the file notes that envelope's hash: after a crash or with every
+ * relay down, the next try publishes the same envelope, which the receiver
+ * drops if it has it already.
  */
 export async function sendWaiting(home: Home, agent: Agent, now = new Date()): Promise<WaitingResult[]> {
-  const all = home.readWaiting();
   const out: WaitingResult[] = [];
-  const remove = (peer: string, id: string) => {
+  const change = (peer: string, id: string, f?: (m: WaitingMessage) => WaitingMessage) => {
     const w = home.readWaiting();
-    const rest = (w[peer] ?? []).filter((m) => m.id !== id);
-    if (rest.length) w[peer] = rest;
+    const list = (w[peer] ?? []).flatMap((m) => (m.id !== id ? [m] : f ? [f(m)] : []));
+    if (list.length) w[peer] = list;
     else delete w[peer];
     home.writeWaiting(w);
   };
-  for (const [peer, list] of Object.entries(all)) {
+  for (const [peer, list] of Object.entries(home.readWaiting())) {
     const label = agent.book.state.contacts[peer]?.label;
-    const count = { sent: 0, expired: 0, failed: 0 };
-    for (const m of list) {
-      if (Date.parse(m.kept) + WAITING_MS < now.getTime()) {
-        remove(peer, m.id);
-        count.expired++;
-        continue;
-      }
-      if (!agent.book.contact(peer, now)) continue;
-      const save = agent.beforeSend;
-      let env: Envelope | undefined;
-      const seen = (to: string, _p: Payload, e: Envelope) => void (to === peer && (env = e));
-      agent.on('sent', seen);
-      agent.beforeSend = async (a) => {
-        await save?.(a);
-        remove(peer, m.id);
-      };
-      try {
-        await agent.send(peer, m.payload);
-        count.sent++;
-      } catch {
-        remove(peer, m.id);
-        // Saved and tracked: it is sent again on its own until the contact confirms it, like any message.
-        const state: DeliveryState | undefined = env && agent.deliveryOf(peer, (env as Envelope).seq);
-        count[state === 'pending' ? 'sent' : 'failed']++;
-      } finally {
-        agent.beforeSend = save;
-        agent.off('sent', seen);
+    const count = { sent: 0, expired: 0, ended: 0, refused: 0 };
+    const contact = !!agent.book.contact(peer, now) && !agent.book.isBlocked(peer);
+    if (!contact && !awaitsAnswer(agent, peer)) count.ended = dropWaiting(home, peer);
+    else {
+      for (const m of list) {
+        if (Date.parse(m.kept) + WAITING_MS < now.getTime()) {
+          change(peer, m.id);
+          count.expired++;
+          continue;
+        }
+        if (!contact) {
+          // The contact ran out before a relay took it, and we asked again: a new contact gets a new envelope.
+          if (m.sent_as) change(peer, m.id, ({ id, payload, kept }) => ({ id, payload, kept }));
+          continue;
+        }
+        if (m.retry && Date.parse(m.retry) > now.getTime()) break; // in order: the ones after it wait too
+        const got = await sendOne(home, agent, peer, m, change, now);
+        if (got === 'held') break;
+        count[got]++;
+        change(peer, m.id);
       }
     }
     const of = { peer, ...(label ? { label } : {}) };
     if (count.sent) out.push({ event: 'kept-sent', ...of, messages: count.sent });
-    if (count.expired) out.push({ event: 'kept-dropped', ...of, messages: count.expired, reason: 'expired' });
-    if (count.failed) out.push({ event: 'kept-dropped', ...of, messages: count.failed, reason: 'failed' });
+    for (const reason of ['expired', 'ended', 'refused'] as const) if (count[reason]) out.push({ event: 'kept-dropped', ...of, messages: count[reason], reason });
   }
   return out;
 }
 
-export function waitingText(r: WaitingResult): string {
-  const who = `${r.label ? clean(r.label) : clean(r.peer)} (${clean(fingerprint(r.peer))})`;
-  const n = `${r.messages} message${r.messages === 1 ? '' : 's'}`;
-  if (r.event === 'kept-sent') return `sent ${n} you wrote to ${who} before they answered`;
-  return r.reason === 'expired' ? `dropped ${n} kept for ${who}: no answer in ${days}` : `could not send ${n} kept for ${who}; write again`;
+async function sendOne(
+  home: Home,
+  agent: Agent,
+  peer: string,
+  m: WaitingMessage,
+  change: (peer: string, id: string, f: (m: WaitingMessage) => WaitingMessage) => void,
+  now: Date,
+): Promise<'sent' | 'refused' | 'held'> {
+  let as = m.sent_as;
+  const save = agent.beforeSend;
+  try {
+    // False: a crash came before the envelope was saved, or it expired with no relay taking it. Then a new one.
+    if (as && (await agent.sendAgain(peer, as, now))) return 'sent';
+    as = undefined;
+    agent.beforeSend = async (a) => {
+      const hash = a.lastOutbound(peer);
+      if (hash) {
+        as = hash;
+        change(peer, m.id, (x) => ({ ...x, sent_as: hash }));
+      }
+      await save?.(a);
+    };
+    await agent.send(peer, m.payload);
+    return 'sent';
+  } catch {
+    if (!as) return 'refused'; // never sealed: this contact's grant does not take it
+    // A contact that confirms delivery: the envelope is tracked and sent again on its own, like any message.
+    if (agent.toJSON().delivery?.[peer]?.pending.some((p) => p.hash === as)) return 'sent';
+    const tries = (m.tries ?? 0) + 1;
+    const retry = new Date(now.getTime() + Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** (tries - 1))).toISOString();
+    change(peer, m.id, (x) => ({ ...x, sent_as: as, tries, retry }));
+    return 'held';
+  } finally {
+    agent.beforeSend = save;
+  }
 }
 
-/** Who has not answered our request yet, newest first, with how many messages are kept for them. */
+/** When a message no relay took is due again (ms), or null; for the consumer's clock. */
+export function nextWaitingDue(home: Home): number | null {
+  const at = Object.values(home.readWaiting()).flatMap(([m]) => (m?.sent_as ? [m.retry ? Date.parse(m.retry) : 0] : []));
+  return at.length ? Math.min(...at) : null;
+}
+
+const messages = (n: number) => `${n} message${n === 1 ? '' : 's'}`;
+
+export function waitingText(r: WaitingResult): string {
+  const who = `${r.label ? clean(r.label) : clean(r.peer)} (${clean(fingerprint(r.peer))})`;
+  if (r.event === 'kept-sent') return `sent ${messages(r.messages)} you wrote to ${who} before they answered`;
+  const why = { expired: `no answer in ${days}`, ended: 'they are not a contact, and no request of yours to them is open', refused: 'they do not accept messages from you' }[r.reason!];
+  return `dropped ${messages(r.messages)} kept for ${who}: ${why}`;
+}
+
+/** Everyone something is kept for, and the newest `max` others who have not answered our request yet. */
 export function unanswered(home: Home, book: ContactBookState, max = 10): Array<{ peer: string; asked: string; kept: number }> {
   const kept = home.readWaiting();
   const last = new Map<string, string>();
   for (const o of Object.values(book.outstanding)) {
     if (o.to && !Object.hasOwn(book.contacts, o.to) && !book.blocked.includes(o.to) && (last.get(o.to) ?? '') < o.sent) last.set(o.to, o.sent);
   }
+  let others = 0;
   return [...last]
     .sort((a, b) => b[1].localeCompare(a[1]))
-    .slice(0, max)
-    .map(([peer, asked]) => ({ peer, asked, kept: kept[peer]?.length ?? 0 }));
+    .map(([peer, asked]) => ({ peer, asked, kept: Object.hasOwn(kept, peer) ? kept[peer].length : 0 }))
+    .filter((x) => x.kept > 0 || others++ < max);
 }

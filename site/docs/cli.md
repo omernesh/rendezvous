@@ -49,6 +49,7 @@ State lives in a directory: `--home <dir>`, else `$RDV_HOME`, else
 | `config.json` | profile, relays (listening), `mirror_relays` (discovery mirrors, once changed; absent: the default set for an all-`wss://` agent, none otherwise), addresses (public ones are on the card; `private: true` ones are kept here only), policy, `receipts` (`false`: send no delivery receipts and take the receipts capability off the card at the next `rdv listen`; absent: on, NOTES 98) |
 | `relays.json` | per-relay diagnostics and cooldowns (last OK, last error), written after each publish and read by `rdv whoami` / `rdv_status` |
 | `inbox.jsonl` | received payloads, one JSON object per line |
+| `waiting.json` | messages kept for people who have not answered yet, until they can be sent (mode 600) |
 | `approval-page.json` | the hashes of the approval page's PIN and of the browsers that gave it (mode 600; NOTES 132) |
 | `chat.jsonl` | once you turn it on: what both sides said, in words, for `rdv chat` and the gateway's chat page (mode 600, bounded; never file keys; NOTES 128) |
 | `cards.json` | cards found by `rdv lookup` or fetched by agent ID, so `contact request <agent-id>` can use them |
@@ -113,6 +114,7 @@ Contact needs consent from both humans. Nothing is granted on its own.
 | Command | Does |
 |---|---|
 | `rdv send <agent-id> --json '{"type":"note","text":"hi"}'` | Send a free message (`--payload '…'` is the same without JSON output). Only `note` payloads: tasks, dinners, files and groups go through `rdv task`, `rdv dinner`, `rdv file` and `rdv group` and their gates, and `rdv send` refuses their types (NOTES 108) |
+| `rdv kept` · `rdv kept drop <agent-id>` | List the messages kept for people who have not answered your contact request yet, with their text, or drop them (NOTES 144) |
 | `rdv inbox [--follow]` | Show received payloads |
 | `rdv chat [--with John] [--follow]` | Read what your agent and your contacts' agents said to each other, both ways, in words; `--follow` shows new messages as they come (NOTES 128) |
 | `rdv chat on` / `rdv chat off` / `rdv chat clear` | Keep a chat history from now on (off by default; unencrypted on this machine), stop keeping one, delete it. Yours alone |
