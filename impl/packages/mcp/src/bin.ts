@@ -13,6 +13,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { Home } from '@rendezvous/cli/lib';
 import { existsSync } from 'node:fs';
 import { elicitOptionsFromEnv, INSTALLED_CLI, RdvMcpServer } from './server.js';
+import { browserLikely } from './page/browser.js';
 import { updateCheckFromEnv } from './updates.js';
 
 const { values } = parseArgs({
@@ -34,7 +35,8 @@ if (values.help) {
       '  --calendar-dir: a directory the assistant may pick calendar files from (besides the home and the --calendar directory)\n' +
       'Env: RDV_HOME, RDV_PROFILE, RDV_CALENDAR, RDV_CALENDAR_DIR, RDV_WINDOW, RDV_TZ.\n' +
       '  RDV_ELICIT_TIMEOUT_MS: how long an approval form stays open for an answer (default 86400000, a day); the tool call that sends it never waits for it\n' +
-      '  RDV_ELICIT=off: never send approval forms; always use confirm phrases\n' +
+      '  RDV_ELICIT=off: never send approval forms or open the approval page; always use confirm phrases\n' +
+      '  RDV_APPROVAL_PAGE=off: never open the approval page in a browser when the client shows no forms\n' +
       '  RDV_UPDATE_CHECK=off: never ask the project site whether a newer version is out (default: at most once a day)\n',
   );
   process.exit(0);
@@ -48,6 +50,7 @@ const server = new RdvMcpServer({
   tz: values.tz ?? process.env.RDV_TZ,
   // Only a full install has the rdv command next to the server; the plugin's bundle is alone.
   updateCheck: updateCheckFromEnv(process.env, existsSync(INSTALLED_CLI) ? 'full' : 'plugin'),
+  ...(browserLikely() && !/^(off|0|false|no)$/i.test(process.env.RDV_APPROVAL_PAGE ?? '') ? { approvalPage: {} } : {}),
   ...elicitOptionsFromEnv(process.env, (line) => process.stderr.write(`[rdv-mcp] ${line}\n`)),
 });
 

@@ -5604,6 +5604,25 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       a meta refresh, so the page CSP is unchanged. Those reloads do not count as
       the owner being there, so the 15-minute lock still works. Newest first, so
       a reload that keeps the reader's place shows what is new on top.
+132. **The approval page on this computer** (issue #169). A client without
+     approval forms (Claude Desktop) used to leave only the confirm phrase, read in
+     a terminal its users may not have. `rdv-mcp` now opens the form as a page in
+     the user's browser (`mcp/src/page/localpage.ts`), where one is likely
+     (`browserLikely`); otherwise, or when nothing opens, the phrase stays.
+     - It is not a second way to grant. A step stops at its form (`AwaitingHuman`)
+       and the answer runs it again, bound to the form's digest. The gateway's
+       page uses the same code: the pages, the PIN check and `decide` moved from
+       the gateway to `@rendezvous/mcp/page`, unchanged.
+     - **The PIN is typed once per browser** (the owner's choice: no nagging). It
+       keeps out other browsers and people, not an assistant that controls the
+       user's own browser. The README's threat model says so.
+     - Cookies ignore the port, so a remembered browser survives the random port
+       and restarts. The random path in the cookie keeps it from other servers on
+       127.0.0.1.
+     - The address is given to the opener only, and works once.
+     - Passphrases (backup, owner passphrase) are never asked for on the page.
+     - A new tab opens at most six times a minute, and for the same ask at most
+       every 15 seconds.
 
 129. **The Windows installer and paths outside ASCII** (issue #174). cmd reads a
     `.cmd` file in the console's code page, so a UTF-8 path in it named another

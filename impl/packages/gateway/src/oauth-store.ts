@@ -17,7 +17,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { acquireLock, type Home, writeAtomic } from '@rendezvous/cli/lib';
-import { randomToken, safeEqual, sha256 } from './http.js';
+import { randomToken, safeEqual, sha256 } from '@rendezvous/mcp/page';
 import { isRootBinding, ROOT_BINDING } from './agents.js';
 import { isScope, type Scope } from './scopes.js';
 

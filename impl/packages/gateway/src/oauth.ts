@@ -22,8 +22,8 @@
 // that started it. Only the owner's decisions are remembered (single use).
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { BRAND_HEADER } from './brand.js';
-import { escapeHtml, HttpError, mediaType, RateLimiter, randomToken, readBody, redirect, safeEqual, sendJson, sha256 } from './http.js';
+import { BRAND_HEADER } from '@rendezvous/mcp/page';
+import { escapeHtml, HttpError, mediaType, RateLimiter, randomToken, readBody, redirect, safeEqual, sendJson, sha256 } from '@rendezvous/mcp/page';
 import { type ClientAuthMethod, type ClientMeta, type IssuedTokens, newGrantId, OAuthStore, OAuthStoreError } from './oauth-store.js';
 import { isScope, SCOPES, type Scope } from './scopes.js';
 

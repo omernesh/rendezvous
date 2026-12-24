@@ -124,7 +124,10 @@ meeting. <code>rdv_grant</code> and <code>rdv_negotiate</code> succeed only when
 <li><strong>Clients with MCP elicitation</strong> show you an approval form (the requester's
     fingerprint, how the request arrived, the greeting marked untrusted, a tier
     and a label). The model never sees the form.</li>
-<li><strong>Clients without elicitation</strong>: the human types the confirm phrase shown by
+<li><strong>Clients without elicitation, on your own computer</strong>: a page opens in your
+    browser with the same form. The first time, you choose a PIN; you type it once,
+    and that browser remembers it. The agent is told only that you are deciding.</li>
+<li><strong>No browser there</strong> (over SSH, or a server): the human types the confirm phrase shown by
     <code>rdv contact pending</code> in their own terminal to the agent. The agent passes it as
     <code>confirm_phrase</code>. Phrases are single-use and no tool result ever contains one.</li>
 <li>Or approve in your own terminal with <code>rdv contact grant</code>.</li>
@@ -170,7 +173,7 @@ human can run in their own terminal instead.</p>
 <tr>
 <td>Claude Desktop, VS Code, Codex CLI, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code</td>
 <td>not confirmed in their docs</td>
-<td>treat as no: use the confirm phrase</td>
+<td>treat as no: the approval page opens in your browser</td>
 </tr>
 </tbody>
 </table></div>
@@ -222,7 +225,7 @@ server through <code>bin/rdv-mcp.mjs</code> under <code>node</code>, so Windows 
 </li>
 <li><strong>Verify:</strong> ask "What's my rendezvous status?". Logs: <code>~/Library/Logs/Claude</code>
     or <code>%APPDATA%\Claude\logs</code> (<code>mcp-server-rendezvous.log</code>).</li>
-<li><strong>Consent:</strong> elicitation not confirmed; use the confirm phrase.</li>
+<li><strong>Consent:</strong> a page opens in your browser. You choose a PIN the first time and are not asked for it again in that browser.</li>
 <li>Docs: <a href="https://modelcontextprotocol.io/docs/develop/connect-local-servers">Connect to local MCP servers</a>.</li>
 </ul>
 <h2 id="cursor">Cursor<a class="anchor" href="#cursor" title="Link to this section" aria-label="Link to this section">#</a></h2>
@@ -286,7 +289,7 @@ writes <code>command = "node"</code> and a single-quoted <code>args</code> path 
     <code>~/.codex/skills</code>); not run per client.</p>
 </li>
 <li><strong>Verify:</strong> <code>codex mcp list</code>, then ask "What's my rendezvous status?".</li>
-<li><strong>Consent:</strong> elicitation not mentioned in Codex's MCP docs; use the confirm phrase.</li>
+<li><strong>Consent:</strong> elicitation not mentioned in Codex's MCP docs; a page opens in your browser instead.</li>
 <li>Docs: <a href="https://developers.openai.com/codex/mcp">Codex MCP</a>.</li>
 </ul>
 <h2 id="gemini-cli">Gemini CLI<a class="anchor" href="#gemini-cli" title="Link to this section" aria-label="Link to this section">#</a></h2>
@@ -307,7 +310,7 @@ Gemini CLI was not installed here, so the command is from its docs, not run.</p>
 </li>
 <li><strong>Verify:</strong> <code>gemini mcp list</code>, or <code>/mcp</code> in a session, then ask "What's my
     rendezvous status?".</li>
-<li><strong>Consent:</strong> elicitation not mentioned in its docs; use the confirm phrase.</li>
+<li><strong>Consent:</strong> elicitation not mentioned in its docs; a page opens in your browser instead.</li>
 <li>Docs: <a href="https://geminicli.com/docs/tools/mcp-server/">Gemini CLI MCP servers</a>.</li>
 </ul>
 <h2 id="windsurf">Windsurf<a class="anchor" href="#windsurf" title="Link to this section" aria-label="Link to this section">#</a></h2>
@@ -325,7 +328,7 @@ Gemini CLI was not installed here, so the command is from its docs, not run.</p>
 <p><strong>Skill:</strong> <code>npx skills add omernesh/rendezvous</code> and pick the agent; not run.</p>
 </li>
 <li><strong>Verify:</strong> refresh the MCP list in Cascade, then ask "What's my rendezvous status?".</li>
-<li><strong>Consent:</strong> elicitation not mentioned; use the confirm phrase.</li>
+<li><strong>Consent:</strong> elicitation not mentioned; a page opens in your browser instead.</li>
 <li>Docs: <a href="https://docs.devin.ai/desktop/cascade/mcp">Cascade MCP</a>.</li>
 </ul>
 <h2 id="grok-build">Grok Build<a class="anchor" href="#grok-build" title="Link to this section" aria-label="Link to this section">#</a></h2>
@@ -348,7 +351,7 @@ from the docs.</p>
 </li>
 <li><strong>Verify:</strong> <code>grok mcp doctor</code> (stderr logs: <code>~/.grok/logs/mcp/rendezvous.stderr.log</code>),
     then ask "What's my rendezvous status?".</li>
-<li><strong>Consent:</strong> elicitation not mentioned; use the confirm phrase.</li>
+<li><strong>Consent:</strong> elicitation not mentioned; a page opens in your browser instead.</li>
 <li>Docs: <a href="https://docs.x.ai/build/features/mcp-servers">Grok Build MCP servers</a>.</li>
 </ul>
 <h2 id="openclaw">OpenClaw<a class="anchor" href="#openclaw" title="Link to this section" aria-label="Link to this section">#</a></h2>
@@ -378,7 +381,7 @@ refresh. Maintainers rebuild the branch with <code>scripts/publish-skill-branch.
 <p><strong>Verify:</strong> <code>openclaw mcp doctor rendezvous --probe</code>, then ask "What's my
     rendezvous status?".</p>
 </li>
-<li><strong>Consent:</strong> elicitation not mentioned; use the confirm phrase.</li>
+<li><strong>Consent:</strong> elicitation not mentioned; a page opens in your browser instead.</li>
 <li>Docs: <a href="https://docs.openclaw.ai/cli/skills">openclaw skills</a>, <a href="https://docs.openclaw.ai/cli/mcp/registry">openclaw mcp</a>.</li>
 </ul>
 <h2 id="hermes-agent">Hermes Agent<a class="anchor" href="#hermes-agent" title="Link to this section" aria-label="Link to this section">#</a></h2>
@@ -436,7 +439,7 @@ not load, check Muse Code's own docs for the current key.</p>
     <code>plugins/rendezvous/skills/rendezvous</code> to <code>~/.agents/skills/rendezvous</code>. Not run here.</p>
 </li>
 <li><strong>Verify:</strong> ask "What's my rendezvous status?".</li>
-<li><strong>Consent:</strong> elicitation unknown; use the confirm phrase.</li>
+<li><strong>Consent:</strong> elicitation unknown; a page opens in your browser instead.</li>
 </ul>
 <h2 id="maintainers-the-skill-branch">Maintainers: the skill branch<a class="anchor" href="#maintainers-the-skill-branch" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <p>The skill lives once, in <code>plugins/rendezvous/skills/rendezvous</code>. The <code>skill</code>

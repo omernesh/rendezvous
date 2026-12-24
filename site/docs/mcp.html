@@ -55,7 +55,7 @@
     <p class="crumbs"><a href="/docs/">Docs</a> / Reference</p>
     <h1>MCP server and tools</h1>
     <p class="doc-meta">Rendered from <a href="https://github.com/omernesh/rendezvous/blob/main/impl/packages/mcp/README.md">impl/packages/mcp/README.md</a> on GitHub. <a href="/docs/mcp.md">Markdown version</a> for LLMs.</p>
-    <details class="toc-m"><summary>On this page</summary><ul><li><a href="#use-it-from-claude-code-plugin">Use it from Claude Code (plugin)</a></li><li><a href="#use-it-from-other-mcp-clients">Use it from other MCP clients</a></li><li><a href="#update-notices">Update notices</a></li><li><a href="#tools">Tools</a></li><li><a href="#consent-the-human-decides-demo-critical">Consent: the human decides (demo-critical)</a></li><li><a href="#prompt-injection-gate">Prompt injection gate</a></li><li><a href="#tests">Tests</a></li></ul></details>
+    <details class="toc-m"><summary>On this page</summary><ul><li><a href="#use-it-from-claude-code-plugin">Use it from Claude Code (plugin)</a></li><li><a href="#use-it-from-other-mcp-clients">Use it from other MCP clients</a></li><li><a href="#update-notices">Update notices</a></li><li><a href="#tools">Tools</a></li><li><a href="#consent-the-human-decides-demo-critical">Consent: the human decides (demo-critical)</a><ul><li><a href="#the-approval-page-who-could-press-approve">The approval page: who could press Approve</a></li></ul></li><li><a href="#prompt-injection-gate">Prompt injection gate</a></li><li><a href="#tests">Tests</a></li></ul></details>
     <div class="prose">
 <p><code>rdv-mcp</code>: a stdio MCP server that gives an MCP client (Claude Code, Claude
 Desktop, the MCP Inspector) a Rendezvous agent for end-to-end encrypted
@@ -141,7 +141,7 @@ answer counts once. A form stays open <code>RDV_ELICIT_TIMEOUT_MS</code> (defaul
 then it is withdrawn. A decline, or Accept with the box unticked, changes
 nothing (a declined task is refused and a declined dinner released, as
 before); neither a dismissal nor an expiry ever approves. The confirm phrase
-stays for clients without forms. <code>RDV_ELICIT=off</code> turns forms off entirely.
+stays for clients without forms. <code>RDV_ELICIT=off</code> turns forms, and the approval page, off entirely.
 <code>rdv_status</code> shows the mode in <code>approval</code>.</p>
 <h2 id="update-notices">Update notices<a class="anchor" href="#update-notices" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <p>At most once a day per agent, the server asks
@@ -350,7 +350,15 @@ one of these:</p>
     <code>accept</code> with <code>approve: true</code> grants; the human's tier and label win over
     the model's. The model never sees or answers this form. A probe answer
     gets the same form, with the probed address as the label.</li>
-<li><strong>Confirm phrase.</strong> Otherwise each pending request gets a random phrase
+<li><strong>The approval page.</strong> If the client shows no forms, and this computer
+    likely has a browser (Windows, macOS, or a Linux desktop, and not over SSH),
+    the server opens the same form as a page in the user's own browser. The first
+    page asks them to choose a PIN; they type it once, and that browser is
+    remembered until they press "Forget this browser". The tool returns
+    <code>awaiting_human</code> with <code>via: "approval page"</code> and never the page's address.
+    See <a href="#the-approval-page-who-could-press-approve">the page's threat model</a>.
+    <code>RDV_APPROVAL_PAGE=off</code> turns it off.</li>
+<li><strong>Confirm phrase.</strong> Otherwise (or when no browser opens) each pending request gets a random phrase
     (three words and three digits, about 28 bits), shown only on human
     channels: this server's stderr and <code>rdv contact pending</code> in text mode (not
     <code>--json</code>). <code>consent.json</code> (mode 600) keeps only a salted scrypt hash, so
@@ -367,6 +375,54 @@ one of these:</p>
     in a terminal.</li>
 <li><strong>The terminal.</strong> The human runs <code>rdv contact grant &lt;id&gt;</code> themselves.</li>
 </ol>
+<h3 id="the-approval-page-who-could-press-approve">The approval page: who could press Approve<a class="anchor" href="#the-approval-page-who-could-press-approve" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<p>It listens on <code>127.0.0.1</code> at a random port, only while something waits (an ask
+expires after an hour). <code>approval-page.json</code> in the home (mode 600) holds only
+hashes: the PIN's (scrypt) and the remembered browsers'.</p>
+<div class="tablewrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Who</th>
+<th>What stops them</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The assistant, through its tools</td>
+<td>No result, event or log has the address, and the address works once</td>
+</tr>
+<tr>
+<td>Another website in the browser</td>
+<td>The exact Host and Origin, <code>Sec-Fetch-Site</code>, <code>SameSite=Strict</code> cookies and a CSRF token; the page can't be framed</td>
+</tr>
+<tr>
+<td>Another local server on <code>127.0.0.1</code></td>
+<td>The cookie goes only to a random path it does not know</td>
+</tr>
+<tr>
+<td>Another person's account on this computer, or another browser</td>
+<td>The one-time address, then the PIN, with a growing wait after five misses</td>
+</tr>
+<tr>
+<td>Whoever finds a tab from before</td>
+<td>Each answer is bound to the form shown; a decided or expired ask is gone</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Not stopped:</strong></p>
+<ul>
+<li><strong>An assistant that controls the user's own browser</strong> (a browser extension or
+    computer use). The PIN is typed once per browser, so it could press Approve in
+    an open tab. The tools tell it never to. Anyone who lets an assistant do that
+    can set <code>RDV_APPROVAL_PAGE=off</code> and use the confirm phrase.</li>
+<li><strong>A program or a shell running as the user.</strong> It can read the agent's key too
+    (see <a href="https://github.com/omernesh/rendezvous/blob/main/SECURITY.md#how-far-the-local-checks-go"><code>SECURITY.md</code></a>).</li>
+<li><strong>Someone else at the unlocked computer</strong>, in a remembered browser.</li>
+<li><strong>The first page.</strong> Whoever opens it chooses the PIN. The opener gets the
+    address as a program argument, which another account on a shared Mac or Linux
+    machine could read and open first. The user then sees "This tab was opened
+    before" instead of the page.</li>
+</ul>
 <p><strong>Each meeting too (issue #8).</strong> The server answers dinner proposals from the
 calendar, but the slot it picks is only held tentatively ("confirm-needed")
 until the human confirms it: <code>rdv_negotiate</code> with action <code>confirm</code> passes the
@@ -567,7 +623,7 @@ command. Live (dinner and onboarding):
 <code>RDV_LIVE_RELAYS=wss://nos.lol,wss://relay.primal.net npm run test:live -w @rendezvous/mcp</code>.</p>
     </div>
   </article>
-  <div class="docs-toc"><nav class="page-toc" aria-label="On this page"><p class="side-group">On this page</p><ul><li><a href="#use-it-from-claude-code-plugin">Use it from Claude Code (plugin)</a></li><li><a href="#use-it-from-other-mcp-clients">Use it from other MCP clients</a></li><li><a href="#update-notices">Update notices</a></li><li><a href="#tools">Tools</a></li><li><a href="#consent-the-human-decides-demo-critical">Consent: the human decides (demo-critical)</a></li><li><a href="#prompt-injection-gate">Prompt injection gate</a></li><li><a href="#tests">Tests</a></li></ul></nav></div>
+  <div class="docs-toc"><nav class="page-toc" aria-label="On this page"><p class="side-group">On this page</p><ul><li><a href="#use-it-from-claude-code-plugin">Use it from Claude Code (plugin)</a></li><li><a href="#use-it-from-other-mcp-clients">Use it from other MCP clients</a></li><li><a href="#update-notices">Update notices</a></li><li><a href="#tools">Tools</a></li><li><a href="#consent-the-human-decides-demo-critical">Consent: the human decides (demo-critical)</a><ul><li><a href="#the-approval-page-who-could-press-approve">The approval page: who could press Approve</a></li></ul></li><li><a href="#prompt-injection-gate">Prompt injection gate</a></li><li><a href="#tests">Tests</a></li></ul></nav></div>
 </div>
 </main>
 

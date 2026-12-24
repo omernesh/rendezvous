@@ -1255,6 +1255,16 @@ describe('a pseudo-terminal from another interpreter or ssh (issue #51)', () => 
 });
 
 describe('the chat history is the human’s record (NOTES 128)', () => {
+  it('the approval page\'s file (its PIN and browsers) is refused too', () => {
+    const home = mkdtempSync(join(tmpdir(), 'rdv-pagefile-'));
+    try {
+      for (const f of ['config.json', 'agent.json', 'approval-page.json']) writeFileSync(join(home, f), '{}');
+      const f = join(home, 'approval-page.json');
+      for (const c of [`rm ${f}`, `cat ${f}`, `cd ${home} && rm approval-page.json`, `node -e "require('fs').writeFileSync('approval-page.json','')"`]) expect(checkCommand(c), c).toBeDefined();
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
   it('its file is refused in a home, to every tool; a chat.jsonl elsewhere is anyone\'s', () => {
     const home = mkdtempSync(join(tmpdir(), 'rdv-chathome-'));
     try {

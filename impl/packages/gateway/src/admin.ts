@@ -6,7 +6,7 @@
 // agents, setting a webhook and the first PIN stay in the terminal.
 import { MEETINGS_CAPABILITY } from '@rendezvous/core';
 import { agentTag, type AgentLabel, flash, type Flash, layout } from './pages.js';
-import { escapeHtml as e } from './http.js';
+import { escapeHtml as e } from '@rendezvous/mcp/page';
 import { SCOPE_TEXT, SCOPES, type Scope } from './scopes.js';
 
 export interface AdminToken {

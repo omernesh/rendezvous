@@ -72,7 +72,10 @@ meeting. `rdv_grant` and `rdv_negotiate` succeed only when the human decides:
 - **Clients with MCP elicitation** show you an approval form (the requester's
   fingerprint, how the request arrived, the greeting marked untrusted, a tier
   and a label). The model never sees the form.
-- **Clients without elicitation**: the human types the confirm phrase shown by
+- **Clients without elicitation, on your own computer**: a page opens in your
+  browser with the same form. The first time, you choose a PIN; you type it once,
+  and that browser remembers it. The agent is told only that you are deciding.
+- **No browser there** (over SSH, or a server): the human types the confirm phrase shown by
   `rdv contact pending` in their own terminal to the agent. The agent passes it as
   `confirm_phrase`. Phrases are single-use and no tool result ever contains one.
 - Or approve in your own terminal with `rdv contact grant`.
@@ -99,7 +102,7 @@ Elicitation support, as far as it could be checked:
 | Claude Code | yes (interactive sessions, not `-p`) | `impl/packages/mcp/README.md` |
 | Cursor | yes, verified: the MCP docs list elicitation as "Supported" | [Cursor MCP docs](https://cursor.com/docs/mcp) |
 | Hermes Agent | yes, form mode, through its normal approval surface (on by default) | [Hermes MCP docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp) |
-| Claude Desktop, VS Code, Codex CLI, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code | not confirmed in their docs | treat as no: use the confirm phrase |
+| Claude Desktop, VS Code, Codex CLI, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code | not confirmed in their docs | treat as no: the approval page opens in your browser |
 
 The plugin's consent guard (a hook that refuses the consent commands) exists
 only in Claude Code. Elsewhere the consent gate is the boundary, and the skill's
@@ -151,7 +154,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
   Claude Desktop's own skill upload is not covered by this page.
 - **Verify:** ask "What's my rendezvous status?". Logs: `~/Library/Logs/Claude`
   or `%APPDATA%\Claude\logs` (`mcp-server-rendezvous.log`).
-- **Consent:** elicitation not confirmed; use the confirm phrase.
+- **Consent:** a page opens in your browser. You choose a PIN the first time and are not asked for it again in that browser.
 - Docs: [Connect to local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
 
 ## Cursor
@@ -215,7 +218,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
 - **Skill:** `npx skills add omernesh/rendezvous` and pick Codex (installs under
   `~/.codex/skills`); not run per client.
 - **Verify:** `codex mcp list`, then ask "What's my rendezvous status?".
-- **Consent:** elicitation not mentioned in Codex's MCP docs; use the confirm phrase.
+- **Consent:** elicitation not mentioned in Codex's MCP docs; a page opens in your browser instead.
 - Docs: [Codex MCP](https://developers.openai.com/codex/mcp).
 
 ## Gemini CLI
@@ -238,7 +241,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
 - **Skill:** `npx skills add omernesh/rendezvous` and pick Gemini CLI; not run.
 - **Verify:** `gemini mcp list`, or `/mcp` in a session, then ask "What's my
   rendezvous status?".
-- **Consent:** elicitation not mentioned in its docs; use the confirm phrase.
+- **Consent:** elicitation not mentioned in its docs; a page opens in your browser instead.
 - Docs: [Gemini CLI MCP servers](https://geminicli.com/docs/tools/mcp-server/).
 
 ## Windsurf
@@ -255,7 +258,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
   Windows: `"command": "node", "args": ["C:\\Users\\<you>\\.rendezvous\\src\\impl\\packages\\mcp\\dist\\src\\bin.js"]`.
 - **Skill:** `npx skills add omernesh/rendezvous` and pick the agent; not run.
 - **Verify:** refresh the MCP list in Cascade, then ask "What's my rendezvous status?".
-- **Consent:** elicitation not mentioned; use the confirm phrase.
+- **Consent:** elicitation not mentioned; a page opens in your browser instead.
 - Docs: [Cascade MCP](https://docs.devin.ai/desktop/cascade/mcp).
 
 ## Grok Build
@@ -280,7 +283,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
 - **Skill:** `npx skills add omernesh/rendezvous` and pick Grok; not run.
 - **Verify:** `grok mcp doctor` (stderr logs: `~/.grok/logs/mcp/rendezvous.stderr.log`),
   then ask "What's my rendezvous status?".
-- **Consent:** elicitation not mentioned; use the confirm phrase.
+- **Consent:** elicitation not mentioned; a page opens in your browser instead.
 - Docs: [Grok Build MCP servers](https://docs.x.ai/build/features/mcp-servers).
 
 ## OpenClaw
@@ -310,7 +313,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
   (or `.ps1`); see [Maintainers](#maintainers-the-skill-branch).
 - **Verify:** `openclaw mcp doctor rendezvous --probe`, then ask "What's my
   rendezvous status?".
-- **Consent:** elicitation not mentioned; use the confirm phrase.
+- **Consent:** elicitation not mentioned; a page opens in your browser instead.
 - Docs: [openclaw skills](https://docs.openclaw.ai/cli/skills), [openclaw mcp](https://docs.openclaw.ai/cli/mcp/registry).
 
 ## Hermes Agent
@@ -367,7 +370,7 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
   (puts it in `~/.claude/skills`), or copy the folder
   `plugins/rendezvous/skills/rendezvous` to `~/.agents/skills/rendezvous`. Not run here.
 - **Verify:** ask "What's my rendezvous status?".
-- **Consent:** elicitation unknown; use the confirm phrase.
+- **Consent:** elicitation unknown; a page opens in your browser instead.
 
 ## Maintainers: the skill branch
 
