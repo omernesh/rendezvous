@@ -12,16 +12,22 @@ class Pipe {
   on = new Map<string, (e: unknown) => void>();
   off = new Set<string>();
   sent: Envelope[] = [];
-  transport(): Transport {
+  /** Agents without a relay connection. */
+  cut = new Set<string>();
+  /** What a relay stored for someone who was off, when a test keeps it. */
+  stored: Envelope[] | null = null;
+  transport(id = () => ''): Transport {
     return {
       sendEnvelope: async (e: Envelope) => {
         this.sent.push(e);
-        if (!this.off.has(e.to)) this.on.get(e.to)?.(structuredClone(e));
+        if (this.off.has(e.to)) this.stored?.push(structuredClone(e));
+        else this.on.get(e.to)?.(structuredClone(e));
       },
       onEnvelopes: (me: string, handler: (e: unknown) => void) => {
         this.on.set(me, handler);
         return () => {};
       },
+      connected: () => !this.cut.has(id()),
       publishTopic: async () => {},
       onTopics: () => () => {},
       fetchTopic: async () => [],
@@ -55,13 +61,13 @@ function listen(agent: Agent): Side {
 }
 
 function make(pipe: Pipe): Side {
-  return listen(Agent.create(() => pipe.transport(), { rendezvous: [{ type: 'nostr', relay: 'wss://relay.example', pref: 1 }], capabilities: ['rdv/v1', RECEIPTS_EXTENSION] }));
+  return listen(Agent.create((key) => pipe.transport(() => key.id), { rendezvous: [{ type: 'nostr', relay: 'wss://relay.example', pref: 1 }], capabilities: ['rdv/v1', RECEIPTS_EXTENSION] }));
 }
 
 const restart = (pipe: Pipe, s: Side, edit?: (state: ReturnType<Agent['toJSON']>) => void): Side => {
   const state = JSON.parse(JSON.stringify(s.agent.toJSON()));
   edit?.(state);
-  return listen(Agent.fromJSON(state, () => pipe.transport()));
+  return listen(Agent.fromJSON(state, (key) => pipe.transport(() => key.id)));
 };
 
 async function connected(pipe: Pipe): Promise<{ alex: Side; john: Side }> {
@@ -348,5 +354,246 @@ describe('a revoke ends what its sender asked before', () => {
     await alex.agent.requestContact(john.agent.card, 'three');
     await settle();
     expect(Object.values(john.agent.book.state.pending).map((p) => p.request.greeting)).toEqual(['three']);
+  });
+});
+
+describe('the sender says that a message is gone (SPEC §7, NOTES 149)', () => {
+  const MIN = 60_000;
+  /** Time passes on a computer that is awake: the agents look every 20 seconds. */
+  const awake = async (ms: number, ...sides: Side[]) => {
+    for (let t = 0; t < ms; t += 20_000) {
+      later(20_000);
+      for (const s of sides) await s.agent.deliveryTick();
+      await settle1();
+    }
+  };
+  const settle1 = () => new Promise((r) => setTimeout(r, 5));
+  const by = (pipe: Pipe, s: Side) => pipe.sent.filter((e) => e.from === s.agent.id).length;
+  const forgets = (s: ReturnType<Agent['toJSON']>) => void (s.outbox = {});
+  const waits = (s: Side, from: Side) => s.agent.toJSON().channels[from.agent.id]?.inGone;
+  const sealedNext = (from: Side, to: Side, payload: object) => {
+    const c = from.agent.toJSON().channels[to.agent.id];
+    return sealEnvelope(from.agent.key, to.agent.id, payload as never, { seq: c.outSeq + 1, prev: c.outPrev });
+  };
+
+  /** John misses `n` messages that Alex no longer holds, and has one that came after. */
+  async function stuck(n = 1) {
+    const pipe = new Pipe();
+    let { alex, john } = await connected(pipe);
+    pipe.off.add(john.agent.id);
+    for (let i = 0; i < n; i++) await note(alex, john, `gone ${i}`);
+    alex = restart(pipe, alex, forgets);
+    pipe.off.clear();
+    await note(alex, john, 'after');
+    await settle();
+    return { pipe, alex, john };
+  }
+
+  it('the gap is given up after ten minutes, not after seven days, and nobody hears "delivered"', async () => {
+    const { alex, john } = await stuck(2);
+    expect(john.notes).toEqual([]);
+    await awake(9.5 * MIN, john, alex);
+    expect(john.notes).toEqual([]);
+    await awake(1 * MIN, john, alex);
+    await ticks(john, alex);
+    expect(john.notes).toEqual(['after']);
+    expect(john.lost).toMatchObject([{ messages: 2, what: null }]);
+    expect(alex.never).toHaveLength(2);
+    expect(alex.confirmed).toEqual([]);
+    expect(waits(john, alex)).toBeUndefined();
+    await note(alex, john, 'more');
+    await settle();
+    expect(john.notes).toEqual(['after', 'more']);
+  });
+
+  it('a pair stuck in both directions goes on, and the two do not keep answering each other', async () => {
+    const pipe = new Pipe();
+    let { alex, john } = await connected(pipe);
+    for (const s of [alex, john]) pipe.off.add(s.agent.id);
+    await note(alex, john, 'gone a');
+    await note(john, alex, 'gone b');
+    [alex, john] = [restart(pipe, alex, forgets), restart(pipe, john, forgets)];
+    pipe.off.clear();
+    const before = pipe.sent.length;
+    await note(alex, john, 'to john');
+    await note(john, alex, 'to alex');
+    await settle();
+    await awake(11 * MIN, alex, john);
+    await ticks(alex, john);
+    expect([john.notes, alex.notes]).toEqual([['to john'], ['to alex']]);
+    console.log(pipe.sent.slice(before).map((e) => { const me = e.from === alex.agent.id ? john : alex; const o = openEnvelope(me.agent.key, e); return (e.from === alex.agent.id ? 'A' : 'J') + e.seq + ' ' + (o.ok ? JSON.stringify(o.payload).slice(0, 70) : o.reason); }).join('\n'));
+    expect(pipe.sent.length - before).toBeLessThan(40);
+    const calm = pipe.sent.length;
+    await awake(5 * MIN, alex, john);
+    expect(pipe.sent.length).toBe(calm);
+    await note(alex, john, 'x');
+    await note(john, alex, 'y');
+    await settle();
+    expect([john.notes, alex.notes]).toEqual([['to john', 'x'], ['to alex', 'y']]);
+  });
+
+  it('what a relay hands over in those ten minutes is not lost', async () => {
+    const pipe = new Pipe();
+    pipe.stored = [];
+    const { alex, john } = await connected(pipe);
+    pipe.off.add(john.agent.id);
+    const all = Array.from({ length: 100 }, (_, i) => String(i));
+    for (const t of all) await note(alex, john, t);
+    pipe.off.clear();
+    // Relays hand over the newest first.
+    const stored = pipe.stored.splice(0).reverse();
+    for (const e of stored.slice(0, 10)) pipe.on.get(john.agent.id)?.(e);
+    await settle();
+    expect(waits(john, alex)).toBeDefined();
+    await awake(5 * MIN, john, alex);
+    for (const e of stored.slice(10)) pipe.on.get(john.agent.id)?.(e);
+    await settle();
+    await awake(12 * MIN, john, alex);
+    expect(john.notes).toEqual(all);
+    expect(john.lost).toEqual([]);
+    expect(waits(john, alex)).toBeUndefined();
+  });
+
+  it('a burst the relays lost as well: the rest arrives in order', async () => {
+    const pipe = new Pipe();
+    const { alex, john } = await connected(pipe);
+    pipe.off.add(john.agent.id);
+    for (let i = 0; i < 100; i++) await note(alex, john, String(i));
+    pipe.off.clear();
+    await note(alex, john, '100');
+    await settle();
+    await awake(12 * MIN, john, alex);
+    // Alex held 64: the last of them is '100'.
+    expect(john.notes).toEqual(Array.from({ length: 64 }, (_, i) => String(i + 37)));
+    expect(john.lost).toMatchObject([{ messages: 37, what: null }]);
+  });
+
+  it('time without a relay connection does not count, and a restart keeps what was counted', async () => {
+    const s = await stuck();
+    let { john } = s;
+    await awake(6 * MIN, john);
+    s.pipe.cut.add(john.agent.id);
+    await awake(60 * MIN, john);
+    expect(john.notes).toEqual([]);
+    john = restart(s.pipe, john);
+    s.pipe.cut.clear();
+    await awake(3 * MIN, john);
+    expect(john.notes).toEqual([]);
+    await awake(2 * MIN, john);
+    expect(john.notes).toEqual(['after']);
+  });
+
+  it('a computer that sleeps through the end does not give up when it wakes', async () => {
+    const { alex, john } = await stuck();
+    await awake(9 * MIN + 40_000, john);
+    later(3 * HOUR);
+    await john.agent.deliveryTick();
+    await settle();
+    expect(john.notes).toEqual([]);
+    expect(waits(john, alex)!.left).toBe(2 * MIN);
+    await awake(1.5 * MIN, john);
+    expect(john.notes).toEqual([]);
+    await awake(1 * MIN, john);
+    expect(john.notes).toEqual(['after']);
+  });
+
+  it('asleep in the middle, and the relay has it after all: it arrives', async () => {
+    const pipe = new Pipe();
+    pipe.stored = [];
+    let { alex, john } = await connected(pipe);
+    pipe.off.add(john.agent.id);
+    await note(alex, john, 'late');
+    alex = restart(pipe, alex, forgets);
+    pipe.off.clear();
+    await note(alex, john, 'after');
+    await settle();
+    await awake(5 * MIN, john);
+    later(8 * HOUR);
+    await john.agent.deliveryTick();
+    pipe.on.get(john.agent.id)?.(pipe.stored[0]);
+    await settle();
+    expect(john.notes).toEqual(['late', 'after']);
+    expect(john.lost).toEqual([]);
+  });
+
+  it('the notice arrives twice, or is said again: nothing changes, and nothing is answered', async () => {
+    const { pipe, alex, john } = await stuck();
+    await awake(6 * MIN, john);
+    const { left } = waits(john, alex)!;
+    const notice = pipe.sent.filter((e) => e.from === alex.agent.id).find((e) => {
+      const o = openEnvelope(john.agent.key, e, new Date(), { allowExpired: true });
+      return o.ok && 'gone_to' in o.payload;
+    })!;
+    const before = by(pipe, john);
+    pipe.on.get(john.agent.id)?.(structuredClone(notice));
+    const o = openEnvelope(john.agent.key, notice);
+    if (o.ok) pipe.on.get(john.agent.id)?.(sealedNext(alex, john, o.payload));
+    await settle();
+    expect(waits(john, alex)!.left).toBe(left);
+    expect(by(pipe, john)).toBe(before);
+  });
+
+  it('is said once per gap, however often it is asked', async () => {
+    const { pipe, alex, john } = await stuck();
+    for (let i = 0; i < 5; i++) await note(alex, john, String(i));
+    await settle();
+    const notices = pipe.sent.filter((e) => {
+      const o = e.from === alex.agent.id && openEnvelope(john.agent.key, e);
+      return o && o.ok && 'gone_to' in o.payload;
+    });
+    expect(new Set(notices.map((e) => e.seq)).size).toBe(1);
+  });
+
+  it('a notice that does not fit the chain is not acted on: the gap stays, and it is logged', async () => {
+    const pipe = new Pipe();
+    const { alex, john } = await connected(pipe);
+    const drops: unknown[] = [];
+    john.agent.on('dropped', (reason) => drops.push(reason));
+    pipe.off.add(john.agent.id);
+    const gone = await note(alex, john, 'gone');
+    const next = await note(alex, john, 'next');
+    pipe.off.clear();
+    pipe.on.get(john.agent.id)?.(next);
+    pipe.on.get(john.agent.id)?.(sealedNext(alex, john, { type: 'rdv/resend', gone_to: gone.seq, prev: 'x' }));
+    pipe.off.add(john.agent.id); // Alex's resends don't arrive
+    await settle();
+    await awake(12 * MIN, john);
+    expect(john.notes).toEqual([]);
+    expect(drops.filter((d) => d === 'gone notice does not fit the chain')).toHaveLength(1);
+    // The long way still works.
+    later(8 * 24 * HOUR);
+    pipe.on.get(john.agent.id)?.(sealedNext(alex, john, { type: 'note', text: 'x' }));
+    await settle();
+    expect(john.notes).toContain('next');
+  });
+
+  it('a notice about nothing missing, about itself or malformed does nothing', async () => {
+    const pipe = new Pipe();
+    const { alex, john } = await connected(pipe);
+    for (const p of [{ gone_to: 1, prev: null }, { gone_to: 999, prev: null }, { gone_to: '1', prev: null }, { gone_to: 1 }, { gone_to: 1, prev: null, group: 'g' }]) {
+      pipe.on.get(john.agent.id)?.(sealedNext(alex, john, { type: 'rdv/resend', ...p }));
+      await settle();
+      expect(waits(john, alex)).toBeUndefined();
+      expect(john.lost).toEqual([]);
+    }
+  });
+
+  it('a message that comes after the gap was given up is a duplicate, not a fork', async () => {
+    const pipe = new Pipe();
+    pipe.stored = [];
+    let { alex, john } = await connected(pipe);
+    pipe.off.add(john.agent.id);
+    await note(alex, john, 'very late');
+    alex = restart(pipe, alex, forgets);
+    pipe.off.clear();
+    await note(alex, john, 'after');
+    await settle();
+    await awake(11 * MIN, john);
+    pipe.on.get(john.agent.id)?.(pipe.stored[0]);
+    await settle();
+    await note(alex, john, 'fine');
+    await settle();
+    expect(john.notes).toEqual(['after', 'fine']);
+    expect(john.agent.toJSON().channels[alex.agent.id].refused).toBeUndefined();
   });
 });

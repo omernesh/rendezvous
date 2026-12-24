@@ -204,6 +204,9 @@ export class FeedTransport implements Transport {
     this.envHandler = handler;
     return () => (this.envHandler = undefined);
   }
+  connected() {
+    return this.real.connected?.() ?? true;
+  }
   onReconnect(handler: (relay: string) => void) {
     this.reconnectHandler = handler;
     return () => (this.reconnectHandler = undefined);

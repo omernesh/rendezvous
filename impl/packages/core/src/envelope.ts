@@ -176,6 +176,49 @@ export function isExpired(e: EnvelopeHeader, now: Date): boolean {
 // Ordering: `seq` is per-direction monotonic, `prev` chains to the previous
 // envelope in that direction; gaps trigger a resend request (§7).
 
+/** A sender's "gone" notice while its receiver waits for relays that may still hold what is missing (SPEC §7). */
+export interface GoneNotice {
+  to: number;
+  prev: string | null;
+  /** Time still to wait (ms), counted only while connected. */
+  left: number;
+  /** When time was last counted (ISO); absent while there is no relay connection. */
+  at?: string;
+  /** The first envelope after `to` does not follow `prev`: not acted on, the gap stays. */
+  bad?: true;
+}
+
+/** How long relays get to hand over what a sender no longer holds. */
+export const GONE_WAIT_MS = 10 * 60_000;
+/** The least that is left after a restart, a sleep or a lost connection: relays first hand over what they stored. */
+export const GONE_SETTLE_MS = 2 * 60_000;
+/** Count this often; a longer step means that we slept, and does not count. */
+export const GONE_STEP_MS = 20_000;
+const GONE_STEP_MAX_MS = 45_000;
+
+/** Count the time since the last look, if we were connected and awake. True once nothing is left to wait. */
+export function countGone(g: GoneNotice, connected: boolean, now: Date): boolean {
+  if (g.left <= 0) return true;
+  if (!connected) {
+    delete g.at;
+    return false;
+  }
+  const step = g.at === undefined ? Number.NaN : now.getTime() - Date.parse(g.at);
+  if (step >= 0 && step <= GONE_STEP_MAX_MS) g.left = Math.max(0, g.left - step);
+  else g.left = Math.max(g.left, GONE_SETTLE_MS);
+  g.at = now.toISOString();
+  if (g.left > 0) return false;
+  delete g.at;
+  return true;
+}
+
+/** When a host that builds an agent per item must run `deliveryTick` for a waiting notice, or null. */
+export function nextGoneDue(channels: Record<string, ChannelState> | undefined, now = Date.now()): number | null {
+  const waiting = Object.values(channels ?? {}).flatMap((c) => (c?.inGone && !c.inGone.bad && c.inGone.left > 0 ? [c.inGone] : []));
+  if (!waiting.length) return null;
+  return Math.min(...waiting.map((g) => (g.at === undefined ? now : Date.parse(g.at) || now) + GONE_STEP_MS));
+}
+
 export interface ChannelState {
   outSeq: number;
   outPrev: string | null;
@@ -203,6 +246,10 @@ export interface ChannelState {
   restoreNotice?: 'due' | string;
   /** Seqs in the gap buffer that had expired when they came: they keep the chain whole, their content is not shown (NOTES 147). */
   inLate?: number[];
+  /** The peer said it holds nothing of its chain up to `to` any more, and that `prev` is the envelope there (NOTES 149). */
+  inGone?: GoneNotice;
+  /** What we told the peer is gone from our chain to it: up to which seq, and when (ISO). Said once per gap. */
+  outGone?: { to: number; at: string };
 }
 
 export interface RefusedChannel {
@@ -283,6 +330,7 @@ export class Channels {
     const before = { inSeq: c.inSeq, ...(c.refused ? { refused: c.refused.kind } : {}) };
     const created = parseTimestamp(e.created);
     if (created === null) throw new Error('rebase: envelope without a valid created');
+    delete c.inGone; // said of the chain it replaced
     const hash = envelopeHash(e);
     c.inFloor = Math.max(c.inFloor ?? Number.NEGATIVE_INFINITY, c.inNewest ?? Number.NEGATIVE_INFINITY, created - 1);
     delete c.refused;

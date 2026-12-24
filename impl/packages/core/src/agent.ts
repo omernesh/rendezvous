@@ -56,10 +56,13 @@ import { b64decode, b64encode, parseTimestamp } from './encoding.js';
 import {
   Channels,
   type ChannelState,
+  countGone,
   type Envelope,
   type Payload,
   type RefusedChannel,
   envelopeHash,
+  GONE_SETTLE_MS,
+  GONE_WAIT_MS,
   isExpired,
   MAX_CLOCK_SKEW_MS,
   MAX_TTL_MS,
@@ -142,6 +145,8 @@ export const DEFAULT_GRANT_SCOPE: Readonly<GrantScope> = Object.freeze({
 });
 /** `rdv/resend` requests we honor per contact (each can make us republish up to OUTBOX_LIMIT envelopes). */
 export const RESEND_LIMIT = { count: 10, windowMs: 3_600_000 };
+/** Our notices keep the default ttl of 48 h: an older one may have expired unread, so it is said again (NOTES 149). */
+const GONE_AGAIN_MS = 48 * 3_600_000;
 /** Requests of ours that answer a peer's request behind a gap: enough to free both directions, never a loop (NOTES 147). */
 export const RESEND_BACK_LIMIT = { count: 3, windowMs: 3_600_000 };
 /** Reverse grants we process per contact (each one rewrites the contact; NOTES 60). */
@@ -1472,6 +1477,23 @@ export class Agent extends EventEmitter<AgentEvents> {
       }
       if (spent.length) this.emit('delivery-unconfirmed', { peer, seqs: spent.map((p) => p.seq), since: spent[0].sent });
     }
+    await this.goneTick(now);
+  }
+
+  /** Gaps whose sender said they stay empty: given up once the relays had their time (NOTES 149). */
+  private async goneTick(now: Date): Promise<void> {
+    for (const [peer, c] of Object.entries(this.channels.state)) {
+      const g = c.inGone;
+      if (!g) continue;
+      if (c.inSeq >= g.to || !this.buffer[peer]?.length || !this.mayBuffer(peer)) {
+        delete c.inGone;
+        continue;
+      }
+      if (g.bad || g.left <= 0 || !countGone(g, this.transport.connected?.() ?? true, now)) continue;
+      await this.drainBuffer(peer);
+      // The first envelope after the gap is missing too: the sender has that one.
+      if (c.inSeq < g.to && !g.bad) await this.askForHoles(peer);
+    }
   }
 
   /**
@@ -1711,19 +1733,11 @@ export class Agent extends EventEmitter<AgentEvents> {
       await this.drainBuffer(env.from);
       const holes = this.holes(env.from);
       if (!holes.length) return; // the gap was given up
+      // Nothing to ask for: the peer just sent all it has. Two agents would answer each other's notices for good.
+      if (payload.type === 'rdv/resend' && 'gone_to' in payload) return;
       // The peer's own request behind a gap: asking back each time would go on for good when neither can fill it.
       if (payload.type === 'rdv/resend' && !this.book.admitControl('resend-back', env.from, RESEND_BACK_LIMIT)) return;
-      // Every message behind the gap asks again. More than the peer answers only pushes what it still needs out of our outbox.
-      if (!this.book.admitControl('resend-ask', env.from, RESEND_LIMIT)) return;
-      // A contact, or a co-member (group traffic between non-contacts rides this channel too, §7.8.2).
-      const card = this.book.contact(env.from)?.card ?? (this.groups.admittedPeers(this.id).has(env.from) ? this.groups.memberCard(env.from) : undefined);
-      // Someone we asked, whose yes we may have missed: no card yet, so on our own relays.
-      if (card || this.book.outstandingTargets().has(env.from)) {
-        for (const [from, to] of holes) {
-          const resend: Payload = { type: 'rdv/resend', from_seq: from, to_seq: to };
-          await this.deliver(env.from, resend, card ? relaysOf(card) : []);
-        }
-      }
+      await this.askForHoles(env.from);
       return;
     }
 
@@ -1731,6 +1745,56 @@ export class Agent extends EventEmitter<AgentEvents> {
     // After dispatch: a grant makes its sender a contact, whose receipt is then owed.
     this.oweAck(env, payload);
     await this.drainBuffer(env.from);
+  }
+
+  private async askForHoles(peer: string): Promise<void> {
+    // Every message behind the gap asks again. More than the peer answers only pushes what it still needs out of our outbox.
+    if (!this.book.admitControl('resend-ask', peer, RESEND_LIMIT)) return;
+    // A contact, or a co-member (group traffic between non-contacts rides this channel too, §7.8.2).
+    const card = this.book.contact(peer)?.card ?? (this.groups.admittedPeers(this.id).has(peer) ? this.groups.memberCard(peer) : undefined);
+    // Someone we asked, whose yes we may have missed: no card yet, so on our own relays.
+    if (!card && !this.book.outstandingTargets().has(peer)) return;
+    for (const [from, to] of this.holes(peer)) {
+      await this.deliver(peer, { type: 'rdv/resend', from_seq: from, to_seq: to } as Payload, card ? relaysOf(card) : []);
+    }
+  }
+
+  /**
+   * We resent what we have of `lo`..`hi`; say so when the rest is gone from our
+   * outbox (SPEC §7, NOTES 149). Once per gap: again only when more of it is
+   * gone, or when the notice itself has expired by now.
+   */
+  private async sayGone(peer: string, lo: number, hi: number, relays: string[], now = new Date()): Promise<void> {
+    const c = this.channels.state[peer];
+    if (!c || c.restoreNotice || !Number.isSafeInteger(lo) || !Number.isSafeInteger(hi)) return;
+    // The unbroken run at the end of our chain is what we still hold.
+    const held = this.outbox[peer] ?? [];
+    let to = c.outSeq;
+    let prev = c.outPrev;
+    for (let i = held.length - 1; i >= 0 && held[i].seq === to; i--) {
+      to--;
+      prev = held[i].prev;
+    }
+    if (to < 1 || lo > to) return;
+    const told = Math.min(to, hi);
+    const before = c.outGone;
+    if (before && told <= before.to && now.getTime() - Date.parse(before.at) < GONE_AGAIN_MS) return;
+    c.outGone = { to: Math.max(told, before?.to ?? 0), at: now.toISOString() };
+    await this.deliver(peer, { type: 'rdv/resend', gone_to: to, prev } as Payload, relays);
+  }
+
+  /** The peer holds nothing of its chain up to `gone_to`: the relays get GONE_WAIT_MS to hand it over, then it is lost. */
+  private receiveGone(env: Envelope, payload: Payload): void {
+    const { gone_to: to, prev } = payload as { gone_to?: unknown; prev?: unknown };
+    const c = this.channels.state[env.from];
+    const valid = typeof to === 'number' && Number.isSafeInteger(to) && to < env.seq && (prev === null || (typeof prev === 'string' && prev.length <= 128));
+    if (!valid || payload.group !== undefined) return this.drop('gone notice malformed', { peer: env.from });
+    if (!c || c.refused || to <= c.inSeq || !this.buffer[env.from]?.length) return; // nothing is missing here
+    const g = c.inGone;
+    if (g && (to < g.to || (to === g.to && prev === g.prev))) return;
+    // More of the same gap is gone: the time already waited counts, but the relays always get a last while.
+    const left = g && !g.bad ? Math.max(g.left, GONE_SETTLE_MS) : GONE_WAIT_MS;
+    c.inGone = { to, prev, left, ...(this.transport.connected?.() ?? true ? { at: new Date().toISOString() } : {}) };
   }
 
   /**
@@ -1782,7 +1846,13 @@ export class Agent extends EventEmitter<AgentEvents> {
       if (peers.length >= BUFFER_PEER_LIMIT) delete this.buffer[peers[0]];
       buf = this.buffer[env.from] = [];
     }
-    if (buf.some((e) => e.seq === env.seq) || buf.length >= OUTBOX_LIMIT) return;
+    if (buf.some((e) => e.seq === env.seq)) return;
+    if (buf.length >= OUTBOX_LIMIT) {
+      // Full: keep the oldest. Relays hand over the newest first, and those are the ones the sender still holds.
+      const last = buf.reduce((a, b) => (b.seq > a.seq ? b : a));
+      if (env.seq > last.seq) return;
+      buf.splice(buf.indexOf(last), 1);
+    }
     buf.push(env);
     const c = this.channels.state[env.from];
     if (!c) return;
@@ -1832,6 +1902,8 @@ export class Agent extends EventEmitter<AgentEvents> {
       else this.drop(`buffered envelope lost (${opened.reason})`, next.seq);
     }
     if (buf && buf.length === 0) delete this.buffer[peer];
+    const c = this.channels.state[peer];
+    if (c?.inGone && c.inSeq >= c.inGone.to) delete c.inGone;
   }
 
   /**
@@ -1856,13 +1928,44 @@ export class Agent extends EventEmitter<AgentEvents> {
    * lost for certain, and the chain goes on at that envelope.
    */
   private giveUpGap(peer: string, buf: Envelope[]): boolean {
+    if (this.goneFits(peer, buf)) return this.skipGap(peer, buf, 0);
     const late = new Set(this.channels.state[peer]?.inLate);
     const at = buf.findIndex((e) => !late.has(e.seq));
     if (at < 0) return false;
     const created = parseTimestamp(buf[at].created);
     if (created === null || created + MAX_TTL_MS > Date.now()) return false;
+    return this.skipGap(peer, buf, at);
+  }
+
+  /**
+   * The sender said that what is missing is gone, and the relays had their
+   * time. The envelope right after the gone part must be here and follow the
+   * hash the sender named: otherwise we don't guess, and the gap stays.
+   */
+  private goneFits(peer: string, buf: Envelope[]): boolean {
+    const g = this.channels.state[peer]?.inGone;
+    if (!g || g.bad || g.left > 0) return false;
+    const next = buf.find((e) => e.seq === g.to + 1);
+    if (!next) return false;
+    if (next.prev === g.prev) return true;
+    g.bad = true;
+    this.drop('gone notice does not fit the chain', { peer, seq: g.to });
+    return false;
+  }
+
+  /** The chain goes on at `buf[at]`; what is missing before it is lost. */
+  private skipGap(peer: string, buf: Envelope[], at: number): boolean {
+    const created = parseTimestamp(buf[at].created);
+    if (created === null) return false;
     const missing = buf[at].seq - 1 - (this.channels.state[peer]?.inSeq ?? 0);
     if (!this.channels.skipTo(peer, buf[at].seq, buf[at].prev, created - 1)) return false;
+    // Our next receipt covers these too: say first that they never came (at most the newest 64, as many as the peer tracks).
+    if (this.sendReceipts && this.tracksDelivery(peer)) {
+      const d = this.peerDelivery(peer);
+      const last = buf[at].seq - 1;
+      const seqs = Array.from({ length: Math.min(missing, OUTBOX_LIMIT) }, (_, i) => last - i).reverse();
+      d.lost_owed = [...(d.lost_owed ?? []), ...seqs].slice(-OUTBOX_LIMIT);
+    }
     buf.splice(0, at);
     // The count is the peer's own claim: bounded, it is only shown.
     if (this.book.contact(peer)) this.emit('message-expired', { peer, messages: Math.min(missing, OUTBOX_LIMIT * 1000), what: null, sent: null });
@@ -2015,6 +2118,7 @@ export class Agent extends EventEmitter<AgentEvents> {
         // Someone we ask again after a revoke that never reached it: it holds our request back until it has the revoke (NOTES 148).
         const asked = c || member || payload.group !== undefined ? null : this.book.requestRelays(from);
         if (!c && !member && !asked) return;
+        if ('gone_to' in payload) return this.receiveGone(env, payload);
         if (payload.group === undefined) this.noteLost(from, Number(payload.from_seq), Number(payload.to_seq));
         if (!this.book.admitControl('resend', from, RESEND_LIMIT)) return this.drop('resend rate-limited', from);
         if (payload.group !== undefined) {
@@ -2040,6 +2144,7 @@ export class Agent extends EventEmitter<AgentEvents> {
         for (const e of this.outbox[from] ?? []) {
           if (e.seq >= lo && e.seq <= hi && !(replaced && envelopeHash(e) === replaced)) await this.transport.sendEnvelope(e, relays);
         }
+        if (!replaced) await this.sayGone(from, lo, hi, relays);
         return;
       }
       default:
