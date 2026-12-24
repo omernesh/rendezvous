@@ -2213,8 +2213,11 @@ hashes: the PIN's (scrypt) and the remembered browsers'.
 
 - **An assistant that controls the user's own browser** (a browser extension or
   computer use). The PIN is typed once per browser, so it could press Approve in
-  an open tab. The tools tell it never to. Anyone who lets an assistant do that
+  an open tab. It could not tick "Don't ask again" or grant `family` or `spouse`:
+  those take the PIN each time. The tools tell it never to. Anyone who lets an assistant do that
   can set `RDV_APPROVAL_PAGE=off` and use the confirm phrase.
+  Wrong PINs it sends also count, so it can make the owner wait up to an hour
+  before the right PIN works; the terminal still approves meanwhile.
 - **A program or a shell running as the user.** It can read the agent's key too
   (see [`SECURITY.md`](https://github.com/omernesh/rendezvous/blob/main/SECURITY.md#how-far-the-local-checks-go)).
 - **Someone else at the unlocked computer**, in a remembered browser.
