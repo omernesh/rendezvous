@@ -32,6 +32,8 @@ section). Where a setup could not be run here, the section says so.
    puts `rdv` and `rdv-mcp` on your PATH.
    Run it again to update. To build from source instead (needs git and npm
    too), set `RDV_FROM_SOURCE=1`; a clone from an earlier install stays one.
+   To switch it to the ready-made files, delete `~/.rendezvous/src` and run the
+   installer again; your agent is kept.
 
 2. **Register `rdv-mcp`** with your agent (the config in its section), then
    restart the agent or reload its MCP servers.

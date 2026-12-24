@@ -12,7 +12,7 @@
 # git clone, it clones (or pulls) the source and builds it with npm instead.
 #
 # Overrides (environment variables):
-#   RDV_FROM_SOURCE  1: build from source (needs git too)
+#   RDV_FROM_SOURCE  1: build from source (needs git and npm too)
 #   RDV_REPO     git URL or local path to clone   (default: https://github.com/omernesh/rendezvous)
 #   RDV_DIR      where the files or clone live    (default: ~\.rendezvous\src)
 #   RDV_BIN_DIR  where the shims go               (default: `npm prefix -g`)
@@ -98,11 +98,18 @@
     # Windows PowerShell 5.1 may not offer TLS 1.2, which GitHub requires.
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $web = New-Object System.Net.WebClient
-    try { [byte[]]$bytes = $web.DownloadData($url) } catch { Fail "could not download $url ($($_.Exception.Message)). Nothing was changed; try again later" } finally { $web.Dispose() }
+    try {
+      [byte[]]$bytes = $web.DownloadData($url)
+      $length = "$($web.ResponseHeaders['Content-Length'])"
+    } catch { Fail "could not download $url ($($_.Exception.Message)). Nothing was changed; try again later" } finally { $web.Dispose() }
+    # Windows PowerShell 5.1 returns a download that was cut off as if it were whole.
+    if ($length -match '^\d+$' -and [long]$length -ne $bytes.Length) {
+      Fail "the download of $name was cut off ($($bytes.Length) of $length bytes). Nothing was changed; run the installer again"
+    }
     $sha = [System.Security.Cryptography.SHA256]::Create()
     try { $sum = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '').ToLowerInvariant() } finally { $sha.Dispose() }
     if ($sum -ne $want) {
-      Fail "$name is not the file this installer expects (SHA-256 $sum, expected $want). Nothing was changed. Download the installer again; if it happens again, report it: https://github.com/omernesh/rendezvous/issues"
+      Fail "$name is not the file this installer expects (SHA-256 $sum, expected $want). Nothing was changed. The download may have been cut off or changed on the way: run the installer again. If it happens again, report it: https://github.com/omernesh/rendezvous/issues"
     }
     return ,$bytes
   }
@@ -133,11 +140,15 @@
   }
   $ReadyFile = Join-Path $Dir $ReadyMarker
   # A clone from an earlier install stays a clone.
-  $FromSource = -not $Release -or $env:RDV_FROM_SOURCE -or $env:RDV_REPO -or (Test-Path -LiteralPath (Join-Path $Dir '.git'))
+  $AskedSource = ("$env:RDV_FROM_SOURCE".Trim() -notmatch '^(0|no|off|false)?$') -or $env:RDV_REPO
+  $HasClone = Test-Path -LiteralPath (Join-Path $Dir '.git')
+  $FromSource = -not $Release -or $AskedSource -or $HasClone
 
   # --- prerequisites -------------------------------------------------------
   if ($FromSource) { Need 'git' }
-  Need 'node'; Need 'npm'
+  Need 'node'
+  # npm builds the source, and names the folder for the commands unless RDV_BIN_DIR does.
+  if ($FromSource -or -not $env:RDV_BIN_DIR) { Need 'npm' }
   $Node = Tool 'node'; $Npm = Tool 'npm'; $Git = Tool 'git'
   $nodeVersion = (& $Node -p 'process.versions.node')
   if ($LASTEXITCODE -ne 0 -or -not $nodeVersion) { Fail 'could not read the Node.js version' }
@@ -301,4 +312,7 @@ Grok Build, OpenClaw, Hermes, Muse Code): https://github.com/omernesh/rendezvous
 
 Update later by running the installer again. Docs: https://rendezvous.nesher.co
 "@
+  if ($Release -and $HasClone -and -not $AskedSource) {
+    Write-Host "`nThis install builds from source. For the ready-made files, which need only Node.js, delete $Dir and run the installer again. Your agent is kept elsewhere."
+  }
 }

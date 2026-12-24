@@ -78,6 +78,8 @@
 </ul>
 <h3 id="fixed">Fixed<a class="anchor" href="#fixed" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
+<li>Installer: says when a download was cut off, no longer asks for npm on Windows when it isn't needed, and <code>RDV_FROM_SOURCE=0</code> means no. It also tells people with an older source install how to switch to the ready-made files.</li>
+<li><code>rdv --help | head -1</code>, or any reader that stops early, no longer crashes <code>rdv</code>.</li>
 <li>The plugin's consent guard is faster on long commands, and no longer refuses a few harmless ones over <code>ssh -t</code> or in Perl and Ruby, such as opening a shell in a container that is only named rdv.</li>
 <li><strong>Security:</strong> the plugin's consent guard also refuses Rendezvous commands run in a pseudo-terminal from Perl or Ruby, or through <code>ssh -t</code>. <code>SECURITY.md</code> now says how far the local checks go, and which setup is stronger.</li>
 <li>The Windows installer works when your user name has letters outside plain English, such as Hebrew or accents, and with a single <code>%</code> in it. Run it again if <code>rdv</code> failed with "Cannot find module".</li>

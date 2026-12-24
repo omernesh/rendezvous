@@ -120,7 +120,7 @@ fetch_file() {
     die 'curl or wget is required but neither was found on PATH'
   fi
   sum=$(node -e 'process.stdout.write(require("crypto").createHash("sha256").update(require("fs").readFileSync(process.argv[1])).digest("hex"))' "$WORK/$1") || die "could not read the downloaded $1"
-  [ "$sum" = "$2" ] || die "$1 is not the file this installer expects (SHA-256 $sum, expected $2). Nothing was changed. Download the installer again; if it happens again, report it: https://github.com/omernesh/rendezvous/issues"
+  [ "$sum" = "$2" ] || die "$1 is not the file this installer expects (SHA-256 $sum, expected $2). Nothing was changed. The download may have been cut off or changed on the way: run the installer again. If it happens again, report it: https://github.com/omernesh/rendezvous/issues"
 }
 
 # Put a checked file in its place in one step, so a server starting meanwhile never reads half a file.
@@ -217,8 +217,15 @@ main() {
   MCP_JS="$IMPL/packages/mcp/dist/src/bin.js"
 
   # A clone from an earlier install stays a clone.
+  ASKED_SOURCE=${RDV_REPO:-}
+  case "$(printf '%s' "${RDV_FROM_SOURCE:-}" | tr 'A-Z' 'a-z')" in
+    '' | 0 | no | off | false) ;;
+    *) ASKED_SOURCE=1 ;;
+  esac
+  HAS_CLONE=
+  if [ -e "$DIR/.git" ]; then HAS_CLONE=1; fi
   FROM_SOURCE=1
-  if [ -n "$RELEASE" ] && [ -z "${RDV_FROM_SOURCE:-}" ] && [ -z "${RDV_REPO:-}" ] && [ ! -e "$DIR/.git" ]; then FROM_SOURCE=; fi
+  if [ -n "$RELEASE" ] && [ -z "$ASKED_SOURCE$HAS_CLONE" ]; then FROM_SOURCE=; fi
 
   # --- prerequisites -------------------------------------------------------
   if [ -n "$FROM_SOURCE" ]; then need git; fi
@@ -278,6 +285,9 @@ Grok Build, OpenClaw, Hermes, Muse Code): https://github.com/omernesh/rendezvous
 
 Update later by running the installer again. Docs: https://rendezvous.nesher.co
 EOF
+  if [ -n "$RELEASE" ] && [ -n "$HAS_CLONE" ] && [ -z "$ASKED_SOURCE" ]; then
+    printf '\nThis install builds from source. For the ready-made files, which need only Node.js, delete %s and run the installer again. Your agent is kept elsewhere.\n' "$DIR"
+  fi
 }
 
 main "$@"
