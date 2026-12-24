@@ -60,17 +60,19 @@ export function parseResult(text: string): unknown {
 export async function makeSide(
   name: string,
   dir: string,
-  opts: { elicit?: ElicitHandler; defaultRelays?: string[]; capabilities?: Capability[]; fileFetch?: FetchTestOptions; elicitTimeoutMs?: number; forms?: boolean; formWaitMs?: number; service?: RdvMcpOptions['service']; unsafeInviteRelays?: string[]; approvalPage?: RdvMcpOptions['approvalPage'] } = {},
+  opts: { elicit?: ElicitHandler; defaultRelays?: string[]; capabilities?: Capability[]; fileFetch?: FetchTestOptions; elicitTimeoutMs?: number; forms?: boolean; formWaitMs?: number; pageWaitMs?: number; clientInfo?: { name: string; version: string }; service?: RdvMcpOptions['service']; unsafeInviteRelays?: string[]; approvalPage?: RdvMcpOptions['approvalPage'] } = {},
 ): Promise<Side> {
   const home = new Home(dir);
   const humanLog: string[] = [];
   // The flows keep calendars next to the homes: the human allows that directory (--calendar-dir).
   const server = new RdvMcpServer({ home, humanLog: (l) => humanLog.push(l), sweepMs: 3_600_000, calendarDirs: [dirname(dir)], defaultRelays: opts.defaultRelays, capabilities: opts.capabilities, fileFetch: opts.fileFetch, elicitTimeoutMs: opts.elicitTimeoutMs, forms: opts.forms, service: opts.service, unsafeInviteRelays: opts.unsafeInviteRelays, approvalPage: opts.approvalPage,
     // A scripted human answers at once: the call waits for that answer, so these flows read it as the call's result.
-    // The real default is 0 (the call returns awaiting_human; issue #103); tests of that pass formWaitMs: 0.
+    // formWaitMs 0: the call returns awaiting_human at once, as with clients that show a form only after the turn (issue #103).
+    // The page never waits here unless asked: these tests answer it after the call returned.
+    pageWaitMs: opts.pageWaitMs ?? 0,
     formWaitMs: opts.formWaitMs ?? 15_000 });
   const [clientT, serverT] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: `${name}-claude`, version: '0.0.0' }, { capabilities: opts.elicit ? { elicitation: {} } : {} });
+  const client = new Client(opts.clientInfo ?? { name: `${name}-claude`, version: '0.0.0' }, { capabilities: opts.elicit ? { elicitation: {} } : {} });
   if (opts.elicit) client.setRequestHandler(ElicitRequestSchema, async (req, extra) => opts.elicit!(req.params, { signal: extra.signal }));
   const side: Side = {
     name,

@@ -1,7 +1,7 @@
-// Approval forms that never block the tool call, and "Don't ask again" on them
-// (issue #103, NOTES 96). Claude Code shows an elicitation form only after
-// the model's turn ends, so the server sends the form, returns
-// `awaiting_human` at once (formWaitMs 0, the real default), and completes the
+// Approval forms answered after the tool call returned, and "Don't ask again"
+// on them (issue #103, NOTES 96 and 143). Some clients show an elicitation form
+// only after the model's turn ends. For those the server sends the form, returns
+// `awaiting_human` at once (formWaitMs 0), and completes the
 // step when the human answers, bound to the form's digest; an `approval` event
 // says what they decided. The task start, task release and contact-started
 // dinner forms carry a "Don't ask again for this contact" box that only the
@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import type { ElicitRequest, ElicitResult } from '@modelcontextprotocol/sdk/types.js';
 import { REQUEST_URI } from '@rendezvous/a2a';
 import { MEETINGS_CAPABILITY } from '@rendezvous/core';
+import { formWaitFor } from '../src/server.js';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ALWAYS_ALLOW_FIELD, TICK_NOTE } from '../src/index.js';
@@ -70,11 +71,11 @@ const taskEvent = (id: string, kind: string) => (e: { type: string; task_id: str
  * formWaitMs 0). John's grant to Alex, with request/v1, goes through John's
  * first async form: the step completes when he answers.
  */
-async function connected(opts: { johnForms?: boolean } = {}) {
+async function connected(opts: { johnForms?: boolean; formWaitMs?: number } = {}) {
   root = mkdtempSync(join(tmpdir(), 'rdv-async-'));
   const h = human();
   const alex = await makeSide('alex', join(root, 'alex'));
-  const john = await makeSide('john', join(root, 'john'), { elicit: h.handler, formWaitMs: 0, forms: opts.johnForms });
+  const john = await makeSide('john', join(root, 'john'), { elicit: h.handler, formWaitMs: opts.formWaitMs ?? 0, forms: opts.johnForms });
   sides.push(alex, john);
   const tag = randomBytes(3).toString('hex');
   const o = await ok(alex, 'rdv_init', { public_pointer: true, profile: 'alex', email: `alex+${tag}@example.com`, relays: [relay.url] });
@@ -192,6 +193,21 @@ describe('approval forms that do not block the tool call (issue #103)', () => {
     expect((await ok(c.john, 'rdv_status')).contacts).toEqual([]);
     expect(phrase()).not.toBe(first);
     expect(await ok(c.john, 'rdv_grant', { request_id: c.requestId, confirm_phrase: phrase() })).toMatchObject({ granted: true });
+  }, 60_000);
+
+  it('waits for the answer by client: an older Claude Code hides the form while a call waits', () => {
+    const ms = (version: string | undefined) => formWaitFor({ name: 'claude-code', version });
+    expect([ms('2.1.357'), ms('2.0.999'), ms('1.9.9'), ms('dev'), ms(undefined)]).toEqual([0, 0, 0, 0, 0]);
+    expect([ms('2.1.358'), ms('2.2.0'), ms('3.0.0')]).toEqual([120_000, 120_000, 120_000]);
+    for (const c of [undefined, { name: 'cursor', version: '1.0.0' }, { name: 'claude-code-like' }]) expect(formWaitFor(c)).toBeLessThan(60_000);
+  });
+
+  it('no answer within the wait: awaiting_human, and a later answer still completes the step', async () => {
+    const c = await connected({ formWaitMs: 300 });
+    const r = await ok(c.john, 'rdv_grant', { request_id: c.requestId });
+    expect(r).toMatchObject({ status: 'awaiting_human', via: 'approval form' });
+    (await c.h.next('')).answer({ action: 'accept', content: { approve: true } });
+    expect(await waitEvent(c.john, approval(r.approval_id), 'the approval event', T)).toMatchObject({ outcome: 'decided', result: { granted: true } });
   }, 60_000);
 
   it('a no answered while the call still waits ends the phrase as well', async () => {

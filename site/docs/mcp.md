@@ -91,9 +91,11 @@ Approval forms need a client that supports MCP elicitation; Claude Code does in
 interactive sessions (not in `-p`). Elsewhere approvals use the confirm phrase
 the human reads in their own terminal (`rdv contact pending`), below.
 
-A form never blocks the tool call (issue #103: Claude Code shows a form only
-after the assistant's turn ends, which can't happen while the call waits). When
-a step needs the human, the server sends the form and the tool returns at once
+The call waits a while for the form (45 s; 2 minutes in Claude Code from
+2.1.358), and an answer within that time is its result, so the assistant goes
+on by itself (issue #209). In an older Claude Code it does not wait: there a
+form shows only after the assistant's turn ends (issue #103). Without an answer
+in that time the tool returns
 `{status: "awaiting_human", via: "approval form", approval_id}`: the model
 ends its turn and the form appears. The human's answer runs the step again,
 bound to the form's digest (built again from the state then: a changed item

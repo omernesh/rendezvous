@@ -5817,6 +5817,15 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **`rdv connect antigravity`:** Google moved the free users of Gemini CLI to Antigravity. Its app, IDE and CLI read `~/.gemini/config/mcp_config.json`, says its documentation; not tried in the app.
 - **Tried** in Gemini CLI 0.74.1 with a stand-in model: it installs, lists the tools, calls `rdv_status`, and the guard stops `rdv contact grant`. **Not tried** in Cursor, whose manifests pass its published schema, nor on Windows.
 
+## 143. A call waits for the human's answer (issue #209)
+
+- **Why.** We played the first five minutes of two new users. After the inviter approved the invite, the app stayed silent: the call had returned `awaiting_human` before the answer, so the link needed a question and a second call. This replaces the "at once" of 96.
+- **How long.** 45 s, since many clients give a call up after 60 s. Claude Code gives one hours, and 2.1.358 shows a form while the call waits (tried), so from there on 2 minutes. Older versions showed it only after the turn (96) and get no wait: it would be 2 minutes of nothing. Which version was the first to show it is not known.
+- **No answer in time, or the call was given up:** as before. `awaiting_human`, the step completes on the answer, and an `approval` event says so.
+- **The approval page** (132) gets the same 45 s. When the same thing is asked again there is no wait: that result names the other way to approve, which someone who sees no page needs at once.
+- **The link** of an invite approved on the page is in the waiting call's result, since that call is the client that asked. The `approval` event still never carries it.
+- **What a yes means did not change:** the same form, bound to the same digest, and the step runs again with the answer.
+
 ## Not implemented yet
 
 
