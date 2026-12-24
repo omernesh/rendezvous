@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { bundle, impl, licenses } from './bundle.mjs';
 import { mcpb } from './mcpb.mjs';
-import { NPM_LIVE, npmFiles, pinButtons, registryEntry, writePackage } from './npm.mjs';
+import { NPM_LIVE, npmFiles, packPackage, pinButtons, registryEntry, writePackage } from './npm.mjs';
 
 const FILES = ['rdv.mjs', 'rdv-mcp.mjs', 'THIRD-PARTY-LICENSES.txt'];
 const INSTALLERS = [
@@ -71,8 +71,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const index = join(impl, '..', 'site', 'index.html');
   writeFileSync(index, pinButtons(pinSum(readFileSync(index, 'utf8'), VERSION, sha256(extension)), VERSION));
   writePackage(join(out, 'npm'), npmFiles(VERSION, files));
+  const pkg = packPackage(join(out, 'npm'), out);
+  console.log(`${sha256(readFileSync(join(out, pkg)))}  ${pkg}`);
   writeFileSync(join(out, 'server.json'), registryEntry(VERSION, sha256(extension)));
-  console.log(`npm/ and server.json: the npm package and its registry entry (docs/listings.md)${NPM_LIVE ? '' : '; the site shows no Add buttons yet (NPM_LIVE in npm.mjs)'}`);
+  console.log(`${pkg} and server.json: the npm package and its registry entry (docs/listings.md)${NPM_LIVE ? '. The site\'s Add buttons need it on npm first' : '; the site shows no Add buttons (NPM_LIVE in npm.mjs)'}`);
   for (const { path, text } of pinned) writeFileSync(path, text);
   console.log(`\nWrote impl/release/ and pinned ${VERSION} in site/install.sh, site/install.ps1 and site/index.html.`);
   console.log('Next: CONTRIBUTING.md, "Releasing". The site must not be deployed before the files are on GitHub.');

@@ -12,7 +12,7 @@ import { npmCopy } from '@rendezvous/cli/lib';
 import { VERSION } from '@rendezvous/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error a plain script without types
-import { addLinks, npmFiles, pinButtons, registryEntry, writePackage } from '../../../scripts/npm.mjs';
+import { addLinks, npmFiles, packPackage, pinButtons, registryEntry, writePackage } from '../../../scripts/npm.mjs';
 // @ts-expect-error a plain script without types
 import { releaseFiles } from '../../../scripts/release.mjs';
 
@@ -91,6 +91,21 @@ describe('the npm package', () => {
     expect(s.status).not.toBe(0);
     expect(s.stdout + s.stderr).toContain('npm install -g rdv-mcp');
   }, 60_000);
+
+  it('the release holds the same file that npm packs, and packs it the same twice', () => {
+    const [a, b] = ['a', 'b'].map((d) => {
+      writePackage(join(root, d, 'npm'), contents);
+      const name = packPackage(join(root, d, 'npm'), join(root, d));
+      expect(name).toBe(`rdv-mcp-${VERSION}.tgz`);
+      return readFileSync(join(root, d, name));
+    });
+    expect(a.equals(b)).toBe(true);
+    expect(a.equals(readFileSync(tgz))).toBe(true);
+  }, 60_000);
+
+  it('the release holds nothing of the machine that built it', () => {
+    for (const [name, text] of Object.entries(contents)) expect(text.includes(process.cwd()) || text.includes(tmpdir() + '/'), name).toBe(false);
+  });
 
   it('knows its own copy', () => {
     expect(npmCopy('/home/alex/.npm/_npx/1a2b/node_modules/rdv-mcp/mcp/dist/src/bin.js')).toBe('npx');

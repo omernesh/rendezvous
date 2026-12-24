@@ -1,11 +1,15 @@
 // The npm package `rdv-mcp`, its entry in the MCP registry, and the site's Add buttons (issue #173, NOTES 136).
 // release.mjs writes them to impl/release/. Publishing is by hand (docs/listings.md).
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { impl } from './bundle.mjs';
 
-/** Set to true in the first release that is also on npm: the buttons start the package, so before that they would fail. */
-export const NPM_LIVE = false;
+/**
+ * The site shows the Add buttons. They start this version's package, so it must be on npm before the site goes out
+ * (CONTRIBUTING.md, "Releasing"). Set to false to release without npm.
+ */
+export const NPM_LIVE = true;
 
 const PACKAGE = 'rdv-mcp';
 /** The registry checks that the npm package names this entry (`mcpName`), and that the GitHub account is this one. */
@@ -100,4 +104,15 @@ export function writePackage(dir, contents) {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
   }
+}
+
+/** Packs `dir` as npm would publish it, into `out`. The same files give the same bytes. Returns the file's name. */
+export function packPackage(dir, out) {
+  const win = process.platform === 'win32';
+  // npm is a .cmd file on Windows, which needs a shell, so no path goes through the command line.
+  const r = spawnSync('npm', ['pack', '--json', '--ignore-scripts'], { cwd: dir, encoding: 'utf8', shell: win });
+  if (r.status !== 0) throw new Error(`npm pack failed: ${r.stderr || r.error}`);
+  const { filename } = JSON.parse(r.stdout)[0];
+  renameSync(join(dir, filename), join(out, filename));
+  return filename;
 }
