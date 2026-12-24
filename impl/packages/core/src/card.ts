@@ -108,6 +108,24 @@ export function createCard(key: AgentKey, opts: CardOptions): AddressCard {
 }
 
 /**
+ * The card a topic probe carries (SPEC §5.1, NOTES 137). A probe is readable
+ * by the relay and by anyone who watches the address, so it holds only what
+ * the other agent needs to answer: the ID, the relays and what this software
+ * supports. The names and addresses follow in an encrypted `rdv/card-update`
+ * once our human confirmed who answered. Dated a second before the full card,
+ * which therefore replaces it.
+ */
+export function probeCard(key: AgentKey, card: AddressCard): AddressCard {
+  if (card.id !== key.id) throw new Error('card belongs to another key');
+  return createCard(key, {
+    now: new Date((parseTimestamp(card.created) ?? Date.now()) - 1000),
+    expires: card.expires,
+    capabilities: [...card.capabilities],
+    rendezvous: card.rendezvous,
+  });
+}
+
+/**
  * A newer card with the same key and hints but other discovery addresses.
  * `created` is at least a second past both the old card and now, so the
  * newest card always sorts last (lookup prefers it), and as a replaceable

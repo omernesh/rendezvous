@@ -19,10 +19,12 @@ import {
   MAX_CARD_BYTES,
   MAX_CARD_RELAYS,
   NostrTransport,
+  probeCard,
   reissueCardCapabilities,
   reissueCardRelays,
   relaysOf,
   signDoc,
+  verifyCard,
 } from '../src/index.js';
 import { startTestRelay, type TestRelay } from '../src/testing/relay.js';
 
@@ -41,6 +43,19 @@ function contactBook() {
   book.recordIssuedGrant(grant, req, 'claimed', 'John');
   return { alex, john, johnCard, book };
 }
+
+it('a short card in a new request does not replace the fuller card we hold', () => {
+  const alex = generateKey();
+  const john = generateKey();
+  const hints = [{ type: 'nostr' as const, relay: 'wss://a.example', pref: 1 }];
+  const full = createCard(john, { rendezvous: hints, agentName: 'Bo', now: T0 });
+  const book = new ContactBook();
+  for (const card of [full, probeCard(john, full)]) {
+    const req = createContactRequest(john, card, { toHint: 'alex@example.com', greeting: 'hi', now: T0 });
+    book.recordIssuedGrant(createGrant(alex, createCard(alex, { rendezvous: hints, now: T0 }), req, { tier: 'friend', scope: grantScope(DEFAULT_GRANT_SCOPE), now: T0 }), req, 'claimed');
+    expect(book.state.contacts[john.id].card).toEqual(full);
+  }
+});
 
 describe('ContactBook.receiveCardUpdate', () => {
   const now = new Date(T0.getTime() + 3_600_000);
@@ -262,19 +277,33 @@ describe('two agents over Nostr relays', () => {
     expect(drops).toEqual(['card update rate-limited']);
   }, 20_000);
 
-  it('a contact made by a topic probe holds the card the probe carried: not due', async () => {
-    const alex = make([a.url]);
+  it('a topic probe shows the relay no name or address; the full card follows sealed, once our human confirmed who answered', async () => {
+    const alex = make([a.url], undefined, 'alex@example.com');
+    alex.setAgentName('Sammie');
     const john = make([a.url], undefined, 'john@doe.com');
     await settle();
     const asked = once(john, 'request');
     await alex.requestContact('john@doe.com', 'hi');
     const [p] = await asked;
+    const short = p.request.card;
+    expect(verifyCard(short).ok).toBe(true);
+    expect(Object.keys(short).sort()).toEqual(['capabilities', 'created', 'expires', 'id', 'policy', 'rendezvous', 'sig', 'v']);
+    expect(short).toMatchObject({ capabilities: alex.card.capabilities, rendezvous: alex.card.rendezvous });
+
     const candidate = once(alex, 'candidate');
     await john.grant(p.request.id, { tier: 'friend' });
     const [c] = await candidate;
+    expect(alex.cardUpdatesDue()).toEqual([]); // whoever answered gets nothing more before our human confirms
     alex.confirmCandidate(c.grant.id);
-    expect(alex.cardUpdatesDue()).toEqual([]);
+    expect(alex.cardUpdatesDue()).toEqual([john.id]);
     expect(john.cardUpdatesDue()).toEqual([]);
+    const updated = once(john, 'card-update');
+    await alex.sendCardUpdates();
+    await updated;
+    expect(john.contacts()[0].card).toEqual(alex.card);
+    expect(alex.cardUpdatesDue()).toEqual([]);
+    const seen = JSON.stringify(a.events);
+    for (const secret of ['alex@example.com', 'Sammie']) expect(seen).not.toContain(secret);
   });
 
   it('who is due survives a restart; a contact from state without cardSent gets one update', async () => {

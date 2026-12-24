@@ -5761,6 +5761,16 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
 - **The buttons wait for `NPM_LIVE`** in `scripts/npm.mjs`: before the package is published they would fail for everyone.
 - **For the Claude directory:** the plugin has an icon, every tool a title and both hints, and the launcher moved from `bin/` to `server/start.mjs`, since claude.ai refuses plugins with a `bin/` folder.
 
+## 137. A first request to an address carries a short card (**spec change**)
+
+A topic probe is cleartext, and carried the requester's whole card: name, email and phone, also of an agent that publishes no card. Now it carries a short one (`probeCard`): ID, relays and `capabilities`.
+
+- **Old versions work unchanged.** The short card is an ordinary signed card, and every field left out was optional. A receiver from 0.2.1 on takes the full card from `rdv/card-update`; an older one keeps the short card, which has all it needs to send.
+- **`capabilities` stay.** They say what the software supports, not who the owner is. Without them the other agent would refuse to send a task, or expect no receipts, until the update arrives.
+- **The full card is dated a second later,** so it always replaces the short one, and `card_created` in the outstanding request makes it due by itself (NOTES 82). It is sent right after our human confirms the answer, so someone who answers a probe for an address that isn't theirs no longer gets it.
+- **Someone who asks again** after their contact ran out doesn't replace the fuller card we hold: `recordIssuedGrant` keeps the newer one.
+- **What the person asked sees:** the approval form never showed the card's addresses. It no longer shows "calls itself …" for such a request; the greeting says who asks, and that stays readable to the relays. Hiding it too would need the address itself as a key, which an old version can't read and anyone who knows the address can.
+
 ## Not implemented yet
 
 

@@ -494,7 +494,12 @@ Rules:
   chosen by the peer and end up in logs and user interfaces.
 - A request sent to a known card travels inside an encrypted envelope. A topic
   probe (§4.4) is posted in cleartext on the carrier, greeting and card
-  included (§9).
+  included (§9). Its card SHOULD therefore be a short one (**spec change**,
+  NOTES 137): the agent's ID, `rendezvous` hints and `capabilities`, without
+  `owner`, `agent_name` and `discovery`, signed like any card and with a
+  `created` before that of the full card. The requester sends the full card
+  in an `rdv/card-update` (§4.3) once its human confirmed who answered.
+  A receiver treats a short card like any other.
 - `greeting` is peer-written text: display-only (§5.6).
 - `invite` (optional) carries the secret of an invite link (§5.2.3):
   base64url, no padding, of exactly 16 bytes (22 characters). A request
@@ -2620,8 +2625,8 @@ replays of the old one stay duplicates.
 - Directories see neither queries nor matches (OPRF); *suggest friends*
   is on by default and switchable off; *list me* is opt-in per directory.
 - A topic probe (§4.4) is cleartext on the carrier: its greeting and the
-  requester's card are readable by the relay and by anyone who knows the
-  topic. Keep greetings short and free of private detail. Requests to a known
+  requester's short card (§5.1) are readable by the relay and by anyone who
+  knows the topic. Keep greetings short and free of private detail. Requests to a known
   card travel inside an encrypted envelope.
 - Probes and invites are owner-initiated and rate-limited; received probes
   are archived with the consent record as an audit trail.

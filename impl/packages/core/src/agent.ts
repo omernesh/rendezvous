@@ -3,7 +3,7 @@
 // judgment calls — the owner (human, CLI script, or MCP host) decides on
 // pending requests through `grant` / `decline`.
 import { EventEmitter } from 'node:events';
-import { type AddressCard, type CardOptions, createCard, type DiscoveryAddress, missingCapabilities, newerCard, reissueCard, reissueCardAgentName, reissueCardCapabilities, reissueCardRelays, verifyCard } from './card.js';
+import { type AddressCard, type CardOptions, createCard, type DiscoveryAddress, missingCapabilities, newerCard, probeCard, reissueCard, reissueCardAgentName, reissueCardCapabilities, reissueCardRelays, verifyCard } from './card.js';
 import {
   type Contact,
   ContactBook,
@@ -812,7 +812,8 @@ export class Agent extends EventEmitter<AgentEvents> {
   ): Promise<ContactRequest> {
     const toHint = typeof target === 'string' ? target : target.id;
     const binding: Binding = typeof target === 'string' ? 'claimed' : (opts.binding ?? 'claimed');
-    const req = createContactRequest(this.key, this.card, { toHint, greeting });
+    // A topic is public: only the short card goes there. An envelope is sealed and carries the whole one.
+    const req = createContactRequest(this.key, typeof target === 'string' ? probeCard(this.key, this.card) : this.card, { toHint, greeting });
     this.book.trackOutstanding(req, binding, typeof target === 'string' ? undefined : target.id, opts.label);
     if (typeof target === 'string') {
       const topic = topicForHint(target);
@@ -896,7 +897,10 @@ export class Agent extends EventEmitter<AgentEvents> {
     return Object.values(this.book.state.candidates);
   }
 
-  /** Owner confirms a probe answer: that grantor becomes the contact (outbound per its grant, inbound the local default). */
+  /**
+   * Owner confirms a probe answer: that grantor becomes the contact (outbound per its grant, inbound the local default).
+   * It holds only our short card (`probeCard`): call `sendCardUpdates()` afterwards.
+   */
   confirmCandidate(grantId: string, opts: { label?: string } = {}): Contact {
     const sentCard = this.requestCard(this.book.state.candidates[grantId]?.request_ref);
     const contact = this.book.confirmCandidate(grantId, new Date(), opts.label);

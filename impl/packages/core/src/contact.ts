@@ -1,7 +1,7 @@
 // §5: contact request, grant, revocation, and the local contact book that
 // enforces consent, policy, replay protection and grant-scoped rate limits.
 import type { AddressCard, InboundPolicy } from './card.js';
-import { cardUpdateProblem, verifyCard } from './card.js';
+import { cardUpdateProblem, newerCard, verifyCard } from './card.js';
 import { BINDING_STRENGTH, type Binding, topicForHint } from './discovery.js';
 import type { AgentKey } from './identity.js';
 import { fingerprint, isAgentId } from './identity.js';
@@ -1121,7 +1121,8 @@ export class ContactBook {
     const l = label !== undefined ? cleanLabel(label) : prev?.label;
     const contact: Contact = {
       peer: request.from,
-      card: request.card,
+      // A probe carries a short card: one we hold already may be newer and say more.
+      card: prev ? newerCard(request.card, prev.card) : request.card,
       tier: grant.tier,
       inboundScope: grant.scope,
       inboundGranted: true,

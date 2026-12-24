@@ -506,10 +506,10 @@ describe('rdv-mcp: two Claude sessions book dinner (in-memory relay)', () => {
     const r = await alex.call('rdv_send', { agent_id: j.agent_id, payload: { type: 'note', text: 'x'.repeat(40_000) } });
     expect(r.isError).toBe(true);
     expect(r.text).toMatch(/payload is \d+ bytes; an envelope carries at most 32768 bytes of plaintext/);
-    // Nothing went out and the chain did not move: the next message is seq 1.
-    expect(await ok(alex, 'rdv_send', { agent_id: j.agent_id, payload: { type: 'note', text: 'small' } })).toMatchObject({ sent: true, seq: 1 });
+    // Nothing went out and the chain did not move: the next message is seq 2, after our full card (NOTES 137).
+    expect(await ok(alex, 'rdv_send', { agent_id: j.agent_id, payload: { type: 'note', text: 'small' } })).toMatchObject({ sent: true, seq: 2 });
     const msg = await waitEvent(john, (e) => e.type === 'message', 'message', 10_000);
-    expect(msg.seq).toBe(1);
+    expect(msg.seq).toBe(2);
   });
 
   it('rejects reserved payload types and unknown requests', async () => {

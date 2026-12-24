@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { type AgentState, b64decode } from '@rendezvous/core';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { makeSide, ok, type Side } from '../../mcp/test/flow.js';
+import { makeSide, ok, type Side, waitEvent } from '../../mcp/test/flow.js';
 import { requiredScope } from '../src/scopes.js';
 import { api, Browser, callJson, hidden, mcpClient, startGateway, type TestGateway, waitApi } from './helpers.js';
 
@@ -141,8 +141,13 @@ describe('owner settings through the gateway', () => {
     // The page's answer resolves through "to", also as a possessive; the name Ran's agent calls itself does not.
     expect((await callJson(client, 'rdv_send', { to: "Ran's agent", payload: { type: 'note', text: 'hi' } })).isError).toBeFalsy();
     expect((await callJson(client, 'rdv_send', { to: 'Ranbot', payload: { type: 'note', text: 'hi' } })).isError).toBe(true);
-    const st = await callJson(client, 'rdv_status', {});
-    expect(st.json.contacts[0]).toMatchObject({ aliases: ['Ran'], calls_itself: { untrusted_peer_text: 'calls itself Ranbot' } });
+    // Ran asked by email: the request itself carried no name, and it comes with the full card once Ran confirmed who answered (NOTES 137).
+    const contact = async () => (await callJson(client, 'rdv_status', {})).json.contacts[0];
+    expect(await contact()).not.toHaveProperty('calls_itself');
+    const cand = await waitEvent(ran, (e) => e.type === 'contact_candidate', 'the answer', 10_000);
+    await ok(ran, 'rdv_grant', { grant_id: cand.grant_id });
+    await expect.poll(contact, { timeout: 10_000 }).toHaveProperty('calls_itself');
+    expect(await contact()).toMatchObject({ aliases: ['Ran'], calls_itself: { untrusted_peer_text: 'calls itself Ranbot' } });
     await client.close();
   });
 

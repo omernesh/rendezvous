@@ -34977,6 +34977,16 @@ function createCard(key, opts) {
   };
   return signDoc(body, key);
 }
+function probeCard(key, card) {
+  if (card.id !== key.id)
+    throw new Error("card belongs to another key");
+  return createCard(key, {
+    now: new Date((parseTimestamp(card.created) ?? Date.now()) - 1e3),
+    expires: card.expires,
+    capabilities: [...card.capabilities],
+    rendezvous: card.rendezvous
+  });
+}
 function reissueCard(key, card, discovery, now = /* @__PURE__ */ new Date()) {
   return resignCard(key, card, {
     discovery: discovery.addresses.length || discovery.public_pointer ? { addresses: discovery.addresses.map((a) => ({ ...a })), public_pointer: discovery.public_pointer } : void 0
@@ -37345,7 +37355,8 @@ var ContactBook = class {
     const l = label !== void 0 ? cleanLabel(label) : prev?.label;
     const contact = {
       peer: request.from,
-      card: request.card,
+      // A probe carries a short card: one we hold already may be newer and say more.
+      card: prev ? newerCard(request.card, prev.card) : request.card,
       tier: grant.tier,
       inboundScope: grant.scope,
       inboundGranted: true,
@@ -40440,7 +40451,7 @@ var Agent = class _Agent extends EventEmitter {
   async requestContact(target, greeting, opts = {}) {
     const toHint = typeof target === "string" ? target : target.id;
     const binding = typeof target === "string" ? "claimed" : opts.binding ?? "claimed";
-    const req = createContactRequest(this.key, this.card, { toHint, greeting });
+    const req = createContactRequest(this.key, typeof target === "string" ? probeCard(this.key, this.card) : this.card, { toHint, greeting });
     this.book.trackOutstanding(req, binding, typeof target === "string" ? void 0 : target.id, opts.label);
     if (typeof target === "string") {
       const topic = topicForHint(target);
@@ -40515,7 +40526,10 @@ var Agent = class _Agent extends EventEmitter {
   grantCandidates() {
     return Object.values(this.book.state.candidates);
   }
-  /** Owner confirms a probe answer: that grantor becomes the contact (outbound per its grant, inbound the local default). */
+  /**
+   * Owner confirms a probe answer: that grantor becomes the contact (outbound per its grant, inbound the local default).
+   * It holds only our short card (`probeCard`): call `sendCardUpdates()` afterwards.
+   */
   confirmCandidate(grantId, opts = {}) {
     const sentCard = this.requestCard(this.book.state.candidates[grantId]?.request_ref);
     const contact = this.book.confirmCandidate(grantId, /* @__PURE__ */ new Date(), opts.label);
@@ -69393,6 +69407,7 @@ If confirmed it becomes a contact with ${describeLabel(label)}${label !== byDefa
       if (label === void 0)
         delete c.label;
       dropPhrase(home, { action: "candidate", id: grantId });
+      await agent.sendCardUpdates();
       return c;
     });
     await this.refreshPhrases();
