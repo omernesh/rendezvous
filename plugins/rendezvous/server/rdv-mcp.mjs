@@ -38151,6 +38151,10 @@ var Channels = class {
     if (c.inNewest === void 0 && floor !== void 0)
       c.inNewest = floor;
     delete c.refused;
+    delete c.inGone;
+    delete c.inAsked;
+    delete c.inSeen;
+    delete c.inSkipped;
     c.resync = true;
   }
   /**
@@ -38168,6 +38172,9 @@ var Channels = class {
     if (created === null)
       throw new Error("rebase: envelope without a valid created");
     delete c.inGone;
+    delete c.inAsked;
+    delete c.inSeen;
+    delete c.inSkipped;
     const hash2 = envelopeHash(e);
     c.inFloor = Math.max(c.inFloor ?? Number.NEGATIVE_INFINITY, c.inNewest ?? Number.NEGATIVE_INFINITY, created - 1);
     delete c.refused;
@@ -38194,6 +38201,21 @@ var Channels = class {
     c.inFloor = Math.max(c.inFloor ?? Number.NEGATIVE_INFINITY, floor);
     return true;
   }
+  /**
+   * Give up a gap: the chain goes on at `next`, the first envelope we hold
+   * after it. By seq, not by date: the sender's clock may have stepped back,
+   * and what follows must not pass for a replay then.
+   */
+  skipGap(peer, next, until) {
+    const c = this.state[peer];
+    if (!c || next.seq <= c.inSeq + 1)
+      return false;
+    c.inSeq = next.seq - 1;
+    c.inPrev = next.prev;
+    c.inRecent = next.prev === null ? [] : [next.prev];
+    c.inSkipped = { to: c.inSeq, until };
+    return true;
+  }
   /** The hash we accepted at `seq`, if it is still in the window. */
   acceptedHash(c, seq) {
     const back = c.inSeq - seq;
@@ -38206,6 +38228,10 @@ var Channels = class {
     c.inSeq = e.seq;
     c.inPrev = hash2;
     c.inRecent = [...c.inRecent ?? [], hash2].slice(-ROLLBACK_WINDOW);
+    if (c.inSeen !== void 0 && c.inSeen <= c.inSeq)
+      delete c.inSeen;
+    if (c.inAsked && c.inAsked.to <= c.inSeq)
+      delete c.inAsked;
     if (Number.isFinite(created))
       c.inNewest = Math.max(c.inNewest ?? created, created);
   }
@@ -38267,6 +38293,8 @@ var Channels = class {
       if (known === hash2 || hash2 === c.refused?.hash)
         return { kind: "duplicate" };
       if (known === void 0 && (c.inNewest === void 0 || !newer))
+        return { kind: "duplicate" };
+      if (known === void 0 && c.inSkipped && e.seq <= c.inSkipped.to && created <= c.inSkipped.until)
         return { kind: "duplicate" };
       if (c.refused)
         return { kind: "refused", seq: e.seq, accepted: c.inSeq };
@@ -40082,6 +40110,7 @@ var DEFAULT_GRANT_SCOPE = Object.freeze({
   invoke: Object.freeze(Object.fromEntries(MEETING_CAPABILITIES.map((u) => [u, Object.freeze({})])))
 });
 var RESEND_LIMIT = { count: 10, windowMs: 36e5 };
+var ASK_AGAIN_MS = 5 * 6e4;
 var GONE_AGAIN_MS = 48 * 36e5;
 var RESEND_BACK_LIMIT = { count: 3, windowMs: 36e5 };
 var REVERSE_GRANT_LIMIT = { count: 10, windowMs: 36e5 };
@@ -41205,15 +41234,15 @@ var Agent = class _Agent extends EventEmitter {
       const g = c.inGone;
       if (!g)
         continue;
-      if (c.inSeq >= g.to || !this.buffer[peer]?.length || !this.mayBuffer(peer)) {
+      if (c.inSeq >= g.to || !this.mayBuffer(peer)) {
         delete c.inGone;
         continue;
       }
       if (g.bad || g.left <= 0 || !countGone(g, this.transport.connected?.() ?? true, now))
         continue;
       await this.drainBuffer(peer);
-      if (c.inSeq < g.to && !g.bad)
-        await this.askForHoles(peer);
+      if (!g.bad)
+        await this.askForHoles(peer, true);
     }
   }
   /**
@@ -41469,19 +41498,29 @@ var Agent = class _Agent extends EventEmitter {
     }
     await this.dispatch(env, payload);
     this.oweAck(env, payload);
+    const waited = this.buffer[env.from]?.length;
     await this.drainBuffer(env.from);
+    if (waited && !this.buffer[env.from])
+      await this.askForHoles(env.from, true);
   }
-  async askForHoles(peer) {
+  /** Ask the peer for what is missing. What we asked for a moment ago only when there is a new reason (`again`): the answer is under way. */
+  async askForHoles(peer, again = false) {
     const card = this.book.contact(peer)?.card ?? (this.groups.admittedPeers(this.id).has(peer) ? this.groups.memberCard(peer) : void 0);
     if (!card && !this.book.outstandingTargets().has(peer))
       return;
-    const g = this.channels.state[peer]?.inGone;
+    const c = this.channels.state[peer];
+    const g = c?.inGone;
+    if (c?.inAsked && (again || !(Math.abs(Date.now() - Date.parse(c.inAsked.at)) < ASK_AGAIN_MS)))
+      delete c.inAsked;
     for (const [lo, to] of this.holes(peer)) {
       const from = g && !g.bad ? Math.max(lo, g.to + 1) : lo;
-      if (from > to)
+      const asked = c?.inAsked;
+      if (from > to || asked && from >= asked.from && to <= asked.to)
         continue;
       if (!this.book.admitControl("resend-ask", peer, RESEND_LIMIT))
         return;
+      if (c)
+        c.inAsked = { from: Math.min(from, asked?.from ?? from), to: Math.max(to, asked?.to ?? to), at: asked?.at ?? (/* @__PURE__ */ new Date()).toISOString() };
       await this.deliver(peer, { type: "rdv/resend", from_seq: from, to_seq: to }, card ? relaysOf(card) : []);
     }
   }
@@ -41579,6 +41618,9 @@ var Agent = class _Agent extends EventEmitter {
       return;
     if (buf.length >= OUTBOX_LIMIT) {
       const last = buf.reduce((a, b) => b.seq > a.seq ? b : a);
+      const ch = this.channels.state[env.from];
+      if (ch)
+        ch.inSeen = Math.max(ch.inSeen ?? 0, last.seq, env.seq);
       if (env.seq > last.seq)
         return;
       buf.splice(buf.indexOf(last), 1);
@@ -41658,6 +41700,9 @@ var Agent = class _Agent extends EventEmitter {
         out.push([next, e.seq - 1]);
       next = e.seq + 1;
     }
+    const seen = this.channels.state[peer]?.inSeen ?? 0;
+    if (seen >= next && (this.buffer[peer]?.length ?? 0) < OUTBOX_LIMIT)
+      out.push([next, seen]);
     return out.slice(0, HOLES_ASKED);
   }
   /**
@@ -41680,8 +41725,9 @@ var Agent = class _Agent extends EventEmitter {
   }
   /**
    * The sender said that what is missing is gone, and the relays had their
-   * time. The envelope right after the gone part must be here and follow the
-   * hash the sender named: otherwise we don't guess, and the gap stays.
+   * time. The chain goes on at the first envelope we hold of the gone part, or
+   * at the one right after it. If that one does not follow the hash the sender
+   * named, we don't guess, and the gap stays.
    */
   goneFits(peer, buf) {
     const g = this.channels.state[peer]?.inGone;
@@ -41689,7 +41735,7 @@ var Agent = class _Agent extends EventEmitter {
       return false;
     const next = buf.find((e) => e.seq === g.to + 1);
     if (!next)
-      return false;
+      return buf[0].seq <= g.to;
     if (next.prev === g.prev)
       return true;
     g.bad = true;
@@ -41698,11 +41744,8 @@ var Agent = class _Agent extends EventEmitter {
   }
   /** The chain goes on at `buf[at]`; what is missing before it is lost. */
   skipGap(peer, buf, at) {
-    const created = parseTimestamp(buf[at].created);
-    if (created === null)
-      return false;
     const missing2 = buf[at].seq - 1 - (this.channels.state[peer]?.inSeq ?? 0);
-    if (!this.channels.skipTo(peer, buf[at].seq, buf[at].prev, created - 1))
+    if (!this.channels.skipGap(peer, buf[at], Date.now() + MAX_CLOCK_SKEW_MS))
       return false;
     if (this.sendReceipts && this.tracksDelivery(peer)) {
       const d = this.peerDelivery(peer);
@@ -52025,7 +52068,7 @@ var LOST_WORDS = {
 };
 function lostWords(what, n) {
   const w = LOST_WORDS[LOST_KINDS.includes(what) ? what : "message"];
-  return `${n} ${w[n === 1 ? 0 : 1]}`;
+  return `${what === null ? "up to " : ""}${n} ${w[n === 1 ? 0 : 1]}`;
 }
 function lostNext(what, mine) {
   if (what === "group-message")
@@ -65555,7 +65598,7 @@ function toModelEvent(e, negotiating) {
         messages: count(e.messages),
         what: e.what == null ? null : oneOf(LOST_KINDS)(e.what),
         sent: typeof e.sent === "string" ? safe4(e.sent) : null,
-        summary: `${lostWords(e.what, Number(count(e.messages)) || 1)} from ${labelOr(e)} came too late and is lost; what they sent after that arrives.`,
+        summary: `${lostWords(e.what ?? null, Number(count(e.messages)) || 1)} from ${labelOr(e)} came too late and is lost; what they sent after that arrives.`,
         next_step: `Tell your user that something from this contact is missing: "${lostNext(e.what, false)}"`
       };
     case "card-update": {

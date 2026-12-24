@@ -143,7 +143,8 @@ const LOST_WORDS: Record<LostKind, [string, string]> = {
 
 export function lostWords(what: unknown, n: number): string {
   const w = LOST_WORDS[(LOST_KINDS as readonly unknown[]).includes(what) ? (what as LostKind) : 'message'];
-  return `${n} ${w[n === 1 ? 0 : 1]}`;
+  // Never seen (a gap that was given up): some of them may have been the agents' own housekeeping.
+  return `${what === null ? 'up to ' : ''}${n} ${w[n === 1 ? 0 : 1]}`;
 }
 
 /** What helps, for the one who lost it (`mine`: we sent it). Only a group's task board is asked for again by itself (SPEC §7.8.6). */

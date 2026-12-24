@@ -1669,9 +1669,9 @@ change**, issue #104).
   on it when it arrives and never answers it. It waits 10 minutes, since a
   relay may still hand over what it stored. Only time with a connected relay
   counts, a restart keeps it, and after a sleep, a restart or a lost
-  connection at least 2 minutes remain. Then, if the envelope at `gone_to` + 1
-  is there and has this `prev`, the chain goes on at the first envelope it
-  holds; if the `prev` differs, the gap stays. What was missing is a
+  connection at least 2 minutes remain. Then the chain goes on at the first envelope
+  it holds up to `gone_to` + 1; if it holds that last one and its `prev`
+  differs, the gap stays. What was missing is a
   duplicate from then on, and both humans are told that it is lost.
 - Persistence: a sender SHOULD commit the new `seq`, `prev` and its outbox to
   durable storage before the envelope leaves, so a crash cannot reuse a

@@ -265,7 +265,7 @@ describe('a message that expired on its way (issue #220)', () => {
     };
     for (let i = 0; i < 30; i++) await note(alex, john, String(i));
     await settle();
-    expect(pipe.sent.filter((e) => e.from === john.agent.id).length - before).toBe(10);
+    expect(pipe.sent.filter((e) => e.from === john.agent.id).length - before).toBeLessThanOrEqual(10);
   });
 
   it('says what was lost: a task, a file, a group message; and nothing about the agents\' own housekeeping', async () => {
@@ -436,6 +436,10 @@ describe('the sender says that a message is gone (SPEC §7, NOTES 149)', { timeo
     }
   };
   const settle1 = () => new Promise((r) => setTimeout(r, 5));
+  /** Over its `max_frequency` a grant ends (§5.3): not what these tests are about. */
+  const chatty = (...sides: Side[]) => {
+    for (const s of sides) for (const c of Object.values(s.agent.book.state.contacts)) if (c.inboundScope) c.inboundScope.max_frequency = '9999/day';
+  };
   const by = (pipe: Pipe, s: Side) => pipe.sent.filter((e) => e.from === s.agent.id).length;
   const forgets = (s: ReturnType<Agent['toJSON']>) => void (s.outbox = {});
   const waits = (s: Side, from: Side) => s.agent.toJSON().channels[from.agent.id]?.inGone;
@@ -533,6 +537,85 @@ describe('the sender says that a message is gone (SPEC §7, NOTES 149)', { timeo
     // Alex held 64: the last of them is '100'.
     expect(john.notes).toEqual(Array.from({ length: 64 }, (_, i) => String(i + 37)));
     expect(john.lost).toMatchObject([{ messages: 37, what: null }]);
+  });
+
+  it('off with the first of 121 messages lost: the 120 others arrive', async () => {
+    const pipe = new Pipe();
+    pipe.stored = [];
+    const { alex, john } = await connected(pipe);
+    pipe.off.add(john.agent.id);
+    chatty(john);
+    for (let i = 0; i < 121; i++) await note(alex, john, String(i));
+    later(HOUR);
+    pipe.off.clear();
+    for (const e of pipe.stored.slice(1).reverse()) pipe.on.get(john.agent.id)?.(e);
+    await settle();
+    await awake(12 * MIN, john, alex);
+    await settle();
+    expect(john.notes).toEqual(Array.from({ length: 120 }, (_, i) => String(i + 1)));
+    expect(john.lost).toMatchObject([{ messages: 1 }]);
+  });
+
+  it('a pair that an older version left stuck both ways, with full buffers and long outboxes, goes on once both are updated', async () => {
+    const pipe = new Pipe();
+    let { alex, john } = await connected(pipe);
+    pipe.off.add(john.agent.id);
+    pipe.off.add(alex.agent.id);
+    chatty(alex, john);
+    for (const [from, to] of [[alex, john], [john, alex]]) for (let i = 0; i < 200; i++) await note(from, to, String(i));
+    // The older version kept the first 64 that came behind the gap.
+    const kept = (from: Side, to: Side) => pipe.sent.filter((e) => e.from === from.agent.id && e.to === to.agent.id && e.seq > 0).filter((e) => e.seq >= 4 && e.seq < 68);
+    const [a, j] = [kept(alex, john), kept(john, alex)];
+    [alex, john] = [restart(pipe, alex, (s) => void (s.buffer = { [john.agent.id]: j })), restart(pipe, john, (s) => void (s.buffer = { [alex.agent.id]: a }))];
+    pipe.off.clear();
+    for (let i = 0; i < 9; i++) {
+      await note(alex, john, `a${i}`);
+      await note(john, alex, `j${i}`);
+      await settle();
+      await awake(5 * MIN, alex, john);
+    }
+    for (const [s, k] of [[alex, 'j'], [john, 'a']] as const) {
+      expect(s.notes.slice(-9)).toEqual(Array.from({ length: 9 }, (_, i) => `${k}${i}`));
+      expect(s.agent.toJSON().buffer).toEqual({});
+      // What waited in the buffer is shown, and what is shown is in order.
+      const old = s.notes.filter((t) => /^[0-9]/.test(t)).map(Number);
+      expect(old.length).toBeGreaterThan(64);
+      expect(old).toEqual([...old].sort((x, y) => x - y));
+    }
+  });
+
+  it('a sender whose clock stepped back does not block what follows the gap', async () => {
+    const { pipe, alex, john } = await stuck();
+    later(-5000);
+    await note(alex, john, 'five seconds earlier');
+    await settle();
+    await awake(12 * MIN, john, alex);
+    await note(alex, john, 'fine');
+    await settle();
+    expect(john.notes).toEqual(['after', 'five seconds earlier', 'fine']);
+    expect(john.agent.toJSON().channels[alex.agent.id].refused).toBeUndefined();
+    expect(pipe.off.size).toBe(0);
+  });
+
+  it('the same after seven days', async () => {
+    const pipe = new Pipe();
+    let { alex, john } = await connected(pipe);
+    pipe.loses = (e) => {
+      const o = e.to === john.agent.id && openEnvelope(john.agent.key, e);
+      return !!o && o.ok && 'gone_to' in o.payload;
+    };
+    pipe.off.add(john.agent.id);
+    await note(alex, john, 'gone');
+    alex = restart(pipe, alex, forgets);
+    pipe.off.clear();
+    await note(alex, john, 'one');
+    later(-5000);
+    await note(alex, john, 'two');
+    await settle();
+    later(7 * 24 * HOUR + MIN);
+    await note(alex, john, 'three');
+    await settle();
+    expect(john.notes).toEqual(['one', 'two', 'three']);
   });
 
   it('time without a relay connection does not count, and a restart keeps what was counted', async () => {
