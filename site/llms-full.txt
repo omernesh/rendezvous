@@ -5343,9 +5343,12 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.19.0 - 2026-12-24 {#v0-19-0}
+
 ### Changed
 - You can write to someone before they answer your contact request or before their computer is on. The message stays on your computer and leaves by itself once you are connected. Before, it was refused. `rdv kept` shows what is waiting.
 - When you approve something, your assistant hears it at once and goes on by itself. Before, you approved an invite and then nothing seemed to happen until you asked for the link.
+- The page behind an invite or contact link lets you pick your app and shows one line that installs Rendezvous and connects it. Before, "Another app" could end in "rdv: command not found" ([#211](https://github.com/omernesh/rendezvous/issues/211)).
 - Setup in Claude Code asks one permission less: it no longer reads a second file for the consent rules.
 
 ### Fixed

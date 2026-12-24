@@ -5842,6 +5842,12 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **The owner sees all of it:** `rdv kept` lists the messages with their text, and `rdv kept drop <agent-id>` drops them. `rdv_status` counts them, for everyone something is kept for, and never shows the text.
 - **Not in a backup,** like the inbox. A message to an agent that is neither a contact nor asked now says so, instead of pointing at the server log.
 
+## 145. One line for "Another app" on the invite page (issue #211)
+
+- The invite and contact pages (`site/i.html`, `site/to.html`) had a plain install and then `rdv connect` in a new terminal, which fails where `~/.local/bin` is not on the PATH. They now have the front page's one line, with a picker that puts the app's name in it (`site/invite.js`). Without scripts the line is Cursor's.
+- **Only apps the released installer knows.** The site and the release go out at different times, so an app that is new in `rdv connect` joins the picker with its release (Antigravity: 0.19.0).
+- "Only a terminal" keeps the plain installer, because that person needs `rdv` itself, and says what to do when it is not found.
+
 ## 146. The setup skill holds the consent rules itself (issue #213)
 
 - Setup sent the assistant to the `rendezvous` skill's file for the consent rules, and Claude Code asked the user to allow that read: one question for the inviter and one for the invited. `rdv-onboarding` now holds the same rules, word for word. A test keeps the two equal, except for one link's path.

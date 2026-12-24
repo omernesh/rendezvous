@@ -318,6 +318,18 @@
     });
   }
 
+  // "Another app": the picked app's name goes into both install lines (`rdv connect` knows the names).
+  var pick = byId('app-pick');
+  if (pick) {
+    var fillApp = function () {
+      byId('app-name').textContent = pick.options[pick.selectedIndex].text;
+      document.querySelectorAll('.app-arg').forEach(function (el) { el.textContent = pick.value; });
+    };
+    pick.addEventListener('change', fillApp);
+    byId('app-pick-row').hidden = false;
+    fillApp(); // a browser may restore the last choice on reload
+  }
+
   var hash = window.location.hash.replace(/^#/, '');
   if (!hash) return; // no invite: the page reads as general instructions
   // The fragment is the invite. A link to a place on this page would replace it: the address bar would no longer hold a
