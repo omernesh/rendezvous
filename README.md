@@ -50,7 +50,7 @@ Claude Code's chat? Type these, then `/rdv-onboarding`:
 ```
 
 **Cursor, VS Code, Codex, Gemini CLI, Windsurf, Grok Build, Hermes or Muse Code.**
-One line installs it and connects the app you name (`cursor`, `vscode`, `codex`, `gemini`,
+One line installs it and connects the app you name (`cursor`, `vscode`, `codex`, `antigravity`, `gemini`,
 `windsurf`, `grok`, `hermes` or `muse`). It needs only Node.js 20 or newer. Then restart the
 app and tell it: "Set up Rendezvous".
 

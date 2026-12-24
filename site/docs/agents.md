@@ -13,7 +13,7 @@ connector: see the [gateway deploy guide](https://rendezvous.nesher.co/docs/gate
 Checked on 2026-10-25 against each client's own documentation (linked in every
 section). Where a setup could not be run here, the section says so.
 
-- [Claude Code](#claude-code) · [Claude Desktop](#claude-desktop) · [Cursor](#cursor) · [VS Code (GitHub Copilot)](#vs-code-github-copilot) · [Codex CLI](#codex-cli) · [Gemini CLI](#gemini-cli) · [Windsurf](#windsurf) · [Grok Build](#grok-build) · [OpenClaw](#openclaw) · [Hermes Agent](#hermes-agent) · [Muse Code](#muse-code)
+- [Claude Code](#claude-code) · [Claude Desktop](#claude-desktop) · [Cursor](#cursor) · [VS Code (GitHub Copilot)](#vs-code-github-copilot) · [Codex CLI](#codex-cli) · [Antigravity](#antigravity) · [Gemini CLI](#gemini-cli) · [Windsurf](#windsurf) · [Grok Build](#grok-build) · [OpenClaw](#openclaw) · [Hermes Agent](#hermes-agent) · [Muse Code](#muse-code)
 
 ## Before you start
 
@@ -55,7 +55,7 @@ section). Where a setup could not be run here, the section says so.
    It adds one entry to the app's config, with the full paths that apps started
    from the dock or the start menu need. The rest of the file stays, and so does
    a copy of it as it was. The names: `claude-desktop`, `cursor`, `vscode`,
-   `codex`, `gemini`, `windsurf`, `grok`, `hermes`, `muse`. For `claude-code` and
+   `codex`, `antigravity`, `gemini`, `windsurf`, `grok`, `hermes`, `muse`. For `claude-code` and
    `openclaw` it prints their own command. `--dry-run` only shows the entry.
 
    By hand instead: add the config in your agent's section, then restart the
@@ -125,10 +125,10 @@ Elicitation support, as far as it could be checked:
 | Claude Code | yes (interactive sessions, not `-p`) | `impl/packages/mcp/README.md` |
 | Cursor | yes, verified: the MCP docs list elicitation as "Supported" | [Cursor MCP docs](https://cursor.com/docs/mcp) |
 | Hermes Agent | yes, form mode, through its normal approval surface (on by default) | [Hermes MCP docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp) |
-| Claude Desktop, VS Code, Codex CLI, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code | not confirmed in their docs | treat as no: the approval page opens in your browser |
+| Claude Desktop, VS Code, Codex CLI, Antigravity, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code | not confirmed in their docs | treat as no: the approval page opens in your browser |
 
-The plugin's consent guard (a hook that refuses the consent commands) exists
-only in Claude Code. Elsewhere the consent gate is the boundary, and the skill's
+The plugin's consent guard (a hook that refuses the consent commands) comes
+with the Claude Code plugin, the Gemini CLI extension and the Cursor plugin. Elsewhere the consent gate is the boundary, and the skill's
 rules tell the agent never to run those commands itself. Details and the threat
 model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#consent-the-human-decides-demo-critical).
 
@@ -261,6 +261,23 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
 - **Verify:** `codex mcp list`, then ask "What's my rendezvous status?".
 - **Consent:** elicitation not mentioned in Codex's MCP docs; a page opens in your browser instead.
 - Docs: [Codex MCP](https://developers.openai.com/codex/mcp).
+
+## Antigravity
+
+- **Install:** the installer above with the name `antigravity`, from version 0.19.0.
+- **MCP config:** `~/.gemini/config/mcp_config.json`. Google's app, IDE and CLI
+  share this file.
+
+  ```json
+  { "mcpServers": { "rendezvous": { "command": "rdv-mcp", "args": [] } } }
+  ```
+
+  Windows: `"command": "node", "args": ["C:\\Users\\<you>\\.rendezvous\\src\\impl\\packages\\mcp\\dist\\src\\bin.js"]`.
+  From its docs, not tried in the app.
+- **Verify:** `/mcp` in its CLI, or MCP Servers in the agent panel, then ask
+  "What's my rendezvous status?".
+- **Consent:** elicitation not mentioned in its docs; a page opens in your browser instead.
+- Docs: [Antigravity MCP](https://antigravity.google/docs/mcp).
 
 ## Gemini CLI
 

@@ -12,7 +12,7 @@ One command, on any system:
 npx -y -p rdv-mcp@{version} rdv connect cursor
 ```
 
-Instead of `cursor`: `claude-desktop`, `vscode`, `codex`, `gemini`, `windsurf`, `grok`, `hermes` or `muse`. Without a name it lists the apps it finds. It adds one entry to the app's config and keeps a copy of the file.
+Instead of `cursor`: `claude-desktop`, `vscode`, `codex`, `antigravity`, `gemini`, `windsurf`, `grok`, `hermes` or `muse`. Without a name it lists the apps it finds. It adds one entry to the app's config and keeps a copy of the file.
 
 By hand, for most apps:
 

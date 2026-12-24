@@ -441,6 +441,7 @@
       <button role="tab" type="button" id="agent-tab-cursor" aria-controls="agent-panel-cursor" aria-selected="false" tabindex="-1" data-os="agent-cursor">Cursor</button>
       <button role="tab" type="button" id="agent-tab-vscode" aria-controls="agent-panel-vscode" aria-selected="false" tabindex="-1" data-os="agent-vscode">VS Code</button>
       <button role="tab" type="button" id="agent-tab-codex" aria-controls="agent-panel-codex" aria-selected="false" tabindex="-1" data-os="agent-codex">Codex CLI</button>
+      <button role="tab" type="button" id="agent-tab-antigravity" aria-controls="agent-panel-antigravity" aria-selected="false" tabindex="-1" data-os="agent-antigravity">Antigravity</button>
       <button role="tab" type="button" id="agent-tab-gemini" aria-controls="agent-panel-gemini" aria-selected="false" tabindex="-1" data-os="agent-gemini">Gemini CLI</button>
       <button role="tab" type="button" id="agent-tab-windsurf" aria-controls="agent-panel-windsurf" aria-selected="false" tabindex="-1" data-os="agent-windsurf">Windsurf</button>
       <button role="tab" type="button" id="agent-tab-grok" aria-controls="agent-panel-grok" aria-selected="false" tabindex="-1" data-os="agent-grok">Grok Build</button>
@@ -554,6 +555,21 @@ command = "rdv-mcp"</code></div>
       </div>
       </details>
       <p class="fine agent-fine"><a href="/docs/agents.html#codex-cli">Install, skill, consent and Windows details</a></p>
+    </div>
+
+    <div role="tabpanel" id="agent-panel-antigravity" aria-labelledby="agent-tab-antigravity" hidden>
+      <p class="cmd-label">Install it and connect the app, on macOS or Linux</p>
+      <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- antigravity</code></div>
+      <p class="cmd-label">On Windows (PowerShell)</p>
+      <div class="cmd cmd-ps"><code>$env:RDV_CONNECT='antigravity'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+      <p>It needs Node.js 20 or newer. Then restart the app and tell it: <strong>Set up Rendezvous</strong>.</p>
+      <details class="by-hand"><summary>Or do it by hand</summary>
+      <p class="cmd-label">Run, if you have its CLI</p>
+      <div class="cmd-stack">
+        <div class="cmd"><code>agy mcp add rendezvous -- rdv-mcp</code></div>
+      </div>
+      </details>
+      <p class="fine agent-fine">Its app, IDE and CLI share one file, ~/.gemini/config/mcp_config.json. <a href="/docs/agents.html#antigravity">Consent and Windows details</a></p>
     </div>
 
     <div role="tabpanel" id="agent-panel-gemini" aria-labelledby="agent-tab-gemini" hidden>

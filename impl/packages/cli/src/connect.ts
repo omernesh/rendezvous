@@ -86,6 +86,8 @@ export const CLIENTS: readonly Client[] = [
   { name: 'cursor', title: 'Cursor', file: under('.cursor', 'mcp.json'), format: 'json', key: 'mcpServers', after: 'Restart Cursor.' },
   { name: 'vscode', title: 'VS Code', file: (p) => join(appData(p), 'Code', 'User', 'mcp.json'), format: 'json', key: 'servers', extra: { entry: { type: 'stdio' } }, after: 'Restart VS Code, then use Copilot chat in Agent mode.' },
   { name: 'codex', title: 'Codex CLI', file: (p) => join(p.env.CODEX_HOME || join(p.home, '.codex'), 'config.toml'), format: 'toml', key: 'mcp_servers', after: 'Start a new Codex session.' },
+  // Its app, IDE and CLI share this file. Before Gemini CLI, whose ~/.gemini exists wherever this one does.
+  { name: 'antigravity', title: 'Antigravity', file: under('.gemini', 'config', 'mcp_config.json'), format: 'json', key: 'mcpServers', after: 'Restart Antigravity, or start a new session of its CLI.' },
   { name: 'gemini', title: 'Gemini CLI', file: under('.gemini', 'settings.json'), format: 'json', key: 'mcpServers', after: 'Start a new Gemini CLI session.' },
   { name: 'windsurf', title: 'Windsurf', file: (p) => join(appData(p, false), 'devin', 'mcp_config.json'), format: 'json', key: 'mcpServers', after: 'Refresh the MCP list in Cascade.' },
   { name: 'grok', title: 'Grok Build', file: under('.grok', 'config.toml'), format: 'toml', key: 'mcp_servers', after: 'Start a new Grok session.' },

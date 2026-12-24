@@ -135,6 +135,7 @@ const DOC_HOSTS = new Set([
   'docs.devin.ai',
   'docs.openclaw.ai',
   'docs.x.ai',
+  'antigravity.google',
   'geminicli.com',
   'hermes-agent.nousresearch.com',
   'modelcontextprotocol.io',
