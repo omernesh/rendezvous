@@ -1659,13 +1659,9 @@ change**, issue #104).
     behind it that came in time.
 - **Gone** (**proposal**, not implemented). A sender asked for envelopes its
   outbox no longer holds says so, after resending what it has:
-
-  ```json
-  { "type": "rdv/resend", "gone_to": 41, "prev": "<hash>" }
-  ```
-
-  meaning "of my chain to you I hold nothing up to `seq` 41, and the envelope
-  after it has this `prev`" (`null` only if there never was one before it).
+  `{"type": "rdv/resend", "gone_to": 41, "prev": "<hash>"}`, meaning "of my
+  chain to you I hold nothing up to `seq` 41, and the envelope after it has
+  this `prev`" (`null` only if there never was one before it).
   It has no `from_seq`, so an agent that does not know `gone_to` resends
   nothing and ignores it. The receiver takes it only from a sender it buffers
   for, only while it misses envelopes, with `gone_to` below the notice's own

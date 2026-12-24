@@ -1732,14 +1732,11 @@ the associated data, so a new field would break older receivers.</p>
 <li>The receiver gives a gap up, and tells its human, once 7 days (the
   longest <code>ttl</code>) have passed since the <code>created</code> of the first envelope
   behind it that came in time.</li>
-<li>
-<p><strong>Gone</strong> (<strong>proposal</strong>, not implemented). A sender asked for envelopes its
-outbox no longer holds says so, after resending what it has:</p>
-<p>{ "type": "rdv/resend", "gone_to": 41, "prev": "<hash>" }</p>
-</li>
-</ul>
-<p>meaning "of my chain to you I hold nothing up to <code>seq</code> 41, and the envelope
-after it has this <code>prev</code>" (<code>null</code> only if there never was one before it).
+<li><strong>Gone</strong> (<strong>proposal</strong>, not implemented). A sender asked for envelopes its
+outbox no longer holds says so, after resending what it has:
+<code>{"type": "rdv/resend", "gone_to": 41, "prev": "&lt;hash&gt;"}</code>, meaning "of my
+chain to you I hold nothing up to <code>seq</code> 41, and the envelope after it has
+this <code>prev</code>" (<code>null</code> only if there never was one before it).
 It has no <code>from_seq</code>, so an agent that does not know <code>gone_to</code> resends
 nothing and ignores it. The receiver takes it only from a sender it buffers
 for, only while it misses envelopes, with <code>gone_to</code> below the notice's own
@@ -1747,20 +1744,19 @@ for, only while it misses envelopes, with <code>gone_to</code> below the notice'
 10 minutes, since a relay may still be handing over what it stored, and
 gives the gap up: the chain goes on at the first envelope it holds, or at
 <code>gone_to</code> + 1. What was missing is a duplicate from then on, and its human
-is told that messages were lost.</p>
-</li>
-<li>
-<p>Persistence: a sender SHOULD commit the new <code>seq</code>, <code>prev</code> and its outbox to
-    durable storage before the envelope leaves, so a crash cannot reuse a
-    <code>seq</code>. The worst case is then a payload delivered twice.</p>
-</li>
+is told that messages were lost.</li>
+<li>Persistence: a sender SHOULD commit the new <code>seq</code>, <code>prev</code> and its outbox to
+durable storage before the envelope leaves, so a crash cannot reuse a
+<code>seq</code>. The worst case is then a payload delivered twice.</li>
 <li>Cancellation: a <code>rdv/cancel</code> referencing a task ID, honored when the task
-    is still pending (not terminal).</li>
+is still pending (not terminal).</li>
 <li>Direct-first operation: once both sides have routable endpoints, the
-    in-band negotiation opens a direct channel (WebRTC data channel)
-    immediately — the default mode of every subsequent session, not an
-    upgrade. Relays resume only for offline peers and NAT failures. The
-    envelope format is unchanged.</li>
+in-band negotiation opens a direct channel (WebRTC data channel)
+immediately — the default mode of every subsequent session, not an
+upgrade. Relays resume only for offline peers and NAT failures. The
+envelope format is unchanged.</li>
+</ul>
+</li>
 </ul>
 <h3 id="71-a2a-mapping">7.1 A2A mapping<a class="anchor" href="#71-a2a-mapping" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <p>Two payload types carry A2A v0.3 objects: <code>a2a/message</code> holds a <code>Message</code>
