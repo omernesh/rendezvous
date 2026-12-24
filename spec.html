@@ -2690,7 +2690,10 @@ replays of the old one stay duplicates.</p>
 <ul>
 <li><strong>A flooding member.</strong> <code>member_rate</code> (from the state) and the receiver's
   own ceiling (the reference: 600 an hour, whatever the state says) apply
-  per member to its group messages. Over them, the receiver mutes that
+  per member to its group messages. A message counts in the hour (minute,
+  day) of its signed <code>ts</code>, not when it arrives (<strong>spec change</strong>, issue
+  #223); a <code>ts</code> ahead of the receiver's clock is read as now, one more than
+  48 hours back as 48 hours. Over them, the receiver mutes that
   member in the group (stops taking its group messages), tells its human,
   and sends each admin an <code>rdv/group-report</code> naming the member and the
   counts (<code>{"type": "rdv/group-report", "group": "&lt;uuid&gt;", "member":

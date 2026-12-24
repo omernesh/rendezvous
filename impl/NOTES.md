@@ -5901,7 +5901,18 @@ Issue #223. `max_frequency` counted a message when it arrived. After two days of
 - **Never ahead of our clock, never before what we counted last** (`countedAt`). So the counted times only go up, one window of them is enough to keep, and a sender's clock that steps back counts a little later, not twice.
 - **What a made-up date allows.** An envelope is accepted for at most 7 days after its `created` (`MAX_TTL_MS`). Somebody who never wrote before can send 8 days' worth at once, 800 messages at 100 a day. Each made-up day can be used once, so the average stays at the limit. For a limit per hour or minute the burst is larger, up to 7 days of it, just as when those messages had really waited. `max_open` still holds for tasks, whatever the date.
 - **Rejections (gross abuse) count when they happen,** as before.
-- **Not changed:** the sender's side counts nothing towards the grant-wide limit, so it can't warn before a contact ends. Groups (`member_rate`, the group terms) still count by arrival.
+- **Not changed:** the sender's side counts nothing towards the grant-wide limit, so it can't warn before a contact ends. Groups are in 151.
+
+## 151. A group member's rate counts when a message was sent (**spec change**, follows 150)
+
+`member_rate` and our own ceiling counted arrivals, so after some hours off the messages that waited muted their sender, and the admins got a report about a member that did nothing wrong.
+
+- **What counts is the signed `ts` of the group message,** not the envelope's `created`: a group resend sends an old message in a new envelope.
+- **One count per hour, not one running window.** A resend brings older messages after newer ones; read as the newest time, as in 150, they would fill the newest hour. The hours are those of the clock, where the window used to start at the first message.
+- **At most 48 hours back,** the lifetime of our envelopes. Older ones can only come from a resend (32 at a time) and count together.
+- **What a made-up time allows.** Every hour of the last two days can be used once: at 60 an hour up to 2,940 messages at once, 29,400 at our ceiling if the admin set no lower rate. After that only what each new hour gives.
+- **Not changed:** the group terms (`admitGroupInvoke`: `max_open`, `max_frequency` over all members together) count by arrival. Over them one task is refused and its sender told; nobody is muted or loses contact.
+- An older version's count is dropped once, at the update.
 
 ## Not implemented yet
 

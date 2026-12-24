@@ -39335,6 +39335,8 @@ var GROUP_MSG_LIMITS = Object.freeze({
   forwarded: 64,
   /** The receiver's own ceiling on any member's group messages, whatever member_rate says. */
   memberCeiling: "600/hour",
+  /** How far back a message counts at its own `ts`: an envelope's default lifetime. An older one counts as this old. */
+  rateBackMs: 48 * 36e5,
   /** Members other than the sender in a private `to` list. */
   privateTo: GROUP_LIMITS.members - 1
 });
@@ -39549,24 +39551,29 @@ function take(c, msg, hash2) {
   if (c.gap && c.gseq >= c.gap.to)
     delete c.gap;
 }
-function admitRate(r, c, now) {
+function admitRate(r, c, msg, now) {
   const specs = [r.state.policy.member_rate, GROUP_MSG_LIMITS.memberCeiling];
   const t = now.getTime();
   if (!Number.isFinite(t))
     return { ok: false, count: 0, limit: specs[0] };
+  const oldest = t - GROUP_MSG_LIMITS.rateBackMs;
+  const at = Math.min(t, Math.max(oldest, parseTimestamp(msg.ts) ?? t));
   const windows = c.rate ??= [];
+  const hit = [];
   for (let i3 = 0; i3 < specs.length; i3++) {
     const lim = parseFrequency(specs[i3]);
     if (!lim)
       continue;
-    const w = windows[i3] && t - windows[i3].start < lim.windowMs && t >= windows[i3].start ? windows[i3] : { start: t, count: 0 };
+    const w = Object.fromEntries(Object.entries(windows[i3] ?? {}).filter(([k]) => Number(k) <= t && Number(k) + lim.windowMs > oldest));
     windows[i3] = w;
-    if (w.count >= lim.count)
-      return { ok: false, count: w.count + 1, limit: specs[i3] };
+    const start = Math.floor(at / lim.windowMs) * lim.windowMs;
+    const count2 = (w[start] ?? 0) + 1;
+    if (count2 > lim.count)
+      return { ok: false, count: count2, limit: specs[i3] };
+    hit.push([w, start]);
   }
-  for (const w of windows)
-    if (w)
-      w.count++;
+  for (const [w, start] of hit)
+    w[start] = (w[start] ?? 0) + 1;
   return { ok: true };
 }
 function mute(r, c, member, me, over, now, fx) {
@@ -39715,7 +39722,7 @@ function accept(r, msg, body, from, me, now) {
   if (msg.to !== "*") {
     if (c.priv?.includes(hash2))
       return dropped("group message duplicate", fx);
-    const over2 = admitRate(r, c, now);
+    const over2 = admitRate(r, c, msg, now);
     if (!over2.ok) {
       mute(r, c, from, me, over2, now, fx);
       return dropped("group message over the rate: sender muted", fx);
@@ -39741,7 +39748,7 @@ function accept(r, msg, body, from, me, now) {
     if (c.gseq > 0 && gseq <= c.gseq)
       return dropped("group message duplicate", fx);
   }
-  const over = admitRate(r, c, now);
+  const over = admitRate(r, c, msg, now);
   if (!over.ok) {
     mute(r, c, from, me, over, now, fx);
     return dropped("group message over the rate: sender muted", fx);

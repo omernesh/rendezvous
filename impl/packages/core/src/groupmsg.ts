@@ -55,6 +55,8 @@ export const GROUP_MSG_LIMITS = Object.freeze({
   forwarded: 64,
   /** The receiver's own ceiling on any member's group messages, whatever member_rate says. */
   memberCeiling: '600/hour',
+  /** How far back a message counts at its own `ts`: an envelope's default lifetime. An older one counts as this old. */
+  rateBackMs: 48 * 3_600_000,
   /** Members other than the sender in a private `to` list. */
   privateTo: GROUP_LIMITS.members - 1,
 });
@@ -150,8 +152,8 @@ export interface MemberChain {
   refused?: { gseq: number; hashes: string[]; since: string; via?: string };
   /** Over member_rate or our ceiling (§7.8.7): its group messages are refused until our human re-syncs it. */
   muted?: { since: string; count: number; limit: string };
-  /** Fixed windows, one per limit (member_rate, our ceiling). */
-  rate?: Array<{ start: number; count: number }>;
+  /** Per limit (member_rate, our ceiling): how many it sent in each fixed window, by the window's start (ms). */
+  rate?: Array<Record<string, number>>;
   /** Hashes of private messages accepted from it (duplicates). */
   priv?: string[];
 }
@@ -435,20 +437,34 @@ function take(c: MemberChain, msg: GroupMsg, hash: string): void {
   if (c.gap && c.gseq >= c.gap.to) delete c.gap;
 }
 
-/** Count one message against member_rate (the state's) and our own ceiling; over either, false with the limit hit. */
-function admitRate(r: GroupRecord, c: MemberChain, now: Date): { ok: true } | { ok: false; count: number; limit: string } {
+/**
+ * Count one message against member_rate (the state's) and our own ceiling;
+ * over either, false with the limit hit. It counts in the hour (minute, day)
+ * it was sent, its signed `ts`, so that what waited while we were off does
+ * not count as sent at once (issue #223, NOTES 151). Never ahead of our
+ * clock, and never more than `rateBackMs` back. One count per window, not
+ * one running window: a group resend brings older messages after newer ones.
+ */
+function admitRate(r: GroupRecord, c: MemberChain, msg: GroupMsg, now: Date): { ok: true } | { ok: false; count: number; limit: string } {
   const specs = [r.state.policy.member_rate, GROUP_MSG_LIMITS.memberCeiling];
   const t = now.getTime();
   if (!Number.isFinite(t)) return { ok: false, count: 0, limit: specs[0] };
+  const oldest = t - GROUP_MSG_LIMITS.rateBackMs;
+  const at = Math.min(t, Math.max(oldest, parseTimestamp(msg.ts) ?? t));
   const windows = (c.rate ??= []);
+  const hit: Array<[Record<string, number>, number]> = [];
   for (let i = 0; i < specs.length; i++) {
     const lim = parseFrequency(specs[i]);
     if (!lim) continue;
-    const w = windows[i] && t - windows[i].start < lim.windowMs && t >= windows[i].start ? windows[i] : { start: t, count: 0 };
+    // Also drops what an older version kept here (`start`, `count`).
+    const w = Object.fromEntries(Object.entries(windows[i] ?? {}).filter(([k]) => Number(k) <= t && Number(k) + lim.windowMs > oldest));
     windows[i] = w;
-    if (w.count >= lim.count) return { ok: false, count: w.count + 1, limit: specs[i] };
+    const start = Math.floor(at / lim.windowMs) * lim.windowMs;
+    const count = (w[start] ?? 0) + 1;
+    if (count > lim.count) return { ok: false, count, limit: specs[i] };
+    hit.push([w, start]);
   }
-  for (const w of windows) if (w) w.count++;
+  for (const [w, start] of hit) w[start] = (w[start] ?? 0) + 1;
   return { ok: true };
 }
 
@@ -611,7 +627,7 @@ function accept(r: GroupRecord, msg: GroupMsg, body: GroupBody, from: string, me
 
   if (msg.to !== '*') {
     if (c.priv?.includes(hash)) return dropped('group message duplicate', fx);
-    const over = admitRate(r, c, now);
+    const over = admitRate(r, c, msg, now);
     if (!over.ok) {
       mute(r, c, from, me, over, now, fx);
       return dropped('group message over the rate: sender muted', fx);
@@ -636,7 +652,7 @@ function accept(r: GroupRecord, msg: GroupMsg, body: GroupBody, from: string, me
     }
     if (c.gseq > 0 && gseq <= c.gseq) return dropped('group message duplicate', fx); // too old to tell
   }
-  const over = admitRate(r, c, now);
+  const over = admitRate(r, c, msg, now);
   if (!over.ok) {
     mute(r, c, from, me, over, now, fx);
     return dropped('group message over the rate: sender muted', fx);
