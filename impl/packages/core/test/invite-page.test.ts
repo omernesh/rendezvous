@@ -157,7 +157,7 @@ describe('links to a place on the page', () => {
       scrollIntoView: () => seen.push('scroll'),
     };
     const document = {
-      getElementById: (id: string) => (id === 'qr-code' || id === 'contact-page' ? null : place),
+      getElementById: (id: string) => (['qr-code', 'contact-page', 'app-pick'].includes(id) ? null : place),
       addEventListener: (_: string, f: typeof click) => void (click = f),
     };
     const src = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'site', 'invite.js'), 'utf8');

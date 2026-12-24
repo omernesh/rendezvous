@@ -185,6 +185,20 @@ describe('site CSP', () => {
     expect(text(join(SITE, 'index.html'))).toContain('Cloudflare Web Analytics');
   });
 
+  it('the invite and contact pages offer each app its one line, with names this release of the installer knows', () => {
+    const known = [...text(join(SITE, '..', 'impl', 'packages', 'cli', 'src', 'connect.ts')).matchAll(/name: '([a-z-]+)', title: '([^']+)'/g)].map((m) => [m[1], m[2]].join('|'));
+    for (const page of ['i.html', 'to.html']) {
+      const html = text(join(SITE, page));
+      const offered = [...html.matchAll(/<option value="([a-z-]+)">([^<]+)<\/option>/g)].map((m) => [m[1], m[2]].join('|'));
+      expect(offered.length, page).toBeGreaterThan(5);
+      for (const app of offered) expect(known, `${page}: ${app}`).toContain(app);
+      // The first choice stands in the page itself.
+      expect(html).toContain('sh -s -- <span class="app-arg">cursor</span>');
+      expect(html).toContain(`$env:RDV_CONNECT='<span class="app-arg">cursor</span>'; irm`);
+      expect(html, `${page}: bare rdv connect fails where rdv is not on the PATH`).not.toContain('<code>rdv connect</code>');
+    }
+  });
+
   it('every page names its scripts and styles by content, so an old copy in a cache is never used', () => {
     for (const page of PAGES) {
       for (const m of text(join(SITE, page)).matchAll(/\s(?:src|href)="(\/[^"?]+\.(?:js|css))(?:\?v=([0-9a-f]*))?"/g)) {
