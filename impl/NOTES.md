@@ -5785,6 +5785,14 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **The card goes out before the invite is accepted.** If the inviter's relay is down, the result reports that (`invite.accepted: false`) and setup stands. Before, the call failed, and a retry found an agent and published nothing.
 - **The site's installers drop the `rdv card publish` step,** which 0.17.0 still needs: that version of the site goes out only together with 0.18.0.
 
+## 139. A shorter form for an invite (issue #196)
+
+- **Pages** (the gateway's and the local approval page): only what the owner calls the person is a field in sight. Tier, meetings, other requests, days, the name in the link and "Don't ask again" sit under "More". Its line, right above the button, says each one's value, and the text above still says what a yes grants.
+- **Never out of sight:** a field the assistant made a suggestion for, and extra capabilities. A refused entry comes back with "More" open.
+- **The line can't go stale.** The page runs no script, so a changed value would not reach it. Once opened, "More" can't be closed: the stylesheet hides the line and the fields themselves show the values. The form has `autocomplete="off"`, so a browser doesn't bring changed values back into a closed one.
+- **An app's own form** has no way to fold fields, and a step can't ask twice. There the person's name comes first and the rest follows, and the name-in-the-link field is only there when the user asked for a name.
+- `ApprovalForm.more` only names the fields to fold. It is not in the digest: the fields, their values and the text are.
+
 ## Not implemented yet
 
 

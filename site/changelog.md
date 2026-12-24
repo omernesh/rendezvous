@@ -10,6 +10,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - **Security:** asking someone for contact by email or phone no longer shows your name, email or phone to the relays. They follow encrypted, once you confirmed who answered. The first request still shows your greeting. If you write none, it names nobody; to say who you are, write one.
 - Setup publishes your card itself, so people can find you right away. Until now that took a second step, which only the Claude Code plugin did for you. In every AI app, your assistant must now ask you before an email or phone goes on a public card.
 - The page behind an invite or contact link has a short path for each app: Claude Desktop, Claude Code or another one. On a phone it says that setup needs a computer and helps you send the link there.
+- The form for an invite link is shorter: on the approval page you name the person and approve. What the link grants stays in sight, and you change it under "More".
 - Nobody to talk to yet? Setup and the website offer our demo robot: it accepts you at once and answers, so you see a contact and a message in the first minute.
 
 ## 0.17.0 - 2026-12-24 {#v0-17-0}

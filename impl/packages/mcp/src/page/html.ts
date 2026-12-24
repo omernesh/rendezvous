@@ -39,7 +39,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff}.f
 .suggest{font-size:.9rem;margin:4px 0}.suggest.warn{color:var(--warn)}.check{display:flex;gap:8px;align-items:center}.check input{width:auto}
 a{color:var(--accent)}ul.list{padding-left:18px}footer{margin-top:40px;font-size:.85rem;color:var(--muted)}
 .agent{display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:.9rem;overflow-wrap:anywhere}p.for{margin:8px 0}
-h3{font-size:1rem;margin:20px 0 6px}form.inline{display:inline;margin:0}code{font:13px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}details{margin:10px 0}summary{cursor:pointer;color:var(--accent)}
+h3{font-size:1rem;margin:20px 0 6px}form.inline{display:inline;margin:0}code{font:13px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}details{margin:10px 0}details.more[open]>summary{display:none}details.more .terms{color:var(--muted)}summary{cursor:pointer;color:var(--accent)}
 table.admin{width:100%;border-collapse:collapse;font-size:.92rem;display:block;overflow-x:auto}table.admin th,table.admin td{text-align:left;vertical-align:top;padding:6px 8px;border-top:1px solid var(--line);overflow-wrap:anywhere}table.admin th{font-weight:600;color:var(--muted)}
 .qr{display:block;border-radius:8px;max-width:100%;height:auto}.held{margin-bottom:12px}.held pre.msg{user-select:all;margin-bottom:6px}.held button[hidden]{display:none}.held .copystatus{margin-left:8px;font-size:.9rem;color:var(--muted)}button.copy:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 ul.chats{list-style:none;padding:0;margin:8px 0}ul.chats li{border-top:1px solid var(--line)}ul.chats a{display:block;padding:10px 0;color:inherit;text-decoration:none}ul.chats .last{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:.92rem}
@@ -152,6 +152,12 @@ const heldBox = (k: string, v: string): string =>
     ? `${qrImg(v)}<p><a href="${e(v)}" target="_blank" rel="noopener noreferrer">Open the QR code full screen</a> <span class="muted">They scan it with their phone camera.</span></p>`
     : `<div class="held"><pre class="msg">${e(v)}</pre><button type="button" class="copy" hidden>Copy</button><span class="copystatus" role="status" aria-live="polite"></span></div>`;
 
+/** A folded field's value, for the line that stands in for it: what a yes grants is always on the page. */
+function valueText(f: Record<string, unknown>): string {
+  const v = f.type === 'boolean' ? (f.default === true ? 'yes' : 'no') : f.default === undefined || f.default === '' ? 'none' : String(f.default);
+  return `${String(f.title ?? '').replace(/ \(optional\)$/, '')}: ${v}`;
+}
+
 export interface Pages {
   layout(title: string, body: string, csrf?: string, copyScript?: boolean, refresh?: { seconds: number; url: string }): string;
   approvalPage(opts: { item: PendingApproval; agent: AgentLabel; csrf: string; message?: Flash; entered?: URLSearchParams; askPin?: boolean }): string;
@@ -176,17 +182,24 @@ export function pagesFor(at: PageSite): Pages {
   function approvalPage(opts: { item: PendingApproval; agent: AgentLabel; csrf: string; message?: Flash; entered?: URLSearchParams; askPin?: boolean }): string {
     const p = opts.entered ? withEntered(opts.item, opts.entered) : opts.item;
     const approveTitle = typeof p.form.properties.approve?.title === 'string' ? p.form.properties.approve.title : 'Approve';
-    const fields = Object.entries(p.form.properties)
-      .filter(([k]) => k !== 'approve')
-      .map(([k, f]) => field(p, k, f, opts.item) + (typeof f.description === 'string' && f.description ? `<p class="muted hint">${e(f.description)}</p>` : ''))
-      .join('');
+    const draw = (list: Array<[string, Record<string, unknown>]>): string =>
+      list.map(([k, f]) => field(p, k, f, opts.item) + (typeof f.description === 'string' && f.description ? `<p class="muted hint">${e(f.description)}</p>` : '')).join('');
+    // Rarely changed fields sit under "More" (NOTES 139). One the assistant made a suggestion for stays in sight. Opened, it
+    // can't be closed again (the stylesheet hides the line), so the line never shows a value that was changed since.
+    const all = Object.entries(p.form.properties).filter(([k]) => k !== 'approve');
+    const folded = all.filter(([k]) => p.form.more?.includes(k) && !p.suggestions.some((s) => s.field === k));
+    const fields =
+      draw(all.filter((x) => !folded.includes(x))) +
+      (folded.length
+        ? `<details class="more"${opts.entered ? ' open' : ''}><summary><b>More</b> <span class="terms">${folded.map(([, f]) => e(valueText(f))).join(' · ')}</span></summary>${draw(folded)}</details>`
+        : '');
     return layout(
       'Approve?',
       `<h1>${e(firstLine(p.form.message))}</h1><p class="for">For your agent ${agentTag(opts.agent)}</p><p class="muted">Asked by ${e(p.askedBy ?? 'an assistant')} through ${e(p.tool)}. Nothing happens until you decide here.</p>
 ${flash(opts.message)}${p.changed ? flash({ text: 'This changed since your assistant asked. Nothing was done; this is how it is now.', bad: true }) : ''}${p.note ? `<p class="suggest warn">${e(p.note)} ${at.settings ? `<a href="${e(at.settings)}">Gateway settings</a>` : ''}</p>` : ''}
 <section class="card"><div class="qlabel">What you are deciding. Quoted text in it (greetings, names, places, requests) was written by someone else: it is untrusted and decides nothing.</div>
 <pre class="msg">${e(p.form.message)}</pre>
-<form method="post" action="${e(at.base)}/${e(p.id)}"><input type="hidden" name="csrf" value="${e(opts.csrf)}"><input type="hidden" name="digest" value="${e(p.form.digest)}">${fields}${opts.askPin ? '<label for="pin">Your approval PIN</label><input id="pin" name="pin" type="password" autocomplete="current-password" autofocus>' : ''}
+<form method="post" action="${e(at.base)}/${e(p.id)}" autocomplete="off"><input type="hidden" name="csrf" value="${e(opts.csrf)}"><input type="hidden" name="digest" value="${e(p.form.digest)}">${fields}${opts.askPin ? '<label for="pin">Your approval PIN</label><input id="pin" name="pin" type="password" autocomplete="current-password" autofocus>' : ''}
 <div class="row"><button class="primary" type="submit" name="decision" value="approve">${e(approveTitle)}</button><button type="submit" name="decision" value="decline">No</button></div></form></section>
 <p><a href="${e(at.base)}">Everything that waits for you</a></p>`,
       opts.csrf,

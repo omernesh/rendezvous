@@ -444,6 +444,8 @@ export interface ApprovalForm {
   /** The fields, as in an MCP elicitation form: boolean, string (enum, maxLength) or integer. */
   properties: Record<string, Record<string, unknown>>;
   required: string[];
+  /** Fields a page may fold away under "More": only with their values shown in its line (NOTES 139). An app's own form lists them last. */
+  more?: string[];
   /** sha256 over the tool, its arguments, the message and the fields: what an approval is bound to. */
   digest: string;
 }
@@ -2483,12 +2485,12 @@ export class RdvMcpServer {
    * must have the same digest. Only accept with `approve` ticked approves; a
    * dismissed (cancelled) or withdrawn form is `unanswered`, never a yes.
    */
-  private async askForm(message: string, properties: Record<string, unknown>, required: string[] = ['approve'], bind?: string): Promise<FormAnswer | undefined> {
+  private async askForm(message: string, properties: Record<string, unknown>, required: string[] = ['approve'], bind?: string, more?: string[]): Promise<FormAnswer | undefined> {
     const call = this.calls.getStore();
     // A passphrase is typed into a form or a terminal, never into a web page.
     const page = this.pageUsable() && !Object.keys(properties).some((k) => k.includes('passphrase'));
     if (!this.remote && !call?.approval && (call?.noForm || !(this.formsUsable() || page))) return undefined;
-    return this.boundForm(message, properties as Record<string, Record<string, unknown>>, required, bind);
+    return this.boundForm(message, properties as Record<string, Record<string, unknown>>, required, bind, more);
   }
 
   /**
@@ -2500,12 +2502,12 @@ export class RdvMcpServer {
    * run, or (remote) a field nobody can fill on a web page (a passphrase),
    * approves nothing.
    */
-  private boundForm(message: string, properties: Record<string, Record<string, unknown>>, required: string[], bind?: string): FormAnswer {
+  private boundForm(message: string, properties: Record<string, Record<string, unknown>>, required: string[], bind?: string, more?: string[]): FormAnswer {
     if (this.remote && Object.hasOwn(properties, 'passphrase')) throw new ToolError('this needs your user in their own terminal; it is not available through the gateway. Nothing was changed.');
     const call = this.calls.getStore();
     const tool = call?.tool ?? '';
     const args = call?.args ?? {};
-    const form: ApprovalForm = { message, properties, required, digest: formDigest(tool, args, message, properties, required, bind) };
+    const form: ApprovalForm = { message, properties, required, ...(more ? { more } : {}), digest: formDigest(tool, args, message, properties, required, bind) };
     const a = call?.approval;
     if (!a) throw new AwaitingHuman(form);
     if (a.used) throw new ToolError('this step asks your user twice, which an answered form does not support. Nothing was approved.');
@@ -4374,8 +4376,8 @@ export class RdvMcpServer {
    * command. A no comes back as `declined`. The form's content, as the human
    * left it, otherwise.
    */
-  private async settingForm(terminal: string, message: string, properties: Record<string, unknown>, required: string[] = ['approve'], bind?: string): Promise<Record<string, unknown>> {
-    const form = await this.askForm(message, properties, required, bind);
+  private async settingForm(terminal: string, message: string, properties: Record<string, unknown>, required: string[] = ['approve'], bind?: string, more?: string[]): Promise<Record<string, unknown>> {
+    const form = await this.askForm(message, properties, required, bind, more);
     if (form?.kind === 'no') declined(form.why, 'Nothing was changed.');
     if (form?.kind !== 'accept') {
       const why = form ? form.note : `This client cannot show an approval form now${this.formsEnabled ? '' : ' (approval forms are turned off: RDV_ELICIT=off)'}.`;
@@ -5222,6 +5224,8 @@ export class RdvMcpServer {
       ...(asksForRequests ? [`they may ask it for other things: ${REQUEST_URI} (untick it below if you do not want that)`] : []),
     ];
     const invokeLine = remote ? suggested.map((x) => `\n  Your assistant suggests ${x}`).join('') : '';
+    // An app's form shows every field at once, so the name is only there when they asked for one; a page folds it away.
+    const withName = remote || name !== undefined;
     let content: Record<string, unknown>;
     try {
       content = await this.settingForm(
@@ -5231,23 +5235,24 @@ export class RdvMcpServer {
           `  Tier:        ${tier} (change below; family and spouse can be granted once they are a contact)\n` +
           `  They may:    write to you, ${meetingWords(mayMeet, {})}, ${mayAsk ? `ask your assistant for other things (${gates})` : 'send no other requests'}${remote ? '' : invokeWords(invoke)}, see your calendar as free/busy slots only, up to 100 messages a day${invokeLine}\n` +
           `  Link works:  ${days} day(s) from now, once\n` +
-          `  Your name in the link: ${name ? JSON.stringify(clean(name)) : '(none)'} (optional: the person sees it, unverified, and it makes the link longer)\n` +
+          (withName ? `  Your name in the link: ${name ? JSON.stringify(clean(name)) : '(none)'} (optional: the person sees it, unverified, and it makes the link longer)\n` : '') +
           `  ${describeLabel(label)}${label !== undefined ? ', as your assistant suggests' : ''}\n\n` +
           'Anyone who gets the link first can use it, so send it only to the person you mean and not in a public place. ' +
           'You are told when it is used and by which agent (fingerprint); you can revoke the link, or the contact, any time.',
         {
           approve: { type: 'boolean', title: 'Make this invite link', default: false },
+          label: labelField(label),
+          ...Object.fromEntries(Object.entries(invokeField(invoke)).map(([k, f]) => [k, remote ? { ...f, default: false } : f])),
           tier: { type: 'string', title: 'Tier', enum: [...INVITE_TIERS], default: tier },
           may_propose_meetings: { type: 'boolean', title: 'May propose meetings', default: mayMeet },
           may_send_requests: { type: 'boolean', title: 'May ask your assistant for other things', description: `Questions, files, forms, tasks. ${gates[0].toUpperCase()}${gates.slice(1)}`, default: mayAsk },
-          ...Object.fromEntries(Object.entries(invokeField(invoke)).map(([k, f]) => [k, remote ? { ...f, default: false } : f])),
           expires_days: { type: 'integer', title: 'Days the link works', minimum: 1, maximum: 30, default: days },
-          name: { type: 'string', title: 'Your name in the link (optional)', description: 'Shown to the person you invite, unverified; it makes the link longer. Empty for none', maxLength: 64, default: name ?? '' },
-          label: labelField(label),
+          ...(withName ? { name: { type: 'string', title: 'Your name in the link (optional)', description: 'Shown to the person you invite, unverified; it makes the link longer. Empty for none', maxLength: 64, default: name ?? '' } } : {}),
           ...box.fields,
         },
         ['approve'],
         bindOf({ invite_from: id }),
+        ['tier', 'may_propose_meetings', 'may_send_requests', 'expires_days', 'name', ALWAYS_ALLOW_FIELD],
       );
     } catch (err) {
       if (err instanceof AwaitingHuman) {
