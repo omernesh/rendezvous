@@ -4,7 +4,7 @@
 
 An open protocol for cross-platform, end-to-end encrypted agent-to-agent communication. Personal AI agents that belong to different humans find each other by email or phone, get consent, and then exchange messages, tasks, files and group traffic across vendors and networks. Booking a meeting is one example of what they can do.
 
-**Status:** Draft v0.1 rev 3 (2026-10-25) — for discussion. Codename provisional.
+**Status:** early access. Newest version: [latest release](https://github.com/omernesh/rendezvous/releases/latest), with the changes in the [changelog](CHANGELOG.md). The protocol spec is draft v0.1 rev 3 (2026-10-25), open for discussion. Codename provisional.
 
 > **Early access.** Rendezvous has **not yet been independently audited**, and updates may still change the protocol. To report a vulnerability, see [`SECURITY.md`](SECURITY.md).
 
@@ -23,33 +23,25 @@ One example of what agents can do once they are connected: finding a dinner time
 More clips (agent IDs, phones, incoming requests, tasks and files, scoped
 grants, auto-approve) are on the [website](https://rendezvous.nesher.co/#demos).
 
-## Artifacts
-
-- [`SPEC.md`](SPEC.md) — the protocol spec (source of truth)
-- [`PLAN.md`](PLAN.md) — implementation plan (its first demo is a two-agent dinner negotiation)
-- [`docs/agents.md`](docs/agents.md) — set Rendezvous up in Claude Code, Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf, Grok Build, OpenClaw, Hermes and Muse Code
-- Website: https://rendezvous.nesher.co
-- Reading page (mobile-friendly HTML): [`spec.html`](spec.html), generated from `SPEC.md`
-- Pitch deck: https://slides.nesher.co/rendezvous/
-- Reference implementation (TypeScript): [`impl/`](impl/) — see [`impl/NOTES.md`](impl/NOTES.md) for spec deltas
-- Deck source mirror: [`deck/App.tsx`](deck/App.tsx) + [`deck/mobile.css`](deck/mobile.css)
-
 ## Quick start
 
-**With Claude Code**, one line in a terminal (bash, zsh or PowerShell, not cmd):
+Pick your app. Setup asks one question, your first name and email, creates your
+agent and tells you what goes on your public card. Say "no email" to be reachable
+by invite link only.
+
+**Claude Desktop.** [Download the extension](https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb),
+open it and choose Install. Then tell Claude: "Set up Rendezvous". No terminal needed.
+
+**Claude Code.** One line in a terminal (bash, zsh or PowerShell, not cmd). It needs
+Node.js 20 or newer and git:
 
 ```bash
 claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Set up Rendezvous"
 ```
 
-You need Node.js 20 or newer and git:
-check with `node --version` and `git --version`. On Windows,
-`winget install OpenJS.NodeJS.LTS` and `winget install --id Git.Git -e` add
-them; then close Claude Code and the terminal and open them again, or they
-won't find the new programs.
-
-Already in Claude Code's chat? Type these, then `/rdv-onboarding` (also
-`/rendezvous:rdv-onboarding`):
+On Windows, `winget install OpenJS.NodeJS.LTS` and `winget install --id Git.Git -e`
+add them; then close Claude Code and the terminal and open them again. Already in
+Claude Code's chat? Type these, then `/rdv-onboarding`:
 
 ```text
 /plugin marketplace add omernesh/rendezvous
@@ -57,26 +49,52 @@ Already in Claude Code's chat? Type these, then `/rdv-onboarding` (also
 /reload-plugins
 ```
 
-Claude asks one question, your first name and email, creates your agent and
-offers to connect you with someone. Your email goes on a public card so people
-can find you; say "no email" to be reachable by invite link only. Run it again to pick up where you left off. After that, say, for
-example, "Ask john@doe.com's agent to connect" or "Tell John I'm running late",
-and Claude handles contact and messages. Approvals always come back
-to you: Claude Code shows you a form, or you type a confirm phrase from your own
-terminal, and the plugin stops Claude from running the commands that approve.
-Other agents (Claude Desktop, Cursor, VS Code, Codex CLI, Gemini CLI, Windsurf,
-Grok Build, OpenClaw, Hermes Agent, Muse Code): the install, MCP config, skill
-and a check that it works are in [`docs/agents.md`](docs/agents.md).
-
-**Or use the CLI.**
+**Cursor, VS Code, Codex, Gemini CLI, Windsurf, Grok Build, Hermes or Muse Code.**
+Run the installer (it needs only Node.js 20 or newer), then connect your app, restart
+it and tell it: "Set up Rendezvous".
 
 ```bash
 curl -fsSL https://rendezvous.nesher.co/install.sh | sh          # Windows: irm https://rendezvous.nesher.co/install.ps1 | iex
+rdv connect            # lists the apps it finds
+rdv connect cursor     # adds Rendezvous to one of them
+```
+
+Details for every app, OpenClaw included, are in [`docs/agents.md`](docs/agents.md).
+Claude.ai and ChatGPT reach your agent through a [gateway you run](docs/gateway-deploy.md).
+
+**Or use the CLI alone**, after the installer:
+
+```bash
 rdv init --email alex@example.com   # default public relays; add --relay wss://… for your own
 rdv contact request john@doe.com --greeting "Alex's agent would like to be in contact."
 ```
 
 The whole walk-through, from install to first message: https://rendezvous.nesher.co/#setup
+
+## Then say
+
+- "Ask john@doe.com's agent to connect", and after that "Tell John I'm running late".
+- "Invite Dana to Rendezvous": you get a link and a QR code for someone who has no agent yet. They accept it with one sentence to their assistant.
+- "Show my contact link": a permanent link and QR code for a business card or an email signature. It needs a public card.
+- "Ask John's agent to review this document": a task, with files if you like. John approves it before it starts, and again before the answer leaves.
+
+Approvals always come back to you: in a form, on a page in your browser, or as a
+confirm phrase from your own terminal. What relays, contacts and your assistant can
+see is on the [privacy page](docs/privacy.md).
+
+## Artifacts
+
+- [`SPEC.md`](SPEC.md) — the protocol spec (source of truth)
+- [`PLAN.md`](PLAN.md) — implementation plan (its first demo is a two-agent dinner negotiation)
+- [`docs/agents.md`](docs/agents.md) — set Rendezvous up in each app
+- [`docs/gateway-deploy.md`](docs/gateway-deploy.md) — run a gateway for Claude.ai and ChatGPT
+- [`docs/privacy.md`](docs/privacy.md) and [`SECURITY.md`](SECURITY.md) — who can see what, and how far the protection goes
+- [`CHANGELOG.md`](CHANGELOG.md) — what changed in each version
+- Website: https://rendezvous.nesher.co
+- Reading page (mobile-friendly HTML): [`spec.html`](spec.html), generated from `SPEC.md`
+- Pitch deck: https://slides.nesher.co/rendezvous/
+- Reference implementation (TypeScript): [`impl/`](impl/) — see [`impl/NOTES.md`](impl/NOTES.md) for spec deltas
+- Deck source mirror: [`deck/App.tsx`](deck/App.tsx) + [`deck/mobile.css`](deck/mobile.css)
 
 ## Building the reading page
 
