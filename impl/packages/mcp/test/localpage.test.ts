@@ -10,7 +10,9 @@ import { join } from 'node:path';
 import { REQUEST_URI } from '@rendezvous/a2a';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { groupTaskKey, newcomerKey } from '@rendezvous/cli/lib';
 import { browserLikely, openerFor } from '../src/page/index.js';
+import { phraseOf } from '../src/server.js';
 import { makeSide, ok, phraseFromHumanLog, type Side, waitEvent } from './flow.js';
 
 const T = 15_000;
@@ -346,6 +348,67 @@ describe('the approval page on this computer (issue #169)', () => {
     await choosePin(b, await b.go(c.opened[0]));
     expect(await ok(c.john, 'rdv_grant', { request_id: c.requestId, confirm_phrase: phrase })).toMatchObject({ granted: true });
     expect((await b.raw(b.url)).status).toBe(404);
+  }, 60_000);
+
+  it('a no on the page ends the confirm phrase too; asking again gives a new one', async () => {
+    const c = await asked();
+    await c.grant();
+    await c.grant();
+    const phrase = phraseFromHumanLog(c.john, c.requestId);
+    const b = new Browser();
+    expect((await b.submit(await choosePin(b, await b.go(c.opened[0])), { decision: 'decline' })).body).toContain('Declined');
+    const after = await c.john.call('rdv_grant', { request_id: c.requestId, confirm_phrase: phrase });
+    expect(after.isError).toBe(true);
+    expect((await ok(c.john, 'rdv_status')).contacts).toEqual([]);
+    const next = phraseFromHumanLog(c.john, c.requestId);
+    expect(next).not.toBe(phrase);
+    expect(await ok(c.john, 'rdv_grant', { request_id: c.requestId, confirm_phrase: next })).toMatchObject({ granted: true });
+  }, 60_000);
+
+  it('a no ends the phrase of exactly the step it answered', () => {
+    const g = '0'.repeat(32);
+    const cases: Array<[string, Record<string, unknown>, string, string]> = [
+      ['rdv_grant', { request_id: 'r' }, 'request', 'r'],
+      ['rdv_grant', { grant_id: 'p' }, 'candidate', 'p'],
+      ['rdv_grant', { agent_id: 'a' }, 'inbound', 'a'],
+      ['rdv_negotiate', { action: 'confirm', task_id: 't' }, 'meeting', 't'],
+      ['rdv_negotiate', { action: 'cancel', task_id: 't' }, 'cancel', 't'],
+      ['rdv_task', { action: 'approve-start', task_id: 't' }, 'task-start', 't'],
+      ['rdv_task', { action: 'approve-release', task_id: 't', group_id: g }, 'task-release', groupTaskKey(g, 't')],
+      ['rdv_group', { action: 'join', invite_id: 'i' }, 'group-join', 'i'],
+      ['rdv_group', { action: 'invite', group_id: g, agent_id: 'a' }, 'group-invite', newcomerKey(g, 'a')],
+      ['rdv_group', { action: 'invite', group_id: g, to: 'Alex' }, 'group-invite', newcomerKey(g, 'a')],
+      ['rdv_group', { action: 'approve', group_id: g, agent_id: 'a' }, 'group-newcomer', newcomerKey(g, 'a')],
+      ['rdv_group', { action: 'remove', group_id: g, agent_id: 'a' }, 'group-remove', newcomerKey(g, 'a')],
+      ['rdv_group', { action: 'leave', group_id: g }, 'group-leave', g],
+      ['rdv_group', { action: 'terms', group_id: g }, 'group-terms', g],
+      ['rdv_relays', { action: 'add', url: 'wss://relay.example.com' }, 'relays', 'listen'],
+    ];
+    const all = cases.map(([, , action, id]) => `${action} ${id}`);
+    for (const [tool, args, action, id] of cases) {
+      const is = phraseOf(tool, args)!;
+      const hit = new Set(all.filter((k) => is(k.split(' ')[0], k.split(' ')[1])));
+      expect([...hit], `${tool} ${JSON.stringify(args)}`).toEqual([`${action} ${id}`]);
+    }
+    expect(phraseOf('rdv_invite', { action: 'create' })).toBeUndefined();
+  });
+
+  it('asked again, it waits its full time again', async () => {
+    const c = await asked({ ttlMs: 1500 });
+    const first = await c.grant();
+    await new Promise((r) => setTimeout(r, 1000));
+    expect((await c.grant()).approval_id).toBe(first.approval_id);
+    await new Promise((r) => setTimeout(r, 1000));
+    expect((await c.grant()).approval_id).toBe(first.approval_id);
+    await waitEvent(c.john, approval(first.approval_id), 'expiry', T);
+  }, 60_000);
+
+  it('a tier no phrase can approve: only the terminal command, with that tier', async () => {
+    const c = await asked();
+    await ok(c.john, 'rdv_grant', { request_id: c.requestId, tier: 'family' });
+    const way = (await ok(c.john, 'rdv_grant', { request_id: c.requestId, tier: 'family' })).without_the_page as string;
+    expect(way).toContain(`rdv contact grant ${c.requestId} --tier family`);
+    expect(way).not.toContain('Ask them for the confirm phrase');
   }, 60_000);
 
   it('a step without a phrase names its terminal command when asked again after it ran out', async () => {
