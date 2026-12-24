@@ -5803,7 +5803,8 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 ## 141. Setup from an invite link asks nothing (issue #195)
 
 - The link already says whom to connect with, so the guided setup no longer asks for a first name or whether to name the contact. A name the assistant knows from the session is used, and it says so. Naming the contact is a closing line.
-- **Cost:** without a name the inviter reads "Hello, I accept your invite." They usually named the person when they made the link.
+- **The automatic greeting names nobody** (`ACCEPT_GREETING`), also from the CLI. The profile is usually the first name, and the user never agreed to send it. Cost: the inviter reads "Hello, I accept your invite." They usually named the person when they made the link.
+- **A link alone is not a yes.** Whoever only pastes it, or asks what it is, is asked once: "Connect you to whoever sent this?" The contact may write to them afterwards, so somebody has to have wanted it. Both skills, `rdv_accept_invite`, `rdv_init` and the invite page say so. It is guidance for the assistant: the tools can't see what the user said.
 - A public card is still never made without the user's yes: with no address there is none.
 
 ## Not implemented yet

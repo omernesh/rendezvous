@@ -1833,6 +1833,10 @@ describe('invite links (NOTES 101)', () => {
     const shortcut = md.slice(md.indexOf('## Shortcut: set up from an invite link'), md.indexOf('## Step 1 of 3')).replace(/\s+/g, ' ');
     expect(shortcut).toContain('**No questions.**');
     expect(shortcut).not.toMatch(/One question|What's your first name/);
+    // A link alone is no yes, in either skill; and the name stays here.
+    const skill = readFileSync(join(SKILL_DIR, 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+    for (const text of [shortcut, skill]) expect(text).toContain('"Connect you to whoever sent this?" Do nothing with the link before they agree.');
+    expect(shortcut).toContain('the inviter gets a greeting without a name');
     // Two things stay the user's: a public card, and the contact's name.
     expect(shortcut).toContain('say first that the email goes on a public card');
     expect(shortcut).toContain('Never use `name_in_link` as the label on your own');

@@ -9,7 +9,7 @@ export {
   changeAddress,
   changeAgentName,
   AgentNameChanged,
-  acceptGreeting,
+  ACCEPT_GREETING,
   CONTACT_LINK_SHOWS,
   CONTACT_LINK_TAKE_BACK,
   contactLinksOf,
