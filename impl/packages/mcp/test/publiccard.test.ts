@@ -29,10 +29,9 @@ async function init(name: string, args: Record<string, unknown>) {
 describe('public card by default', () => {
   it('is on', () => expect(PUBLIC_CARD_BY_DEFAULT).toBe(true));
 
-  it('an agent with an email or phone can publish its card and be found', async () => {
+  it('setup itself puts the card on the relays: found by email or phone with no second step (issue #192)', async () => {
     const { s, r } = await init('mail', { emails: ['alex@example.com'] });
-    expect(r.public_pointer).toBe(true);
-    await ok(s, 'rdv_publish_card');
+    expect(r).toMatchObject({ public_pointer: true, card: { published: true, on_relays: [{ address: 'alex@example.com', served: true }] } });
     expect(await ok(s, 'rdv_discover', { address: 'alex@example.com' })).toMatchObject({ own_card_on_relays: true });
     expect((await init('phone', { phone: '+14155550123' })).r.public_pointer).toBe(true);
   });
@@ -40,6 +39,9 @@ describe('public card by default', () => {
   it('public_pointer: false keeps it off the relays', async () => {
     const { s, r } = await init('private', { emails: ['alex.private@example.com'], public_pointer: false });
     expect(r.public_pointer).toBe(false);
+    expect(r.card).toBeUndefined();
+    const { s: other } = await init('private-looker', {});
+    expect((await ok(other, 'rdv_discover', { address: 'alex.private@example.com' })).found).toBe(0);
     expect((await s.call('rdv_publish_card')).isError).toBe(true);
   });
 
@@ -47,11 +49,15 @@ describe('public card by default', () => {
     const at = 'alex.undo@example.com';
     const { s } = await init('undo', { emails: [at] });
     const { s: other } = await init('looker', {});
-    await ok(s, 'rdv_publish_card');
     expect((await ok(other, 'rdv_discover', { address: at })).found).toBe(1);
     const r = await ok(s, 'rdv_addresses', { action: 'make_private', address: at });
     expect(r).toMatchObject({ made_private: { address: at, public: false }, card_republished: true });
     expect((await ok(other, 'rdv_discover', { address: at })).found).toBe(0);
+  });
+
+  it('no relay answers: the agent is made all the same, and the result says nobody can find it yet', { timeout: 60_000 }, async () => {
+    const { r } = await init('offline', { emails: ['alex.offline@example.com'], relays: ['ws://127.0.0.1:9'] });
+    expect(r).toMatchObject({ created: true, card: { published: false, note: expect.stringContaining('nobody can find your user') } });
   });
 
   it('an agent that exists keeps its setting when setup runs again', async () => {

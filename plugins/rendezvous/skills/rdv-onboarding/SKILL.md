@@ -119,12 +119,13 @@ No question here. Call `rdv_init` with `profile` (their first name in
 lowercase; letters, digits, `-` or `_`), `emails` (and `phones`) if they gave
 any. Leave the rest out: the card is public by default, on the default public
 relays. If they gave an email but do not want a public card, pass
-`public_pointer: false`. Then, if the card is public, call `rdv_publish_card`.
+`public_pointer: false`. Setup publishes a public card
+itself.
 
-Verify: `rdv_init` returned `created: true`, and the card's `on_relays` lists
-each address with `served: true`. If one shows `served: false`, wait a few
-seconds and check once with `rdv_discover` on that address before you report
-it.
+Verify: `rdv_init` returned `created: true`, and, for a public card,
+`card.on_relays` lists each address with `served: true`. If one shows
+`served: false`, or `card.published` is false, wait a few seconds and call
+`rdv_publish_card` once before you report it.
 
 Tell them in three lines: their agent is ready; its fingerprint (what the
 other person compares, through another channel, before trusting a contact);

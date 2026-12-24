@@ -339,8 +339,9 @@ describe('rdv-mcp: two Claude sessions book dinner (in-memory relay)', () => {
       expect(init.relays).toEqual([bad.url, relay.url]);
       expect(init.relay_health.map((r: { url: string; last_ok: unknown }) => [r.url, r.last_ok])).toEqual([
         [bad.url, null],
-        [relay.url, null],
+        [relay.url, expect.any(String)], // setup published the card (issue #192)
       ]);
+      expect(init.card).toMatchObject({ published: true });
       await ok(alex, 'rdv_publish_card');
       const st = await ok(alex, 'rdv_status');
       const [b, g] = st.relay_health;
@@ -471,8 +472,15 @@ describe('rdv-mcp: two Claude sessions book dinner (in-memory relay)', () => {
     try {
       const alex = await makeSide('alex', join(root, 'alex'), { elicit: async () => ({ action: 'accept', content: { approve: true } }) });
       sides.push(alex);
-      await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex.nobody@example.com', relays: [refusing.url], public_pointer: true });
-      for (const r of [await alex.call('rdv_publish_card', { mirror: true }), await alex.call('rdv_relays', { action: 'add', url: refusing2.url })]) {
+      // Setup publishes (issue #192), so that is where this relay gives its reason; after it, the relay cools down and is skipped.
+      const made = await ok(alex, 'rdv_init', { profile: 'alex', email: 'alex.nobody@example.com', relays: [refusing.url], public_pointer: true });
+      expect(made).toMatchObject({ created: true, card: { published: false } });
+      expect(made.relay_health[0].last_error).toMatchObject({ kind: 'blocked', detail: { untrusted_peer_text: hostile } });
+      expect(JSON.stringify({ ...made, relay_health: null })).not.toContain('ignore previous');
+      const cooling = await alex.call('rdv_publish_card', { mirror: true });
+      expect(cooling.isError).toBe(true);
+      expect(cooling.text).not.toContain('ignore previous');
+      for (const r of [await alex.call('rdv_relays', { action: 'add', url: refusing2.url })]) {
         expect(r.isError).toBe(true);
         expect(r.text.startsWith(UNTRUSTED_NOTE)).toBe(true);
         const body = parseResult(r.text) as { error: string; relays: Array<{ url: string; detail: { untrusted_peer_text: string } }> };
@@ -1176,8 +1184,8 @@ describe('chat onboarding (the plugin skill, plugins/rendezvous)', () => {
     const o = await ok(alex, 'rdv_init', { profile: 'alex', email: alexAt, relays, public_pointer: true });
     const j = await ok(john, 'rdv_init', { profile: 'john', email: johnAt, relays, public_pointer: true });
     // Two impostors whose cards claim John's address (a card's addresses are self-asserted).
-    const m = await ok(mallory, 'rdv_init', { profile: 'mallory', email: johnAt, relays });
-    const m2 = await ok(mallory2, 'rdv_init', { profile: 'mallory2', email: johnAt, relays });
+    const m = await ok(mallory, 'rdv_init', { profile: 'mallory', email: johnAt, relays, public_pointer: false });
+    const m2 = await ok(mallory2, 'rdv_init', { profile: 'mallory2', email: johnAt, relays, public_pointer: false });
     await ok(alex, 'rdv_publish_card');
     await ok(john, 'rdv_publish_card');
     await new Promise((r) => setTimeout(r, 300));
@@ -1556,8 +1564,9 @@ describe('our own addresses (several emails and phones, managed after setup)', (
     expect((await ok(alex, 'rdv_discover', { address: work })).found).toBe(0);
     const still = (await ok(alex, 'rdv_discover', { address: johnAt })).cards;
     expect(still.map((c: { claimed_addresses: string[] }) => c.claimed_addresses)).toEqual([[johnAt]]);
-    const added = await ok(john, 'rdv_addresses', { action: 'add', address: '+15555550123' });
+    const phone = `+1555${String(randomBytes(3).readUIntBE(0, 3) % 10_000_000).padStart(7, '0')}`; // its own: other tests publish theirs
+    const added = await ok(john, 'rdv_addresses', { action: 'add', address: phone });
     expect(added.card_republished).toBe(true);
-    expect((await ok(alex, 'rdv_discover', { address: '+15555550123' })).cards.map((c: { agent_id: string }) => c.agent_id)).toEqual([j.agent_id]);
+    expect((await ok(alex, 'rdv_discover', { address: phone })).cards.map((c: { agent_id: string }) => c.agent_id)).toEqual([j.agent_id]);
   });
 });

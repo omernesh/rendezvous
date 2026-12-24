@@ -143,8 +143,8 @@ privacy settings the user did not bring up. Without that skill, do the same:
    leave the rest out: the card is public by default (`public_pointer: false`
    if they do not want that), on the default public relays. Show the
    fingerprint: it is what the other person compares.
-4. **Publish.** If the card is public (`public_pointer` in `rdv_status`), call `rdv_publish_card`. Its
-   `on_relays` says, per public address, whether the relays now serve the
+4. **Check the card.** `rdv_init` publishes a public card itself; call `rdv_publish_card` only if
+   its `card` says it is not on the relays, or for an agent made before 0.18.0. `on_relays` says, per public address, whether the relays now serve the
    card (`served: true`). `rdv_discover` never lists the user's own card;
    for their own address it reports `own_card_on_relays` instead.
 

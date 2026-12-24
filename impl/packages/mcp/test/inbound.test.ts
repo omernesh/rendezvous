@@ -329,8 +329,8 @@ describe('our own published card (issue #14)', () => {
     const o = await ok(alex, 'rdv_init', { profile: 'alex', email: alexAt, relays: [relay.url], public_pointer: true });
     await ok(john, 'rdv_init', { profile: 'john', email: johnAt, relays: [relay.url], public_pointer: true });
 
-    // Before publishing, nothing is on the relay.
-    expect(await ok(alex, 'rdv_discover', { address: alexAt })).toMatchObject({ own_card_on_relays: false, found: 0 });
+    // Setup put it there (issue #192); publishing again is fine.
+    expect(await ok(alex, 'rdv_discover', { address: alexAt })).toMatchObject({ own_card_on_relays: true, found: 0 });
     const pub = await ok(alex, 'rdv_publish_card');
     expect(pub.on_relays).toEqual([{ address: alexAt, served: true }]);
     const own = await ok(alex, 'rdv_discover', { address: alexAt });

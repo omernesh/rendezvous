@@ -307,8 +307,7 @@
   Write-Host @"
 
 Next steps:
-  rdv init --email alex@example.com --public-pointer   # default public relays; --relay wss://... for your own
-  rdv card publish    # make the address findable (--public-pointer above is what allows it)
+  rdv init --email alex@example.com --public-pointer   # with your email; --public-pointer makes it findable; --relay wss://... for your own
   rdv whoami
   rdv listen
 

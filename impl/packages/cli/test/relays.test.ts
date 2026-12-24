@@ -138,11 +138,16 @@ describe('a publish no relay took', () => {
     const refusing = await start({ okFalse: 'blocked: no thanks' });
     const other = await start({ okFalse: 'rate-limited: slow down' });
     const home = join(root, 'refused');
-    await rdv(['init', '--email', 'refused@example.com', '--relay', refusing.url, '--public-pointer'], home);
+    // Setup publishes (issue #192), so that is where this relay gives its reason; after it, the relay cools down and is skipped.
+    const made = await rdv(['init', '--email', 'refused@example.com', '--relay', refusing.url, '--public-pointer'], home);
+    expect(made.code).toBe(0);
+    expect(made.stdout).toContain('publish-failed');
+    expect(made.stdout).toContain('blocked: no thanks');
     const r = await rdv(['relays', 'add', other.url], home, { check: false });
     expect(r.code).toBe(1);
     expect(r.stderr).toContain('could not publish the new card on any relay, so nothing changed');
-    expect(r.stderr).toContain('blocked: no thanks');
+    expect(r.stderr).toContain('rate-limited: slow down');
+    expect(r.stderr).toContain('cooling down');
     expect(json(home, 'config.json').relays).toEqual([refusing.url]);
     expect(relaysOf(json(home, 'agent.json').card)).toEqual([refusing.url]);
     const m = await rdv(['card', 'publish', '--mirror'], home, { check: false, timeoutMs: 60_000 });
