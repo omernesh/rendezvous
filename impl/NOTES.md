@@ -5875,6 +5875,15 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **The human hears what was lost:** a message, a task or meeting message, a file transfer, a contact request, a group invite, a group message, or a notice about a group. Before, all but the first came as "dropped: expired". The sender's side says the same. Requests for resends, receipts and the like stay quiet. Only a message on a group's task board comes again by itself (SPEC §7.8.6), so only there we say so.
 - **`llms-full.txt`** has the changelog's five newest versions only. It had come within 4 bytes of its limit.
 
+## 149. Proposal: say that a message is gone (**spec change**, not built)
+
+- **Why.** A gap that the sender's outbox can't fill is given up only after 7 days (147). The sender knows at once that it holds nothing there; the receiver has no way to hear it.
+- **What.** One more form of `rdv/resend`, with `gone_to` and `prev` instead of `from_seq` and `to_seq` (SPEC §7).
+- **Why not a new type.** 0.18.0 and older show an unknown type to the human as a message. A `rdv/resend` without `from_seq` they ignore: tried against a 0.18.0 build, nothing was shown, nothing resent, and the next message arrived.
+- **Why 10 minutes and not at once.** The outbox holds 64 envelopes. After a burst of more, the sender holds the older ones no longer while the relays still do, and relays hand over the newest first. Giving up at once would throw away messages that arrive seconds later. The sender can't tell the two cases apart.
+- **What a peer can do with it.** Only give up a part of its own chain, which it can do anyway by not sending. The envelope is signed, `gone_to` is below its own `seq`, and what is skipped cannot come back as a replay.
+- **Still not freed sooner:** a pair where one side has a version without this. There the 7 days stay.
+
 ## Not implemented yet
 
 

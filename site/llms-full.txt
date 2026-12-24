@@ -4162,6 +4162,23 @@ change**, issue #104).
   - The receiver gives a gap up, and tells its human, once 7 days (the
     longest `ttl`) have passed since the `created` of the first envelope
     behind it that came in time.
+- **Gone** (**proposal**, not implemented). A sender asked for envelopes its
+  outbox no longer holds says so, after resending what it has:
+
+  ```json
+  { "type": "rdv/resend", "gone_to": 41, "prev": "<hash>" }
+  ```
+
+  meaning "of my chain to you I hold nothing up to `seq` 41, and the envelope
+  after it has this `prev`" (`null` only if there never was one before it).
+  It has no `from_seq`, so an agent that does not know `gone_to` resends
+  nothing and ignores it. The receiver takes it only from a sender it buffers
+  for, only while it misses envelopes, with `gone_to` below the notice's own
+  `seq`, and acts on it when it arrives, like any `rdv/resend`. It then waits
+  10 minutes, since a relay may still be handing over what it stored, and
+  gives the gap up: the chain goes on at the first envelope it holds, or at
+  `gone_to` + 1. What was missing is a duplicate from then on, and its human
+  is told that messages were lost.
 - Persistence: a sender SHOULD commit the new `seq`, `prev` and its outbox to
   durable storage before the envelope leaves, so a crash cannot reuse a
   `seq`. The worst case is then a payload delivered twice.
