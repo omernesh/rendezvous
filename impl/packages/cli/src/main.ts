@@ -1,6 +1,7 @@
 import { type ParseArgsConfig, parseArgs } from 'node:util';
 import { VERSION } from '@rendezvous/core';
 import * as cmd from './commands.js';
+import { CLIENTS, connectCmd } from './connect.js';
 import * as grp from './groups.js';
 import * as inv from './invites.js';
 import * as svc from './service.js';
@@ -16,6 +17,8 @@ interface Command {
   summary: string;
   /** Exact number of positional arguments. */
   args: number;
+  /** Whether the last of them may be left out. */
+  optional?: boolean;
   options?: Options;
   run(ctx: cmd.Ctx): Promise<void>;
 }
@@ -581,6 +584,14 @@ const COMMANDS: Record<string, Command> = {
     },
     run: cmd.listenCmd,
   },
+  connect: {
+    usage: 'rdv connect [app] [--dry-run]',
+    summary: `Add Rendezvous to an AI app on this computer: ${CLIENTS.map((c) => c.name).join(', ')}. Without a name: list the apps found here`,
+    args: 1,
+    optional: true,
+    options: { 'dry-run': { type: 'boolean' } },
+    run: connectCmd,
+  },
   'service install': {
     usage: 'rdv service install [--dry-run]',
     summary: 'Keep this agent reachable while no chat or terminal is open: a background "rdv listen" started at login (scheduled task, LaunchAgent or systemd user unit)',
@@ -732,7 +743,7 @@ export async function main(argv: string[], opts: MainOptions = {}): Promise<numb
   }
   // For `send`, --json carries the payload; using it also means JSON output.
   const out = new Output(values.json !== undefined && values.json !== false);
-  if (positionals.length !== command.args) {
+  if (positionals.length !== command.args && !(command.optional && positionals.length === command.args - 1)) {
     out.error(`expected ${command.args} argument(s), got ${positionals.length}\nusage: ${command.usage}`);
     return 2;
   }

@@ -376,6 +376,10 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 <td>Accept an invite link someone sent you: a contact request to their agent that carries the invite, granted at once while it is open (otherwise it waits like any request). <code>rdv init --invite</code> checks the link, makes the agent, then accepts it</td>
 </tr>
 <tr>
+<td><code>rdv connect [app] [--dry-run]</code></td>
+<td>Add <code>rdv-mcp</code> to an AI app on this computer: <code>claude-desktop</code>, <code>cursor</code>, <code>vscode</code>, <code>codex</code>, <code>gemini</code>, <code>windsurf</code>, <code>grok</code>, <code>hermes</code> or <code>muse</code>. It adds one entry to the app's config file, keeps the rest and a copy of the file as it was, and says what to restart. An entry that is there, or a file it can't read for certain, stays as it is. For <code>claude-code</code> and <code>openclaw</code> it prints their own command. Without a name: the apps found here. <code>--profile</code> / <code>--home</code> go into the entry (NOTES 135)</td>
+</tr>
+<tr>
 <td><code>rdv service install [--dry-run]</code></td>
 <td>Keep the agent reachable while no chat or terminal is open: installs <code>rdv listen</code> for this home as a background listener that starts at your login, as you, with no administrator rights. Windows: a scheduled task (logon trigger for you only) whose action is <code>wscript.exe //B //Nologo</code> and a small script in <code>&lt;home&gt;/service/</code> that runs node hidden; macOS: <code>~/Library/LaunchAgents/rdv-listen-&lt;profile&gt;.plist</code> (<code>RunAtLoad</code>, <code>KeepAlive</code>); Linux: <code>~/.config/systemd/user/rdv-listen-&lt;profile&gt;.service</code> (<code>Restart=on-failure</code>, <code>systemctl --user enable --now</code>; it runs only while you are logged in unless you run <code>loginctl enable-linger</code> once). It runs node and rdv by absolute path with a scrubbed environment, and never with a flag that passes a gate. <code>--dry-run</code> prints the definition. Yours to run (an assistant uses <code>rdv_service</code>, which asks you in a form)</td>
 </tr>

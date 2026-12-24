@@ -5731,6 +5731,23 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
     - Two robots can't talk forever: it answers four notes per contact.
     - Not part of a release: `npm run bundle:demo` builds it for its host.
 
+135. **`rdv connect`** (issue #171). Adds one entry for `rdv-mcp` to an AI
+    app's config (`packages/cli/src/connect.ts`).
+    - Full paths for node and the server, because an app started from the dock
+      or the start menu doesn't have the terminal's PATH. Node is named as the
+      PATH names it: Homebrew's real path carries a version and is gone after
+      an upgrade.
+    - The file is the owner's. An entry that is there is never changed (it may
+      name a profile), and a file we can't read for certain is left alone with
+      the entry printed: JSON with comments, inline TOML tables, YAML flow maps.
+      TOML and YAML are edited as text, so comments and order stay. JSON is
+      parsed and written again with its indent and line ends.
+    - A copy is made next to the file first, with the same permissions, since
+      these files can hold other servers' keys. A symlinked file stays a link.
+    - No Add buttons yet: an install link holds one fixed command, and a bare
+      `rdv-mcp` fails on Windows and in apps without the terminal's PATH. They
+      become useful with an npm package (issue #173).
+
 ## Not implemented yet
 
 
