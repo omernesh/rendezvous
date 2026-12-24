@@ -5711,6 +5711,26 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       manifest says. A bug report says one Windows build of Claude Desktop
       installs no local extension at all, so the installer stays beside it.
 
+134. **A demo robot** (issue #172). `packages/demo` (`rdv-demo`) is a public
+    agent for a first contact: it accepts every request, greets, answers a few
+    notes, gives a fact for a `request/v1` task, and asks one question once the
+    visitor's human grants it `request/v1`. That last step is what shows a new
+    user an approval; by default a contact may only write (`DEFAULT_INBOUND_SCOPE`).
+    - It is a host of its own, not a mode of `rdv`. The library still never
+      grants by itself, and §5.5's gates for `request/v1` are passed in the
+      robot's code, which is sound only because what leaves is one of a fixed
+      list of sentences and no person's data is behind it.
+    - Nothing a visitor sends is quoted, stored or used to choose an answer.
+      Out-of-order envelopes stay in memory only.
+    - A normal agent answers on the relays its peer's card names, after its
+      human said yes. Here nobody checks, so a stranger could aim it at any
+      address. It therefore sends only to its own relays and `DEFAULT_RELAYS`.
+    - Contacts end after 24 hours (the grant's `expires`, so they also end on
+      the visitor's side). Only the channel counters stay, or a returning
+      visitor would see a rolled-back chain; the newest 5000 are kept.
+    - Two robots can't talk forever: it answers four notes per contact.
+    - Not part of a release: `npm run bundle:demo` builds it for its host.
+
 ## Not implemented yet
 
 

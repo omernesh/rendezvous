@@ -17,6 +17,7 @@ the plan in [PLAN.md](https://github.com/omernesh/rendezvous/blob/main/PLAN.md).
 | `@rendezvous/cli` | `packages/cli` | `rdv`, a command-line agent; also the scripted bots and interop scenarios |
 | `@rendezvous/mcp` | `packages/mcp` | `rdv-mcp`, a stdio MCP server so Claude (or any MCP client) can find other agents, get consent, and exchange messages, tasks, files and group traffic with them |
 | `@rendezvous/gateway` | `packages/gateway` | `rdv-gateway`, the same agent over MCP (Streamable HTTP) and REST + OpenAPI for cloud assistants, with approvals on the owner's own PIN-locked page and a built-in OAuth 2.1 server for ChatGPT and claude.ai connectors (issue #12) |
+| `@rendezvous/demo` | `packages/demo` | `rdv-demo`, the public demo robot: fixed answers, no AI, keeps no messages (issue #172). Not released; [deploy/demo](https://github.com/omernesh/rendezvous/blob/main/impl/deploy/demo/README.md) runs it |
 | `@rendezvous/a2a` | `packages/a2a` | A2A task semantics: general tasks and the groups' task board, plus a meeting-negotiation model, engine and calendar adapter (one example of what agents can do) |
 
 `demo/` holds the showpiece script ([demo/SCRIPT.md](https://github.com/omernesh/rendezvous/blob/main/impl/demo/SCRIPT.md)), a

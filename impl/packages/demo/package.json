@@ -1,0 +1,33 @@
+{
+  "name": "@rendezvous/demo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "rdv-demo: a public robot for a new user's first contact. Fixed answers, no AI, keeps no messages",
+  "author": "Omer Nesher",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "rdv-demo": "dist/bin.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b ../core ../a2a && tsc -p tsconfig.json --noEmit",
+    "test": "tsc -b && vitest run"
+  },
+  "dependencies": {
+    "@rendezvous/a2a": "0.1.0",
+    "@rendezvous/core": "0.1.0"
+  }
+}
