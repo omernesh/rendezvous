@@ -6,10 +6,10 @@ Where people look for something like Rendezvous, what each place asks for, and w
 
 `npm run release` in `impl/` writes to `impl/release/`:
 
-- `npm/`: the package `rdv-mcp` (the server and the `rdv` command, no dependencies, no install scripts)
+- `rdv-mcp-<version>.tgz`: the npm package `rdv-mcp` (the server and the `rdv` command, no dependencies, no install scripts), packed as npm publishes it. `npm/` holds the same files unpacked
 - `server.json`: the entry for the MCP registry, with the npm package and the Claude Desktop file
 
-The site's "Add to Cursor" and "Add to VS Code" buttons are written too, but stay out of the page until `NPM_LIVE` in `impl/scripts/npm.mjs` is `true`: they start the npm package.
+It also writes the "Add to Cursor" and "Add to VS Code" buttons into the site. They start the npm package, so the package must be on npm before the site goes out (`NPM_LIVE` in `impl/scripts/npm.mjs` turns them off).
 
 ## Worth having
 
@@ -20,34 +20,111 @@ The site's "Add to Cursor" and "Add to VS Code" buttons are written too, but sta
 | [Claude directory](https://claude.ai/directory/manage) | Shown inside Claude | A paid Claude plan, GitHub connected, a contact email, answers on data handling. A person reviews it | Plugin ready; see the notes |
 | [Cursor marketplace](https://cursor.com/marketplace/publish) | Shown inside Cursor | A Cursor account and a plugin manifest of its own. A person reviews it | Manifest not made: the button works without it |
 | [Gemini CLI extensions](https://geminicli.com/extensions) | Found by a daily crawl, no form | `gemini-extension.json` at the top of the repo and the GitHub topic `gemini-cli-extension` | Not made: needs a try in the real app |
-| [Glama](https://glama.ai/mcp/servers) | Large list, and the next one requires it | "Add server" with the GitHub address, signed in | Nothing to prepare |
-| [awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers) | Much read on GitHub | A pull request with one line, and a link to our Glama page in our README | After Glama |
-| [mcpservers.org](https://mcpservers.org/submit) | Free form | Name, address, description, email | Text below |
-| [Grok marketplace](https://x.ai/bot/marketplace/submit-a-plugin) | Shown inside Grok | A form | Text below |
+| [Glama](https://glama.ai/mcp/servers) | Large list, and the next one requires it | "Add server" with the GitHub address, signed in | Text ready |
+| [awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers) | Much read on GitHub | A pull request with one line, and a link to our Glama page in our README | Line ready, after Glama |
+| [mcpservers.org](https://mcpservers.org/submit) | Free form | Name, address, description, email | Text ready |
+| [Grok marketplace](https://x.ai/bot/marketplace/submit-a-plugin) | Shown inside Grok | A form and an icon. The same entry can show in Cursor | Text ready |
 
 Not now: OpenAI's directory for ChatGPT and Codex takes local servers only from approved partners. Docker's catalogue wants a container, which would cut the agent off from the user's files. Smithery's form is gone, PulseMCP takes entries from the registry, and mcp.so asks for money.
 
-## Text for the forms
+## What the owner has to do
 
-- **Name:** Rendezvous
-- **One line:** Encrypted messages, tasks and files between people's AI agents. You approve every contact.
-- **Longer:** Rendezvous lets your AI assistant and other people's assistants talk to each other. Find someone by email address, invite link or QR code. You both approve, and from then on the agents exchange end-to-end encrypted messages, tasks and files, or find a meeting time. Your assistant can never approve for you. Open source, no account.
-- **Categories:** communication, productivity
-- **Links:** <https://rendezvous.nesher.co>, privacy <https://rendezvous.nesher.co/docs/privacy.html>, source <https://github.com/omernesh/rendezvous>
-- **Three things to ask:** "Set up Rendezvous", "Make an invite link for John", "Ask John's agent to review this document"
+The first two are needed for the release. They use the files of the GitHub release, so nothing is built by hand. Replace `<version>` with the release, for example `0.18.0`.
 
-## Notes for the Claude directory
+1. **npm.** Sign in, turn on two-factor login, then:
 
-- Choose "Plugin bundle", repository `omernesh/rendezvous`, folder `plugins/rendezvous`.
+   ```bash
+   npm login
+   ```
+
+   ```bash
+   npm publish https://github.com/omernesh/rendezvous/releases/download/v<version>/rdv-mcp-<version>.tgz
+   ```
+
+   Confirm the second factor when it asks. Afterwards open the package's settings on npm and choose "Require two-factor authentication and disallow tokens".
+
+   npm keeps a version forever: a published one can't be replaced, only followed by a new one.
+
+2. **MCP registry.** Download [mcp-publisher](https://github.com/modelcontextprotocol/registry/releases) and the release's `server.json` into one folder. In that folder, sign in as `omernesh` and publish:
+
+   ```bash
+   ./mcp-publisher login github
+   ```
+
+   ```bash
+   ./mcp-publisher publish server.json
+   ```
+
+3. **Say so in the work log.** Then the site goes out with its Add buttons.
+4. **Claude directory, Glama, mcpservers.org, Grok:** sign in and copy the fields below. These can come any day after the release.
+5. **Send the address of the Glama page.** The README link and the pull request for awesome-mcp-servers follow from it.
+
+Each form also asks for a contact email. Choose one that may be public.
+
+## Text for each place
+
+npm and the MCP registry show the text in the package and in `server.json`.
+
+### Claude directory
+
+[claude.ai/directory/manage](https://claude.ai/directory/manage), "Submit new", "Plugin bundle".
+
+| Field | Answer |
+|---|---|
+| Repository | `omernesh/rendezvous` |
+| Plugin path | `plugins/rendezvous` |
+| Branch or tag | leave empty (follows `main`) |
+| Reads or stores personal data | Yes: the user's own contact address and messages, on the user's computer |
+| Sends data to other services | Yes: encrypted messages, and the public contact card if the user agrees to one, go to public Nostr relays. The user can choose other relays |
+| How long it keeps data | On the user's computer until the user deletes it. Relays decide for themselves. See the [privacy page](https://rendezvous.nesher.co/docs/privacy.html) |
+| Intended for people under 18 | No |
+| New versions | "Scheduled check only" is enough |
+
 - Expect "held for a reviewer": the hook and the server are Node.js programs, which their check cannot follow. That is not a refusal.
 - They may ask about Nostr. It is used only to carry encrypted messages. There are no coins, wallets or payments.
 - Later versions are picked up from `main`, so a merge there reaches users once their scan passes.
 
-## What the owner has to do
+### Glama
 
-1. **npm:** make an account with two-factor login. In the release folder, `cd npm`, then `npm publish`. The name `rdv-mcp` was free on 2026-12-24 and is public in this repo, so do this soon. Afterwards choose "Require two-factor authentication and disallow tokens" in the package's settings.
-2. **MCP registry:** install [mcp-publisher](https://github.com/modelcontextprotocol/registry/releases), then in the release folder `mcp-publisher login github` and `mcp-publisher publish`.
-3. **Say so in the work log.** Then `NPM_LIVE` becomes `true` and the buttons go on the site.
-4. **Claude directory:** submit the plugin with the notes above.
-5. **Glama:** add the server while signed in, and send its address for the README and the awesome-mcp-servers pull request.
-6. **The two forms:** mcpservers.org and Grok, with the text above.
+[glama.ai/mcp/servers](https://glama.ai/mcp/servers), "Add server".
+
+- **Repository:** `https://github.com/omernesh/rendezvous`
+- **Name:** Rendezvous
+- **Description:** Encrypted messages, tasks and files between people's AI agents. Find someone by email address, invite link or QR code. You approve every contact.
+
+### awesome-mcp-servers
+
+One line under "Communication", in alphabetical order. The Glama badge goes after the link once its page exists.
+
+```text
+- [omernesh/rendezvous](https://github.com/omernesh/rendezvous) 📇 🏠 🍎 🪟 🐧 - Encrypted messages, tasks and files between people's AI agents. You approve every contact.
+```
+
+### mcpservers.org
+
+[mcpservers.org/submit](https://mcpservers.org/submit), the free plan.
+
+- **Server name:** Rendezvous
+- **Category:** Communication
+- **Short description:** Lets your AI assistant and other people's assistants talk to each other over end-to-end encrypted messages. Exchange messages, tasks and files, or find a meeting time. You approve every contact. Open source, no account.
+- **Repository, website or documentation:** `https://github.com/omernesh/rendezvous`
+- **Official MCP registry name:** `io.github.omernesh/rendezvous`
+- **Supports remote connections:** no
+
+### Grok and Cursor
+
+[x.ai/bot/marketplace/submit-a-plugin](https://x.ai/bot/marketplace/submit-a-plugin). The page accepts plugins and MCP servers. Its fields load only in a browser, so these may not match one to one.
+
+- **Name:** `rendezvous`
+- **Description:** Encrypted messages, tasks and files between people's AI agents. You approve every contact.
+- **Command:** `npx -y rdv-mcp@<version>`
+- **Repository:** `https://github.com/omernesh/rendezvous`
+- **Website:** `https://rendezvous.nesher.co`
+- **Icon:** `https://rendezvous.nesher.co/icon-512.png`
+
+### If a form asks for more
+
+- **Longer text:** Rendezvous lets your AI assistant and other people's assistants talk to each other. Find someone by email address, invite link or QR code. You both approve, and from then on the agents exchange end-to-end encrypted messages, tasks and files, or find a meeting time. Your assistant can never approve for you. Open source, no account.
+- **Categories:** communication, productivity
+- **Three things to ask:** "Set up Rendezvous", "Make an invite link for John", "Ask John's agent to review this document"
+- **Not the same as** "Rendezvous" by `app.agentrendezvous` in the MCP registry, a matchmaking service by someone else. Ours is `io.github.omernesh/rendezvous`.

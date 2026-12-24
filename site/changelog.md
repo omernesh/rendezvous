@@ -14,6 +14,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - One line installs Rendezvous and connects your app: add its name, as in `sh -s -- cursor`, or `$env:RDV_CONNECT='cursor'` on Windows. Then restart the app and say "Set up Rendezvous".
 - Someone who tells their assistant to accept your invite link is connected without more questions: no first name, and nothing about what to call you. If they only paste the link, their assistant asks once.
 - Accepting an invite no longer sends your first name in the automatic greeting.
+- **Add to Cursor** and **Add to VS Code** buttons on the site, and Rendezvous on npm as `rdv-mcp`: your app then starts it with `npx`, without the installer.
 - Nobody to talk to yet? Setup and the website offer our demo robot: it accepts you at once and answers, so you see a contact and a message in the first minute.
 
 ## 0.17.0 - 2026-12-24 {#v0-17-0}

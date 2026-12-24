@@ -75,13 +75,16 @@ sums on our site, so changing what people install takes access to both.
    extension) and the version and sums into
    `site/install.sh` and `site/install.ps1`, and the extension's sum into
    `site/index.html`. Then `python site/build_docs.py`. Commit and merge.
-3. Tag that commit `v<version>` and create the GitHub release with the four
-   files directly in `impl/release/` (not `npm/` or `server.json`). Building the tag again gives the same files. Put the SHA-256 of
+3. Tag that commit `v<version>` and create the GitHub release with every file
+   directly in `impl/release/` (not the `npm/` folder). Building the tag again gives the same files. Put the SHA-256 of
    `rendezvous.mcpb`, which `npm run release` prints, in the release notes.
-4. Once Rendezvous is on npm, the owner also publishes `impl/release/npm/`
-   and then `impl/release/server.json` for the MCP registry
-   ([docs/listings.md](https://github.com/omernesh/rendezvous/blob/main/docs/listings.md)), before the site: its Add buttons
-   start exactly this version from npm.
+4. The owner publishes `rdv-mcp-<version>.tgz` on npm and then `server.json`
+   in the MCP registry, both from that release
+   ([docs/listings.md](https://github.com/omernesh/rendezvous/blob/main/docs/listings.md)). This comes before the site: its Add
+   buttons start exactly this version from npm. Check with
+   `npm view rdv-mcp@<version> version`. If npm has to wait, set `NPM_LIVE` in
+   `impl/scripts/npm.mjs` to `false` and run `npm run release` again before
+   step 5: the files stay the same, the buttons go.
 5. Only then deploy the site. Before the files are on GitHub, an installer that
    pins them fails, and so does the site's Claude Desktop download, which always
    takes `rendezvous.mcpb` from the latest release (not a pre-release).
