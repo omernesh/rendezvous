@@ -202,6 +202,23 @@
       if (seen) seen.observe(v); else tryPlay(v);
     });
   }
+  // ---- the locked-message picture: plays once when it comes into view, and again on request ----
+  var secure = document.querySelector('[data-secure]');
+  if (secure && 'IntersectionObserver' in window && !(reduce && reduce.matches)) {
+    var again = secure.querySelector('.sv-again');
+    var playOnce = function () {
+      secure.classList.remove('play');
+      void secure.offsetWidth; // so the browser starts the animation again
+      secure.classList.add('play');
+    };
+    again.hidden = false;
+    again.addEventListener('click', playOnce);
+    new IntersectionObserver(function (entries, o) {
+      if (!entries.some(function (en) { return en.isIntersecting; })) return;
+      o.disconnect();
+      playOnce();
+    }, { threshold: 0.6 }).observe(secure);
+  }
   if (reduce && reduce.addEventListener) {
     reduce.addEventListener('change', function () {
       if (!reduce.matches) return;

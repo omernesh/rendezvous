@@ -6,6 +6,9 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Added
+- The landing page shows in one moving picture how a message stays locked on its way, and still arrives when a relay is down.
+
 ## 0.20.0 - 2026-12-26 {#v0-20-0}
 
 ### Added
