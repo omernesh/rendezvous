@@ -146,7 +146,15 @@ model: [`impl/packages/mcp/README.md`](../impl/packages/mcp/README.md#consent-th
 - **If opening the file does nothing:** in the app, Settings, Extensions (or
   Settings, Desktop app, Manage), Advanced settings, Install Extension, and pick
   the file. If that does nothing either (reported for some Windows versions), use
-  the installer above and the MCP config below. Don't set up both.
+  the installer above and the MCP config below. Use the extension or
+  that config, not both.
+- **What needs the installer too:** backing up or restoring your agent, and turning
+  on auto-approve for a contact. They ask for a passphrase, which Claude Desktop
+  has no form for, so you type it in a terminal with the `rdv` command. The
+  installer adds that command and uses the same agent.
+- **Check the file (optional):** its SHA-256 is next to the download button on the
+  site and in the release notes. `shasum -a 256 rendezvous.mcpb` (macOS) or
+  `Get-FileHash rendezvous.mcpb` (PowerShell) shows yours.
 - **Update:** download the file again and open it. Your agent and contacts stay.
 - **MCP config, without the extension:** `~/Library/Application Support/Claude/claude_desktop_config.json`
   (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows); in the app,

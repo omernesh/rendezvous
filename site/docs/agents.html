@@ -13,7 +13,7 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=89dfba912d">
+<link rel="stylesheet" href="/style.css?v=74193114ba">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
 <script src="/app.js?v=43620fa098" defer></script>
@@ -209,9 +209,25 @@ server through <code>bin/rdv-mcp.mjs</code> under <code>node</code>, so Windows 
 </ul>
 <h2 id="claude-desktop">Claude Desktop<a class="anchor" href="#claude-desktop" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <ul>
-<li><strong>Install:</strong> the installer above.</li>
+<li><strong>Install:</strong> download
+    <a href="https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb"><code>rendezvous.mcpb</code></a>,
+    open it, and choose Install. Nothing else is needed: Claude Desktop brings its own
+    Node.js. Then ask "Set up Rendezvous".</li>
+<li><strong>If opening the file does nothing:</strong> in the app, Settings, Extensions (or
+    Settings, Desktop app, Manage), Advanced settings, Install Extension, and pick
+    the file. If that does nothing either (reported for some Windows versions), use
+    the installer above and the MCP config below. Use the extension or
+    that config, not both.</li>
+<li><strong>What needs the installer too:</strong> backing up or restoring your agent, and turning
+    on auto-approve for a contact. They ask for a passphrase, which Claude Desktop
+    has no form for, so you type it in a terminal with the <code>rdv</code> command. The
+    installer adds that command and uses the same agent.</li>
+<li><strong>Check the file (optional):</strong> its SHA-256 is next to the download button on the
+    site and in the release notes. <code>shasum -a 256 rendezvous.mcpb</code> (macOS) or
+    <code>Get-FileHash rendezvous.mcpb</code> (PowerShell) shows yours.</li>
+<li><strong>Update:</strong> download the file again and open it. Your agent and contacts stay.</li>
 <li>
-<p><strong>MCP config:</strong> <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>
+<p><strong>MCP config, without the extension:</strong> <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>
     (macOS) or <code>%APPDATA%\Claude\claude_desktop_config.json</code> (Windows); in the app,
     Settings, Developer, Edit Config. Restart Claude Desktop completely after saving.</p>
 <div class="codeblock"><pre tabindex="0"><code>{ "mcpServers": { "rendezvous": { "command": "rdv-mcp", "args": [] } } }

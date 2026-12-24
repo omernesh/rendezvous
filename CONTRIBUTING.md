@@ -73,9 +73,11 @@ sums on our site, so changing what people install takes access to both.
 2. In `impl/`: `npm run bundle`, then `npm run release`. The second writes
    `impl/release/` (not committed; `rendezvous.mcpb` in it is the Claude Desktop
    extension) and the version and sums into
-   `site/install.sh` and `site/install.ps1`. Commit and merge.
+   `site/install.sh` and `site/install.ps1`, and the extension's sum into
+   `site/index.html`. Then `python site/build_docs.py`. Commit and merge.
 3. Tag that commit `v<version>` and create the GitHub release with the four
-   files of `impl/release/`. Building the tag again gives the same files.
+   files of `impl/release/`. Building the tag again gives the same files. Put the SHA-256 of
+   `rendezvous.mcpb`, which `npm run release` prints, in the release notes.
 4. Only then deploy the site. Before the files are on GitHub, an installer that
    pins them fails, and so does the site's Claude Desktop download, which always
    takes `rendezvous.mcpb` from the latest release (not a pre-release).

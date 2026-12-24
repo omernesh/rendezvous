@@ -43,6 +43,13 @@ export function pin(name, text, version, files) {
   return keys.reduce((t, k, i) => t.replace(line(k), (_, start) => `${start}'${values[i]}'`), text);
 }
 
+/** The site's page with the extension's sum next to its download button. */
+export function pinSum(page, version, sum) {
+  const place = /(<!-- mcpb-sha256 -->)[^]*?(<!-- \/mcpb-sha256 -->)/;
+  if (!place.test(page)) throw new Error('site/index.html has no place for the extension\'s sum');
+  return page.replace(place, `$1<p class="fine">Version ${version}, SHA-256 <code class="sum">${sum}</code></p>$2`);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { VERSION } = await import('@rendezvous/core');
   const files = await releaseFiles();
@@ -59,7 +66,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const extension = mcpb(VERSION, files);
   writeFileSync(join(out, 'rendezvous.mcpb'), extension);
   console.log(`${sha256(extension)}  rendezvous.mcpb (${Math.round(extension.length / 1024)} KB)`);
+  const index = join(impl, '..', 'site', 'index.html');
+  writeFileSync(index, pinSum(readFileSync(index, 'utf8'), VERSION, sha256(extension)));
   for (const { path, text } of pinned) writeFileSync(path, text);
-  console.log(`\nWrote impl/release/ and pinned ${VERSION} in site/install.sh and site/install.ps1.`);
+  console.log(`\nWrote impl/release/ and pinned ${VERSION} in site/install.sh, site/install.ps1 and site/index.html.`);
   console.log('Next: CONTRIBUTING.md, "Releasing". The site must not be deployed before the files are on GitHub.');
 }

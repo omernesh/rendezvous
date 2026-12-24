@@ -2,7 +2,6 @@
 // Node.js of their own (NOTES 133). release.mjs writes it.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { crc32 } from 'node:zlib';
 import { impl } from './bundle.mjs';
 
 /** The extension's manifest (https://github.com/anthropics/mcpb, MANIFEST.md). */
@@ -41,6 +40,17 @@ export function mcpb(version, files) {
     'THIRD-PARTY-LICENSES.txt': files['THIRD-PARTY-LICENSES.txt'],
     LICENSE: readFileSync(join(impl, '..', 'LICENSE'), 'utf8').replace(/\r\n/g, '\n'),
   });
+}
+
+const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
+  for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+  return n;
+});
+/** The zip checksum. Node has its own only from 20.15 and 22.2 on. */
+export function crc32(data) {
+  let c = 0xffffffff;
+  for (const b of data) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
 }
 
 /** A zip of `entries` (name to content), stored and not compressed: the same input gives the same bytes on every machine. */

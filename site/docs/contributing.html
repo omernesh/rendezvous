@@ -13,7 +13,7 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=89dfba912d">
+<link rel="stylesheet" href="/style.css?v=74193114ba">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
 <script src="/app.js?v=43620fa098" defer></script>
@@ -113,12 +113,16 @@ sums on our site, so changing what people install takes access to both.</p>
 <li>Raise the version (<code>plugins/rendezvous/.claude-plugin/plugin.json</code> and
     <code>impl/packages/core/src/version.ts</code>) and date the changelog section.</li>
 <li>In <code>impl/</code>: <code>npm run bundle</code>, then <code>npm run release</code>. The second writes
-    <code>impl/release/</code> (not committed) and the version and sums into
-    <code>site/install.sh</code> and <code>site/install.ps1</code>. Commit and merge.</li>
-<li>Tag that commit <code>v&lt;version&gt;</code> and create the GitHub release with the three
-    files of <code>impl/release/</code>. Building the tag again gives the same files.</li>
+    <code>impl/release/</code> (not committed; <code>rendezvous.mcpb</code> in it is the Claude Desktop
+    extension) and the version and sums into
+    <code>site/install.sh</code> and <code>site/install.ps1</code>, and the extension's sum into
+    <code>site/index.html</code>. Then <code>python site/build_docs.py</code>. Commit and merge.</li>
+<li>Tag that commit <code>v&lt;version&gt;</code> and create the GitHub release with the four
+    files of <code>impl/release/</code>. Building the tag again gives the same files. Put the SHA-256 of
+    <code>rendezvous.mcpb</code>, which <code>npm run release</code> prints, in the release notes.</li>
 <li>Only then deploy the site. Before the files are on GitHub, an installer that
-    pins them fails.</li>
+    pins them fails, and so does the site's Claude Desktop download, which always
+    takes <code>rendezvous.mcpb</code> from the latest release (not a pre-release).</li>
 </ol>
 <p>A release never changes: a fix gets a new version. While no release is pinned,
 the installers build from source.</p>
