@@ -9,14 +9,16 @@
     "packages/a2a",
     "packages/cli",
     "packages/mcp",
-    "packages/gateway"
+    "packages/gateway",
+    "packages/demo"
   ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc -b packages/core packages/a2a packages/cli packages/mcp packages/gateway",
+    "build": "tsc -b packages/core packages/a2a packages/cli packages/mcp packages/gateway packages/demo",
     "bundle": "npm run build && node scripts/bundle-plugin.mjs",
+    "bundle:demo": "npm run build && node scripts/bundle-demo.mjs",
     "release": "npm run build && node scripts/release.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",

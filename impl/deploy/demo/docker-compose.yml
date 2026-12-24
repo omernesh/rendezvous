@@ -1,0 +1,23 @@
+services:
+  demo:
+    # Pinned by digest so watchtower or a re-pull cannot float it. node 24-alpine, looked up 2026-12-24.
+    image: node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+    container_name: rendezvous-demo
+    restart: unless-stopped
+    init: true
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+    command: ["node", "/app/rdv-demo.mjs", "--home", "/data"]
+    # No ports: it only makes outgoing connections, to the public relays.
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 64
+    volumes:
+      - ./app:/app:ro
+      - ./data:/data   # its key and state; local disk
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "3" }

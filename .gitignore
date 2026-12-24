@@ -7,3 +7,5 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 impl/release/
+impl/deploy/demo/app/
+impl/deploy/demo/data/
