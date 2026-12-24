@@ -779,6 +779,28 @@ interface OpenForm {
  */
 const DECLINE_RUNS = new Set(['rdv_task/approve-start', 'rdv_task/approve-release', 'rdv_negotiate/confirm']);
 
+/** Which stored confirm phrases (action, id) a tool call would use; undefined when it takes none. */
+export function phraseOf(tool: string, args: Record<string, unknown>): ((action: string, id: string) => boolean) | undefined {
+  const arg = (k: string) => (typeof args[k] === 'string' ? (args[k] as string) : undefined);
+  const one = (action: string, id: string | undefined) => (id === undefined ? undefined : (a: string, i: string) => a === action && i === id);
+  const step = arg('action') ?? '';
+  const group = arg('group_id');
+  if (tool === 'rdv_grant') return one('request', arg('request_id')) ?? one('candidate', arg('grant_id')) ?? one('inbound', arg('agent_id'));
+  if (tool === 'rdv_relays') return one('relays', 'listen');
+  if (tool === 'rdv_negotiate') return one(step === 'cancel' ? 'cancel' : 'meeting', arg('task_id'));
+  if (tool === 'rdv_task') {
+    const task = arg('task_id');
+    return one(step.replace('approve-', 'task-'), group !== undefined && task !== undefined ? groupTaskKey(group, task) : task);
+  }
+  if (tool !== 'rdv_group') return undefined;
+  if (step === 'join') return one('group-join', arg('invite_id'));
+  if (step === 'leave' || step === 'terms') return one(`group-${step}`, group);
+  // About one member: named by agent ID, or by the user's own name for them (then every such ask of this group).
+  const action = step === 'approve' ? 'group-newcomer' : `group-${step}`;
+  const peer = arg('agent_id');
+  return group === undefined ? undefined : (a, i) => a === action && (peer !== undefined ? i === newcomerKey(group, peer) : i.startsWith(newcomerKey(group, '')));
+}
+
 /** A form answered for an item that changed since it was shown (its digest differs now). */
 /** A step's own check under the lock found its item changed since the form (issue #102): what it says. */
 const changedNote = (what: string): string => `${what.charAt(0).toUpperCase()}${what.slice(1)}${CHANGED_NOTE.slice('it'.length)}`;
@@ -2602,9 +2624,25 @@ export class RdvMcpServer {
     if (!d) return { kind: 'error', error: `no tool ${safe(item.tool)}` };
     const ask = { tool: item.tool, args: item.args };
     if (a.decision === 'approve') return this.rerun(d, ask, { digest: a.digest, answer: { kind: 'accept', content: a.content } }, item.id);
+    await this.voidPhrases(item.tool, item.args);
     const action = typeof item.args.action === 'string' ? item.args.action : '';
     if (DECLINE_RUNS.has(`${item.tool}/${action}`)) return this.rerun(d, ask, { digest: a.digest, answer: { kind: 'no', why: 'declined' } }, item.id);
     return this.saidNo(item.tool, item.id);
+  }
+
+  /**
+   * A no on the page also ends the confirm phrase for the same thing, on whatever terms it was issued: one the user
+   * read before must not approve it afterwards. What still waits gets a new phrase, shown to the user only.
+   */
+  private async voidPhrases(tool: string, args: Record<string, unknown>): Promise<void> {
+    const is = phraseOf(tool, args);
+    if (!is) return;
+    await this.home.locked(async () => {
+      const consent = this.home.readConsent();
+      const keep = Object.entries(consent).filter(([k, x]) => !is(x.action, k.slice(consentKey(x.action, '').length)));
+      if (keep.length < Object.keys(consent).length) this.home.writeConsent(Object.fromEntries(keep));
+    });
+    await this.refreshPhrases();
   }
 
   /** The agent a page is for: its profile's name and fingerprint. */
@@ -5575,9 +5613,12 @@ export class RdvMcpServer {
           if (issued) this.announcePhrase(pending, issued.phrase, target.terms, true, label);
         }
         throw new ToolError(
-          `${unansweredNote(form)}not granted: approving contact needs your user. Ask them for the confirm phrase of request ${a.request_id}: they can see it by running ` +
-            `"rdv contact pending --home \\"${home.dir}\\"" in their own terminal (it is also in this server's log). Then call rdv_grant again with confirm_phrase. ` +
-            `Or they can approve directly: "rdv contact grant ${a.request_id} --home \\"${home.dir}\\"".`,
+          `${unansweredNote(form)}not granted: approving contact needs your user. ` +
+            (PHRASE_TIERS.includes(tier)
+              ? `Ask them for the confirm phrase of request ${a.request_id}: they can see it by running ` +
+                `"rdv contact pending --home \\"${home.dir}\\"" in their own terminal (it is also in this server's log). Then call rdv_grant again with confirm_phrase. `
+              : `A confirm phrase can approve tiers ${PHRASE_TIERS.join(', ')} only. `) +
+            `Or they can approve directly: "rdv contact grant ${a.request_id} --tier ${tier} --home \\"${home.dir}\\"".`,
         );
       }
     }

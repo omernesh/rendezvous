@@ -5627,6 +5627,10 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
      - `browserLikely` and an opener that exits 0 don't prove that anyone saw the
        page (a service, another desktop). So a first ask names the way back, and an
        ask made again or after it ran out also carries the route without the page.
+     - The two routes end each other: a used phrase closes the page, and a no on
+       the page ends the stored phrase for that item, on whatever terms it was
+       issued (`phraseOf` names it from the tool call). Asking again gives a new
+       phrase, and its full 10 minutes again.
      - Passphrases (backup, owner passphrase) are never asked for on the page.
      - A new tab opens at most six times a minute, and for the same ask at most
        every 15 seconds.

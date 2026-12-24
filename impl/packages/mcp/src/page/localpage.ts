@@ -121,13 +121,13 @@ export class LocalApprovals {
     const same = [...this.items.values()].find((p) => p.form.digest === a.form.digest);
     const again = same !== undefined || this.unanswered.has(a.form.digest);
     if (!same && this.items.size >= MAX_LOCAL_ASKS) return { state: 'full' };
+    if (same) this.wait(same); // asked again: it waits its full time again
     if (same && this.now() - same.openedAt < REOPEN_MS) return { state: 'waiting', id: same.id, again };
     if (this.tabs.take('tab') > 0) return same ? { state: 'waiting', id: same.id, again } : { state: 'full' };
     const item: Waiting = same ?? { ...a, suggestions: [], created: this.now(), openedAt: 0, timer: undefined as never };
     if (!same) {
       this.items.set(item.id, item);
-      item.timer = setTimeout(() => this.expire(item), this.opts.ttlMs ?? LOCAL_ASK_TTL_MS);
-      item.timer.unref();
+      this.wait(item);
     }
     item.openedAt = this.now();
     let ok = false;
@@ -171,6 +171,13 @@ export class LocalApprovals {
     this.closed = true;
     for (const id of [...this.items.keys()]) this.drop(id);
     this.stop();
+  }
+
+  /** (Re)start the time an ask waits for an answer. */
+  private wait(item: Waiting): void {
+    clearTimeout(item.timer);
+    item.timer = setTimeout(() => this.expire(item), this.opts.ttlMs ?? LOCAL_ASK_TTL_MS);
+    item.timer.unref();
   }
 
   private expire(item: Waiting): void {

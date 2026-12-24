@@ -90,7 +90,12 @@ describe('rdv-mcp: two Claude sessions book dinner (in-memory relay)', () => {
         // The model on its own: refused, and told to ask its human.
         const solo = await j.call('rdv_grant', { request_id: requestId, tier: 'spouse' });
         expect(solo.isError).toBe(true);
-        expect(solo.text).toContain('rdv contact pending');
+        // No phrase can approve that tier, so only the terminal is named; for the default tier, the phrase.
+        expect(solo.text).toContain(`rdv contact grant ${requestId} --tier spouse`);
+        expect(solo.text).not.toContain('rdv contact pending');
+        const plain = await j.call('rdv_grant', { request_id: requestId });
+        expect(plain.isError).toBe(true);
+        expect(plain.text).toContain('rdv contact pending');
         const guess = await j.call('rdv_grant', { request_id: requestId, confirm_phrase: 'amber-anchor-apple-123' });
         expect(guess.isError).toBe(true);
         expect((await ok(j, 'rdv_status')).contacts).toEqual([]);

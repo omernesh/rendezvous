@@ -64081,6 +64081,8 @@ var LocalApprovals = class {
     const again = same !== void 0 || this.unanswered.has(a.form.digest);
     if (!same && this.items.size >= MAX_LOCAL_ASKS)
       return { state: "full" };
+    if (same)
+      this.wait(same);
     if (same && this.now() - same.openedAt < REOPEN_MS)
       return { state: "waiting", id: same.id, again };
     if (this.tabs.take("tab") > 0)
@@ -64088,8 +64090,7 @@ var LocalApprovals = class {
     const item = same ?? { ...a, suggestions: [], created: this.now(), openedAt: 0, timer: void 0 };
     if (!same) {
       this.items.set(item.id, item);
-      item.timer = setTimeout(() => this.expire(item), this.opts.ttlMs ?? LOCAL_ASK_TTL_MS);
-      item.timer.unref();
+      this.wait(item);
     }
     item.openedAt = this.now();
     let ok = false;
@@ -64138,6 +64139,12 @@ var LocalApprovals = class {
     for (const id of [...this.items.keys()])
       this.drop(id);
     this.stop();
+  }
+  /** (Re)start the time an ask waits for an answer. */
+  wait(item) {
+    clearTimeout(item.timer);
+    item.timer = setTimeout(() => this.expire(item), this.opts.ttlMs ?? LOCAL_ASK_TTL_MS);
+    item.timer.unref();
   }
   expire(item) {
     if (this.items.get(item.id) !== item)
@@ -65476,6 +65483,31 @@ function elicitOptionsFromEnv(env, warn = () => {
 var DURATION = /^\s*\d{1,4}\s*[mhdw]\s*$/i;
 var firstFormLine = (message) => message.split("\n")[0].replace(/^Rendezvous:\s*/, "").slice(0, 160);
 var DECLINE_RUNS = /* @__PURE__ */ new Set(["rdv_task/approve-start", "rdv_task/approve-release", "rdv_negotiate/confirm"]);
+function phraseOf(tool, args) {
+  const arg = (k) => typeof args[k] === "string" ? args[k] : void 0;
+  const one = (action2, id) => id === void 0 ? void 0 : (a, i3) => a === action2 && i3 === id;
+  const step = arg("action") ?? "";
+  const group = arg("group_id");
+  if (tool === "rdv_grant")
+    return one("request", arg("request_id")) ?? one("candidate", arg("grant_id")) ?? one("inbound", arg("agent_id"));
+  if (tool === "rdv_relays")
+    return one("relays", "listen");
+  if (tool === "rdv_negotiate")
+    return one(step === "cancel" ? "cancel" : "meeting", arg("task_id"));
+  if (tool === "rdv_task") {
+    const task = arg("task_id");
+    return one(step.replace("approve-", "task-"), group !== void 0 && task !== void 0 ? groupTaskKey(group, task) : task);
+  }
+  if (tool !== "rdv_group")
+    return void 0;
+  if (step === "join")
+    return one("group-join", arg("invite_id"));
+  if (step === "leave" || step === "terms")
+    return one(`group-${step}`, group);
+  const action = step === "approve" ? "group-newcomer" : `group-${step}`;
+  const peer = arg("agent_id");
+  return group === void 0 ? void 0 : (a, i3) => a === action && (peer !== void 0 ? i3 === newcomerKey(group, peer) : i3.startsWith(newcomerKey(group, "")));
+}
 var changedNote = (what) => `${what.charAt(0).toUpperCase()}${what.slice(1)}${CHANGED_NOTE.slice("it".length)}`;
 var CHANGED_NOTE = "it changed since your user reviewed it in the approval form, so their answer did nothing. Nothing was done; if they still want it, call the tool again: a new form shows it as it is now.";
 var ALWAYS_ALLOW_FIELD = "always_allow";
@@ -66991,10 +67023,27 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
     const ask = { tool: item.tool, args: item.args };
     if (a.decision === "approve")
       return this.rerun(d, ask, { digest: a.digest, answer: { kind: "accept", content: a.content } }, item.id);
+    await this.voidPhrases(item.tool, item.args);
     const action = typeof item.args.action === "string" ? item.args.action : "";
     if (DECLINE_RUNS.has(`${item.tool}/${action}`))
       return this.rerun(d, ask, { digest: a.digest, answer: { kind: "no", why: "declined" } }, item.id);
     return this.saidNo(item.tool, item.id);
+  }
+  /**
+   * A no on the page also ends the confirm phrase for the same thing, on whatever terms it was issued: one the user
+   * read before must not approve it afterwards. What still waits gets a new phrase, shown to the user only.
+   */
+  async voidPhrases(tool, args) {
+    const is = phraseOf(tool, args);
+    if (!is)
+      return;
+    await this.home.locked(async () => {
+      const consent = this.home.readConsent();
+      const keep = Object.entries(consent).filter(([k, x]) => !is(x.action, k.slice(consentKey(x.action, "").length)));
+      if (keep.length < Object.keys(consent).length)
+        this.home.writeConsent(Object.fromEntries(keep));
+    });
+    await this.refreshPhrases();
   }
   /** The agent a page is for: its profile's name and fingerprint. */
   pageAgent() {
@@ -69362,7 +69411,7 @@ If approved: tier "${tier}", ${meetingWords(mayMeet, limits)}${invokeWords(invok
           if (issued)
             this.announcePhrase(pending, issued.phrase, target.terms, true, label);
         }
-        throw new ToolError(`${unansweredNote(form)}not granted: approving contact needs your user. Ask them for the confirm phrase of request ${a.request_id}: they can see it by running "rdv contact pending --home \\"${home.dir}\\"" in their own terminal (it is also in this server's log). Then call rdv_grant again with confirm_phrase. Or they can approve directly: "rdv contact grant ${a.request_id} --home \\"${home.dir}\\"".`);
+        throw new ToolError(`${unansweredNote(form)}not granted: approving contact needs your user. ` + (PHRASE_TIERS.includes(tier) ? `Ask them for the confirm phrase of request ${a.request_id}: they can see it by running "rdv contact pending --home \\"${home.dir}\\"" in their own terminal (it is also in this server's log). Then call rdv_grant again with confirm_phrase. ` : `A confirm phrase can approve tiers ${PHRASE_TIERS.join(", ")} only. `) + `Or they can approve directly: "rdv contact grant ${a.request_id} --tier ${tier} --home \\"${home.dir}\\"".`);
       }
     }
     const contact = await this.withAgent(async (agent) => {
