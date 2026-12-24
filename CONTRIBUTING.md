@@ -68,8 +68,11 @@ The installers download ready-made files from a GitHub release and check them
 against SHA-256 sums that they hold themselves. The files are on GitHub and the
 sums on our site, so changing what people install takes access to both.
 
-1. Raise the version (`plugins/rendezvous/.claude-plugin/plugin.json` and
-   `impl/packages/core/src/version.ts`) and date the changelog section.
+1. Raise the version and date the changelog section. It is in
+   `impl/packages/core/src/version.ts`, `.claude-plugin/marketplace.json`,
+   `gemini-extension.json`, and `plugin.json` in both
+   `plugins/rendezvous/.claude-plugin/` and `.cursor-plugin/`. Tests compare
+   them.
 2. In `impl/`: `npm run bundle`, then `npm run release`. The second writes
    `impl/release/` (not committed; `rendezvous.mcpb` in it is the Claude Desktop
    extension) and the version and sums into

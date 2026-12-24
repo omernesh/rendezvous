@@ -286,8 +286,17 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
 
 ## Gemini CLI
 
-- **Install:** the installer above.
-- **MCP config:**
+- **Install:** from version 0.19.0 as an extension, with the server in it. It needs Node.js 20 and git:
+
+  ```bash
+  gemini extensions install https://github.com/omernesh/rendezvous
+  ```
+
+  Gemini CLI shows what it adds and asks first. Restart it, then say "Set up
+  Rendezvous". Update with `gemini extensions update rendezvous`.
+
+  Or use the installer above; then don't add the extension too.
+- **MCP config,** without the extension:
 
   ```bash
   gemini mcp add -s user rendezvous rdv-mcp
@@ -300,7 +309,6 @@ model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#
   ```
 
   Windows: `gemini mcp add -s user rendezvous node C:\Users\<you>\.rendezvous\src\impl\packages\mcp\dist\src\bin.js`.
-  Gemini CLI was not installed here, so the command is from its docs, not run.
 - **Skill:** `npx skills add omernesh/rendezvous` and pick Gemini CLI; not run.
 - **Verify:** `gemini mcp list`, or `/mcp` in a session, then ask "What's my
   rendezvous status?".
@@ -5314,6 +5322,9 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Added
+- A Gemini CLI extension: `gemini extensions install https://github.com/omernesh/rendezvous`. It also keeps the assistant from the commands that only you may run, as the Claude Code plugin does. A plugin for Cursor is ready for its marketplace.
+
 ## 0.18.0 - 2026-12-24 {#v0-18-0}
 
 ### Changed
@@ -5734,8 +5745,11 @@ The installers download ready-made files from a GitHub release and check them
 against SHA-256 sums that they hold themselves. The files are on GitHub and the
 sums on our site, so changing what people install takes access to both.
 
-1. Raise the version (`plugins/rendezvous/.claude-plugin/plugin.json` and
-   `impl/packages/core/src/version.ts`) and date the changelog section.
+1. Raise the version and date the changelog section. It is in
+   `impl/packages/core/src/version.ts`, `.claude-plugin/marketplace.json`,
+   `gemini-extension.json`, and `plugin.json` in both
+   `plugins/rendezvous/.claude-plugin/` and `.cursor-plugin/`. Tests compare
+   them.
 2. In `impl/`: `npm run bundle`, then `npm run release`. The second writes
    `impl/release/` (not committed; `rendezvous.mcpb` in it is the Claude Desktop
    extension) and the version and sums into

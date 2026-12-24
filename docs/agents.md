@@ -264,8 +264,17 @@ model: [`impl/packages/mcp/README.md`](../impl/packages/mcp/README.md#consent-th
 
 ## Gemini CLI
 
-- **Install:** the installer above.
-- **MCP config:**
+- **Install:** from version 0.19.0 as an extension, with the server in it. It needs Node.js 20 and git:
+
+  ```bash
+  gemini extensions install https://github.com/omernesh/rendezvous
+  ```
+
+  Gemini CLI shows what it adds and asks first. Restart it, then say "Set up
+  Rendezvous". Update with `gemini extensions update rendezvous`.
+
+  Or use the installer above; then don't add the extension too.
+- **MCP config,** without the extension:
 
   ```bash
   gemini mcp add -s user rendezvous rdv-mcp
@@ -278,7 +287,6 @@ model: [`impl/packages/mcp/README.md`](../impl/packages/mcp/README.md#consent-th
   ```
 
   Windows: `gemini mcp add -s user rendezvous node C:\Users\<you>\.rendezvous\src\impl\packages\mcp\dist\src\bin.js`.
-  Gemini CLI was not installed here, so the command is from its docs, not run.
 - **Skill:** `npx skills add omernesh/rendezvous` and pick Gemini CLI; not run.
 - **Verify:** `gemini mcp list`, or `/mcp` in a session, then ask "What's my
   rendezvous status?".

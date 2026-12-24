@@ -36,7 +36,9 @@ export function isNewer(a: string, b: string): boolean {
 }
 
 const HOW: Record<InstallKind, string> = {
-  plugin: 'In Claude Code they type: /plugin marketplace update rendezvous, then /reload-plugins.',
+  plugin:
+    'In Claude Code they type: /plugin marketplace update rendezvous, then /reload-plugins. ' +
+    'In Cursor they update the plugin under Customize. In Gemini CLI they run in their own terminal: gemini extensions update rendezvous, then restart it.',
   full:
     'They run the installer again in their own terminal (the one-line command at https://rendezvous.nesher.co/#install), then restart this app. ' +
     'With the Claude Code plugin they also type: /plugin marketplace update rendezvous, then /reload-plugins.',

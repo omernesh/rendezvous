@@ -98,6 +98,26 @@ describe('plugin manifests', () => {
     expect(plugin.license).toBe('Apache-2.0');
   });
 
+  it("Cursor's plugin and the Gemini CLI extension are the same plugin: version, server, guard (NOTES 142)", () => {
+    const { version } = json(join(PLUGIN, '.claude-plugin', 'plugin.json'));
+    const cursor = json(join(PLUGIN, '.cursor-plugin', 'plugin.json'));
+    expect(cursor).toMatchObject({ name: 'rendezvous', version });
+    for (const k of ['logo', 'skills', 'hooks', 'mcpServers']) expect(existsSync(join(PLUGIN, cursor[k])), k).toBe(true);
+    const [entry] = json(join(REPO, '.cursor-plugin', 'marketplace.json')).plugins;
+    expect(existsSync(join(REPO, entry.source, '.cursor-plugin', 'plugin.json'))).toBe(true);
+    // No matcher: every tool. Cursor starts a plugin's hooks in the plugin's folder.
+    expect(json(join(PLUGIN, cursor.hooks))).toEqual({ version: 1, hooks: { preToolUse: [{ command: 'node ./hooks/consent-guard.mjs', timeout: 10 }] } });
+
+    const gemini = json(join(REPO, 'gemini-extension.json'));
+    expect(gemini).toMatchObject({ name: 'rendezvous', version });
+    const [group] = json(join(REPO, 'hooks', 'hooks.json')).hooks.BeforeTool;
+    expect(group.matcher).toBe('.*');
+    const here = (s: string) => s.replace('${extensionPath}', REPO);
+    expect(existsSync(here(gemini.mcpServers.rendezvous.args[0]))).toBe(true);
+    expect(existsSync(here(group.hooks[0].command).slice('node "'.length, -1))).toBe(true);
+    expect(group.hooks[0].timeout).toBe(10_000); // milliseconds there, seconds in the other two
+  });
+
   it('.mcp.json starts the launcher with node, and the hook runs the guard', () => {
     const mcp = json(join(PLUGIN, '.mcp.json'));
     expect(mcp.mcpServers.rendezvous).toEqual({ command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/server/start.mjs'] });
@@ -611,6 +631,33 @@ describe('consent guard hook', () => {
     expect(checkPath('/work/project/agent.json')).toBeUndefined();
     expect(checkPath(join('/home/alex', '.rendezvous', 'alex', 'config.json'))).toBeUndefined();
     expect(decide({ tool_name: 'Read', tool_input: { file_path: '/home/alex/.rendezvous/x/agent.json.bak' } })).toBeTruthy();
+  });
+
+  it("answers Cursor and Gemini CLI in their own form, and knows their names for fields", () => {
+    const h = join(homedir(), '.rendezvous', 'default');
+    const key = join(h, 'agent.json');
+    const calls: Array<[string, Record<string, unknown>, string?]> = [
+      ['Shell', { command: 'rdv contact grant abc' }],
+      ['Shell', { command: 'cat agent.json', working_directory: h }],
+      ['Read', { target_file: key }],
+      ['Glob', { glob_pattern: '**/agent.json', target_directory: h }],
+      ['run_shell_command', { command: 'rdv contact grant abc' }],
+      ['run_shell_command', { command: 'cat agent.json', dir_path: h }],
+      ['read_file', { file_path: key }],
+      ['read_many_files', { include: [key] }],
+      ['grep_search', { pattern: 'seed', dir_path: h }],
+      ['list_directory', { dir_path: 'default' }, join(homedir(), '.rendezvous')],
+    ];
+    for (const [tool_name, tool_input, cwd = '/work'] of calls) {
+      const cursor = decide({ hook_event_name: 'preToolUse', tool_name, tool_input, cwd });
+      expect(cursor, tool_name).toEqual({ permission: 'deny', user_message: expect.any(String), agent_message: expect.any(String) });
+      expect(decide({ hook_event_name: 'BeforeTool', tool_name, tool_input, cwd }), tool_name).toEqual({ decision: 'deny', reason: cursor.user_message });
+    }
+    // Nothing said means allowed, in all three.
+    for (const hook_event_name of ['preToolUse', 'BeforeTool']) {
+      expect(decide({ hook_event_name, tool_name: 'x', tool_input: { command: 'git status', dir_path: 'sub' }, cwd: '/work' })).toBeUndefined();
+      expect(decide({ hook_event_name, tool_name: 'x', cwd: '/work' })).toBeUndefined();
+    }
   });
 
   it('checks every path-like field of every tool against the home (matcher gap)', () => {

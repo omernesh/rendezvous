@@ -110,8 +110,11 @@ See <a href="/docs/cli.html"><code>impl/README.md</code></a> and <a href="https:
 against SHA-256 sums that they hold themselves. The files are on GitHub and the
 sums on our site, so changing what people install takes access to both.</p>
 <ol>
-<li>Raise the version (<code>plugins/rendezvous/.claude-plugin/plugin.json</code> and
-    <code>impl/packages/core/src/version.ts</code>) and date the changelog section.</li>
+<li>Raise the version and date the changelog section. It is in
+    <code>impl/packages/core/src/version.ts</code>, <code>.claude-plugin/marketplace.json</code>,
+    <code>gemini-extension.json</code>, and <code>plugin.json</code> in both
+    <code>plugins/rendezvous/.claude-plugin/</code> and <code>.cursor-plugin/</code>. Tests compare
+    them.</li>
 <li>In <code>impl/</code>: <code>npm run bundle</code>, then <code>npm run release</code>. The second writes
     <code>impl/release/</code> (not committed; <code>rendezvous.mcpb</code> in it is the Claude Desktop
     extension) and the version and sums into

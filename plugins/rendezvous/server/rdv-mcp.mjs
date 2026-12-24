@@ -65337,7 +65337,7 @@ function isNewer(a, b) {
   return false;
 }
 var HOW = {
-  plugin: "In Claude Code they type: /plugin marketplace update rendezvous, then /reload-plugins.",
+  plugin: "In Claude Code they type: /plugin marketplace update rendezvous, then /reload-plugins. In Cursor they update the plugin under Customize. In Gemini CLI they run in their own terminal: gemini extensions update rendezvous, then restart it.",
   full: "They run the installer again in their own terminal (the one-line command at https://rendezvous.nesher.co/#install), then restart this app. With the Claude Code plugin they also type: /plugin marketplace update rendezvous, then /reload-plugins.",
   extension: "They download the new extension from https://rendezvous.nesher.co/#install and open it, as they did the first time, then restart this app.",
   npm: "They run in their own terminal: npm install -g rdv-mcp@latest, then restart this app.",

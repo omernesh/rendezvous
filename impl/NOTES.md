@@ -5808,6 +5808,14 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **A link alone is not a yes.** Whoever only pastes it, or asks what it is, is asked once: "Connect you to whoever sent this?" The contact may write to them afterwards, so somebody has to have wanted it. Both skills, `rdv_accept_invite`, `rdv_init` and the invite page say so. It is guidance for the assistant: the tools can't see what the user said.
 - A public card is still never made without the user's yes: with no address there is none.
 
+## 142. The Cursor plugin and the Gemini CLI extension (issue #173)
+
+- **One plugin, three manifests.** `plugins/rendezvous/.cursor-plugin/plugin.json` and `gemini-extension.json` start the same server file and the same guard as the Claude Code plugin. A test keeps the versions equal.
+- **Gemini CLI wants its manifest and hooks at the top of the repo,** so `gemini-extension.json` and `hooks/hooks.json` lie there. It installs the source of the latest release, the whole repo. It gets no skills: it finds them only in a top-level `skills/` folder, and a second copy would drift.
+- **The guard answers each app in its own form** (`permission`, `decision`, `hookSpecificOutput`) and knows their names for fields (`dir_path`, `target_file`, `glob_pattern` and so on). When it allows a call it says nothing, in all three: an "allow" could skip the app's own question.
+- **Cursor's hook has a path relative to the plugin,** where Cursor starts it. On Windows it runs through PowerShell, which would read `${CURSOR_PLUGIN_ROOT}` as a variable of its own and find nothing.
+- **Tried** in Gemini CLI 0.74.1 with a stand-in model: it installs, lists the tools, calls `rdv_status`, and the guard stops `rdv contact grant`. **Not tried** in Cursor, whose manifests pass its published schema, nor on Windows.
+
 ## Not implemented yet
 
 

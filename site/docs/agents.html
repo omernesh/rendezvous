@@ -327,16 +327,22 @@ writes <code>command = "node"</code> and a single-quoted <code>args</code> path 
 </ul>
 <h2 id="gemini-cli">Gemini CLI<a class="anchor" href="#gemini-cli" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <ul>
-<li><strong>Install:</strong> the installer above.</li>
 <li>
-<p><strong>MCP config:</strong></p>
+<p><strong>Install:</strong> from version 0.19.0 as an extension, with the server in it. It needs Node.js 20 and git:</p>
+<div class="codeblock"><pre tabindex="0"><code>gemini extensions install https://github.com/omernesh/rendezvous
+</code></pre></div>
+<p>Gemini CLI shows what it adds and asks first. Restart it, then say "Set up
+Rendezvous". Update with <code>gemini extensions update rendezvous</code>.</p>
+<p>Or use the installer above; then don't add the extension too.</p>
+</li>
+<li>
+<p><strong>MCP config,</strong> without the extension:</p>
 <div class="codeblock"><pre tabindex="0"><code>gemini mcp add -s user rendezvous rdv-mcp
 </code></pre></div>
 <p>or edit <code>~/.gemini/settings.json</code> (<code>.gemini/settings.json</code> for one project):</p>
 <div class="codeblock"><pre tabindex="0"><code>{ "mcpServers": { "rendezvous": { "command": "rdv-mcp", "args": [] } } }
 </code></pre></div>
-<p>Windows: <code>gemini mcp add -s user rendezvous node C:\Users\&lt;you&gt;\.rendezvous\src\impl\packages\mcp\dist\src\bin.js</code>.
-Gemini CLI was not installed here, so the command is from its docs, not run.</p>
+<p>Windows: <code>gemini mcp add -s user rendezvous node C:\Users\&lt;you&gt;\.rendezvous\src\impl\packages\mcp\dist\src\bin.js</code>.</p>
 </li>
 <li>
 <p><strong>Skill:</strong> <code>npx skills add omernesh/rendezvous</code> and pick Gemini CLI; not run.</p>

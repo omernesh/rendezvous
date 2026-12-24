@@ -6,6 +6,9 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Added
+- A Gemini CLI extension: `gemini extensions install https://github.com/omernesh/rendezvous`. It also keeps the assistant from the commands that only you may run, as the Claude Code plugin does. A plugin for Cursor is ready for its marketplace.
+
 ## 0.18.0 - 2026-12-24 {#v0-18-0}
 
 ### Changed

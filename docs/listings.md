@@ -18,8 +18,8 @@ It also writes the "Add to Cursor" and "Add to VS Code" buttons into the site. T
 | [npm](https://www.npmjs.com) | One command on every system, the Add buttons, and most other lists point at it | An account with two-factor login | Package ready |
 | [MCP registry](https://registry.modelcontextprotocol.io) | Other catalogues copy from it | A GitHub login as `omernesh`, and the npm package published first | `server.json` ready |
 | [Claude directory](https://claude.ai/directory/manage) | Shown inside Claude | A paid Claude plan, GitHub connected, a contact email, answers on data handling. A person reviews it | Plugin ready; see the notes |
-| [Cursor marketplace](https://cursor.com/marketplace/publish) | Shown inside Cursor | A Cursor account and a plugin manifest of its own. A person reviews it | Manifest not made: the button works without it |
-| [Gemini CLI extensions](https://geminicli.com/extensions) | Found by a daily crawl, no form | `gemini-extension.json` at the top of the repo and the GitHub topic `gemini-cli-extension` | Not made: needs a try in the real app |
+| [Cursor marketplace](https://cursor.com/marketplace/publish) | Shown inside Cursor | A Cursor account. A person reviews it | Plugin ready, not tried in Cursor yet |
+| [Gemini CLI extensions](https://geminicli.com/extensions) | Found by a daily crawl, no form | `gemini-extension.json` at the top of the repo and the GitHub topic `gemini-cli-extension` | Extension ready, tried in Gemini CLI 0.74.1. Set the topic once a release contains it |
 | [Glama](https://glama.ai/mcp/servers) | Large list, and the next one requires it | "Add server" with the GitHub address, signed in | Text ready |
 | [awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers) | Much read on GitHub | A pull request with one line, and a link to our Glama page in our README | Line ready, after Glama |
 | [mcpservers.org](https://mcpservers.org/submit) | Free form | Name, address, description, email | Text ready |
@@ -111,7 +111,15 @@ One line under "Communication", in alphabetical order. The Glama badge goes afte
 - **Official MCP registry name:** `io.github.omernesh/rendezvous`
 - **Supports remote connections:** no
 
-### Grok and Cursor
+### Cursor
+
+[cursor.com/marketplace/publish](https://cursor.com/marketplace/publish). It takes the address of the repository, `https://github.com/omernesh/rendezvous`; name, description and logo come from `plugins/rendezvous/.cursor-plugin/plugin.json`. Try the plugin in Cursor first, as their checklist asks.
+
+### Gemini CLI
+
+No form. In the repository's "About" settings on GitHub, add the topic `gemini-cli-extension`. Do it once a release contains `gemini-extension.json`: Gemini CLI installs the latest release. The gallery picks it up within a day or two. Google moved the free users of Gemini CLI to Antigravity in June 2026, so expect fewer people here.
+
+### Grok
 
 [x.ai/bot/marketplace/submit-a-plugin](https://x.ai/bot/marketplace/submit-a-plugin). The page accepts plugins and MCP servers. Its fields load only in a browser, so these may not match one to one.
 
