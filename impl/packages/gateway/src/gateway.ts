@@ -976,6 +976,8 @@ export class Gateway {
     if (req.method !== 'POST') throw new HttpError(405, 'GET or POST', 'method_not_allowed');
     const form = await readForm(req, FORM_BODY_MAX);
     this.checkPost(req, form, `owner:${sid}`);
+    // Reading the body can take a while: it may have been decided, or expired, since.
+    if (rt.approvals.get(id) !== item) return this.html(res, 404, errorPage('Nothing waits here', 'It was decided or it expired. Your assistant can ask again.'));
     return this.decide(res, rt, item, form, csrf);
   }
 

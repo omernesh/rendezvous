@@ -6,6 +6,11 @@
 //            no tool result, log or event
 //   the PIN  chosen on the first page and typed once per browser: that browser
 //            is remembered until its owner makes it forget
+//   paths    the pages are under a path made at each start, and take a session
+//            that only a one-time address gives. The remembered browser's
+//            cookie has a path of its own, which only a redirect names: no tab
+//            shows it, so a stale tab can't hand the cookie to whoever listens
+//            on that port next. It only skips the PIN
 //   a yes    runs the step again, bound to the digest of the form shown, like
 //            an approval form or the gateway's page (`decide`)
 //
@@ -43,7 +48,7 @@ const BODY_MAX = 64 * 1024;
 
 interface PageData extends PinData {
   v: 1;
-  /** The path every page is under. A cookie goes to 127.0.0.1 on any port, so its path keeps it from other local servers. */
+  /** The path of the remembered browsers' cookie. A cookie goes to 127.0.0.1 on any port, so its path keeps it from other local servers. */
   path: string;
   browsers: Array<{ hash: string; pinSetAt: string }>;
 }
@@ -78,9 +83,12 @@ export class LocalApprovals {
   private readonly file: string;
   private readonly pin: OwnerPin;
   private readonly items = new Map<string, Waiting>();
-  /** One-time entries of opened tabs (hash), and the tabs that came in by one and have not given the PIN yet. */
-  private readonly entries = new Map<string, { id: string; until: number }>();
-  private readonly visits = new Set<string>();
+  /** One-time addresses (hash): an opened tab's, then its redirect past the remembered cookie. */
+  private readonly entries = new Map<string, { id: string; until: number; step: 'open' | 'remember' }>();
+  /** Browsers that came in by one: `browser` is the hash of the remembered cookie, once the PIN was given. */
+  private readonly sessions = new Map<string, { browser?: string }>();
+  /** The path every page is under, new at each start. */
+  private base = '';
   private readonly key = randomBytes(32);
   private readonly tabs: RateLimiter;
   private readonly now: () => number;
@@ -116,10 +124,8 @@ export class LocalApprovals {
     let ok = false;
     try {
       const origin = await this.start();
-      const once = randomToken(32);
-      for (const [k, x] of this.entries) if (x.until <= this.now()) this.entries.delete(k);
-      this.entries.set(sha256(once), { id: item.id, until: this.now() + ENTRY_TTL_MS });
-      ok = await (this.opts.open ?? openBrowser)(`${origin}${this.base()}/open/${once}`);
+      const once = this.entry(item.id, 'open');
+      ok = await (this.opts.open ?? openBrowser)(`${origin}${this.base}/open/${once}`);
       if (!ok) this.entries.delete(sha256(once));
     } catch (err) {
       this.hooks.log(`the approval page could not start: ${(err as Error).message}`);
@@ -130,6 +136,22 @@ export class LocalApprovals {
     return { state: 'failed' };
   }
 
+  private entry(id: string, step: 'open' | 'remember'): string {
+    for (const [k, x] of this.entries) if (x.until <= this.now()) this.entries.delete(k);
+    const once = randomToken(32);
+    this.entries.set(sha256(once), { id, until: this.now() + ENTRY_TTL_MS, step });
+    return once;
+  }
+
+  /** Use up a one-time address; undefined when it is not one, was used, or is too old. */
+  private enter(once: string, step: 'open' | 'remember'): string | undefined {
+    const h = sha256(once);
+    const x = this.entries.get(h);
+    if (x?.step !== step) return undefined;
+    this.entries.delete(h);
+    return x.until > this.now() ? x.id : undefined;
+  }
+
   async close(): Promise<void> {
     this.closed = true;
     for (const id of [...this.items.keys()]) this.drop(id);
@@ -137,7 +159,13 @@ export class LocalApprovals {
   }
 
   private expire(item: Waiting): void {
-    if (item.busy || !this.items.has(item.id)) return;
+    if (this.items.get(item.id) !== item) return;
+    if (item.busy) {
+      // An answer is running: look again when it has finished, since it may leave the ask waiting.
+      item.timer = setTimeout(() => this.expire(item), 1000);
+      item.timer.unref();
+      return;
+    }
     this.drop(item.id);
     this.hooks.expired(item);
   }
@@ -177,8 +205,9 @@ export class LocalApprovals {
 
   // --- the server -----------------------------------------------------------------
 
-  private base(): string {
-    return `/${this.read().path}`;
+  /** The remembered cookie's path, made when there is none (the owner may delete the file while this runs). */
+  private async cookiePath(): Promise<string> {
+    return `/k/${this.read().path || (await this.update((d) => d.path))}`;
   }
 
   /** Its origin; started if it is not running. */
@@ -186,7 +215,7 @@ export class LocalApprovals {
     clearTimeout(this.linger);
     if (this.closed) throw new Error('the server is closing');
     this.starting ??= (async () => {
-      if (!this.read().path) await this.update(() => {});
+      await this.cookiePath(); // a damaged file fails here, before anything opens
       const server = createServer((req, res) => void this.handle(req, res));
       server.maxConnections = 64;
       server.requestTimeout = 30_000;
@@ -194,7 +223,12 @@ export class LocalApprovals {
         server.once('error', reject);
         server.listen(0, '127.0.0.1', resolve);
       });
+      if (this.closed) {
+        server.close();
+        throw new Error('the server is closing');
+      }
       server.unref();
+      this.base = `/${randomToken(16)}`;
       this.server = server;
       return `http://${this.host()}`;
     })();
@@ -209,7 +243,8 @@ export class LocalApprovals {
     this.server = undefined;
     this.starting = undefined;
     this.entries.clear();
-    this.visits.clear();
+    this.sessions.clear();
+    this.base = '';
   }
 
   private host(): string {
@@ -231,7 +266,8 @@ export class LocalApprovals {
     }
   }
 
-  private pages(base: string): Pages {
+  private pages(): Pages {
+    const base = this.base;
     return pagesFor({
       base,
       css: `${base}/page.css`,
@@ -241,74 +277,84 @@ export class LocalApprovals {
     });
   }
 
-  private csrf(scope: string): string {
-    return hmac(this.key, `rdv1/local-page-csrf\u0000${scope}`);
+  private csrf(session: string): string {
+    return hmac(this.key, `rdv1/local-page-csrf\u0000${session}`);
   }
 
   private async route(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const data = this.read();
-    const base = `/${data.path}`;
+    const base = this.base;
     const path = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+    if (req.method !== 'GET' && req.method !== 'POST') throw new HttpError(405, 'GET or POST');
+    const jar = parseCookies(req.headers.cookie);
+    const remember = await this.cookiePath();
+    const pages = this.pages();
+    const cookie = (name: string, value: string, at: string, maxAge?: number) => `${name}=${value}; Path=${at}; HttpOnly; SameSite=Strict${maxAge === undefined ? '' : `; Max-Age=${maxAge}`}`;
+    const html = (status: number, body: string, cookies: string[] = [], csp = PAGE_CSP) => sendHtml(res, status, body, csp, cookies.length ? { 'Set-Cookie': cookies } : {});
+    const usedUp = () => html(403, pages.errorPage('This tab was opened before', 'For your safety its address works once. Ask your assistant again, and a new page opens.'));
+    const at = (id: string) => (this.items.has(id) ? `${base}/${id}` : base);
+    const mine = (o: string) => o === `http://${this.host()}`;
+
+    // Second step of an opened tab: the one place the remembered browser's cookie is read.
+    if (path.startsWith(`${remember}/`)) {
+      const id = this.enter(path.slice(remember.length + 1), 'remember');
+      if (id === undefined) return usedUp();
+      const token = jar.get('rdv_owner') ?? '';
+      const known = this.remembered(this.read(), sha256(token));
+      const session = randomToken(32);
+      this.sessions.set(session, known ? { browser: sha256(token) } : {});
+      return redirect(res, at(id), { 'Set-Cookie': [cookie('rdv_page', session, base), ...(known ? [cookie('rdv_owner', token, remember, COOKIE_S)] : [])] });
+    }
+
     if (path !== base && !path.startsWith(`${base}/`)) throw new HttpError(404, 'not found');
     const rest = path.slice(base.length + 1);
-    if (req.method !== 'GET' && req.method !== 'POST') throw new HttpError(405, 'GET or POST');
     if (rest === 'page.css' || rest === 'icon.svg') {
       res.writeHead(200, { 'Content-Type': rest === 'page.css' ? 'text/css; charset=utf-8' : 'image/svg+xml' });
       return void res.end(rest === 'page.css' ? CSS + BRAND_CSS : FAVICON_SVG);
     }
-    const pages = this.pages(base);
-    const cookie = (name: string, value: string, maxAge?: number) => `${name}=${value}; Path=${base}; HttpOnly; SameSite=Strict${maxAge === undefined ? '' : `; Max-Age=${maxAge}`}`;
-    const html = (status: number, body: string, cookies: string[] = [], csp = PAGE_CSP) => sendHtml(res, status, body, csp, cookies.length ? { 'Set-Cookie': cookies } : {});
-    const jar = parseCookies(req.headers.cookie);
-    const token = jar.get('rdv_owner') ?? '';
-    const owner = this.remembered(data, token);
-    const visit = jar.get('rdv_visit') ?? '';
-    const visiting = this.visits.has(visit);
-    const mine = (o: string) => o === `http://${this.host()}`;
-
+    const sid = jar.get('rdv_page') ?? '';
+    const session = this.sessions.get(sid);
     if (rest.startsWith('open/')) {
-      const h = sha256(rest.slice('open/'.length));
-      const entry = this.entries.get(h);
-      this.entries.delete(h); // works once
-      if (!entry || entry.until <= this.now()) {
-        if (owner || visiting) return redirect(res, base);
-        return html(403, pages.errorPage('This tab was opened before', 'For your safety its address works once. Ask your assistant again, and a new page opens.'));
-      }
-      const next = this.items.has(entry.id) ? `${base}/${entry.id}` : base;
-      if (owner) return redirect(res, next);
-      const id = randomToken(32);
-      this.visits.add(id);
-      return redirect(res, next, { 'Set-Cookie': cookie('rdv_visit', id) });
+      const id = this.enter(rest.slice('open/'.length), 'open');
+      if (session) return redirect(res, at(id ?? ''));
+      if (id === undefined) return usedUp();
+      return redirect(res, `${remember}/${this.entry(id, 'remember')}`);
     }
-    if (!owner) {
-      if (!visiting) return html(403, pages.errorPage('Open this from your assistant', 'Ask your assistant again, and the approval page opens by itself.'));
+    if (!session) return html(403, pages.errorPage('Open this from your assistant', 'Ask your assistant again, and the approval page opens by itself.'));
+    const csrf = this.csrf(sid);
+
+    if (!session.browser || !this.remembered(this.read(), session.browser)) {
       if (rest === 'pin' && req.method === 'POST') {
         const form = await readForm(req, BODY_MAX);
-        checkPagePost(req, form, mine, this.csrf(`visit:${visit}`));
+        checkPagePost(req, form, mine, csrf);
         const id = form.get('next') ?? '';
         const next = this.items.has(id) ? id : '';
         const r = await this.givePin(form);
-        if ('text' in r) return html(403, this.pinPage(pages, visit, next, r));
-        this.visits.delete(visit);
-        return redirect(res, next ? `${base}/${next}` : base, { 'Set-Cookie': [cookie('rdv_owner', r.token, COOKIE_S), cookie('rdv_visit', '', 0)] });
+        if ('text' in r) return html(403, this.pinPage(pages, csrf, next, r));
+        const known = randomToken(32);
+        this.sessions.delete(sid);
+        this.sessions.set(known, { browser: sha256(r.token) });
+        return redirect(res, at(next), { 'Set-Cookie': [cookie('rdv_page', known, base), cookie('rdv_owner', r.token, await this.cookiePath(), COOKIE_S)] });
       }
-      return html(200, this.pinPage(pages, visit, this.items.has(rest) ? rest : ''));
+      return html(200, this.pinPage(pages, csrf, this.items.has(rest) ? rest : ''));
     }
 
-    const csrf = this.csrf(`owner:${sha256(token)}`);
     const agent = this.hooks.agent();
+    if (rest === 'pin') return redirect(res, base); // given in another tab meanwhile
     if (rest === 'lock' && req.method === 'POST') {
       checkPagePost(req, await readForm(req, BODY_MAX), mine, csrf);
-      await this.update((d) => void (d.browsers = d.browsers.filter((b) => b.hash !== sha256(token))));
-      return html(200, pages.errorPage('Forgotten', 'This browser asks for your PIN the next time an approval opens.'), [cookie('rdv_owner', '', 0)]);
+      await this.update((d) => void (d.browsers = d.browsers.filter((b) => b.hash !== session.browser)));
+      this.sessions.delete(sid);
+      return html(200, pages.errorPage('Forgotten', 'This browser asks for your PIN the next time an approval opens.'), [cookie('rdv_page', '', base, 0), cookie('rdv_owner', '', remember, 0)]);
     }
-    const keep = [cookie('rdv_owner', token, COOKIE_S)];
-    if (rest === '' && req.method === 'GET') return html(200, this.listPage(pages, base, agent, csrf), keep);
+    if (rest === '' && req.method === 'GET') return html(200, this.listPage(pages, agent, csrf));
+    const gone = () => html(404, pages.errorPage('Nothing waits here', 'It was decided, or it expired. Your assistant can ask again.'));
     const item = this.items.get(rest);
-    if (!item) return html(404, pages.errorPage('Nothing waits here', 'It was decided, or it expired. Your assistant can ask again.'));
-    if (req.method === 'GET') return html(200, pages.approvalPage({ item, agent, csrf }), keep);
+    if (!item) return gone();
+    if (req.method === 'GET') return html(200, pages.approvalPage({ item, agent, csrf }));
     const form = await readForm(req, BODY_MAX);
     checkPagePost(req, form, mine, csrf);
+    // Reading the body can take a while: it may have been decided, or expired, since.
+    if (this.items.get(rest) !== item) return gone();
     const out = await decide({
       pages,
       item,
@@ -325,9 +371,8 @@ export class LocalApprovals {
 
   // --- the PIN, typed once per browser -----------------------------------------------
 
-  private remembered(d: PageData, token: string): boolean {
-    if (!token || !d.owner) return false;
-    const h = sha256(token);
+  private remembered(d: PageData, h: string): boolean {
+    if (!d.owner) return false;
     return d.browsers.some((b) => safeEqual(b.hash, h) && b.pinSetAt === d.owner!.created);
   }
 
@@ -353,7 +398,7 @@ export class LocalApprovals {
     return { token };
   }
 
-  private pinPage(pages: Pages, visit: string, next: string, message?: Flash): string {
+  private pinPage(pages: Pages, csrf: string, next: string, message?: Flash): string {
     const first = !this.read().owner;
     const field = (id: string, title: string, auto: string) =>
       `<label for="${id}">${title}</label><input id="${id}" name="${id}" type="password" autocomplete="${auto}" required${first ? ` minlength="${PIN_MIN}"` : ''} maxlength="${PIN_MAX}"${id === 'pin' ? ' autofocus' : ''}>`;
@@ -362,7 +407,7 @@ export class LocalApprovals {
       `<h1>${first ? 'Choose a PIN for approvals' : 'Type your approval PIN'}</h1><p class="muted">${
         first ? `So that only you can approve things for your agent. At least ${PIN_MIN} characters. You type it once: this browser remembers it.` : 'This browser remembers it from now on.'
       }</p>${flash(message)}
-<form method="post" action="${e(this.base())}/pin" class="card"><input type="hidden" name="csrf" value="${e(this.csrf(`visit:${visit}`))}"><input type="hidden" name="next" value="${e(next)}">
+<form method="post" action="${e(this.base)}/pin" class="card"><input type="hidden" name="csrf" value="${e(csrf)}"><input type="hidden" name="next" value="${e(next)}">
 ${field('pin', 'PIN', first ? 'new-password' : 'current-password')}${first ? field('again', 'The same PIN again', 'new-password') : ''}
 <div class="row"><button class="primary" type="submit">Continue</button></div></form>${
         first ? '' : `<p class="muted">Forgot it, or never chose one? Delete this file, then ask your assistant again: <code>${e(this.file)}</code></p>`
@@ -370,10 +415,10 @@ ${field('pin', 'PIN', first ? 'new-password' : 'current-password')}${first ? fie
     );
   }
 
-  private listPage(pages: Pages, base: string, agent: AgentLabel, csrf: string): string {
+  private listPage(pages: Pages, agent: AgentLabel, csrf: string): string {
     const items = [...this.items.values()];
     const list = items.length
-      ? `<ul class="list">${items.map((p) => `<li><a href="${e(base)}/${e(p.id)}">${e(firstLine(p.form.message))}</a></li>`).join('')}</ul>`
+      ? `<ul class="list">${items.map((p) => `<li><a href="${e(this.base)}/${e(p.id)}">${e(firstLine(p.form.message))}</a></li>`).join('')}</ul>`
       : '<p class="muted">Nothing waits for you. You can close this tab.</p>';
     return pages.layout('Rendezvous approvals', `<h1>Waiting for you</h1><p class="for muted">Agent ${agentTag(agent)}</p>${list}`, csrf);
   }

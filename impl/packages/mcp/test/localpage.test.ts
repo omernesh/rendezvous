@@ -96,7 +96,7 @@ const hidden = (p: Res) => Object.fromEntries([...p.body.matchAll(/<input type="
 const approval = (id: string) => (e: { type: string; approval_id?: string }) => e.type === 'approval' && e.approval_id === id;
 
 /** John's client shows no forms, but there is a browser; Alex asked John for contact. */
-async function asked(page: { ttlMs?: number; lingerMs?: number; open?: (u: string) => Promise<boolean> } = {}) {
+async function asked(page: { now?: () => number; ttlMs?: number; lingerMs?: number; open?: (u: string) => Promise<boolean> } = {}) {
   root = mkdtempSync(join(tmpdir(), 'rdv-page-'));
   const opened: string[] = [];
   const alex = await makeSide('alex', join(root, 'alex'));
@@ -218,7 +218,7 @@ describe('the approval page on this computer (issue #169)', () => {
 
   it('a new browser needs the PIN, and wrong ones make it wait', async () => {
     let now = Date.now();
-    const c = await asked({ now: () => now } as never);
+    const c = await asked({ now: () => now });
     await c.grant();
     const b = new Browser();
     await choosePin(b, await b.go(c.opened[0]));
@@ -255,6 +255,81 @@ describe('the approval page on this computer (issue #169)', () => {
     const ev = await waitEvent(c.john, approval(r.approval_id), 'the invite', T);
     const link = await ok(c.john, 'rdv_invite', { action: 'link', approval_id: ev.approval_id });
     expect(done.body).toContain(String(link.url).split('#')[1]);
+  }, 60_000);
+
+  it('a tab never shows the remembered cookie\'s path, and that cookie alone approves nothing', async () => {
+    const c = await asked();
+    await c.grant();
+    const b = new Browser();
+    const hops: string[] = [];
+    const raw = b.raw.bind(b);
+    b.raw = async (u, o) => {
+      hops.push(u);
+      return raw(u, o);
+    };
+    const form = await choosePin(b, await b.go(c.opened[0]));
+    const secret = JSON.parse(readFileSync(join(c.john.home.dir, 'approval-page.json'), 'utf8')).path as string;
+    const owner = b.jar.get('rdv_owner')!;
+    expect(owner.path).toBe(`/k/${secret}`);
+    for (const shown of [c.opened[0], b.url, form.body]) expect(shown).not.toContain(secret);
+    expect(hops.filter((h) => h.includes(secret))).toHaveLength(1); // the redirect
+    // A thief of the cookie, who even knows both paths and the ask.
+    const thief = new Browser();
+    thief.jar.set('rdv_owner', { value: owner.value, path: '/' });
+    expect((await thief.raw(b.url)).status).toBe(403);
+    expect((await thief.raw(b.url, { form: { ...hidden(form), decision: 'approve' } })).status).toBe(403);
+    expect((await thief.raw(hops.find((h) => h.includes(secret))!)).status).toBe(403);
+    expect((await ok(c.john, 'rdv_status')).contacts).toEqual([]);
+  }, 60_000);
+
+  it('a forgotten PIN: deleting the file while the page runs lets the owner choose again', async () => {
+    let now = Date.now();
+    const c = await asked({ now: () => now });
+    await c.grant();
+    const first = new Browser();
+    await choosePin(first, await first.go(c.opened[0]));
+    rmSync(join(c.john.home.dir, 'approval-page.json'), { force: true });
+    now += 60_000;
+    await c.grant();
+    const b = new Browser();
+    const page = await b.go(c.opened.at(-1)!);
+    expect(page.body).toContain('Choose a PIN');
+    expect((await choosePin(b, page)).body).toContain('value="approve"');
+  }, 60_000);
+
+  it('two tabs before the PIN: both work', async () => {
+    const c = await asked();
+    await c.grant();
+    await ok(c.john, 'rdv_invite', { action: 'create' });
+    const b = new Browser();
+    const one = await b.go(c.opened[0]);
+    const oneUrl = b.url;
+    const two = await b.go(c.opened[1]);
+    const twoUrl = b.url;
+    b.url = oneUrl;
+    expect((await choosePin(b, one)).body).toContain('Approve this contact');
+    b.url = twoUrl;
+    expect((await choosePin(b, two)).body).toContain('Waiting for you');
+  }, 60_000);
+
+  it('a second answer whose body arrives after the first decided runs nothing', async () => {
+    const c = await asked();
+    await ok(c.john, 'rdv_invite', { action: 'create' });
+    const b = new Browser();
+    const form = await choosePin(b, await b.go(c.opened[0]));
+    const u = new URL(b.url);
+    const body = new URLSearchParams({ ...hidden(form), ...defaults(form), decision: 'approve' }).toString();
+    const late = new Promise<number>((resolve, reject) => {
+      const req = request({ host: u.hostname, port: u.port, path: u.pathname, method: 'POST', headers: { cookie: `rdv_page=${b.jar.get('rdv_page')!.value}`, 'content-type': 'application/x-www-form-urlencoded', 'content-length': body.length } }, (res) => (res.resume(), resolve(res.statusCode!)));
+      req.on('error', reject);
+      req.write(body.slice(0, 5));
+      setTimeout(async () => {
+        expect((await b.submit(form, { decision: 'approve' })).body).toContain('Approved');
+        req.end(body.slice(5));
+      }, 200);
+    });
+    expect(await late).toBe(404);
+    expect(((await ok(c.john, 'rdv_invite', { action: 'list' })).invites as unknown[]).length).toBe(1);
   }, 60_000);
 
   it('no answer in time expires, and the page goes away once nothing waits', async () => {

@@ -243,7 +243,7 @@ hashes: the PIN's (scrypt) and the remembered browsers'.
 |---|---|
 | The assistant, through its tools | No result, event or log has the address, and the address works once |
 | Another website in the browser | The exact Host and Origin, `Sec-Fetch-Site`, `SameSite=Strict` cookies and a CSRF token; the page can't be framed |
-| Another local server on `127.0.0.1` | The cookie goes only to a random path it does not know |
+| Another local server on `127.0.0.1`, also one that takes the page's port later | The pages' path and session end when the page closes. The remembered browser's cookie goes only to a path that no tab or opened address shows, and it only skips the PIN: a one-time address is always needed too |
 | Another person's account on this computer, or another browser | The one-time address, then the PIN, with a growing wait after five misses |
 | Whoever finds a tab from before | Each answer is bound to the form shown; a decided or expired ask is gone |
 
@@ -259,7 +259,8 @@ hashes: the PIN's (scrypt) and the remembered browsers'.
 - **The first page.** Whoever opens it chooses the PIN. The opener gets the
   address as a program argument, which another account on a shared Mac or Linux
   machine could read and open first. The user then sees "This tab was opened
-  before" instead of the page.
+  before" instead of the page. If you share a computer with someone you don't
+  trust, set `RDV_APPROVAL_PAGE=off`.
 
 **Each meeting too (issue #8).** The server answers dinner proposals from the
 calendar, but the slot it picks is only held tentatively ("confirm-needed")

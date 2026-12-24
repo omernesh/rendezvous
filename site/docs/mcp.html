@@ -396,8 +396,8 @@ hashes: the PIN's (scrypt) and the remembered browsers'.</p>
 <td>The exact Host and Origin, <code>Sec-Fetch-Site</code>, <code>SameSite=Strict</code> cookies and a CSRF token; the page can't be framed</td>
 </tr>
 <tr>
-<td>Another local server on <code>127.0.0.1</code></td>
-<td>The cookie goes only to a random path it does not know</td>
+<td>Another local server on <code>127.0.0.1</code>, also one that takes the page's port later</td>
+<td>The pages' path and session end when the page closes. The remembered browser's cookie goes only to a path that no tab or opened address shows, and it only skips the PIN: a one-time address is always needed too</td>
 </tr>
 <tr>
 <td>Another person's account on this computer, or another browser</td>
@@ -421,7 +421,8 @@ hashes: the PIN's (scrypt) and the remembered browsers'.</p>
 <li><strong>The first page.</strong> Whoever opens it chooses the PIN. The opener gets the
     address as a program argument, which another account on a shared Mac or Linux
     machine could read and open first. The user then sees "This tab was opened
-    before" instead of the page.</li>
+    before" instead of the page. If you share a computer with someone you don't
+    trust, set <code>RDV_APPROVAL_PAGE=off</code>.</li>
 </ul>
 <p><strong>Each meeting too (issue #8).</strong> The server answers dinner proposals from the
 calendar, but the slot it picks is only held tentatively ("confirm-needed")
