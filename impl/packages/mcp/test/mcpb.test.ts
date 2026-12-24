@@ -2,18 +2,19 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { crc32 } from 'node:zlib';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { VERSION } from '@rendezvous/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { UpdateCheck, updateCheckFromEnv } from '../src/updates.js';
 // @ts-expect-error a plain script without types
-import { mcpb as mcpbScript } from '../../../scripts/mcpb.mjs';
+import { crc32 as crc32Script, mcpb as mcpbScript } from '../../../scripts/mcpb.mjs';
 // @ts-expect-error a plain script without types
-import { releaseFiles } from '../../../scripts/release.mjs';
+import { pinSum as pinSumScript, releaseFiles } from '../../../scripts/release.mjs';
 
+const pinSum = pinSumScript as (page: string, version: string, sum: string) => string;
 const mcpb = mcpbScript as (version: string, files: Record<string, string>) => Buffer;
+const crc32 = crc32Script as (data: Buffer) => number;
 let files: Record<string, string>;
 let root: string;
 beforeAll(async () => {
@@ -76,6 +77,20 @@ describe('the Claude Desktop extension', () => {
       await client.close();
     }
   }, 60_000);
+
+  it('its zip checksum is the standard one', () => {
+    expect(crc32(Buffer.from('123456789'))).toBe(0xcbf43926);
+  });
+
+  it('the site names the sum of the pinned release, or none', () => {
+    const page = 'x<!-- mcpb-sha256 --><!-- /mcpb-sha256 -->y';
+    const once = pinSum(page, '1.2.3', 'ab'.repeat(32));
+    expect(once).toContain('1.2.3');
+    expect(once).toContain('ab'.repeat(32));
+    expect(pinSum(once, '1.2.4', 'cd'.repeat(32))).not.toContain('abab');
+    expect(() => pinSum('no place for it', '1.2.3', 'ab')).toThrow();
+    expect(readFileSync(new URL('../../../../site/index.html', import.meta.url), 'utf8')).toMatch(/<!-- mcpb-sha256 -->.*<!-- \/mcpb-sha256 -->/s);
+  });
 
   it('an update notice says to download the extension again', async () => {
     const home = { dir: mkdtempSync(join(root, 'home-')), initialized: () => true };

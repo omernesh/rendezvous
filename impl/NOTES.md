@@ -5699,7 +5699,8 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
     its own Node.js, so the person needs no terminal.
     - **Trust.** The site links to the file on GitHub's latest release and the
       browser downloads it, so nothing checks a sum as the installer does. It is
-      not signed. `npm run release` prints its SHA-256, and building the tag
+      not signed. `npm run release` puts its SHA-256 next to the button, for
+      people who want to check, and building the tag
       again gives the same bytes (the zip is stored, with fixed dates).
     - **One agent.** It uses the same home as `rdv`, so someone who installs the
       extension later keeps their agent and contacts.
