@@ -31,7 +31,7 @@ set -eu
 NODE_IMAGE_DEFAULT='node:22.23.4-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914'
 CLOUDFLARED_IMAGE_DEFAULT='cloudflare/cloudflared:2026.10.0@sha256:9b49eed8f62806d5d45ddf59ecefb5710429598ea6d3fcccd2af938f621b2b07'
 # A new agent listens here unless you choose other relays: this project's relay, then rdv's default public set.
-DEFAULT_RELAYS='wss://relay.nesher.co wss://nos.lol wss://relay.primal.net wss://relay.nostr.net wss://nostr.oxtr.dev'
+DEFAULT_RELAYS='wss://relay.nesher.co wss://nos.lol wss://relay.primal.net wss://relay.nostr.net wss://nostr.oxtr.dev wss://relay2.nesher.co wss://relay3.nesher.co'
 STEPS=7
 
 usage() {
@@ -46,7 +46,7 @@ With no options it asks every question. Each option answers one question:
   --port <n>                 local port on 127.0.0.1 (default 8787)
   --agent new|restore        create a new agent, or restore one from a backup file
   --email <address>          the new agent's email (repeat for more)
-  --relay <wss://...>        a relay for the new agent (repeat; default: relay.nesher.co and 4 public relays)
+  --relay <wss://...>        a relay for the new agent (repeat; default: relay.nesher.co and the 6 default relays)
   --public-pointer           make the new agent findable by its email
   --no-public-pointer        keep it unlisted (default)
   --backup <file>            the .rdvbackup file to restore

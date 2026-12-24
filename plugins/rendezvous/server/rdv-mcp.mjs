@@ -45342,13 +45342,17 @@ var DEFAULT_RELAYS = Object.freeze([
   "wss://nos.lol",
   "wss://relay.primal.net",
   "wss://relay.nostr.net",
-  "wss://nostr.oxtr.dev"
+  "wss://nostr.oxtr.dev",
+  "wss://relay2.nesher.co",
+  "wss://relay3.nesher.co"
 ]);
 var DEFAULT_MIRROR_RELAYS = Object.freeze([
   "wss://nos.lol",
   "wss://relay.primal.net",
   "wss://relay.nostr.net",
   "wss://nostr.oxtr.dev",
+  "wss://relay2.nesher.co",
+  "wss://relay3.nesher.co",
   "wss://nostr.mom",
   "wss://nostr.data.haus",
   "wss://nostr-01.yakihonne.com",

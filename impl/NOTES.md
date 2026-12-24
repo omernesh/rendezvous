@@ -5938,6 +5938,23 @@ Issue #212. Nobody heard that an invite was accepted or a message came unless th
 - **One setting.** `news` in `config.json`, read by the writer, `rdv-mcp` and the hook, so off is off at once, also for a line that waits; without it `NEWS_DEFAULT` in `news.ts` decides, the only place that holds the default.
 - **Not built.** A notification from the computer while no app is open. Cursor's and Gemini CLI's own session hooks: there the tool result does it.
 
+## Relays of our own among the defaults
+
+154. **`relay2.nesher.co` and `relay3.nesher.co` in `DEFAULT_RELAYS`.**
+    - **Why.** All four defaults were other people's: each can refuse kind
+      30417 or stop at any time. The two run `deploy/relay/public` at two
+      different companies, under names, so a server can be replaced without
+      touching an agent. `relay.nesher.co` stays as it was, an option.
+    - **Last in the list.** An invite link names the first three relays of the
+      card. Those are in the link's fixed table (NOTES 105); a name outside it
+      makes the link longer. A later link version can add them.
+    - **Existing agents** keep their list (NOTES 69). Nothing breaks between old
+      and new ones: a message also goes to the relays on the recipient's card.
+    - **Cost.** Each message is stored on six relays instead of four.
+      `MAX_RELAYS` is 8, so two are left for the owner's own.
+    - **Order of work.** The relays run first, then this ships: an agent made
+      with a relay that isn't there yet reports it as down.
+
 ## Not implemented yet
 
 
