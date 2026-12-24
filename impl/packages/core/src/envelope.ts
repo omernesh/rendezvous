@@ -203,7 +203,7 @@ export interface ChannelState {
   restoreNotice?: 'due' | string;
   /** Seqs in the gap buffer that had expired when they came: they keep the chain whole, their content is not shown (NOTES 147). */
   inLate?: number[];
-  /** Our revoke of the peer, by seq: nothing before it leaves again (NOTES 148). */
+  /** Our revoke of the peer, by seq: if we ask it again, it is answered from there on (NOTES 148). */
   outFloor?: number;
   /** That revoke itself: after a restore notice only something sealed later counts, so it is sealed again. */
   outRevoke?: { type: string };

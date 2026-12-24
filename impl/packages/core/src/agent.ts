@@ -965,18 +965,17 @@ export class Agent extends EventEmitter<AgentEvents> {
     this.groups.forgetPeer(peer);
     delete this.delivery[peer]; // nothing of this contact period is waited for any more
     const revoke = c && createRevoke(this.key, peer, c.grantId);
-    this.dropOutbox(peer, revoke);
-    if (c && revoke) await this.deliver(peer, revoke, relaysOf(c.card));
+    if (!c || !revoke) return;
+    this.markRevoke(peer, revoke);
+    await this.deliver(peer, revoke, relaysOf(c.card));
   }
 
-  /** The contact ends: nothing we wrote in it leaves again, whoever asks for it later. Only the revoke and what follows may. */
-  private dropOutbox(peer: string, revoke?: { type: string }): void {
-    delete this.outbox[peer];
+  /** Where our chain ends the contact: someone we ask again is answered from here on only (`rdv/resend`). */
+  private markRevoke(peer: string, revoke: { type: string }): void {
     const c = this.channels.state[peer];
     if (!c) return;
     c.outFloor = c.outSeq + 1;
-    if (revoke) c.outRevoke = revoke;
-    else delete c.outRevoke;
+    c.outRevoke = revoke;
   }
 
   /**
@@ -994,7 +993,7 @@ export class Agent extends EventEmitter<AgentEvents> {
       const abuse = answer.abuse;
       this.book.revoke(peer);
       const revoke = createRevoke(this.key, peer, c.grantId);
-      this.dropOutbox(peer, revoke);
+      this.markRevoke(peer, revoke);
       this.enqueue(() => this.deliver(peer, revoke, relaysOf(c.card)).then(() => undefined));
       this.emit('task-abuse', abuse);
     }
@@ -1299,7 +1298,9 @@ export class Agent extends EventEmitter<AgentEvents> {
    * clock, `since` its own request or grant) is ignored (review of #112).
    */
   private newContactPeriod(peer: string, since: string): void {
-    delete this.channels.state[peer]?.outRevoke;
+    const c = this.channels.state[peer];
+    delete c?.outFloor;
+    delete c?.outRevoke;
     this.delivery[peer] = { acked: 0, pending: [], ack_floor: receiptFloor(since) };
   }
 
@@ -1731,7 +1732,7 @@ export class Agent extends EventEmitter<AgentEvents> {
       // A contact, or a co-member (group traffic between non-contacts rides this channel too, §7.8.2).
       const card = this.book.contact(env.from)?.card ?? (this.groups.admittedPeers(this.id).has(env.from) ? this.groups.memberCard(env.from) : undefined);
       // Someone we asked, whose yes we may have missed: no card yet, so on our own relays.
-      if (card || this.book.openRequest(env.from)) {
+      if (card || this.book.outstandingTargets().has(env.from)) {
         for (const [from, to] of holes) {
           // Every message behind the gap asks again. More than the peer answers only pushes what it still needs out of our outbox.
           if (!this.book.admitControl('resend-ask', env.from, RESEND_LIMIT)) return;
@@ -1924,7 +1925,6 @@ export class Agent extends EventEmitter<AgentEvents> {
         if (this.book.receiveRevoke(payload, this.id)) {
           this.groups.forgetPeer(from);
           delete this.delivery[from];
-          this.dropOutbox(from);
           this.emit('revoked', from);
         }
         return;
