@@ -139,9 +139,9 @@ privacy settings the user did not bring up. Without that skill, do the same:
    question: their first name and the email people should find them by. Say in
    it that the email goes on a public card and that nobody gets through until
    they approve; "no email" means they are reachable by invite link only. Call
-   `rdv_init` with `profile` (the first name in lowercase) and `emails`, and
-   leave the rest out: the card is public by default (`public_pointer: false`
-   if they do not want that), on the default public relays. Show the
+   `rdv_init` with `profile` (the first name in lowercase), `emails` and
+   `public_pointer: true` (`false` if they do not want a public card), and
+   leave the rest out: the default public relays are used. Show the
    fingerprint: it is what the other person compares.
 4. **Check the card.** `rdv_init` publishes a public card itself; call `rdv_publish_card` only if
    its `card` says it is not on the relays, or for an agent made before 0.18.0. `on_relays` says, per public address, whether the relays now serve the
