@@ -76,6 +76,7 @@
 </ul>
 <h3 id="fixed">Fixed<a class="anchor" href="#fixed" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
+<li>The plugin's consent guard is faster on long commands, and no longer refuses a few harmless ones over <code>ssh -t</code> or in Perl and Ruby, such as opening a shell in a container that is only named rdv.</li>
 <li><strong>Security:</strong> the plugin's consent guard also refuses Rendezvous commands run in a pseudo-terminal from Perl or Ruby, or through <code>ssh -t</code>. <code>SECURITY.md</code> now says how far the local checks go, and which setup is stronger.</li>
 <li>After an update of the site, a page could load an old script for up to four hours, which left the QR page without its code.</li>
 </ul>

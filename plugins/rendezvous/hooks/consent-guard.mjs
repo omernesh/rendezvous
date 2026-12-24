@@ -45,10 +45,47 @@
 // obvious spellings, and no more Docker or tree-walk rules are added (#51). The boundary is file permissions and
 // #126: keep the install folder owned by root or the owner, mode 700, and don't give the assistant's user the docker
 // group on the gateway host (impl/packages/gateway/THREAT-MODEL.md).
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import * as fs from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+// --- time -----------------------------------------------------------------------
+
+/** The guard answers well inside the time limit in hooks.json, on a slow computer too. */
+const BUDGET_MS = 4000;
+const TOO_LONG = 'The consent guard could not check this command in time. Split it into shorter commands, or put it in a script file and run that.';
+let deadline = Infinity;
+const inTime = () => {
+  if (performance.now() > deadline) throw new Refusal(TOO_LONG);
+};
+/** What one check has asked the disk, and the texts it has already found clean: a long command asks the same again and again. */
+let asked = new Map();
+let clean = new Set();
+/** Run one check with fresh answers and its own time budget. */
+function fresh(budget, run) {
+  const outer = deadline;
+  asked = new Map();
+  clean = new Set();
+  deadline = Math.min(outer, performance.now() + budget);
+  try {
+    const result = run();
+    inTime(); // a refusal in the middle may have been caught as "no such file"
+    return result;
+  } finally {
+    deadline = outer;
+  }
+}
+const ask = (what, path, read) => {
+  const key = `${what}:${path}`;
+  if (!asked.has(key)) {
+    inTime();
+    asked.set(key, read());
+  }
+  return asked.get(key);
+};
+const existsSync = (p) => ask('exists', p, () => fs.existsSync(p));
+
 
 export const SECRET_FILES = ['agent.json', 'agent.json.bak', 'consent.json', 'autoapprove.json', 'owner.json', 'owner-secret.json', 'owner-secret.marker'];
 /**
@@ -92,7 +129,7 @@ function couldBeNotifySecret(last) {
 function fileName(p) {
   let full = p;
   try {
-    if (existsSync(p)) full = realpathSync.native(p);
+    if (existsSync(p)) full = fs.realpathSync.native(p);
   } catch {
     // unreadable: judged by the name as written
   }
@@ -568,7 +605,7 @@ const GATEWAY_DIR =
 const isGatewayDir = (d) => {
   if (['install.conf', 'cloudflared.token', 'cloudflared.env'].some((f) => existsSync(join(d, f)))) return true;
   try {
-    return readFileSync(join(d, 'gw'), 'utf8').slice(0, 400).includes('install-gateway.sh');
+    return fs.readFileSync(join(d, 'gw'), 'utf8').slice(0, 400).includes('install-gateway.sh');
   } catch {
     return false;
   }
@@ -582,7 +619,7 @@ function gatewayAtOrBelow(p, depth = 2) {
   if (depth === 0) return false;
   let names;
   try {
-    names = readdirSync(p, { withFileTypes: true });
+    names = fs.readdirSync(p, { withFileTypes: true });
   } catch {
     return false;
   }
@@ -667,8 +704,8 @@ const PTY_CODE = /node-pty|\bpty\s*\.\s*(spawn|fork|openpty)|\b(openpty|forkpty|
  * looked for only in what that interpreter is given: its options, its `-e` code, or its standard input.
  */
 const PTY_LANGS = [
-  [/^perl[\d.]*$/, /\bIO::(Pty|Tty)\b|^-\w*[mM]-?(IO::(Pty|Tty)|Expect)\b|\b(use|require|new|spawn)\s+Expect\b|\bExpect\s*(->|::)/],
-  [/^(j?ruby|irb)[\d.]*$/, /\bPTY\b|^-\w*r\s*pty\b|['"]pty['"]/],
+  [/^perl[\d.]*$/, /\bIO::(Pty|Tty)\b|^-\w*[mM]-?(IO::(Pty|Tty)|Expect)\b|(?<![/^])\buse\s+Expect\b|\b(require|new|spawn)\s+Expect\b|\bExpect\s*(->|::)/],
+  [/^(j?ruby|irb)[\d.]*$/, /(?<!["'])\bPTY\b|\bPTY\b(?!["'])|\bconst_get\b|^-\w*r\s*pty\b|['"]pty['"]/],
 ];
 /** Is word `k` a program this command runs: its first word, or after prefixes and wrappers (`timeout 9 perl …`)? */
 const runsAt = (words, k) => k === words.findIndex((w) => !/^[A-Za-z_]\w*=/.test(w)) || k === programAt(words) || words.slice(0, k).some((w) => WRAPPERS.has(progName(w)) || progName(w) === 'xargs');
@@ -740,13 +777,35 @@ const isRun = (words, k) =>
   words.slice(0, k).every((w, i) => {
     const p = progName(w);
     return w.startsWith('-') || /^[A-Za-z_]\w*=|^\d/.test(w) || WRAPPERS.has(p) || PTY_WRAPPERS.has(p) || RDV_RUNNERS.has(p) || PROGRAM_PREFIXES.has(p) || SHELL_PROGRAMS.has(p) || (i > 0 && words[i - 1].startsWith('-'));
-  }) || (['docker', 'podman', 'docker-compose'].includes(progName(words[0])) && words.slice(1, k).some((w) => w === 'exec' || w === 'run'));
+  }) || runsInContainer(words, k);
+const CONTAINER_FLAG = /^-[itd]+$|^--(interactive|tty|detach|privileged|rm|init|no-TTY)(=|$)|^-T$/;
+const CONTAINER_VALUE = /^(-[uwe]|--(user|workdir|env|env-file|index))$/;
+/**
+ * Does docker or podman run word `k` in a container? Not when it is only a name: the container of `docker exec -it rdv
+ * sh`, or the value of `--name`. An image called rdv counts, since it most likely runs rdv.
+ */
+function runsInContainer(words, k) {
+  const at = programAt(words);
+  if (at < 0 || !['docker', 'podman', 'docker-compose'].includes(progName(words[at]))) return false;
+  const verb = words.findIndex((w, i) => i > at && i < k && (w === 'exec' || w === 'run'));
+  if (verb < 0 || words[k - 1] === '--name') return false;
+  if (words[verb] === 'run') return true;
+  for (let i = verb + 1; i < k; i++) {
+    if (CONTAINER_VALUE.test(words[i])) i++;
+    else if (!CONTAINER_FLAG.test(words[i])) return true; // the container's name, or an option this does not know
+    if (i >= k) return true;
+  }
+  return false;
+}
+/** A `bin.js` that is plainly another project's: in a folder of its own that is not `src`, in a text that names nothing of ours. */
+const otherBinJs = (w, text) => /(^|[\\/])[\w-][\w.-]*[\\/]bin\.js$/i.test(w) && !/(^|[\\/])(src[\\/]+bin\.js$|\.{1,2}[\\/])/i.test(w) && !dynamic(text) && !GLOB_CHARS.test(w) && !/rendezvous|rdv|packages[\\/]+cli/i.test(text);
 /** Does this text run rdv as a program (not only name it, as in `cd ~/projects/rdv`)? */
 function runsRdv(text, depth) {
   if (depth > MAX_DEPTH) return true;
+  inTime();
   return parseCommands(text, 'sh', depth).some((words) =>
     words.some((w, k) => {
-      if (isRdv(w)) return isRun(words, k);
+      if (isRdv(w)) return !otherBinJs(w, text) && isRun(words, k);
       // `bash -lc "rdv …"`, and what `echo "rdv …" | ssh` sends.
       return /\s/.test(w) && w !== text && words.slice(0, k).some((x) => SHELL_PROGRAMS.has(progName(x)) || ['echo', 'printf'].includes(progName(x)) || WRAPPERS.has(progName(x)) || PTY_WRAPPERS.has(progName(x))) && runsRdv(w, depth + 1);
     }) || (['echo', 'printf'].includes(progName(words[0] ?? '')) && words.length > 1 && runsRdv(words.slice(1).join(' '), depth + 1)),
@@ -775,7 +834,7 @@ const RDV_HOME_REF = /^(\$\{?RDV_HOME\}?|\$env:RDV_HOME|%RDV_HOME%)(?=$|[\\/])/i
 const HOME_REF = /^(~|\$\{?HOME\}?|\$env:(HOME|USERPROFILE)|%USERPROFILE%)(?=$|[\\/])/i;
 const isDir = (p) => {
   try {
-    return statSync(p).isDirectory();
+    return ask('dir', p, () => fs.statSync(p, { throwIfNoEntry: false })?.isDirectory() ?? false);
   } catch {
     return false;
   }
@@ -791,7 +850,7 @@ const GATEWAY_ROOT_FILES = ['gateway.json', 'gateway-oauth.json', 'gateway-notif
 function looksLikeGatewayRoot(d) {
   if (GATEWAY_ROOT_FILES.some((f) => existsSync(join(d, f)))) return true;
   try {
-    return readdirSync(join(d, 'agents'), { withFileTypes: true })
+    return fs.readdirSync(join(d, 'agents'), { withFileTypes: true })
       .slice(0, 64)
       .some((e) => e.isDirectory() && looksLikeAgentHome(join(d, 'agents', e.name)));
   } catch {
@@ -800,7 +859,7 @@ function looksLikeGatewayRoot(d) {
 }
 /** A directory that looks like a Rendezvous home: an agent's home, the gateway installer's folder (isGatewayDir), which
    holds the tunnel token and a home, or a gateway root (looksLikeGatewayRoot). */
-const looksLikeHome = (d) => isGatewayDir(d) || looksLikeAgentHome(d) || looksLikeGatewayRoot(d);
+const looksLikeHome = (d) => ask('home', d, () => isDir(d) && (isGatewayDir(d) || looksLikeAgentHome(d) || looksLikeGatewayRoot(d)));
 
 /**
  * `w` with a leading `~`, $HOME or $RDV_HOME (in sh, PowerShell or cmd
@@ -1028,6 +1087,7 @@ function runsOtherPrograms(src, depth) {
 
 function checkWords(words, ctx, depth) {
   if (depth > MAX_DEPTH) throw new Refusal(NESTED);
+  inTime();
   words = splitCommandRuns(words);
   checkEmbedded(words, ctx, depth);
   const started = startedArgv(words);
@@ -1394,6 +1454,11 @@ function dropDataHeredocs(src) {
 
 function check(src, ctx, depth) {
   if (depth > MAX_DEPTH) throw new Refusal(NESTED);
+  inTime();
+  // Each level is read as sh and as PowerShell, so the same inner text comes back twice per level.
+  const key = JSON.stringify([src, ctx.cwd, ctx.others === true, depth]);
+  if (clean.has(key)) return;
+  const cwd = ctx.cwd;
   if (SECRET_MENTION.test(src)) throw new Refusal(SECRET_REFUSAL);
   if (SERVICE_MENTION.test(src)) throw new Refusal(SERVICE_SHELL);
   // The gateway installer fetched and run in one line: `curl …/install-gateway.sh | sh`, `sh -c "$(curl …)"`.
@@ -1424,13 +1489,14 @@ function check(src, ctx, depth) {
       checkWords(words, c, depth);
     }
   }
+  if (ctx.cwd === cwd) clean.add(key);
 }
 
 /** Why `command` is refused, or undefined if it may run. */
 export function checkCommand(command, opts = {}) {
   if (typeof command !== 'string') return undefined;
   try {
-    check(command, { cwd: opts.cwd ?? process.cwd() }, 0);
+    fresh(opts.budgetMs ?? BUDGET_MS, () => check(command, { cwd: opts.cwd ?? process.cwd() }, 0));
     return undefined;
   } catch (err) {
     if (err instanceof Refusal) return err.message;
@@ -1446,6 +1512,9 @@ export function checkCommand(command, opts = {}) {
  * "glob" (a pattern of paths).
  */
 export function checkPath(path, opts = {}) {
+  return fresh(BUDGET_MS, () => judgePath(path, opts));
+}
+function judgePath(path, opts) {
   if (typeof path !== 'string' || path === '') return undefined;
   const cwd = opts.cwd ?? process.cwd();
   const kind = opts.kind ?? 'file';
@@ -1529,9 +1598,9 @@ export function checkToolInput(toolName, input, cwd = process.cwd()) {
 export function decide(input) {
   let reason;
   try {
-    reason = checkToolInput(input?.tool_name, input?.tool_input ?? {}, typeof input?.cwd === 'string' ? input.cwd : process.cwd());
+    reason = fresh(BUDGET_MS, () => checkToolInput(input?.tool_name, input?.tool_input ?? {}, typeof input?.cwd === 'string' ? input.cwd : process.cwd()));
   } catch (err) {
-    reason = `The consent guard failed (${err?.message ?? err}), so it refuses rather than guess.`;
+    reason = err instanceof Refusal ? err.message : `The consent guard failed (${err?.message ?? err}), so it refuses rather than guess.`;
   }
   if (!reason) return undefined;
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };

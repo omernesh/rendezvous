@@ -19,6 +19,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - The website now counts visits with Cloudflare Web Analytics, and says so. Agents' messages have no trackers, and the invite pages run no analytics.
 
 ### Fixed
+- The plugin's consent guard is faster on long commands, and no longer refuses a few harmless ones over `ssh -t` or in Perl and Ruby, such as opening a shell in a container that is only named rdv.
 - **Security:** the plugin's consent guard also refuses Rendezvous commands run in a pseudo-terminal from Perl or Ruby, or through `ssh -t`. `SECURITY.md` now says how far the local checks go, and which setup is stronger.
 - After an update of the site, a page could load an old script for up to four hours, which left the QR page without its code.
 
