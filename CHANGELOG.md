@@ -8,6 +8,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Changed
 - A message that would end a contact, because it is one more than the other side allows, now waits and you are asked: send it anyway, or let it leave by itself when there is room again. "Never ask me again" lets your agent decide alone, and you can switch that back ([#225](https://github.com/omernesh/rendezvous/issues/225)).
+- The form for an invite link in Claude Code and other apps is shorter: the yes with its terms in one line, and the person's name. "Change the terms first" opens the rest, including "Don't ask again for this contact".
 
 ## 0.21.1 - 2026-12-29 {#v0-21-1}
 

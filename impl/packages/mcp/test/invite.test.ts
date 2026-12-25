@@ -53,15 +53,18 @@ async function side(name: string, opts: { elicit?: ElicitHandler; formWaitMs?: n
 describe('invite links from the chat', () => {
   it('create (form) -> rdv_init with invite -> contact at once, the inviter told; reuse waits; list and revoke', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-invite-mcp-'));
-    const h = human({ tier: 'colleague', label: 'Dana', expires_days: 3 });
+    const h = human({ approve: false, change_terms: true, label: 'Dana' }, { tier: 'colleague', expires_days: 3 });
     const alex = await side('alex', { elicit: h.handler });
     const made = await ok(alex, 'rdv_invite', { action: 'create', label: 'Dan', name: 'Alex' });
-    // The form said what it does, and the human changed the tier, the label and the days.
-    const msg = String(h.asked[0].message);
+    // The form said what it does, and the human changed the label there and the tier and the days in the full form.
+    expect(h.asked).toHaveLength(2);
+    expect(String(h.asked[0].message)).toContain('Whoever opens this link first becomes your contact at once');
+    const msg = String(h.asked[1].message);
+    expect(h.asked[1].requestedSchema.properties.label).toMatchObject({ default: 'Dana' });
     expect(msg).toContain('Whoever opens this link first becomes your contact at once');
     expect(msg).toContain('send it only to the person you mean');
     expect(msg).toContain('Your name in the link: "Alex"');
-    expect((h.asked[0].requestedSchema.properties.tier as { enum: string[] }).enum).toEqual(['friend', 'colleague', 'business', 'stranger']);
+    expect((h.asked[1].requestedSchema.properties.tier as { enum: string[] }).enum).toEqual(['friend', 'colleague', 'business', 'stranger']);
     expect(made).toMatchObject({ created: true, tier: 'colleague', local_label: 'Dana', name: 'Alex', may_propose_meetings: true });
     expect(Date.parse(made.expires) - Date.now()).toBeGreaterThan(3 * 86_400_000 - 60_000);
     expect(Date.parse(made.expires) - Date.now()).toBeLessThan(3 * 86_400_000 + 60_000);
@@ -101,6 +104,39 @@ describe('invite links from the chat', () => {
     expect(alex.humanLog.join('\n')).not.toContain(link.secret);
   }, 90_000);
 
+  it('the short form: the terms in one line under the yes; "Change the terms first" makes nothing and asks in full (NOTES 159)', async () => {
+    root = mkdtempSync(join(tmpdir(), 'rdv-invite-mcp-'));
+    const h = human({}, { change_terms: true }, 'decline', { approve: false, change_terms: true }, { approve: false });
+    const alex = await side('alex', { elicit: h.handler });
+    const approve = (i: number) => h.asked[i].requestedSchema.properties.approve as { description?: string; default?: boolean };
+    const made = await ok(alex, 'rdv_invite', { action: 'create', label: 'John' });
+    expect(made).toMatchObject({ created: true, tier: 'friend', local_label: 'John', may_propose_meetings: true, may_send_requests: true });
+    expect(approve(0)).toMatchObject({ default: false, description: 'As a friend: write, propose meetings, ask for things (you approve each). Works once, for 7 days' });
+    expect(Object.keys(h.asked[0].requestedSchema.properties)).toEqual(['approve', 'label', 'change_terms']);
+    expect(String(h.asked[0].message)).not.toContain('Don\'t ask again');
+
+    // Both boxes ticked: still the full form, and a no there makes nothing.
+    expect(await ok(alex, 'rdv_invite', { action: 'create', tier: 'stranger', may_propose_meetings: false, may_send_requests: false, expires_days: 1 })).toMatchObject({ approved: false });
+    expect(approve(1).description).toBe('As a stranger: write. Works once, for 1 day');
+    expect(h.asked[2].requestedSchema.properties).toMatchObject({ tier: { default: 'stranger' }, may_propose_meetings: { default: false }, may_send_requests: { default: false }, expires_days: { default: 1 } });
+    expect(await ok(alex, 'rdv_invite', { action: 'create' })).toMatchObject({ approved: false });
+    expect(Object.keys(h.asked[4].requestedSchema.properties)).toEqual(['approve', 'label', 'tier', 'may_propose_meetings', 'may_send_requests', 'expires_days', 'always_allow']);
+    expect(h.asked).toHaveLength(5);
+    expect((await ok(alex, 'rdv_invite', { action: 'list' })).invites).toHaveLength(1);
+  }, 60_000);
+
+  it('the short form answered after the call returned: the full form follows under the same approval', async () => {
+    root = mkdtempSync(join(tmpdir(), 'rdv-invite-mcp-'));
+    const h = human({ approve: false, change_terms: true, label: 'Dana' }, { tier: 'colleague' });
+    const alex = await side('alex', { elicit: async (p) => (await new Promise((r) => setTimeout(r, 300)), h.handler(p)), formWaitMs: 0 });
+    const ask = await ok(alex, 'rdv_invite', { action: 'create' });
+    expect(ask).toMatchObject({ status: 'awaiting_human' });
+    const ev = await waitEvent(alex, (e) => e.type === 'approval' && e.approval_id === ask.approval_id, 'the decision', 15_000);
+    expect(ev).toMatchObject({ outcome: 'decided', result: { created: true, tier: 'colleague', local_label: 'Dana' } });
+    expect(h.asked).toHaveLength(2);
+    expect((await ok(alex, 'rdv_invite', { action: 'link', approval_id: ask.approval_id })).url).toContain('/i#');
+  }, 60_000);
+
   it('the link also comes as a QR code picture, only in the result that hands over the link', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-invite-mcp-'));
     const alex = await side('alex', { elicit: human().handler });
@@ -126,9 +162,9 @@ describe('invite links from the chat', () => {
     expect(alex.home.readAgentState().book.invites![made.invite_id].scope.invoke).toEqual({});
     // No name in the link unless the human asks (NOTES 105); the message to send still names them.
     expect(made.name).toBeNull();
-    // No name asked for: no field for it. What they call the person comes first, the rarely changed fields last (NOTES 139).
+    // No name asked for: no field for it. The rarely changed fields are one box away (NOTES 159).
     expect(String(h.asked[1].message)).not.toContain('Your name in the link');
-    expect(Object.keys(h.asked[1].requestedSchema.properties)).toEqual(['approve', 'label', 'tier', 'may_propose_meetings', 'may_send_requests', 'expires_days']);
+    expect(Object.keys(h.asked[1].requestedSchema.properties)).toEqual(['approve', 'label', 'change_terms']);
     expect(parseInvite(made.url, { unsafeAllowRelays: [relay.url] }).name).toBeUndefined();
     expect(made.share_text).toContain('alex invites you');
     // Handed over verbatim: the result and both instruction sets say so.

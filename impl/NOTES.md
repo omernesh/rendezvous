@@ -5978,6 +5978,16 @@ The owner's decision on the open point of 156: hold it back and ask, with "Never
 - **An older version** reads an `owner.json` with this setting as not signed: both settings are then off.
 - **SPEC §5.3** gets a SHOULD for the sender. Nothing on the wire changes.
 
+## 159. The invite form in an app starts short (follows 139)
+
+Approved by the owner from a picture. An app's own form cannot fold fields (139), so in Claude Code an invite took 9 key presses past fields that are rarely changed. Now 5.
+
+- **The first form** has the yes, with the terms in one line under it (the app may cut the longer text above), what the owner calls the person, the name in the link if they asked for one, extra capabilities if any, and "Change the terms first".
+- **"Change the terms first"** is no yes, also when both boxes are ticked: it makes nothing and opens the full form, with the name they typed. "Don't ask again for this contact" is only there.
+- **A question of its own.** A run with an answer still never asks twice by itself; `AwaitingHuman.next` marks this one form as asked for by the human. Its digest is over `change_terms: true` in the arguments, which the tool's schema does not know, so an answer to one form never fits the other. The full form never leads to a third.
+- **If the call has returned** before the first answer, the second form goes on under the same `approval_id`, and one `approval` event says what became of it.
+- The pages stay as in 139.
+
 ## Not implemented yet
 
 

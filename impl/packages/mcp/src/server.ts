@@ -598,6 +598,8 @@ class AwaitingHuman extends Error {
   suggestions: ApprovalAsk['suggestions'] = [];
   /** Beside the form on the page, outside its digest. */
   pageNote?: string;
+  /** The human asked for this longer form in the one they answered: it is sent as a new question, not as a changed one (NOTES 159). */
+  next = false;
   /** Added to what the client is told: why this one asks. */
   clientNote?: string;
   constructor(
@@ -870,6 +872,7 @@ interface OpenForm {
   tool: string;
   args: Record<string, unknown>;
   form: ApprovalForm;
+  mcp: McpServer;
 }
 
 /**
@@ -902,6 +905,9 @@ export function phraseOf(tool: string, args: Record<string, unknown>): ((action:
   const peer = arg('agent_id');
   return group === undefined ? undefined : (a, i) => a === action && (peer !== undefined ? i === newcomerKey(group, peer) : i.startsWith(newcomerKey(group, '')));
 }
+
+/** The box in the short invite form that opens the full one (NOTES 159). */
+const CHANGE_TERMS = 'change_terms';
 
 /** A form answered for an item that changed since it was shown (its digest differs now). */
 /** A step's own check under the lock found its item changed since the form (issue #102): what it says. */
@@ -1674,6 +1680,7 @@ export class RdvMcpServer {
     approval: Approval,
     approvalId?: string,
     publishChanged = false,
+    next?: (err: AwaitingHuman) => void,
   ): Promise<ApprovalOutcome> {
     let out: ApprovalOutcome;
     const ctx: NonNullable<ReturnType<typeof this.calls.getStore>> = { tool: ask.tool, args: ask.args, approval, principal: ask.principal, deferred: true };
@@ -1690,7 +1697,8 @@ export class RdvMcpServer {
     } catch (err) {
       if (err instanceof Declined) out = { kind: 'done', value: this.remoteSafe(err.body) };
       else if (err instanceof AwaitingHuman) {
-        if (publishChanged) {
+        if (err.next && next) next(err);
+        else if (publishChanged) {
           await this.publish([
             {
               type: 'approval',
@@ -2602,6 +2610,8 @@ export class RdvMcpServer {
     args: Record<string, unknown>,
     err: AwaitingHuman,
     ctx: { requestId?: string | number; signal?: AbortSignal },
+    /** The approval this form goes on with, after its call returned: nobody waits, so its answer is always an event. */
+    later?: string,
   ): Promise<CallToolResult> {
     const form = err.form;
     for (const open of this.openForms.values()) {
@@ -2610,8 +2620,8 @@ export class RdvMcpServer {
     // Too many open (forms the client never shows, or a flood of asks): this step takes the confirm-phrase path
     // instead, as for a client without forms, so the human always keeps a way to answer (security review).
     if (this.openForms.size >= MAX_OPEN_FORMS) return this.runCall(mcp, d, args, { ...ctx, noForm: true });
-    const id = randomBytes(8).toString('hex');
-    const open: OpenForm = { id, tool: d.name, args, form };
+    const id = later ?? randomBytes(8).toString('hex');
+    const open: OpenForm = { id, tool: d.name, args, form, mcp };
     this.openForms.set(id, open);
     this.humanLog(`an approval form is waiting for you: ${firstFormLine(form.message)} (it appears in your assistant's window; nothing happens until you answer it)`);
     const answered: Promise<{ res: ElicitResult } | { error: unknown }> = mcp.server
@@ -2620,6 +2630,10 @@ export class RdvMcpServer {
         (res) => ({ res }),
         (error: unknown) => ({ error }),
       );
+    if (later) {
+      void answered.then((a) => this.formAnswered(d, open, a));
+      return result(this.formAwaiting(id, false));
+    }
     // A call the client gave up has nobody to answer: the answer then becomes an event, as after the wait.
     const quick = await within(answered, this.formWaitMs ?? formWaitFor(mcp.server.getClientVersion()), ctx.signal);
     if (quick && !ctx.signal?.aborted) {
@@ -2631,7 +2645,7 @@ export class RdvMcpServer {
   }
 
   /** What a form's answer means for the step: the gate code reads it exactly as a form answered during its call. */
-  private formAnswerOf(a: { res: ElicitResult } | { error: unknown }): FormAnswer | { invalid: true } | { error: unknown } {
+  private formAnswerOf(a: { res: ElicitResult } | { error: unknown }, form: ApprovalForm): FormAnswer | { invalid: true } | { error: unknown } {
     if ('error' in a) {
       const err = a.error;
       if (err instanceof McpError && err.code === ErrorCode.RequestTimeout) {
@@ -2642,7 +2656,9 @@ export class RdvMcpServer {
       return { error: err };
     }
     const res = a.res;
-    if (res.action === 'accept') return res.content?.approve === true ? { kind: 'accept', content: res.content } : { kind: 'no', why: 'unchecked' };
+    // "Change the terms first" is no yes: it opens the full form, which asks for one (createInvite).
+    const terms = Object.hasOwn(form.properties, CHANGE_TERMS) && res.content?.[CHANGE_TERMS] === true;
+    if (res.action === 'accept') return res.content && (res.content.approve === true || terms) ? { kind: 'accept', content: res.content } : { kind: 'no', why: 'unchecked' };
     if (res.action === 'decline') return { kind: 'no', why: 'declined' };
     return { kind: 'unanswered', note: 'The approval form was closed without an answer (cancelled), so nothing was approved.' };
   }
@@ -2661,7 +2677,7 @@ export class RdvMcpServer {
     a: { res: ElicitResult } | { error: unknown },
     ctx: { requestId?: string | number; signal?: AbortSignal },
   ): Promise<CallToolResult> {
-    const fa = this.formAnswerOf(a);
+    const fa = this.formAnswerOf(a, form);
     if ('invalid' in fa) return failure('the approval form came back with an answer that does not fit the form. Nothing was approved; ask your user again.');
     if ('error' in fa) return failure(this.modelSafeError(d.name, fa.error));
     if (fa.kind === 'unanswered') {
@@ -2682,7 +2698,7 @@ export class RdvMcpServer {
    */
   private async formAnswered(d: ToolDef, open: OpenForm, a: { res: ElicitResult } | { error: unknown }): Promise<void> {
     if (!this.openForms.delete(open.id)) return; // answered already: a duplicate does nothing
-    const fa = this.formAnswerOf(a);
+    const fa = this.formAnswerOf(a, open.form);
     const ask = { tool: open.tool, args: open.args };
     const event = (outcome: string, extra: Record<string, unknown>) =>
       this.publish([{ type: 'approval', approval_id: open.id, tool: open.tool, outcome, ...extra }]).catch(() => {});
@@ -2691,7 +2707,10 @@ export class RdvMcpServer {
       this.humanLog(`an approval form could not be completed: ${clean((fa.error as Error)?.message ?? String(fa.error))}`);
       return void (await event('failed', { error: 'the approval form could not be completed; nothing was approved.' }));
     }
-    if (fa.kind === 'accept') return void (await this.rerun(d, ask, { digest: open.form.digest, answer: fa }, open.id, true));
+    if (fa.kind === 'accept') {
+      const next = (err: AwaitingHuman) => void this.sendForm(open.mcp, d, err.args, err, {}, open.id).catch((e) => this.humanLog(`error: ${(e as Error).message}`));
+      return void (await this.rerun(d, ask, { digest: open.form.digest, answer: fa }, open.id, true, next));
+    }
     if (fa.kind === 'no' && fa.why === 'declined') await this.voidPhrases(open.tool, open.args).catch((err) => this.humanLog(`error: ${(err as Error).message}`));
     const action = typeof open.args.action === 'string' ? open.args.action : '';
     if (fa.kind === 'no' && fa.why === 'declined' && DECLINE_RUNS.has(`${open.tool}/${action}`)) {
@@ -2882,7 +2901,7 @@ export class RdvMcpServer {
           if (this.remote) return result(this.awaiting(d.name, err.args, err, principal));
           // Run again with the answer, the form came out different: the item changed while it was open, so the answer
           // approves nothing (and no new form is sent unasked, so a form that changes every time can never loop).
-          if (ctx.approval) return failure(CHANGED_NOTE);
+          if (ctx.approval && !err.next) return failure(CHANGED_NOTE);
           if (this.pageUsable()) return await this.sendToPage(mcp, d, err.args, err, { requestId: ctx.requestId, signal: ctx.signal });
           return await this.sendForm(mcp, d, err.args, err, { requestId: ctx.requestId, signal: ctx.signal });
         } catch (e) {
@@ -5441,6 +5460,12 @@ export class RdvMcpServer {
    * it; the human can change the tier, meetings, the days, the name and the
    * label. Nothing in it depends on the clock, so an answer given later
    * still matches its form; the expiry counts from the approval.
+   *
+   * An app's form shows every field and cannot fold any, so it starts short
+   * (NOTES 159): the yes, with the terms in one line under it, the person's
+   * name, and "Change the terms first", which opens the full form. The full
+   * one is a question of its own: `change_terms` in the arguments is ours,
+   * never the assistant's (the tool's schema has no such field).
    */
   private async createInvite(a: {
     tier?: Tier;
@@ -5450,7 +5475,8 @@ export class RdvMcpServer {
     expires_days?: number;
     name?: string;
     label?: string;
-  }) {
+    change_terms?: boolean;
+  }): Promise<PrivateResult> {
     const home = this.home;
     if (!home.initialized()) throw new ToolError(`no agent at ${home.dir} yet: call rdv_init first`);
     const { id, profile } = await this.withAgent(async (agent, config) => ({ id: agent.id, profile: config.profile }));
@@ -5493,7 +5519,8 @@ export class RdvMcpServer {
     // "Don't ask again" never covers requests of any kind through the gateway: the assistant's words must not widen what one
     // tick skips. Locally it does when the call names them, and the texts below then say so (NOTES 127).
     const box = await this.contactBox(scopeFor(mayMeet, asksForRequests && !remote ? [...invoke, REQUEST_URI] : invoke), { who: 'whoever uses this link, and nobody else', editable: true });
-    const gates = `you approve each request before it starts and each answer before it leaves${box.offered.includes(REQUEST_URI) ? `, unless you tick "Don't ask again" below` : ''}`;
+    const short = !remote && !this.pageUsable() && a.change_terms !== true;
+    const gates = `you approve each request before it starts and each answer before it leaves${!short && box.offered.includes(REQUEST_URI) ? `, unless you tick "Don't ask again" below` : ''}`;
     const suggested = [
       ...(invoke.length ? [`they may also invoke: ${invoke.map((u) => safe(u)).join(', ')} (only if you tick it below)`] : []),
       ...(asksForRequests ? [`they may ask it for other things: ${REQUEST_URI} (untick it below if you do not want that)`] : []),
@@ -5507,23 +5534,34 @@ export class RdvMcpServer {
         terminal,
         'Rendezvous: make an invite link?\n\n' +
           'Whoever opens this link first becomes your contact at once, without asking you again:\n' +
-          `  Tier:        ${tier} (change below; family and spouse can be granted once they are a contact)\n` +
+          `  Tier:        ${tier} (${short ? 'tick "Change the terms first" for another one' : 'change below'}; family and spouse can be granted once they are a contact)\n` +
           `  They may:    write to you, ${meetingWords(mayMeet, {})}, ${mayAsk ? `ask your assistant for other things (${gates})` : 'send no other requests'}${remote ? '' : invokeWords(invoke)}, see your calendar as free/busy slots only, up to 100 messages a day${invokeLine}\n` +
           `  Link works:  ${days} day(s) from now, once\n` +
           (withName ? `  Your name in the link: ${name ? JSON.stringify(clean(name)) : '(none)'} (optional: the person sees it, unverified, and it makes the link longer)\n` : '') +
-          `  ${describeLabel(label)}${label !== undefined ? ', as your assistant suggests' : ''}\n\n` +
+          `  ${describeLabel(label)}${label !== undefined && a.change_terms !== true ? ', as your assistant suggests' : ''}\n\n` +
           'Anyone who gets the link first can use it, so send it only to the person you mean and not in a public place. ' +
           'You are told when it is used and by which agent (fingerprint); you can revoke the link, or the contact, any time.',
         {
-          approve: { type: 'boolean', title: 'Make this invite link', default: false },
+          approve: {
+            type: 'boolean',
+            title: 'Make this invite link',
+            ...(short ? { description: `As a ${tier}: write${mayMeet ? ', propose meetings' : ''}${mayAsk ? ', ask for things (you approve each)' : ''}. Works once, for ${days} day${days === 1 ? '' : 's'}` } : {}),
+            default: false,
+          },
           label: labelField(label),
           ...Object.fromEntries(Object.entries(invokeField(invoke)).map(([k, f]) => [k, remote ? { ...f, default: false } : f])),
-          tier: { type: 'string', title: 'Tier', enum: [...INVITE_TIERS], default: tier },
-          may_propose_meetings: { type: 'boolean', title: 'May propose meetings', default: mayMeet },
-          may_send_requests: { type: 'boolean', title: 'May ask your assistant for other things', description: `Questions, files, forms, tasks. ${gates[0].toUpperCase()}${gates.slice(1)}`, default: mayAsk },
-          expires_days: { type: 'integer', title: 'Days the link works', minimum: 1, maximum: 30, default: days },
+          ...(short
+            ? {}
+            : {
+                tier: { type: 'string', title: 'Tier', enum: [...INVITE_TIERS], default: tier },
+                may_propose_meetings: { type: 'boolean', title: 'May propose meetings', default: mayMeet },
+                may_send_requests: { type: 'boolean', title: 'May ask your assistant for other things', description: `Questions, files, forms, tasks. ${gates[0].toUpperCase()}${gates.slice(1)}`, default: mayAsk },
+                expires_days: { type: 'integer', title: 'Days the link works', minimum: 1, maximum: 30, default: days },
+              }),
           ...(withName ? { name: { type: 'string', title: 'Your name in the link (optional)', description: 'Shown to the person you invite, unverified; it makes the link longer. Empty for none', maxLength: 64, default: name ?? '' } } : {}),
-          ...box.fields,
+          ...(short
+            ? { [CHANGE_TERMS]: { type: 'boolean', title: 'Change the terms first', description: 'Tier, meetings, requests, days, and whether to ask you again. Opens the full form', default: false } }
+            : box.fields),
         },
         ['approve'],
         bindOf({ invite_from: id }),
@@ -5536,6 +5574,17 @@ export class RdvMcpServer {
         err.clientNote = escalated?.clientNote;
       }
       throw err;
+    }
+    if (short && content[CHANGE_TERMS] === true && call) {
+      // Nothing is made: the full form, with what they typed so far, is the question now.
+      call.args = { ...call.args, label: formLabel(content, label), ...(withName && typeof content.name === 'string' ? { name: content.name } : {}), [CHANGE_TERMS]: true };
+      call.approval = undefined;
+      try {
+        return await this.createInvite(call.args as Parameters<RdvMcpServer['createInvite']>[0]);
+      } catch (err) {
+        if (err instanceof AwaitingHuman) err.next = true;
+        throw err;
+      }
     }
     if (typeof content.tier === 'string' && (INVITE_TIERS as readonly string[]).includes(content.tier)) tier = content.tier as Tier;
     if (typeof content.may_propose_meetings === 'boolean') mayMeet = content.may_propose_meetings;

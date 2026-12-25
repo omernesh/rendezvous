@@ -66964,6 +66964,8 @@ var AwaitingHuman = class extends Error {
   suggestions = [];
   /** Beside the form on the page, outside its digest. */
   pageNote;
+  /** The human asked for this longer form in the one they answered: it is sent as a new question, not as a changed one (NOTES 159). */
+  next = false;
   /** Added to what the client is told: why this one asks. */
   clientNote;
   constructor(form, args) {
@@ -67089,6 +67091,7 @@ function phraseOf(tool, args) {
   const peer = arg("agent_id");
   return group === void 0 ? void 0 : (a, i3) => a === action && (peer !== void 0 ? i3 === newcomerKey(group, peer) : i3.startsWith(newcomerKey(group, "")));
 }
+var CHANGE_TERMS = "change_terms";
 var changedNote = (what) => `${what.charAt(0).toUpperCase()}${what.slice(1)}${CHANGED_NOTE.slice("it".length)}`;
 var CHANGED_NOTE = "it changed since your user reviewed it in the approval form, so their answer did nothing. Nothing was done; if they still want it, call the tool again: a new form shows it as it is now.";
 var ALWAYS_ALLOW_FIELD = "always_allow";
@@ -67684,7 +67687,7 @@ var RdvMcpServer = class {
    * changed item comes back as `changed` (published too when `publishChanged`:
    * a local client has no page that shows the new form).
    */
-  async rerun(d, ask, approval, approvalId, publishChanged = false) {
+  async rerun(d, ask, approval, approvalId, publishChanged = false, next) {
     let out;
     const ctx = { tool: ask.tool, args: ask.args, approval, principal: ask.principal, deferred: true };
     try {
@@ -67698,7 +67701,9 @@ var RdvMcpServer = class {
       if (err instanceof Declined)
         out = { kind: "done", value: this.remoteSafe(err.body) };
       else if (err instanceof AwaitingHuman) {
-        if (publishChanged) {
+        if (err.next && next)
+          next(err);
+        else if (publishChanged) {
           await this.publish([
             {
               type: "approval",
@@ -68498,7 +68503,7 @@ Your messages and your card go to every relay your agent listens on. Only allow 
    * answer runs the step again (`formAnswered`, issue #103). The
    * same form already open is not sent twice.
    */
-  async sendForm(mcp, d, args, err, ctx) {
+  async sendForm(mcp, d, args, err, ctx, later) {
     const form = err.form;
     for (const open3 of this.openForms.values()) {
       if (open3.form.digest === form.digest)
@@ -68506,13 +68511,17 @@ Your messages and your card go to every relay your agent listens on. Only allow 
     }
     if (this.openForms.size >= MAX_OPEN_FORMS)
       return this.runCall(mcp, d, args, { ...ctx, noForm: true });
-    const id = randomBytes12(8).toString("hex");
-    const open2 = { id, tool: d.name, args, form };
+    const id = later ?? randomBytes12(8).toString("hex");
+    const open2 = { id, tool: d.name, args, form, mcp };
     this.openForms.set(id, open2);
     this.humanLog(`an approval form is waiting for you: ${firstFormLine(form.message)} (it appears in your assistant's window; nothing happens until you answer it)`);
     const answered = mcp.server.elicitInput({ mode: "form", message: `${form.message}
 
 ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, required: form.required } }, { timeout: this.elicitTimeoutMs }).then((res) => ({ res }), (error62) => ({ error: error62 }));
+    if (later) {
+      void answered.then((a) => this.formAnswered(d, open2, a));
+      return result(this.formAwaiting(id, false));
+    }
     const quick = await within4(answered, this.formWaitMs ?? formWaitFor(mcp.server.getClientVersion()), ctx.signal);
     if (quick && !ctx.signal?.aborted) {
       this.openForms.delete(id);
@@ -68522,7 +68531,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
     return result(this.formAwaiting(id, false));
   }
   /** What a form's answer means for the step: the gate code reads it exactly as a form answered during its call. */
-  formAnswerOf(a) {
+  formAnswerOf(a, form) {
     if ("error" in a) {
       const err = a.error;
       if (err instanceof McpError && err.code === ErrorCode.RequestTimeout) {
@@ -68534,8 +68543,9 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       return { error: err };
     }
     const res = a.res;
+    const terms = Object.hasOwn(form.properties, CHANGE_TERMS) && res.content?.[CHANGE_TERMS] === true;
     if (res.action === "accept")
-      return res.content?.approve === true ? { kind: "accept", content: res.content } : { kind: "no", why: "unchecked" };
+      return res.content && (res.content.approve === true || terms) ? { kind: "accept", content: res.content } : { kind: "no", why: "unchecked" };
     if (res.action === "decline")
       return { kind: "no", why: "declined" };
     return { kind: "unanswered", note: "The approval form was closed without an answer (cancelled), so nothing was approved." };
@@ -68547,7 +68557,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
    * phrase path).
    */
   async settle(mcp, d, args, form, a, ctx) {
-    const fa = this.formAnswerOf(a);
+    const fa = this.formAnswerOf(a, form);
     if ("invalid" in fa)
       return failure2("the approval form came back with an answer that does not fit the form. Nothing was approved; ask your user again.");
     if ("error" in fa)
@@ -68569,7 +68579,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
   async formAnswered(d, open2, a) {
     if (!this.openForms.delete(open2.id))
       return;
-    const fa = this.formAnswerOf(a);
+    const fa = this.formAnswerOf(a, open2.form);
     const ask = { tool: open2.tool, args: open2.args };
     const event = (outcome, extra) => this.publish([{ type: "approval", approval_id: open2.id, tool: open2.tool, outcome, ...extra }]).catch(() => {
     });
@@ -68579,8 +68589,10 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       this.humanLog(`an approval form could not be completed: ${clean4(fa.error?.message ?? String(fa.error))}`);
       return void await event("failed", { error: "the approval form could not be completed; nothing was approved." });
     }
-    if (fa.kind === "accept")
-      return void await this.rerun(d, ask, { digest: open2.form.digest, answer: fa }, open2.id, true);
+    if (fa.kind === "accept") {
+      const next = (err) => void this.sendForm(open2.mcp, d, err.args, err, {}, open2.id).catch((e) => this.humanLog(`error: ${e.message}`));
+      return void await this.rerun(d, ask, { digest: open2.form.digest, answer: fa }, open2.id, true, next);
+    }
     if (fa.kind === "no" && fa.why === "declined")
       await this.voidPhrases(open2.tool, open2.args).catch((err) => this.humanLog(`error: ${err.message}`));
     const action = typeof open2.args.action === "string" ? open2.args.action : "";
@@ -68731,7 +68743,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
         try {
           if (this.remote)
             return result(this.awaiting(d.name, err.args, err, principal));
-          if (ctx.approval)
+          if (ctx.approval && !err.next)
             return failure2(CHANGED_NOTE);
           if (this.pageUsable())
             return await this.sendToPage(mcp, d, err.args, err, { requestId: ctx.requestId, signal: ctx.signal });
@@ -70797,6 +70809,12 @@ The new agent:
    * it; the human can change the tier, meetings, the days, the name and the
    * label. Nothing in it depends on the clock, so an answer given later
    * still matches its form; the expiry counts from the approval.
+   *
+   * An app's form shows every field and cannot fold any, so it starts short
+   * (NOTES 159): the yes, with the terms in one line under it, the person's
+   * name, and "Change the terms first", which opens the full form. The full
+   * one is a question of its own: `change_terms` in the arguments is ours,
+   * never the assistant's (the tool's schema has no such field).
    */
   async createInvite(a) {
     const home = this.home;
@@ -70837,7 +70855,8 @@ The new agent:
     }
     const terminal = `rdv invite create --tier ${tier}${mayMeet ? "" : " --no-meetings"}${mayAsk ? "" : " --no-requests"}${invoke.length ? " --invoke <capability-uri>" : ""} --expires ${days2}d --name "<your name>" --label "<their name>" --home "${home.dir}"`;
     const box = await this.contactBox(scopeFor(mayMeet, asksForRequests && !remote ? [...invoke, REQUEST_URI] : invoke), { who: "whoever uses this link, and nobody else", editable: true });
-    const gates = `you approve each request before it starts and each answer before it leaves${box.offered.includes(REQUEST_URI) ? `, unless you tick "Don't ask again" below` : ""}`;
+    const short = !remote && !this.pageUsable() && a.change_terms !== true;
+    const gates = `you approve each request before it starts and each answer before it leaves${!short && box.offered.includes(REQUEST_URI) ? `, unless you tick "Don't ask again" below` : ""}`;
     const suggested = [
       ...invoke.length ? [`they may also invoke: ${invoke.map((u) => safe4(u)).join(", ")} (only if you tick it below)`] : [],
       ...asksForRequests ? [`they may ask it for other things: ${REQUEST_URI} (untick it below if you do not want that)`] : []
@@ -70850,22 +70869,29 @@ The new agent:
       content = await this.settingForm(terminal, `Rendezvous: make an invite link?
 
 Whoever opens this link first becomes your contact at once, without asking you again:
-  Tier:        ${tier} (change below; family and spouse can be granted once they are a contact)
+  Tier:        ${tier} (${short ? 'tick "Change the terms first" for another one' : "change below"}; family and spouse can be granted once they are a contact)
   They may:    write to you, ${meetingWords(mayMeet, {})}, ${mayAsk ? `ask your assistant for other things (${gates})` : "send no other requests"}${remote ? "" : invokeWords(invoke)}, see your calendar as free/busy slots only, up to 100 messages a day${invokeLine}
   Link works:  ${days2} day(s) from now, once
 ` + (withName ? `  Your name in the link: ${name ? JSON.stringify(clean4(name)) : "(none)"} (optional: the person sees it, unverified, and it makes the link longer)
-` : "") + `  ${describeLabel(label)}${label !== void 0 ? ", as your assistant suggests" : ""}
+` : "") + `  ${describeLabel(label)}${label !== void 0 && a.change_terms !== true ? ", as your assistant suggests" : ""}
 
 Anyone who gets the link first can use it, so send it only to the person you mean and not in a public place. You are told when it is used and by which agent (fingerprint); you can revoke the link, or the contact, any time.`, {
-        approve: { type: "boolean", title: "Make this invite link", default: false },
+        approve: {
+          type: "boolean",
+          title: "Make this invite link",
+          ...short ? { description: `As a ${tier}: write${mayMeet ? ", propose meetings" : ""}${mayAsk ? ", ask for things (you approve each)" : ""}. Works once, for ${days2} day${days2 === 1 ? "" : "s"}` } : {},
+          default: false
+        },
         label: labelField(label),
         ...Object.fromEntries(Object.entries(invokeField(invoke)).map(([k, f]) => [k, remote ? { ...f, default: false } : f])),
-        tier: { type: "string", title: "Tier", enum: [...INVITE_TIERS], default: tier },
-        may_propose_meetings: { type: "boolean", title: "May propose meetings", default: mayMeet },
-        may_send_requests: { type: "boolean", title: "May ask your assistant for other things", description: `Questions, files, forms, tasks. ${gates[0].toUpperCase()}${gates.slice(1)}`, default: mayAsk },
-        expires_days: { type: "integer", title: "Days the link works", minimum: 1, maximum: 30, default: days2 },
+        ...short ? {} : {
+          tier: { type: "string", title: "Tier", enum: [...INVITE_TIERS], default: tier },
+          may_propose_meetings: { type: "boolean", title: "May propose meetings", default: mayMeet },
+          may_send_requests: { type: "boolean", title: "May ask your assistant for other things", description: `Questions, files, forms, tasks. ${gates[0].toUpperCase()}${gates.slice(1)}`, default: mayAsk },
+          expires_days: { type: "integer", title: "Days the link works", minimum: 1, maximum: 30, default: days2 }
+        },
         ...withName ? { name: { type: "string", title: "Your name in the link (optional)", description: "Shown to the person you invite, unverified; it makes the link longer. Empty for none", maxLength: 64, default: name ?? "" } } : {},
-        ...box.fields
+        ...short ? { [CHANGE_TERMS]: { type: "boolean", title: "Change the terms first", description: "Tier, meetings, requests, days, and whether to ask you again. Opens the full form", default: false } } : box.fields
       }, ["approve"], bindOf({ invite_from: id }), ["tier", "may_propose_meetings", "may_send_requests", "expires_days", "name", ALWAYS_ALLOW_FIELD]);
     } catch (err) {
       if (err instanceof AwaitingHuman) {
@@ -70874,6 +70900,17 @@ Anyone who gets the link first can use it, so send it only to the person you mea
         err.clientNote = escalated?.clientNote;
       }
       throw err;
+    }
+    if (short && content[CHANGE_TERMS] === true && call) {
+      call.args = { ...call.args, label: formLabel(content, label), ...withName && typeof content.name === "string" ? { name: content.name } : {}, [CHANGE_TERMS]: true };
+      call.approval = void 0;
+      try {
+        return await this.createInvite(call.args);
+      } catch (err) {
+        if (err instanceof AwaitingHuman)
+          err.next = true;
+        throw err;
+      }
     }
     if (typeof content.tier === "string" && INVITE_TIERS.includes(content.tier))
       tier = content.tier;

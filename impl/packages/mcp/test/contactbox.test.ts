@@ -49,6 +49,8 @@ function human(...answers: Array<Record<string, unknown>>): { handler: ElicitHan
     asked,
     handler: (params: ElicitRequest['params']): ElicitResult => {
       const s = (params as { requestedSchema: { properties: Asked['properties']; required?: string[] } }).requestedSchema;
+      // The box is in the full invite form: open it from the short one (NOTES 159).
+      if (s.properties.change_terms) return { action: 'accept', content: { approve: false, change_terms: true } };
       asked.push({ message: String(params.message), properties: s.properties, required: s.required });
       return { action: 'accept', content: { approve: true, ...(answers.shift() ?? {}) } };
     },
