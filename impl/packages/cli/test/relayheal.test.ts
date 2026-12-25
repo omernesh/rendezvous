@@ -186,7 +186,10 @@ describe('the owner decides', () => {
     expect(autoRelaysOf({ relays: all, auto_relays: [] })).toEqual([]);
     const plain = new Home(join(dir, 'plain'));
     expect((await initHome(plain, { profile: 'default' })).config.auto_relays).toEqual(all);
-    expect((await initHome(new Home(join(dir, 'named')), { profile: 'default', relays: [urls[0]] })).config.auto_relays).toBeUndefined();
+    // Named by the owner: theirs, also when they are exactly the defaults.
+    const named = (await initHome(new Home(join(dir, 'named')), { profile: 'default', relays: all })).config;
+    expect(named.auto_relays).toEqual([]);
+    expect(autoRelaysOf(named)).toEqual([]);
   });
 });
 

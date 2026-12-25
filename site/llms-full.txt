@@ -2149,6 +2149,10 @@ When a default relay has been down for a day while others work, the server asks
 the same site for `relays.json` and adds the next relay from it (NOTES 160). A
 relay you chose yourself is never replaced. The same setting turns this off.
 
+Two limits: an agent that was away until all its relays were gone does not
+recover by itself (add a relay with `rdv relays add`), and correcting the list
+does not take back relays that agents already added.
+
 ## Tools
 
 | Tool | Input | Output |

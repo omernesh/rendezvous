@@ -56768,7 +56768,9 @@ async function initHome(home, opts) {
   const config2 = {
     profile,
     relays,
-    ...opts.relays?.length ? {} : { auto_relays: [...relays] },
+    // Always written: named relays are the owner's, also when they are the very defaults.
+    auto_relays: !opts.relays?.length ? [...relays] : opts.relaysFrom ? autoRelaysOf({ ...opts.relaysFrom, relays }) : [],
+    ...opts.relaysFrom?.avoid_relays ? { avoid_relays: opts.relaysFrom.avoid_relays.filter((r) => !relays.includes(r)) } : {},
     addresses,
     policy: { inbound: "prompt", public: publicPointer },
     public_pointer: publicPointer
@@ -71007,6 +71009,8 @@ Your agent refuses this member's messages in the group: ${why}. That can mean tw
       emails: given(a.email, a.emails) ?? keep("email"),
       phones: given(a.phone, a.phones) ?? keep("phone"),
       relays: a.relays?.length ? a.relays : config2.relays,
+      // Relays named in this call are the owner's; kept ones stay what they were. What the owner removed stays away.
+      relaysFrom: a.relays?.length ? { relays: a.relays, auto_relays: [], avoid_relays: config2.avoid_relays } : config2,
       publicPointer: a.public_pointer ?? config2.public_pointer
     };
     const lost = {

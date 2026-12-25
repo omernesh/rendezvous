@@ -54,8 +54,8 @@ export interface Config {
   mirror_relays?: string[];
   /**
    * The relays in `relays` that came as defaults, or replaced one (relayheal.ts,
-   * NOTES 160): only these are ever replaced on their own. Absent: an agent
-   * from before that, or one whose owner named its relays (autoRelaysOf).
+   * NOTES 160): only these are ever replaced on their own. Empty: the owner
+   * named them all. Absent: an agent from before that (autoRelaysOf).
    */
   auto_relays?: string[];
   /** Relays the owner removed: never brought back on their own. */

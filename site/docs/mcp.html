@@ -156,6 +156,9 @@ address. <code>RDV_UPDATE_CHECK=off</code> turns it off (also for <code>rdv-gate
 <p>When a default relay has been down for a day while others work, the server asks
 the same site for <code>relays.json</code> and adds the next relay from it (NOTES 160). A
 relay you chose yourself is never replaced. The same setting turns this off.</p>
+<p>Two limits: an agent that was away until all its relays were gone does not
+recover by itself (add a relay with <code>rdv relays add</code>), and correcting the list
+does not take back relays that agents already added.</p>
 <h2 id="tools">Tools<a class="anchor" href="#tools" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <div class="tablewrap" tabindex="0"><table>
 <thead>

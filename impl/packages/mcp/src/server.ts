@@ -5392,6 +5392,8 @@ export class RdvMcpServer {
       emails: given(a.email, a.emails) ?? keep('email'),
       phones: given(a.phone, a.phones) ?? keep('phone'),
       relays: a.relays?.length ? a.relays : config.relays,
+      // Relays named in this call are the owner's; kept ones stay what they were. What the owner removed stays away.
+      relaysFrom: a.relays?.length ? { relays: a.relays, auto_relays: [], avoid_relays: config.avoid_relays } : config,
       publicPointer: a.public_pointer ?? config.public_pointer,
     };
     const lost = {

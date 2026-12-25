@@ -252,6 +252,8 @@ export interface InitOptions {
   profile: string;
   /** None: DEFAULT_RELAYS (the public set, NOTES 69). */
   relays?: string[];
+  /** `relays` are those of the agent this one replaces, and this is what its config said about where they came from (NOTES 160). */
+  relaysFrom?: Pick<Config, 'relays' | 'auto_relays' | 'avoid_relays'>;
   emails?: string[];
   phones?: string[];
   publicPointer?: boolean;
@@ -313,7 +315,9 @@ export async function initHome(home: Home, opts: InitOptions): Promise<{ id: str
   const config: Config = {
     profile,
     relays,
-    ...(opts.relays?.length ? {} : { auto_relays: [...relays] }),
+    // Always written: named relays are the owner's, also when they are the very defaults.
+    auto_relays: !opts.relays?.length ? [...relays] : opts.relaysFrom ? autoRelaysOf({ ...opts.relaysFrom, relays }) : [],
+    ...(opts.relaysFrom?.avoid_relays ? { avoid_relays: opts.relaysFrom.avoid_relays.filter((r) => !relays.includes(r)) } : {}),
     addresses,
     policy: { inbound: 'prompt', public: publicPointer },
     public_pointer: publicPointer,
