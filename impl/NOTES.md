@@ -5938,6 +5938,13 @@ Issue #212. Nobody heard that an invite was accepted or a message came unless th
 - **One setting.** `news` in `config.json`, read by the writer, `rdv-mcp` and the hook, so off is off at once, also for a line that waits; without it `NEWS_DEFAULT` in `news.ts` decides, the only place that holds the default.
 - **Not built.** A notification from the computer while no app is open. Cursor's and Gemini CLI's own session hooks: there the tool result does it.
 
+## 155. Fewer steps from an invite to the first message
+
+- **No look before.** `rdv_init` with `invite` creates the agent or keeps the one that exists, so an assistant needs no `rdv_status` first. Every call can cost the user a permission question of their app.
+- **No look after.** Accepting an invite (`rdv_init`, `rdv_accept_invite`) waits up to 10 seconds for the inviter's agent and returns `connected`. The contact is then not told again as news. An inviter who is off costs those 10 seconds once; the user can write already and the message is kept (NOTES 144).
+- **One question instead of two.** Setup asks whom to invite and how the link is sent together, as plain text, because the best answer is a name and not one of a list.
+- **Unchanged:** every yes. The user still says "accept", approves an invite in the form, and approves what others may do.
+
 ## Not implemented yet
 
 

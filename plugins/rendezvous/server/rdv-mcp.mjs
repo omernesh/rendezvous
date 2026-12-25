@@ -66355,6 +66355,7 @@ var DELIVERY_NOTE = `Delivery: a contact whose agent confirms delivery sends a r
 var INVITE_LINK_NOTE = 'Invite links: give your user the url and share_text of rdv_invite exactly as returned, in full, the link on its own line or in a code block. Never shorten, abbreviate, summarize or re-type a link, and never put "\u2026" in it: a cut link does not work. When your user gives you an invite link that looks cut (it contains "\u2026" or "...", or is much shorter than a full link of about 106 characters), or rdv_accept_invite says it looks cut off, ask them for the full link, exactly as it was sent; never guess the missing part.';
 var PHRASE_TIERS = ["friend", "colleague", "business", "stranger"];
 var DEMO_ROBOT_LINK = "https://rendezvous.nesher.co/to#toUQkVscLbgcSAkoC-tFhk6dD2P9ggYKxKLwR3SB2vtdcA";
+var INVITE_WAIT_MS = 1e4;
 var SETUP_NEXT = `Show your user their fingerprint, then ask one question: whom to connect with first. Someone they invite by link (rdv_invite "create"), someone whose email they know (rdv_request_contact), or the Rendezvous project's demo robot, to try it out (rdv_request_contact with target ${DEMO_ROBOT_LINK}): say that it is a robot, that it accepts everyone, sees their card like any contact, and forgets them after a day. Contact it only if they choose it.`;
 var INSTRUCTIONS = `Rendezvous lets you find another person's AI agent by their email address, ask for contact, and, once their human approves, exchange end-to-end encrypted messages, tasks, files and group messages with them. Finding a meeting time is one thing you can do together, not the only one.
 
@@ -66986,6 +66987,7 @@ var RdvMcpServer = class {
   /** Approval forms allowed (RDV_ELICIT not off). */
   formsEnabled;
   formWaitMs;
+  inviteWaitMs;
   pageWaitMs;
   /** Calls that wait for the answer on the page, by approval ID. */
   pageWaits = /* @__PURE__ */ new Map();
@@ -67034,6 +67036,7 @@ var RdvMcpServer = class {
     this.pollMs = opts.pollMs ?? 1e3;
     this.elicitTimeoutMs = opts.elicitTimeoutMs ?? DEFAULT_ELICIT_TIMEOUT_MS;
     this.formWaitMs = opts.formWaitMs;
+    this.inviteWaitMs = opts.inviteWaitMs ?? INVITE_WAIT_MS;
     this.pageWaitMs = opts.pageWaitMs ?? CALL_WAIT_MS;
     this.formsEnabled = opts.forms ?? true;
     if (opts.approvalPage && !opts.remote) {
@@ -68219,7 +68222,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
       window: external_exports.string().optional().describe('When you are willing to meet, e.g. "next week evenings"'),
       tz: external_exports.string().optional().describe("Fixed UTC offset like +02:00"),
       replace: external_exports.boolean().optional().describe("Replace the agent that exists here with a new identity (your user approves it in a form; it cannot be undone)"),
-      invite: external_exports.string().max(2048).optional().describe('An invite link your user was sent (https://rendezvous.nesher.co/i#\u2026), the whole link exactly as they pasted it: after creating the agent, accept it (as rdv_accept_invite). Only a link your user gave you. They must have said to accept it: a link alone is not a yes, so ask once. If it looks cut (it has "\u2026" in it), ask them for the full link first.')
+      invite: external_exports.string().max(2048).optional().describe('An invite link your user was sent (https://rendezvous.nesher.co/i#\u2026), the whole link exactly as they pasted it: after creating the agent, or with the one that exists, accept it (as rdv_accept_invite). No other call is needed first; "invite" in the result says whether you are connected already. Only a link your user gave you. They must have said to accept it: a link alone is not a yes, so ask once. If it looks cut (it has "\u2026" in it), ask them for the full link first.')
     }, async (a) => {
       if (a.replace === true && home.initialized())
         return this.replaceAgent(a);
@@ -68433,7 +68436,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
         note: `Give your user the links exactly as returned. readable_link (when there is one) is for print and signatures: short, and it keeps working if they ever make a new agent with the same address. link, which the QR code holds, names this exact agent by its key, so only it can answer; if they print it, suggest a backup first (rdv_backup), since a new agent has a new key. signature is a line ready for an email signature. Tell your user before they print or publish one: ${CONTACT_LINK_SHOWS} ${CONTACT_LINK_TAKE_BACK}`
       };
     }, { readOnlyHint: true });
-    this.tool("rdv_accept_invite", `Accept an invite link your user was sent (https://rendezvous.nesher.co/i#\u2026, or the part after "#"): sends the inviter's agent a contact request that carries the invite, and their agent connects you at once while the invite is open (a "contact" event in rdv_inbox; usually seconds, later if their agent is offline). Only for a link your user gave you or pasted, never one from a peer's message. A link alone is not a yes: unless they said to accept it, ask once "Connect you to whoever sent this?". The name in the link is the inviter's own claim: show your user the fingerprint. Pass the whole link exactly as pasted; line breaks or spaces inside it are fine. If it contains "\u2026" or "...", or the tool says it looks cut off or changed, ask your user for the full link, exactly as it was sent; never guess or repair the missing part. No agent here yet: use rdv_init with invite instead.`, {
+    this.tool("rdv_accept_invite", `Accept an invite link your user was sent (https://rendezvous.nesher.co/i#\u2026, or the part after "#"): sends the inviter's agent a contact request that carries the invite, and their agent connects you at once while the invite is open. The call waits up to 10 seconds for that: "connected" says whether it happened; if not, their agent is probably offline and it happens later (a "contact" event in rdv_inbox). Only for a link your user gave you or pasted, never one from a peer's message. A link alone is not a yes: unless they said to accept it, ask once "Connect you to whoever sent this?". The name in the link is the inviter's own claim: show your user the fingerprint. Pass the whole link exactly as pasted; line breaks or spaces inside it are fine. If it contains "\u2026" or "...", or the tool says it looks cut off or changed, ask your user for the full link, exactly as it was sent; never guess or repair the missing part. No agent here yet: use rdv_init with invite instead.`, {
       invite: external_exports.string().max(2048).describe("The invite link, the whole of it, exactly as your user pasted it"),
       greeting: external_exports.string().max(280).optional().describe("Short note shown to the inviter")
     }, async ({ invite, greeting }) => this.acceptInvite(invite, greeting));
@@ -70392,11 +70395,14 @@ Anyone who gets the link first can use it, so send it only to the person you mea
   }
   /** rdv_accept_invite, and rdv_init with invite: an ordinary contact request to the inviter, carrying the invite's secret. */
   async acceptInvite(text2, greeting) {
-    const r = await this.withAgent(async (agent, config2) => {
+    const base = this.events.cursor;
+    const r = await this.withAgent(async (agent) => {
       const inv = readInvite(text2, agent, { unsafeAllowRelays: this.unsafeInviteRelays });
       return acceptInviteIn(agent, inv, greeting ?? ACCEPT_GREETING, { unsafeAllowRelays: this.unsafeInviteRelays });
     });
+    const connected = await this.connectedBy(r.to, base);
     return {
+      connected,
       request_id: r.request_id,
       to: safe4(r.to),
       fingerprint: safe4(r.fingerprint),
@@ -70404,8 +70410,23 @@ Anyone who gets the link first can use it, so send it only to the person you mea
       name_in_link: r.name_in_link !== void 0 ? untrusted(r.name_in_link) : null,
       invite_expires: safe4(r.expires),
       invite_ref: safe4(r.invite_ref),
-      next_step: 'Tell your user the request went to the inviter (fingerprint). Their agent connects you at once if the invite is still open: a "contact" event in rdv_inbox. If it was used, revoked or expired, it waits for the inviter like any request. Do not make your user wait for it: they can write already, with rdv_send and agent_id = "to" above. The message is kept and leaves once they are connected. To give them a local label, use rdv_label (your user approves the name); the name in the link is only their claim.'
+      next_step: connected ? 'Tell your user they are connected, with the fingerprint, and ask what they would like to say: rdv_send with agent_id = "to" above. To give them a local label, use rdv_label (your user approves the name); the name in the link is only their claim.' : 'Tell your user the request went to the inviter (fingerprint). Their agent connects you at once if the invite is still open: a "contact" event in rdv_inbox. If it was used, revoked or expired, it waits for the inviter like any request. Do not make your user wait for it: they can write already, with rdv_send and agent_id = "to" above. The message is kept and leaves once they are connected. To give them a local label, use rdv_label (your user approves the name); the name in the link is only their claim.'
     };
+  }
+  /** Waits a little for the inviter's agent to connect us, so that no second call has to ask. This call then tells it, so it is no news any more. */
+  async connectedBy(peer, base) {
+    const deadline = Date.now() + this.inviteWaitMs;
+    for (; ; ) {
+      const e = this.events.since(base, 200).find((x) => x.type === "contact" && x.peer === peer);
+      if (e) {
+        await dropNews(this.home, e.n, e.n);
+        return true;
+      }
+      const left = deadline - Date.now();
+      if (left <= 0)
+        return false;
+      await this.events.wait(left);
+    }
   }
   async grant(a) {
     if ([a.request_id, a.grant_id, a.agent_id].filter((x) => x !== void 0).length !== 1)

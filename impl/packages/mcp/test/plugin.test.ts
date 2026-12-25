@@ -1868,7 +1868,7 @@ describe('the skill covers general tasks, files and auto-approve (issue #29)', (
 
   it('the onboarding ends in a first contact, with an invite link when they have no agent', () => {
     const md = readFileSync(ONBOARDING, 'utf8').replace(/\s+/g, ' ');
-    expect(md).toContain('Invite someone by link (Recommended)');
+    expect(md).toContain('Who would you like to invite first?');
     expect(md).toContain('agent_found: false');
     expect(withoutRules(readFileSync(ONBOARDING, 'utf8'))).not.toMatch(/auto[-_ ]?approve|dangerous mode/i);
   });
@@ -1885,6 +1885,9 @@ describe('invite links (NOTES 101)', () => {
     const md = readFileSync(ONBOARDING, 'utf8');
     const shortcut = md.slice(md.indexOf('## Shortcut: set up from an invite link'), md.indexOf('## Step 1 of 3')).replace(/\s+/g, ' ');
     expect(shortcut).toContain('**No questions.**');
+    // Nor a look before or after: rdv_init keeps an agent that exists, and waits for the inviter itself.
+    expect(shortcut).toContain('Do not call `rdv_status`');
+    expect(shortcut).toContain('don\'t call `rdv_inbox`');
     expect(shortcut).not.toMatch(/One question|What's your first name/);
     // A link alone is no yes, in either skill; and the name stays here.
     const skill = readFileSync(join(SKILL_DIR, 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');

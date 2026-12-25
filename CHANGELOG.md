@@ -6,6 +6,11 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Changed
+- Setting up from an invite link takes two permission questions less: your assistant no longer looks before and after, and says at once whether you are connected.
+- Setup asks whom to invite and how you send the link in one question instead of two.
+- The invite page says that Claude Desktop needs neither Node.js nor git.
+
 ## 0.20.0 - 2026-12-26 {#v0-20-0}
 
 ### Added
