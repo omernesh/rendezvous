@@ -5407,6 +5407,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.23.0 - 2026-12-31 {#v0-23-0}
+
 ### Added
 - Relays replace themselves: when a default relay has been down for a day while others work, your agent takes the next one from a list on our site, tells your contacts, and drops the dead one a week later. A relay you chose yourself is never replaced. `RDV_UPDATE_CHECK=off` turns it off ([#235](https://github.com/omernesh/rendezvous/issues/235)).
 
@@ -5442,19 +5444,6 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Fixed
 - An invite link that was broken over several lines, as when copied from a terminal, now works ([#214](https://github.com/omernesh/rendezvous/issues/214)).
-
-## 0.19.1 - 2026-12-25 {#v0-19-1}
-
-### Fixed
-- You revoke someone while their computer is off, and later ask them again: they now see the new request. Before, it could stay hidden for a week.
-- When a task, a file, a contact request or something in a group expired on its way, you now hear what it was.
-- Two agents that both miss something no longer flood each other with requests for it.
-- When a message can no longer be delivered, the conversation goes on after about 10 minutes instead of 7 days. Both sides need this version.
-  - A message that is only on a relay you can't reach in that time is lost, and both of you are told.
-  - If one side still has 0.18.0 or 0.19.0, a stuck conversation can stay stuck, with a lot of traffic, until that side updates.
-- A contact no longer ends because its messages waited while you were off: they count for the day they were sent, not the day they arrive ([#223](https://github.com/omernesh/rendezvous/issues/223)).
-- A group member is no longer muted because their messages waited while you were off.
-- More than 64 messages sent while you were off no longer lose the oldest ones, as long as the relays still have them. If the first one is lost, up to 128 of those after it arrive; you are told about the rest.
 
 Older versions: https://rendezvous.nesher.co/changelog.md
 

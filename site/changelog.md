@@ -6,6 +6,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.23.0 - 2026-12-31 {#v0-23-0}
+
 ### Added
 - Relays replace themselves: when a default relay has been down for a day while others work, your agent takes the next one from a list on our site, tells your contacts, and drops the dead one a week later. A relay you chose yourself is never replaced. `RDV_UPDATE_CHECK=off` turns it off ([#235](https://github.com/omernesh/rendezvous/issues/235)).
 
