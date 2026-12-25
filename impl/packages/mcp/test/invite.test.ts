@@ -137,6 +137,32 @@ describe('invite links from the chat', () => {
     expect((await ok(alex, 'rdv_invite', { action: 'link', approval_id: ask.approval_id })).url).toContain('/i#');
   }, 60_000);
 
+  it('each full form opens and has its outcome, also while the very same one is open', async () => {
+    root = mkdtempSync(join(tmpdir(), 'rdv-invite-mcp-'));
+    const open: Array<{ full: boolean; answer: (r: { action: 'accept' | 'decline'; content?: Record<string, unknown> }) => void }> = [];
+    const alex = await side('alex', { formWaitMs: 0, elicit: (p) => new Promise((answer) => open.push({ full: !('change_terms' in (p as { requestedSchema: { properties: object } }).requestedSchema.properties), answer })) });
+    const until = async (n: number) => {
+      for (let i = 0; i < 200 && open.length < n; i++) await new Promise((r) => setTimeout(r, 20));
+      expect(open).toHaveLength(n);
+    };
+    const create = async () => (await ok(alex, 'rdv_invite', { action: 'create' })).approval_id as string;
+    const terms = { action: 'accept' as const, content: { approve: false, change_terms: true } };
+    const base = open.length; // rdv_init asked nothing that stays open
+    const first = await create();
+    await until(base + 1);
+    open[base].answer(terms);
+    await until(base + 2);
+    const second = await create();
+    await until(base + 3);
+    open[base + 2].answer(terms);
+    await until(base + 4);
+    expect([open[base + 1].full, open[base + 3].full]).toEqual([true, true]);
+    open[base + 1].answer({ action: 'accept', content: { approve: true } });
+    open[base + 3].answer({ action: 'decline' });
+    expect(await waitEvent(alex, (e) => e.type === 'approval' && e.approval_id === first, 'the first outcome', 10_000)).toMatchObject({ outcome: 'decided', result: { created: true } });
+    expect(await waitEvent(alex, (e) => e.type === 'approval' && e.approval_id === second, 'the second outcome', 10_000)).toMatchObject({ result: { approved: false } });
+  }, 60_000);
+
   it('the link also comes as a QR code picture, only in the result that hands over the link', async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-invite-mcp-'));
     const alex = await side('alex', { elicit: human().handler });

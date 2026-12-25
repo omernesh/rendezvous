@@ -123,7 +123,8 @@ describe('a message that would end the contact waits (NOTES 158)', () => {
     const agent = s.open();
     expect(await agent.sendHeld(s.john.id, { overLimit: true })).toBe(2);
     expect(s.left).toHaveLength(4);
-    expect(s.state().held).toBeUndefined();
+    expect(agent.toJSON().held).toBeUndefined();
+    s.set(JSON.parse(JSON.stringify(agent.toJSON())) as AgentState);
     expect(s.events.at(-1)).toEqual(['held-sent', { peer: s.john.id, messages: 2 }]);
     // Still over: the next one waits again.
     await expect(s.open().send(s.john.id, note('5'))).rejects.toMatchObject({ held: 1 });
@@ -149,20 +150,79 @@ describe('a message that would end the contact waits (NOTES 158)', () => {
     expect(order).toEqual(['first', 'second']);
   });
 
-  it('is not lost or sent twice when no relay answers, and one that was never sealed keeps its place', async () => {
+  it('is not said to be sent before a relay took it: the same envelope is tried again, and the rest waits behind it', async () => {
     const s = side('1/day', [Date.now()]);
     await expect(s.open().send(s.john.id, note('a'))).rejects.toThrow();
     await expect(s.open().send(s.john.id, note('b'))).rejects.toThrow();
     s.relays(false);
-    const agent = s.open();
-    expect(await agent.sendHeld(s.john.id, { overLimit: true })).toBe(1); // sealed: in the outbox like any other
+    let agent = s.open();
+    s.events.length = 0;
+    expect(await agent.sendHeld(s.john.id, { overLimit: true })).toBe(0);
+    expect(s.events).toEqual([]);
+    expect(texts(s.state())).toEqual(['a', 'b']); // the save with the envelope: a crash right here loses nothing
+    const { sent_as } = s.state().held![s.john.id][0];
+    expect(sent_as).toBeDefined();
+    expect(agent.heldTried(s.john.id)).toBe(true);
+    s.set(JSON.parse(JSON.stringify(agent.toJSON())) as AgentState);
+    // Due by the relays, not by the limit; and not before that.
+    expect(nextHeldDue(s.state())! - Date.now()).toBeLessThan(61_000);
+    s.relays(true);
+    await s.open().deliveryTick();
+    expect(s.left).toEqual([]);
+    const later = JSON.parse(JSON.stringify(s.state())) as AgentState;
+    later.held![s.john.id][0].retry = new Date(Date.now() - 1).toISOString();
+    s.set(later);
+    agent = s.open();
+    await agent.deliveryTick();
+    expect(s.left).toEqual(['1']); // the one sealed envelope, over the limit as the human said; b was never tried and waits for room
+    expect(agent.toJSON().outbox[s.john.id].map((e) => e.seq)).toEqual([1]);
     expect(texts(agent.toJSON())).toEqual(['b']);
+    expect(s.events).toEqual([['held-sent', { peer: s.john.id, messages: 1 }]]);
+  });
+
+  it('one that could not be saved is not lost either, and keeps its place', async () => {
+    const s = side('1/day', [Date.now()]);
+    await expect(s.open().send(s.john.id, note('a'))).rejects.toThrow();
+    const agent = s.open();
     agent.beforeSend = () => {
       throw new Error('disk full');
     };
     expect(await agent.sendHeld(s.john.id, { overLimit: true })).toBe(0);
-    expect(texts(agent.toJSON())).toEqual(['b']);
+    expect(s.left).toEqual([]);
+    expect(texts(agent.toJSON())).toEqual(['a']);
     expect(agent.toJSON().held![s.john.id][0].retry).toBeDefined();
+  });
+
+  it('a new message never overtakes one that no relay took', async () => {
+    const s = side('5/day', [Date.now() - DAY - 1000 + 300, ...Array(4).fill(Date.now())]);
+    await expect(s.open().send(s.john.id, note('a'))).rejects.toThrow();
+    await new Promise((r) => setTimeout(r, 350)); // room for one
+    s.relays(false);
+    const agent = s.open(false); // "never ask me again"
+    s.events.length = 0;
+    await expect(agent.send(s.john.id, note('b'))).rejects.toMatchObject({ name: 'SendHeldError', limit: null, held: 2 });
+    expect(texts(agent.toJSON())).toEqual(['a', 'b']);
+    expect(s.events).toEqual([]); // no word about a limit
+    s.relays(true);
+    expect(await agent.sendHeld(s.john.id, { overLimit: true })).toBe(2);
+    expect(s.left).toEqual(['1', '2']);
+  });
+
+  it('after a restore: the save of the notice still has the message', async () => {
+    const s = side('1/day', [Date.now()]);
+    await expect(s.open().send(s.john.id, note('a'))).rejects.toThrow();
+    const state = JSON.parse(JSON.stringify(s.state())) as AgentState;
+    state.channels[s.john.id] = { ...(state.channels[s.john.id] ?? { outSeq: 0, outPrev: null, inSeq: 0, inPrev: null }), restoreNotice: 'due' } as AgentState['channels'][string];
+    s.set(state);
+    const agent = s.open();
+    const saves: Array<{ texts: unknown[]; sealed: boolean; out: number }> = [];
+    agent.beforeSend = (a) => {
+      const x = a.toJSON();
+      saves.push({ texts: texts(x), sealed: x.held?.[s.john.id]?.[0].sent_as !== undefined, out: x.outbox[s.john.id].length });
+    };
+    expect(await agent.sendHeld(s.john.id, { overLimit: true })).toBe(1);
+    expect(saves).toEqual([{ texts: ['a'], sealed: false, out: 1 }, { texts: ['a'], sealed: true, out: 2 }]);
+    expect(s.left).toHaveLength(2);
   });
 
   it('ends with the contact, after 30 days, and stays out of a backup', async () => {
