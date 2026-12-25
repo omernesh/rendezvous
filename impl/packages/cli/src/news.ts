@@ -12,6 +12,7 @@
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isA2APayload } from '@rendezvous/a2a';
+import { sendLimitWords } from './delivery.js';
 import { acquireLock, writeAtomic } from './fsutil.js';
 import type { Home } from './home.js';
 import { clean } from './output.js';
@@ -33,7 +34,7 @@ export interface NewsItem {
   peer?: string;
   /** The owner's name for the peer; absent when they gave none. */
   name?: string;
-  /** `limit` only: "80 of 100 messages a day". */
+  /** `limit` only: "80 of 100 messages a day, 20 left; going over ends the contact". */
   used?: string;
 }
 interface NewsFile {
@@ -56,6 +57,11 @@ export function newsOn(home: Home): boolean {
     return false;
   }
 }
+
+const limitUsed = (e: Record<string, unknown>): string => {
+  const w = sendLimitWords({ sent: Number(e.sent), allowed: Number(e.allowed), per: e.per, assumed: e.assumed });
+  return `${w.used}, ${w.means}`;
+};
 
 /** The news in one event, if it is any. */
 function kindOf({ obj: e, negotiated }: Logged): { kind: Kind; peer?: unknown; used?: string } | undefined {
@@ -80,7 +86,7 @@ function kindOf({ obj: e, negotiated }: Logged): { kind: Kind; peer?: unknown; u
     case 'group-message':
       return { kind: 'group' };
     case 'send-limit':
-      return { kind: 'limit', peer: e.peer, used: `${Number(e.sent)} of ${e.assumed ? 'about ' : ''}${Number(e.allowed)} messages a ${e.per === 'minute' || e.per === 'hour' ? e.per : 'day'}` };
+      return { kind: 'limit', peer: e.peer, used: limitUsed(e) };
     default:
       return undefined;
   }
@@ -113,7 +119,7 @@ export function newsLine(items: NewsItem[]): string {
     ...(requests.length ? [`${count(requests.length, 'request')} for you.`] : []),
     ...(messages.length ? [`${count(messages.length, 'message')} from ${list(messages, 'a contact without a name', (n) => `${n} contacts`)}.`] : []),
     ...(group.length ? [`${count(group.length, 'group message')}.`] : []),
-    ...limits.map((i) => `You sent ${i.name ?? 'a contact without a name'} ${i.used ?? 'nearly all the messages they allow'}; going over ends the contact.`),
+    ...limits.map((i) => `You sent ${i.name ?? 'a contact without a name'} ${i.used ?? 'nearly all the messages they allow'}.`),
   ];
   return out.length ? `Rendezvous: ${out.join(' ')}` : '';
 }

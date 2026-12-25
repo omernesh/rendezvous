@@ -6,7 +6,7 @@
 // every rdv-mcp on the home sees the same events.
 import { describeSlot, isA2APayload, REASON_CODES, type Slot, TASK_LIFECYCLE_STATES, TASK_STATES } from '@rendezvous/a2a';
 import { fingerprint, LOST_KINDS } from '@rendezvous/core';
-import { appendEvents, eventsStamp, type Home, type LoggedEvent, lostNext, lostWords, readEvents, STRANGER_DROPS } from '@rendezvous/cli/lib';
+import { appendEvents, eventsStamp, type Home, type LoggedEvent, lostNext, lostWords, readEvents, sendLimitWords, STRANGER_DROPS } from '@rendezvous/cli/lib';
 import { address, agentId, capability, fileView, isPlain, oneOf, relayUrl, safe, sha256, token, untrusted, uuid } from './untrusted.js';
 
 const TIERS = ['spouse', 'family', 'friend', 'colleague', 'business', 'stranger'];
@@ -509,7 +509,8 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
     }
     // Our own count against the contact's limit (issue #225, NOTES 156): no peer text.
     case 'send-limit': {
-      const [sent, allowed] = [count(e.sent), count(e.allowed)];
+      const [sent, allowed] = [count(e.sent) ?? 0, count(e.allowed) ?? 0];
+      const w = sendLimitWords({ sent, allowed, per: e.per, assumed: e.assumed });
       return {
         type: 'send_limit',
         peer: agentId(e.peer),
@@ -517,11 +518,19 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         local_label: typeof e.label === 'string' ? safe(e.label) : null,
         sent,
         allowed,
+        left: Math.max(0, allowed - sent),
         per: oneOf(['minute', 'hour', 'day'])(e.per),
         assumed: e.assumed === true,
-        frees_at: typeof e.frees_at === 'string' ? safe(e.frees_at) : null,
-        summary: `${sent} of ${e.assumed === true ? 'about ' : ''}${allowed} messages a ${oneOf(['minute', 'hour', 'day'])(e.per)} to ${labelOr(e)} are used. Going over ends the contact.`,
-        next_step: 'Tell your user, and send this contact only what cannot wait until frees_at. Nothing is held back: a message over the limit ends the contact, and both have to connect again.',
+        summary: `${w.used} to ${labelOr(e)}: ${w.means}.`,
+        ...(sent < allowed
+          ? { next_step: 'Tell your user once how many are left. Go on sending what they ask for: nothing has to wait yet.' }
+          : {
+              frees_at: typeof e.frees_at === 'string' ? safe(e.frees_at) : null,
+              next_step:
+                sent === allowed
+                  ? 'Tell your user before you send this contact anything more: the next message ends the contact, unless it waits until frees_at. Nothing is held back by itself.'
+                  : 'Tell your user that this went over the limit, so the contact has probably ended on the other side. If they no longer answer, both have to connect again.',
+            }),
       };
     }
     case 'message-expired':

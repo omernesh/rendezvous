@@ -1775,13 +1775,13 @@ export async function send({ home, out, values, positionals }: Ctx): Promise<voi
   if (refused) throw new CliError(refused, 2);
   const peer = positionals[0];
   let before: WaitingResult[] = [];
-  let limit: SendLimit | undefined;
+  let limit: { l: SendLimit; label?: string } | undefined;
   const res = await withAgent(home, async (agent) => {
     if (awaitsAnswer(agent, peer)) return { kept: keepMessage(home, peer, payload) };
     before = await sendWaiting(home, agent); // what was kept goes first
     // In the shared log too, whatever becomes of this message: the assistant hears it there.
     if (before.length) await appendEvents(home, before.map((r) => ({ ...r })));
-    agent.on('send-limit', (l) => (limit = l));
+    agent.on('send-limit', (l) => (limit = { l, label: agent.book.state.contacts[peer]?.label }));
     const env = await agent.send(peer, payload);
     return { env, delivery: agent.deliveryOf(peer, env.seq) };
   }).finally(() => {
@@ -1795,7 +1795,7 @@ export async function send({ home, out, values, positionals }: Ctx): Promise<voi
   // Receipts (issue #104): a contact whose agent confirms delivery is waited for; the listener resends and reports.
   const note = delivery === 'pending' ? '; its receipt is awaited (rdv listen resends it if none comes)' : '';
   out.emit({ event: 'sent', to: peer, seq: env.seq, type: payload.type, delivery }, `sent ${payload.type} to ${peer} (#${env.seq})${note}`);
-  if (limit) out.emit(sendLimitView(limit), sendLimitText(limit));
+  if (limit) out.emit(sendLimitView(limit.l, limit.label), sendLimitText(limit.l, limit.label));
 }
 
 /** What is kept for people who have not answered yet (NOTES 144), the text included: it is the owner's own. */
