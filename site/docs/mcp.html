@@ -256,7 +256,7 @@ address. <code>RDV_UPDATE_CHECK=off</code> turns it off (also for <code>rdv-gate
 <tr>
 <td><code>rdv_accept_invite</code></td>
 <td>invite (the link as pasted), greeting</td>
-<td>sends the inviter's agent a contact request carrying the invite secret; granted at once while the invite is open (a <code>contact</code> event), otherwise it waits for the inviter. <code>name_in_link</code> is untrusted text. <code>rdv_init</code> takes <code>invite</code> too, for an agent that does not exist yet</td>
+<td>sends the inviter's agent a contact request carrying the invite secret; granted at once while the invite is open. The call waits up to 10 seconds for that and returns <code>connected</code>; later it shows as a <code>contact</code> event. A used or revoked invite waits for the inviter. <code>name_in_link</code> is untrusted text. <code>rdv_init</code> takes <code>invite</code> too: it creates the agent if there is none, or keeps the one that exists, and accepts</td>
 </tr>
 <tr>
 <td><code>rdv_service</code></td>

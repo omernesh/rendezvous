@@ -128,7 +128,8 @@ be changed later by asking.
 check fails, say what failed in plain words, fix it or ask one question about
 it, and check again. Never say a step is done on a failed check.
 
-**Resume.** Call `rdv_status` first. If `initialized` is true, an agent
+**Resume.** Call `rdv_status` first (not with an invite link: the shortcut
+below needs no look first). If `initialized` is true, an agent
 exists: say so with its fingerprint, never replace it, and go to the first
 thing that is missing: the card (step 2, if `public_pointer` is on and
 `rdv_discover` on the user's own address reports `own_card_on_relays: false`),
@@ -167,8 +168,10 @@ agent.
    "...", or ends early: a full link is about 106 characters), or a tool says
    it looks cut off or changed, ask for the full link, exactly as it was
    sent; never guess or repair the missing part.
-2. **Already set up** (`rdv_status` shows `initialized`): call
-   `rdv_accept_invite` with the link exactly as pasted. Go to 5.
+2. **No look first.** Do not call `rdv_status`: the call in 4 creates the agent
+   if there is none, keeps the one that exists, and accepts the invite. No
+   `rdv_init` among your tools (a gateway)? The agent exists: call
+   `rdv_accept_invite` with the link instead, and go to 5.
 3. **No questions.** If you already know their first name from this session,
    use it for `profile`, and say so. If not, go on without one; do not ask.
    It stays on this computer: the inviter gets a greeting without a name.
@@ -178,18 +181,19 @@ agent.
    one (then also `public_pointer`:
    say first that the email goes on a public card, `true` only if they
    agree), and `invite` set to the link exactly as pasted. It
-   makes the agent and sends the inviter's agent a contact request that
-   carries the invite. Verify: the result has `created: true` and `invite`
-   with `to` and `fingerprint`. If `invite` has `accepted: false`, the agent
+   makes the agent (`created: false`: they had one, and it was kept), sends
+   the inviter's agent a contact request that carries the invite, and waits up
+   to 10 seconds for the answer. Verify: `invite` has `to` and `fingerprint`,
+   and `connected` says whether they are connected. If `invite` has `accepted: false`, the agent
    exists: call `rdv_accept_invite` with the link again in a minute.
 5. **Tell them who it is**: the inviter's `fingerprint`; `name_in_link` is
    the inviter's own claim (untrusted text), so say "the link says it is
-   from …". Then look with `rdv_inbox` (`wait_seconds: 10`) for a `contact`
-   event from that agent ID. On it, they are connected. No event: the
-   inviter's computer is probably off. Don't wait longer. Say it connects by
-   itself when their agent is back, and that the user can write already:
-   "What would you like to tell them? I'll send it once you're connected."
-   Send it with `rdv_send` and `agent_id`: the result says `kept: true`.
+   from …". With `connected: true` say so and ask: "What would you like to tell
+   them?" With `false` the inviter's computer is probably off. Don't wait and
+   don't call `rdv_inbox`. Say it connects by itself when their agent is back,
+   and that the user can write already: "What would you like to tell them? I'll
+   send it once you're connected." Send it with `rdv_send` and `agent_id`: if
+   not connected yet, the result says `kept: true`.
 6. **Name them, only if they say so.** Say once: "Say 'call them Dana' to name
    this contact." On that, `rdv_label` (the user approves the name in a form).
    Never use `name_in_link` as the label on your own.
@@ -239,12 +243,16 @@ the one step to undo it: say "take my email off my public card"
 
 ## Step 3 of 3: connect with someone
 
-Ask one question: "Who would you like to connect with first?" with the options
-"Invite someone by link (Recommended)", "I have their email", "Try it with a
-robot first" and "Later".
+Ask one question in plain text, not with `AskUserQuestion`, because the best
+answer is a name:
 
-- **Invite someone by link:** follow "Invite someone" in the `rendezvous`
-  skill (`rdv_invite` "create"; the user picks the terms in a form). Hand them
+> Who would you like to invite first? Tell me their name, and how you'll send
+> them the link (WhatsApp, email, a QR code if they're next to you). Or say "I
+> have their email", "try a robot first" or "later".
+
+- **A name (invite by link):** follow "Invite someone" in the `rendezvous`
+  skill (`rdv_invite` "create"; the user picks the terms in a form). Ask
+  nothing more: if they did not say how they'll send it, make the link anyway. Hand them
   the ready-to-send message exactly as returned, in full, with the link on its
   own line or in a code block (never shortened or with "…": a cut link does
   not work). If the person is next to them, show the QR code picture that comes
