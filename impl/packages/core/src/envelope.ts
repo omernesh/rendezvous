@@ -176,6 +176,49 @@ export function isExpired(e: EnvelopeHeader, now: Date): boolean {
 // Ordering: `seq` is per-direction monotonic, `prev` chains to the previous
 // envelope in that direction; gaps trigger a resend request (§7).
 
+/** A sender's "gone" notice while its receiver waits for relays that may still hold what is missing (SPEC §7). */
+export interface GoneNotice {
+  to: number;
+  prev: string | null;
+  /** Time still to wait (ms), counted only while connected. */
+  left: number;
+  /** When time was last counted (ISO); absent while there is no relay connection. */
+  at?: string;
+  /** The first envelope after `to` does not follow `prev`: not acted on, the gap stays. */
+  bad?: true;
+}
+
+/** How long relays get to hand over what a sender no longer holds. */
+export const GONE_WAIT_MS = 10 * 60_000;
+/** The least that is left after a restart, a sleep or a lost connection: relays first hand over what they stored. */
+export const GONE_SETTLE_MS = 2 * 60_000;
+/** Count this often; a longer step means that we slept, and does not count. */
+export const GONE_STEP_MS = 20_000;
+const GONE_STEP_MAX_MS = 45_000;
+
+/** Count the time since the last look, if we were connected and awake. True once nothing is left to wait. */
+export function countGone(g: GoneNotice, connected: boolean, now: Date): boolean {
+  if (g.left <= 0) return true;
+  if (!connected) {
+    delete g.at;
+    return false;
+  }
+  const step = g.at === undefined ? Number.NaN : now.getTime() - Date.parse(g.at);
+  if (step >= 0 && step <= GONE_STEP_MAX_MS) g.left = Math.max(0, g.left - step);
+  else g.left = Math.max(g.left, GONE_SETTLE_MS);
+  g.at = now.toISOString();
+  if (g.left > 0) return false;
+  delete g.at;
+  return true;
+}
+
+/** When a host that builds an agent per item must run `deliveryTick` for a waiting notice, or null. */
+export function nextGoneDue(channels: Record<string, ChannelState> | undefined, now = Date.now()): number | null {
+  const waiting = Object.values(channels ?? {}).flatMap((c) => (c?.inGone && !c.inGone.bad && c.inGone.left > 0 ? [c.inGone] : []));
+  if (!waiting.length) return null;
+  return Math.min(...waiting.map((g) => (g.at === undefined ? now : Date.parse(g.at) || now) + GONE_STEP_MS));
+}
+
 export interface ChannelState {
   outSeq: number;
   outPrev: string | null;
@@ -203,6 +246,20 @@ export interface ChannelState {
   restoreNotice?: 'due' | string;
   /** Seqs in the gap buffer that had expired when they came: they keep the chain whole, their content is not shown (NOTES 147). */
   inLate?: number[];
+  /** The peer said it holds nothing of its chain up to `to` any more, and that `prev` is the envelope there (NOTES 149). */
+  inGone?: GoneNotice;
+  /** The newest envelope a full gap buffer had no place for, by seq: asked for once there is place again (NOTES 149). */
+  inSeen?: number;
+  /** What we last asked the peer to send again: from and to which seq, and when (ISO). Not asked again at once. */
+  inAsked?: { from: number; to: number; at: string };
+  /** A gap we gave up: up to `to`, whatever is dated until then (ms) is what we skipped, not a chain that starts again. */
+  inSkipped?: { to: number; until: number };
+  /** What we told the peer is gone from our chain to it: up to which seq, and when (ISO). Said once per gap. */
+  outGone?: { to: number; at: string };
+  /** Our revoke of the peer, by seq: if we ask it again, it is answered from there on (NOTES 148). */
+  outFloor?: number;
+  /** That revoke itself: after a restore notice only something sealed later counts, so it is sealed again. */
+  outRevoke?: { type: string };
 }
 
 export interface RefusedChannel {
@@ -267,6 +324,10 @@ export class Channels {
     if (floor !== undefined) c.inFloor = Math.max(c.inFloor ?? floor, floor);
     if (c.inNewest === undefined && floor !== undefined) c.inNewest = floor; // so only something newer is adopted
     delete c.refused;
+    delete c.inGone;
+    delete c.inAsked;
+    delete c.inSeen;
+    delete c.inSkipped;
     c.resync = true;
   }
 
@@ -283,6 +344,11 @@ export class Channels {
     const before = { inSeq: c.inSeq, ...(c.refused ? { refused: c.refused.kind } : {}) };
     const created = parseTimestamp(e.created);
     if (created === null) throw new Error('rebase: envelope without a valid created');
+    // Said of the chain it replaced.
+    delete c.inGone;
+    delete c.inAsked;
+    delete c.inSeen;
+    delete c.inSkipped;
     const hash = envelopeHash(e);
     c.inFloor = Math.max(c.inFloor ?? Number.NEGATIVE_INFINITY, c.inNewest ?? Number.NEGATIVE_INFINITY, created - 1);
     delete c.refused;
@@ -310,6 +376,21 @@ export class Channels {
     return true;
   }
 
+  /**
+   * Give up a gap: the chain goes on at `next`, the first envelope we hold
+   * after it. By seq, not by date: the sender's clock may have stepped back,
+   * and what follows must not pass for a replay then.
+   */
+  skipGap(peer: string, next: Envelope, until: number): boolean {
+    const c = this.state[peer];
+    if (!c || next.seq <= c.inSeq + 1) return false;
+    c.inSeq = next.seq - 1;
+    c.inPrev = next.prev;
+    c.inRecent = next.prev === null ? [] : [next.prev];
+    c.inSkipped = { to: c.inSeq, until };
+    return true;
+  }
+
   /** The hash we accepted at `seq`, if it is still in the window. */
   private acceptedHash(c: ChannelState, seq: number): string | undefined {
     const back = c.inSeq - seq;
@@ -322,6 +403,8 @@ export class Channels {
     c.inSeq = e.seq;
     c.inPrev = hash;
     c.inRecent = [...(c.inRecent ?? []), hash].slice(-ROLLBACK_WINDOW);
+    if (c.inSeen !== undefined && c.inSeen <= c.inSeq) delete c.inSeen;
+    if (c.inAsked && c.inAsked.to <= c.inSeq) delete c.inAsked;
     if (Number.isFinite(created)) c.inNewest = Math.max(c.inNewest ?? created, created);
   }
 
@@ -384,6 +467,7 @@ export class Channels {
       const known = this.acceptedHash(c, e.seq);
       if (known === hash || hash === c.refused?.hash) return { kind: 'duplicate' };
       if (known === undefined && (c.inNewest === undefined || !newer)) return { kind: 'duplicate' }; // too old to tell (NOTES 56)
+      if (known === undefined && c.inSkipped && e.seq <= c.inSkipped.to && created <= c.inSkipped.until) return { kind: 'duplicate' }; // given up, and here after all
       if (c.refused) return { kind: 'refused', seq: e.seq, accepted: c.inSeq };
       return this.refuse(c, 'rollback', e, hash);
     }

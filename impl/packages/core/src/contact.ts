@@ -554,6 +554,8 @@ export interface OutstandingRequest {
   card_created?: string;
   /** Set only by `acceptInvite` on this agent: a local reference to the invite link this request redeems (`inviteRef`). Never sent. */
   invite_ref?: string;
+  /** The relays of the card our human picked, to resend there what the target misses (NOTES 148). Never an invite link's. */
+  relays?: string[];
 }
 
 /** A probe got more answers than we keep: someone may be flooding it. */
@@ -734,6 +736,17 @@ function within(list: unknown, windowMs: number, now: number): number[] {
     .sort((a, b) => a - b);
 }
 
+/**
+ * When a message counts towards a limit: the day it was sent (its signed
+ * `created`), so that what waited while we were off does not count as sent
+ * at once (issue #223, NOTES 150). Never ahead of our clock and never before
+ * what we counted last (`list`): an invented date can use a past day once.
+ */
+function countedAt(list: number[], sent: string | undefined, now: number): number {
+  const at = sent === undefined ? now : parseTimestamp(sent) ?? now;
+  return Math.min(now, Math.max(at, list.at(-1) ?? at));
+}
+
 /** Eviction order for a full pending list: smaller goes first. */
 function pendingRank(p: PendingRequest): [number, number, string] {
   // Recorded at receipt (receiveRequest `arrival`), not read from the sender-chosen to_hint.
@@ -782,6 +795,13 @@ export class ContactBook {
     };
   }
 
+  /** Our open request to `peer`, by agent ID: since when, and the relays to reach it on (its card's; none known means our own). */
+  openRequest(peer: string): { since: number; relays: string[] } | null {
+    const open = Object.values(this.state.outstanding).filter((o) => o.to === peer);
+    if (!open.length) return null;
+    return { since: Math.min(...open.map((o) => parseTimestamp(o.sent) ?? Number.POSITIVE_INFINITY)), relays: [...new Set(open.flatMap((o) => o.relays ?? []))] };
+  }
+
   /** Agent IDs we have sent a still-outstanding request to (by card). */
   outstandingTargets(): Set<string> {
     const out = new Set<string>();
@@ -828,12 +848,12 @@ export class ContactBook {
    * went to a specific card; omit it for a topic probe (anyone may answer, and
    * the binding is then always `claimed`).
    */
-  trackOutstanding(req: ContactRequestBody, binding: Binding = 'claimed', to?: string, label?: string, inviteRef?: string): void {
+  trackOutstanding(req: ContactRequestBody, binding: Binding = 'claimed', to?: string, label?: string, inviteRef?: string, relays?: string[]): void {
     // A probe is labeled with the address our human probed, unless they named the peer otherwise.
     const l = label !== undefined ? this.freeLabel(label, to) : to ? undefined : req.to_hint;
     const card = typeof req.card?.created === 'string' ? { card_created: req.card.created } : {};
     this.state.outstanding[req.id] = to
-      ? { to_hint: req.to_hint, sent: req.ts, binding, to, ...(l ? { label: l } : {}), ...card, ...(inviteRef ? { invite_ref: inviteRef } : {}) }
+      ? { to_hint: req.to_hint, sent: req.ts, binding, to, ...(l ? { label: l } : {}), ...card, ...(inviteRef ? { invite_ref: inviteRef } : {}), ...(relays?.length ? { relays } : {}) }
       : { to_hint: req.to_hint, sent: req.ts, binding: 'claimed', ...(l ? { label: l } : {}), ...card };
   }
 
@@ -1388,7 +1408,8 @@ export class ContactBook {
    * May `peer` open one more task for `capability` now (§5.3, issue #28)?
    * Call it once per new task, after every other check (capability known,
    * input valid), right before the task would be kept: an admitted task
-   * counts towards the capability's `max_frequency`.
+   * counts towards the capability's `max_frequency`, at the time it was
+   * `sent` (its envelope's `created`; without it, now).
    *
    * - No current contact, a blocked one, or a grant (our human's, inbound)
    *   that does not allow the capability: `scope`, and nothing is counted (a
@@ -1405,7 +1426,7 @@ export class ContactBook {
    * Rejections for a closed gate, our human's "no" or an unsupported
    * capability never come here, so they never count.
    */
-  admitTask(peer: string, capability: string, opts: { open?: number; maxOpen?: number } = {}, now = new Date()): TaskAdmission {
+  admitTask(peer: string, capability: string, opts: { open?: number; maxOpen?: number; sent?: string } = {}, now = new Date()): TaskAdmission {
     const t = now.getTime();
     if (!Number.isFinite(t)) return { ok: false, code: 'rate', limit: 'clock', reason: 'our clock is unreadable' };
     const c = this.contact(peer, now);
@@ -1420,16 +1441,19 @@ export class ContactBook {
     const freq = parseFrequency(limits.max_frequency);
     const maxOpen = Number.isSafeInteger(opts.maxOpen) && opts.maxOpen! >= 1 ? opts.maxOpen! : limits.max_open!;
     const open = Number.isSafeInteger(opts.open) && opts.open! >= 0 ? opts.open! : 0;
-    const admitted = freq ? within(r.admitted[capability], freq.windowMs, t) : [];
+    const kept = within(r.admitted[capability], Infinity, t);
+    const sent = countedAt(kept, opts.sent, t);
+    const admitted = freq ? within(kept, freq.windowMs, sent) : [];
     let over: { limit: TaskLimit; reason: string } | null = null;
     if (open >= maxOpen) over = { limit: 'max_open', reason: `too many open tasks for this capability (max_open ${maxOpen})` };
     else if (freq && admitted.length >= freq.count) over = { limit: 'max_frequency', reason: `over this capability's max_frequency (${limits.max_frequency})` };
     if (!over) {
-      if (freq) r.admitted[capability] = [...admitted, t];
+      if (freq) r.admitted[capability] = [...admitted, sent];
       all[peer] = r;
       return { ok: true };
     }
-    if (freq) r.admitted[capability] = admitted;
+    // Refused: nothing leaves the window yet, or a later one with an older date would find it empty.
+    if (freq) r.admitted[capability] = kept;
     const rejected = [...within(r.rejected[capability], TASK_RATE.dayMs, t), t].slice(-TASK_RATE.rejectedKept);
     r.rejected[capability] = rejected;
     r.total += 1;
@@ -1473,17 +1497,20 @@ export class ContactBook {
 
   /**
    * May `peer` deliver a (non-contact-request) message to us now? Enforces
-   * `max_frequency`; exceeding it revokes the grant (§10).
+   * `max_frequency`, counted at the time it was `sent` (the envelope's
+   * `created`; without it, now); exceeding it revokes the grant (§10).
    */
-  admitInbound(peer: string, now = new Date()): boolean {
+  admitInbound(peer: string, now = new Date(), sent?: string): boolean {
     // An unreadable clock admits nothing and revokes nothing (fail closed; it is our fault, not the peer's).
     if (!Number.isFinite(now.getTime())) return false;
     const c = this.contact(peer, now);
     if (!c || this.isBlocked(peer)) return false;
     const limit = parseFrequency(c.inboundScope?.max_frequency);
     if (!limit) return true;
-    const window = within(this.state.rate[peer], limit.windowMs, now.getTime());
-    window.push(now.getTime());
+    const list = within(this.state.rate[peer], Infinity, now.getTime());
+    const at = countedAt(list, sent, now.getTime());
+    const window = within(list, limit.windowMs, at);
+    window.push(at);
     this.state.rate[peer] = window;
     if (window.length > limit.count) {
       this.revoke(peer);

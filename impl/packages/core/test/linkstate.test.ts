@@ -60,6 +60,19 @@ describe('listening link state (NOTES 90)', () => {
     expect(saved.at(-1)?.find((r) => r.url === a.url)?.down_since).toBeNull();
   });
 
+  it('is connected while at least one listening relay is (NOTES 149)', async () => {
+    const [a, b] = [await relay(), await relay()];
+    const t = transport([a.url, b.url]);
+    expect(t.connected()).toBe(false);
+    t.onEnvelopes(generateKey().id, () => {});
+    await until(() => t.relayStatus().every((r) => r.down_since === null));
+    await a.close();
+    await until(() => typeof t.relayStatus()[0].down_since === 'string');
+    expect(t.connected()).toBe(true);
+    await b.close();
+    await until(() => !t.connected());
+  });
+
   it('a transport that never listens carries no down_since (a merge keeps the listener\'s)', async () => {
     const r = await relay();
     const t = transport([r.url]);

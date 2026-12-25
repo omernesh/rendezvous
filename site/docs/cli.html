@@ -720,12 +720,12 @@ evening and both end <code>canceled</code>). All seven run in <code>npm test</co
 <tr>
 <td><code>contact</code></td>
 <td>§5</td>
-<td>Contact request / grant / revoke, and the contact book (policy, replay, rate limits)</td>
+<td>Contact request / grant / revoke, and the contact book (policy, replay, rate limits, counted when a message was sent: NOTES 150)</td>
 </tr>
 <tr>
 <td><code>envelope</code></td>
 <td>§6.4, §7</td>
-<td>Encrypted, signed envelopes; <code>seq</code>/<code>prev</code> ordering with gap detection</td>
+<td>Encrypted, signed envelopes; <code>seq</code>/<code>prev</code> ordering with gap detection; going on after a loss: expired envelopes (NOTES 147), and <code>gone_to</code> when the sender no longer has what is missing (NOTES 149)</td>
 </tr>
 <tr>
 <td><code>delivery</code></td>

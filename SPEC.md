@@ -903,7 +903,11 @@ Rules:
   Revocation (§5.4) removes whatever a reverse grant set. Only the owner's
   own grant triggers one; an agent never sends one on its own.
 - **`max_frequency`** is `"<n>/<minute|hour|day>"`; exceeding it revokes the
-  grant (§10).
+  grant (§10). A message counts at the time it was sent, its envelope's
+  signed `created`, not when it arrives, so what waited while the receiver
+  was off does not count as sent at once (**spec change**, issue #223). The
+  receiver reads a `created` ahead of its own clock as now, and one before
+  the last message it counted as that one's time.
 - **`scope.invoke`** is an object whose keys are capability URIs the grantee
   may invoke on the grantor, each mapping to its limits:
 
@@ -946,8 +950,9 @@ Rules:
     the capability: a task from anyone else is refused before any counter
     changes. A task counts towards its capability's `max_frequency` once it
     is admitted, after every other check (capability supported, input
-    valid, room for the peer); the window slides, so a task admitted at *t*
-    stops counting at *t* plus the window. A refusal for `max_open` or
+    valid, room for the peer), at the time it was sent, read as above; the
+    window slides, so a task sent at *t* stops counting at *t* plus the
+    window. A refusal for `max_open` or
     `max_frequency` is a per-capability rejection, and the peer is told
     (`rejected`, reason `rate`). It counts towards (b) twice: for its
     capability, within that capability's `max_frequency` window (a
@@ -1657,6 +1662,22 @@ change**, issue #104).
   - The receiver gives a gap up, and tells its human, once 7 days (the
     longest `ttl`) have passed since the `created` of the first envelope
     behind it that came in time.
+- **Gone.** A sender asked for envelopes its outbox no longer holds says so,
+  after resending what it has:
+  `{"type": "rdv/resend", "gone_to": 41, "prev": "<hash>"}`, meaning "of my
+  chain to you I hold nothing up to `seq` 41, and the envelope after it has
+  this `prev`" (`null` only if there never was one before it). Once per gap:
+  again only when more of it is gone, or after 48 hours. It has no
+  `from_seq`, so an agent that does not know `gone_to` resends nothing and
+  ignores it. The receiver takes it only from a sender it buffers for, while
+  it misses envelopes, with `gone_to` below the notice's own `seq`; it acts
+  on it when it arrives and never answers it. It waits 10 minutes, since a
+  relay may still hand over what it stored. Only time with a connected relay
+  counts, a restart keeps it, and after a sleep, a restart or a lost
+  connection at least 2 minutes remain. Then the chain goes on at the first envelope
+  it holds up to `gone_to` + 1; if it holds that last one and its `prev`
+  differs, the gap stays. What was missing is a
+  duplicate from then on, and both humans are told that it is lost.
 - Persistence: a sender SHOULD commit the new `seq`, `prev` and its outbox to
   durable storage before the envelope leaves, so a crash cannot reuse a
   `seq`. The worst case is then a payload delivered twice.
@@ -2563,7 +2584,11 @@ replays of the old one stay duplicates.
 
 - **A flooding member.** `member_rate` (from the state) and the receiver's
   own ceiling (the reference: 600 an hour, whatever the state says) apply
-  per member to its group messages. Over them, the receiver mutes that
+  per member to its group messages. A message counts in the hour (minute,
+  day) of its signed `ts`, not when it arrives (**spec change**, issue
+  #223); a `ts` ahead of the receiver's clock is read as now, one more than
+  48 hours back as 48 hours, where there is room for one group resend (32)
+  on top. Over them, the receiver mutes that
   member in the group (stops taking its group messages), tells its human,
   and sends each admin an `rdv/group-report` naming the member and the
   counts (`{"type": "rdv/group-report", "group": "<uuid>", "member":

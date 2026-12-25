@@ -670,6 +670,10 @@ export class NostrTransport implements Transport {
     return this.statusOf(this.listen);
   }
 
+  connected(): boolean {
+    return this.relayStatus().some((r) => r.down_since === null);
+  }
+
   /** Our mirrors' diagnostics (bans and cooldowns earned by a mirror run). */
   mirrorStatus(): RelayStatus[] {
     return this.statusOf(this.mirrors);

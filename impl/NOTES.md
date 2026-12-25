@@ -5868,6 +5868,52 @@ A topic probe is cleartext, and carried the requester's whole card: name, email 
 - **A kept message (144) that was sent anew** after its first envelope expired: the receiver may hear that one is lost, and then get it.
 - **A revoke also ends the pending requests of its sender** that are older. Approving such a leftover made a contact only one side had, and that side then refused every new request as "already a contact". A pair already in that state is not repaired: revoke there, and ask again.
 
+## 148. After a loss: whom we answer, how often we ask, and what we say (follows 147)
+
+- **Someone we ask again is answered.** We revoke a contact whose agent is off, the revoke expires, and we ask again. The other agent misses the revoke, so our request waits behind that gap, and it asks us for what is missing. We ignored that, since it is no contact of ours any more: it kept the contact for 7 days and its human never saw the request. Now an open request of ours, by agent ID, is enough to answer. What goes out is our revoke and what we sealed since, on the relays of the card our human picked. Before, such an agent got nothing resent, so what we wrote before the revoke stays unsent as it was. The outbox itself is not touched, and a group member's requests are answered as before. An invite link's relays are never used for it (their connections are guarded), so there it is our own relays.
+- **We send at most 10 resend requests an hour,** which is all a contact answers. Every message behind a gap asks again, and each request takes a place in our own outbox of 64: two 0.18.0 agents that ask each other without end push the very message out that the other one needs.
+- **The human hears what was lost:** a message, a task or meeting message, a file transfer, a contact request, a group invite, a group message, or a notice about a group. Before, all but the first came as "dropped: expired". The sender's side says the same. Requests for resends, receipts and the like stay quiet. Only a message on a group's task board comes again by itself (SPEC §7.8.6), so only there we say so.
+- **After our own restore** the other agent takes nothing older than our new restore notice, so the revoke is sealed again after it. The request that waited is lost then, and our human asks again.
+- **`llms-full.txt`** has the changelog's five newest versions only. It had come within 4 bytes of its limit.
+
+## 149. Say that a message is gone (**spec change**)
+
+- **Why.** A gap that the sender's outbox can't fill was given up only after 7 days (147). The sender knows at once that it holds nothing there; the receiver had no way to hear it.
+- **What.** One more form of `rdv/resend`, with `gone_to` and `prev` instead of `from_seq` and `to_seq` (SPEC §7).
+- **Why not a new type.** 0.18.0 and older show an unknown type to the human as a message. A `rdv/resend` without `from_seq` they ignore: tried with 0.18.0 and 0.19.0 in both directions, nothing was shown or resent for it.
+- **Why 10 minutes and not at once.** The outbox holds 64 envelopes. After a burst of more, the relays still hold what the sender does not, and hand over the newest first. The sender can't tell the two cases apart.
+- **How the time counts.** The hosts look every 20 seconds while a notice waits. A step counts only if a relay is connected and the step is at most 45 seconds: a longer one means that the computer slept, and a socket can look open after a sleep until its ping fails (50 seconds at most). After such a break at least 2 minutes remain.
+- **What is skipped.** Only what is below `gone_to`, up to the first envelope we hold: the sender can't send that any more, and the relays had their time. If the envelope at `gone_to` + 1 is there, it must have the `prev` the notice names, or the gap stays (the 7 days of 147) and it is logged once. If it is not there, it is asked for: a full buffer may have had no place for it.
+- **One connected relay is enough.** A message that is only on another relay, which comes back after the 10 minutes, is lost, and both sides are told.
+- **Skipped by seq, not by date.** A given-up gap no longer sets `inFloor`, here and on the 7-day path: with a sender whose clock stepped back, what followed passed for a replay and the chain stayed stuck. `inSkipped` keeps up to which seq we skipped and when, so that a skipped message that comes after all is a duplicate and not a rollback.
+- **No endless exchange.** The notice goes once per gap and is never answered, and what is known to be gone is not asked for again. Two agents stuck both ways need about 35 envelopes in all, and then it is quiet.
+- **A full gap buffer keeps the oldest 64, not the first 64 to arrive.** With the newest first, the oldest were thrown away, which are the ones the sender no longer has. The rest is asked for once there is place again, so a burst of up to 128 arrives whole.
+- **A question is not repeated for 5 minutes.** Every message behind a gap asked again, so a burst used up the 10 answers of the hour, and the request for the rest was refused.
+- **"Lost", not "delivered".** What was skipped is named to the sender before the receipt that covers it (as in 147), at most the newest 64.
+- **What a peer can do with it.** Only give up a part of its own chain, which it can do anyway by not sending. The envelope is signed, and what is skipped can't come back as a replay.
+- **Still not freed sooner:** a pair where one side has a version without this. There the 7 days stay.
+
+## 150. The daily limit counts the day a message was sent (**spec change**)
+
+Issue #223. `max_frequency` counted a message when it arrived. After two days off, two days of messages counted as one, and the contact ended. Tasks had the same fault: `outboundLimit` counts when the sender sent them, `admitTask` counted when they arrived, so tasks the sender was allowed to send were refused.
+
+- **What counts is the envelope's `created`.** It is signed by the sender, and sending the same envelope again doesn't change it. No wire format changes; only the receiver has to update.
+- **Never ahead of our clock, never before what we counted last** (`countedAt`). So the counted times only go up, one window of them is enough to keep, and a sender's clock that steps back counts a little later, not twice.
+- **What a made-up date allows.** An envelope is accepted for at most 7 days after its `created` (`MAX_TTL_MS`). Somebody who never wrote before can send 8 days' worth at once, 800 messages at 100 a day. Each made-up day can be used once, so the average stays at the limit. For a limit per hour or minute the burst is larger, up to 7 days of it, just as when those messages had really waited. `max_open` still holds for tasks, whatever the date.
+- **Rejections (gross abuse) count when they happen,** as before.
+- **Not changed:** the sender's side counts nothing towards the grant-wide limit, so it can't warn before a contact ends. Groups are in 151.
+
+## 151. A group member's rate counts when a message was sent (**spec change**, follows 150)
+
+`member_rate` and our own ceiling counted arrivals, so after some hours off the messages that waited muted their sender, and the admins got a report about a member that did nothing wrong.
+
+- **What counts is the signed `ts` of the group message,** not the envelope's `created`: a group resend sends an old message in a new envelope.
+- **One count per hour, not one running window.** A resend brings older messages after newer ones; read as the newest time, as in 150, they would fill the newest hour. The hours are those of the clock, where the window used to start at the first message.
+- **At most 48 hours back,** the lifetime of our envelopes. Older ones can only come from a resend (32 at most) and count together in the oldest hour, which has room for 32 on top of the rate: with a rate below 32, a resend alone would mute. Not counting them at all would lift the limit for whoever writes an old date.
+- **What a made-up time allows.** Every hour of the last two days can be used once: at 60 an hour up to 2,972 messages at once, 29,432 at our ceiling if the admin set no lower rate. After that only what each new hour gives, and 32 with an old date.
+- **Not changed:** the group terms (`admitGroupInvoke`: `max_open`, `max_frequency` over all members together) count by arrival. Over them one task is refused and its sender told; nobody is muted or loses contact.
+- An older version's count is dropped once, at the update.
+
 ## Not implemented yet
 
 

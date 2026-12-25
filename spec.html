@@ -989,7 +989,11 @@ capped.</p>
   Revocation (§5.4) removes whatever a reverse grant set. Only the owner's
   own grant triggers one; an agent never sends one on its own.
 - <strong><code>max_frequency</code></strong> is <code>"&lt;n&gt;/&lt;minute|hour|day&gt;"</code>; exceeding it revokes the
-  grant (§10).
+  grant (§10). A message counts at the time it was sent, its envelope's
+  signed <code>created</code>, not when it arrives, so what waited while the receiver
+  was off does not count as sent at once (<strong>spec change</strong>, issue #223). The
+  receiver reads a <code>created</code> ahead of its own clock as now, and one before
+  the last message it counted as that one's time.
 - <strong><code>scope.invoke</code></strong> is an object whose keys are capability URIs the grantee
   may invoke on the grantor, each mapping to its limits:</p>
 <p><code>json
@@ -1030,8 +1034,9 @@ capped.</p>
     the capability: a task from anyone else is refused before any counter
     changes. A task counts towards its capability's <code>max_frequency</code> once it
     is admitted, after every other check (capability supported, input
-    valid, room for the peer); the window slides, so a task admitted at <em>t</em>
-    stops counting at <em>t</em> plus the window. A refusal for <code>max_open</code> or
+    valid, room for the peer), at the time it was sent, read as above; the
+    window slides, so a task sent at <em>t</em> stops counting at <em>t</em> plus the
+    window. A refusal for <code>max_open</code> or
     <code>max_frequency</code> is a per-capability rejection, and the peer is told
     (<code>rejected</code>, reason <code>rate</code>). It counts towards (b) twice: for its
     capability, within that capability's <code>max_frequency</code> window (a
@@ -1708,6 +1713,22 @@ change</strong>, issue #104).</p>
 <li>The receiver gives a gap up, and tells its human, once 7 days (the
     longest <code>ttl</code>) have passed since the <code>created</code> of the first envelope
     behind it that came in time.</li>
+<li><strong>Gone.</strong> A sender asked for envelopes its outbox no longer holds says so,
+  after resending what it has:
+  <code>{"type": "rdv/resend", "gone_to": 41, "prev": "&lt;hash&gt;"}</code>, meaning "of my
+  chain to you I hold nothing up to <code>seq</code> 41, and the envelope after it has
+  this <code>prev</code>" (<code>null</code> only if there never was one before it). Once per gap:
+  again only when more of it is gone, or after 48 hours. It has no
+  <code>from_seq</code>, so an agent that does not know <code>gone_to</code> resends nothing and
+  ignores it. The receiver takes it only from a sender it buffers for, while
+  it misses envelopes, with <code>gone_to</code> below the notice's own <code>seq</code>; it acts
+  on it when it arrives and never answers it. It waits 10 minutes, since a
+  relay may still hand over what it stored. Only time with a connected relay
+  counts, a restart keeps it, and after a sleep, a restart or a lost
+  connection at least 2 minutes remain. Then the chain goes on at the first envelope
+  it holds up to <code>gone_to</code> + 1; if it holds that last one and its <code>prev</code>
+  differs, the gap stays. What was missing is a
+  duplicate from then on, and both humans are told that it is lost.</li>
 <li>Persistence: a sender SHOULD commit the new <code>seq</code>, <code>prev</code> and its outbox to
   durable storage before the envelope leaves, so a crash cannot reuse a
   <code>seq</code>. The worst case is then a payload delivered twice.</li>
@@ -2669,7 +2690,11 @@ replays of the old one stay duplicates.</p>
 <ul>
 <li><strong>A flooding member.</strong> <code>member_rate</code> (from the state) and the receiver's
   own ceiling (the reference: 600 an hour, whatever the state says) apply
-  per member to its group messages. Over them, the receiver mutes that
+  per member to its group messages. A message counts in the hour (minute,
+  day) of its signed <code>ts</code>, not when it arrives (<strong>spec change</strong>, issue
+  #223); a <code>ts</code> ahead of the receiver's clock is read as now, one more than
+  48 hours back as 48 hours, where there is room for one group resend (32)
+  on top. Over them, the receiver mutes that
   member in the group (stops taking its group messages), tells its human,
   and sends each admin an <code>rdv/group-report</code> naming the member and the
   counts (<code>{"type": "rdv/group-report", "group": "&lt;uuid&gt;", "member":

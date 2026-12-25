@@ -541,6 +541,18 @@ def llms_txt(docs: list[Doc], missing_roadmap: bool) -> str:
 FULL_SLUGS = ["agents", "plugin", "tasks", "gateway-deploy", "cli", "mcp", "spec", "changelog", "contributing"]
 
 
+CHANGELOG_VERSIONS = 5
+
+
+def newest_versions(md: str) -> str:
+    """The changelog's newest versions: the older ones would only push the file over the size a model can read."""
+    parts = re.split(r"(?m)^(?=## )", md)
+    keep = 1 + CHANGELOG_VERSIONS + sum(p.startswith("## Unreleased") for p in parts)
+    if len(parts) <= keep:
+        return md
+    return "".join(parts[:keep]).rstrip() + f"\n\nOlder versions: {BASE}/changelog.md\n"
+
+
 def llms_full(docs: list[Doc], mds: dict[str, str]) -> str:
     by = {d.slug: d for d in docs}
     included = [by[s] for s in FULL_SLUGS if s in by]
@@ -554,10 +566,10 @@ def llms_full(docs: list[Doc], mds: dict[str, str]) -> str:
     ]
     for d in included:
         head.append(f"- {d.nav} ({d.src}): {BASE}{d.md_href}")
-    head += ["", "Not included: the FAQ on the home page, the roadmap design proposal and the repository's PLAN.md and NOTES.md.", ""]
+    head += ["", "Not included: older versions in the changelog, the FAQ on the home page, the roadmap design proposal and the repository's PLAN.md and NOTES.md.", ""]
     parts = ["\n".join(head)]
     for d in included:
-        parts.append(f"\n---\n\nSource: {BASE}{d.md_href}\n\n{mds[d.slug].rstrip(chr(10))}\n")
+        parts.append(f"\n---\n\nSource: {BASE}{d.md_href}\n\n{(newest_versions(mds[d.slug]) if d.slug == 'changelog' else mds[d.slug]).rstrip(chr(10))}\n")
     return "".join(parts)
 
 

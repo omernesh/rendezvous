@@ -27,7 +27,8 @@ default, there are no wildcards, and each capability can carry its own limits
 (`max_open`, `max_frequency`): `--scope-file` in the terminal, or the `limits`
 field of `rdv_grant`, which the human sees and can change in the approval form
 and which a confirm phrase approves exactly. A task that goes over a limit is
-rejected; a flood far over it revokes the contact. Meetings work the same way:
+rejected; a flood far over it revokes the contact. Tasks count when they were
+sent, so those that waited while you were off do not count as sent at once. Meetings work the same way:
 limits on the meetings URI apply to new dinner proposals, and one over them is
 declined at once. The older meeting rights are read the
 same way, so existing contacts keep working and nothing is widened.

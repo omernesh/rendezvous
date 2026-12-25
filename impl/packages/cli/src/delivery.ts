@@ -6,7 +6,7 @@
 // (`nextDeliveryDue`) and runs an empty item then: `handleInbound` ends every
 // item with `deliveryTick`. A relay that comes back runs a reconnect item
 // (`FeedTransport.feedReconnect`), which republishes what is unconfirmed.
-import { type DeliveryNews, type DeliveryResent, type DeliveryUnconfirmed, fingerprint, type MessageExpired, nextDeliveryDue, RECEIPT_TIMING, type ReceiptTiming } from '@rendezvous/core';
+import { type AgentEvents, type DeliveryNews, type DeliveryResent, type DeliveryUnconfirmed, fingerprint, LOST_KINDS, type LostKind, type MessageExpired, nextDeliveryDue, nextGoneDue, RECEIPT_TIMING, type ReceiptTiming } from '@rendezvous/core';
 import type { Home } from './home.js';
 import { clean } from './output.js';
 import { nextWaitingDue } from './waiting.js';
@@ -73,7 +73,8 @@ export class DeliveryClock {
     if (this.stopped) return;
     let due: number | null;
     try {
-      const dues = [nextDeliveryDue(this.home.readAgentState().delivery, this.timing), nextWaitingDue(this.home)].filter((x) => x !== null);
+      const state = this.home.readAgentState();
+      const dues = [nextDeliveryDue(state.delivery, this.timing), nextGoneDue(state.channels), nextWaitingDue(this.home)].filter((x) => x !== null);
       due = dues.length ? Math.min(...dues) : null;
     } catch {
       return; // mid-write: the next check looks again
@@ -129,18 +130,43 @@ export function confirmedText(c: DeliveryNews, label?: string): string {
   return `delivered after all: ${who(c.peer, label)} confirmed ${plural(c.seqs.length, 'message')} reported as not confirmed`;
 }
 
-export function neverArrivedView(x: DeliveryNews, label?: string) {
-  return { event: 'delivery-expired', peer: x.peer, label, seqs: x.seqs };
+/** One and many, in the human's words. */
+const LOST_WORDS: Record<LostKind, [string, string]> = {
+  message: ['message', 'messages'],
+  task: ['task or meeting message', 'task or meeting messages'],
+  file: ['file transfer message', 'file transfer messages'],
+  'contact-request': ['contact request', 'contact requests'],
+  'group-invite': ['group invite', 'group invites'],
+  'group-message': ['group message', 'group messages'],
+  'group-change': ['notice about a group (a member or a change)', 'notices about a group (members or changes)'],
+};
+
+export function lostWords(what: unknown, n: number): string {
+  const w = LOST_WORDS[(LOST_KINDS as readonly unknown[]).includes(what) ? (what as LostKind) : 'message'];
+  // Never seen (a gap that was given up): some of them may have been the agents' own housekeeping.
+  return `${what === null ? 'up to ' : ''}${n} ${w[n === 1 ? 0 : 1]}`;
 }
 
-export function neverArrivedText(x: DeliveryNews, label?: string): string {
-  return `never arrived: ${plural(x.seqs.length, 'message')} to ${who(x.peer, label)} expired before their agent was back. Send it again if it still matters.`;
+/** What helps, for the one who lost it (`mine`: we sent it). Only a group's task board is asked for again by itself (SPEC §7.8.6). */
+export function lostNext(what: unknown, mine: boolean): string {
+  if (what === 'group-message') return `If it was about a task on the group's board, it comes again by itself; otherwise ${mine ? 'send it again if it still matters' : 'ask them to send it again'}.`;
+  if (what === 'group-change') return "If the group now looks different to the two of you, ask the group's admin.";
+  if (what === 'contact-request' || what === 'group-invite') return mine ? 'Ask again if you still want to.' : 'Ask them to try again.';
+  return mine ? 'Send it again if it still matters.' : 'Ask them to send it again.';
+}
+
+export function neverArrivedView(x: AgentEvents['delivery-expired'][0], label?: string) {
+  return { event: 'delivery-expired', peer: x.peer, label, seqs: x.seqs, what: x.what };
+}
+
+export function neverArrivedText(x: AgentEvents['delivery-expired'][0], label?: string): string {
+  return `never arrived: ${lostWords(x.what, x.seqs.length)} to ${who(x.peer, label)} expired before their agent was back. ${lostNext(x.what, true)}`;
 }
 
 export function messageExpiredView(x: MessageExpired, label?: string) {
-  return { event: 'message-expired', peer: x.peer, label, messages: x.messages, sent: x.sent };
+  return { event: 'message-expired', peer: x.peer, label, messages: x.messages, what: x.what, sent: x.sent };
 }
 
 export function messageExpiredText(x: MessageExpired, label?: string): string {
-  return `lost: ${plural(x.messages, 'message')} from ${who(x.peer, label)}${x.sent ? ` (sent ${clean(x.sent)})` : ''} came too late to be shown. Ask them to send it again.`;
+  return `lost: ${lostWords(x.what, x.messages)} from ${who(x.peer, label)}${x.sent ? ` (sent ${clean(x.sent)})` : ''} came too late to be used. ${lostNext(x.what, false)}`;
 }

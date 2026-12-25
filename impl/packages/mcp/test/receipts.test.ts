@@ -101,6 +101,10 @@ describe('a message that expired on its way (issue #220)', () => {
     expect(toModelEvent({ event: 'delivery-expired', peer, label: 'John', seqs: [4, 5] }, false)).toMatchObject({ type: 'delivery_expired', peer, local_label: 'John', messages: 2 });
     const lost = toModelEvent({ event: 'message-expired', peer, label: 'John', messages: 1, sent: '2026-12-01T10:00:00.000Z' }, false)!;
     expect(lost).toMatchObject({ type: 'message_expired', messages: 1, sent: '2026-12-01T10:00:00.000Z' });
-    expect(lost.next_step).toContain('ask for it again');
+    expect(lost).toMatchObject({ what: null });
+    expect(lost.next_step).toContain('Ask them to send it again');
+    const board = toModelEvent({ event: 'message-expired', peer, label: 'John', messages: 1, what: 'group-message', sent: null }, false)!;
+    expect(board.summary).toContain('1 group message from John');
+    expect(board.next_step).toContain('comes again by itself');
   });
 });

@@ -542,9 +542,10 @@ export interface TaskRun {
 /**
  * Feed inbound tasks/v1 payloads (and, with `sweep`, the expiry) to the
  * engine. Call inside the home lock, with an Agent loaded from it: state is
- * saved before any reply leaves (issue #4).
+ * saved before any reply leaves (issue #4). `sentAt`: when each was sent,
+ * which is what the limits count (issue #223).
  */
-export async function tasksInbound(home: Home, registry: CapabilityRegistry, agent: Agent, entries: InboxEntry[], sweep: boolean): Promise<TaskRun> {
+export async function tasksInbound(home: Home, registry: CapabilityRegistry, agent: Agent, entries: InboxEntry[], sweep: boolean, sentAt?: ReadonlyMap<InboxEntry, string>): Promise<TaskRun> {
   const run: TaskRun = { steps: [], events: [], notices: [], errors: [] };
   if (entries.length === 0 && !sweep) return run;
   const s = home.readTasks();
@@ -562,7 +563,7 @@ export async function tasksInbound(home: Home, registry: CapabilityRegistry, age
     }
     const ctx = inboundTaskCtx(registry, agent.book.contact(e.from), s.engine, files.payload, now);
     // Core's per-capability limiter (issue #28): max_open and max_frequency from our grant; gross abuse revokes.
-    const step = receiveTask(s.engine, e.from, files.payload, { ...ctx, limit: (cap, o) => agent.admitTask(e.from, cap, o, now) });
+    const step = receiveTask(s.engine, e.from, files.payload, { ...ctx, limit: (cap, o) => agent.admitTask(e.from, cap, { ...o, sent: sentAt?.get(e) }, now) });
     applyEffects(lane(s), step, now, 'grant', audits);
     s.engine = step.state;
     // A result's files, for a task we requested: kept so our agent can fetch them later, if it chooses.

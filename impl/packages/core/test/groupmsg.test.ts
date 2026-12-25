@@ -370,6 +370,64 @@ describe('rate (§7.8.7)', () => {
     expect(receiveGroupMessage(book, ms[3], dana.id, ctx(john, NOW)).delivered).toHaveLength(1);
   });
 
+  describe('counted when it was sent (issue #223)', () => {
+    const HOUR = 3_600_000;
+    const at0 = Date.parse('2026-12-01T10:00:00Z');
+    /** Board messages from Dana sent at `times`, in one chain. */
+    const sentAt = (times: number[], s = tight) => times.reduce<GroupMsgPayload[]>((acc, t, i) => [...acc, board(dana, i + 1, acc[i - 1]?.msg ?? null, `${i}`, { s, at: new Date(t) })], []);
+    const arrive = (book: GroupBook, ms: GroupMsgPayload[], now: number) => {
+      let delivered = 0;
+      let mutes = 0;
+      for (const m of ms) {
+        const fx = receiveGroupMessage(book, m, dana.id, ctx(john, new Date(now)));
+        delivered += fx.delivered.length;
+        mutes += fx.mutes.length;
+      }
+      return { delivered, mutes };
+    };
+    const hours = (n: number, each: number) => Array.from({ length: n }, (_, h) => Array.from({ length: each }, (_, i) => at0 + h * HOUR + i * 1000)).flat();
+
+    it('what waited for hours arrives, nobody is muted; over the limit in one of those hours still mutes', () => {
+      expect(arrive(bookAt(john, tight), sentAt(hours(20, 3)), at0 + 30 * HOUR)).toEqual({ delivered: 60, mutes: 0 });
+      expect(arrive(bookAt(john, tight), sentAt(hours(1, 4)), at0 + 30 * HOUR)).toEqual({ delivered: 3, mutes: 1 });
+    });
+
+    it('older messages that a resend brings after newer ones count in their own hour', () => {
+      const book = bookAt(john, tight);
+      const ms = sentAt(hours(4, 3));
+      const now = at0 + 5 * HOUR;
+      expect(arrive(book, ms.slice(0, 1), now)).toEqual({ delivered: 1, mutes: 0 });
+      expect(arrive(book, [...ms.slice(7), ...ms.slice(1, 7)], now)).toEqual({ delivered: 11, mutes: 0 });
+    });
+
+    it('made-up times: each hour of two days once, then nothing; a time ahead of our clock is now', () => {
+      const now = at0 + 48 * HOUR;
+      const all = sentAt([...hours(49, 3), at0 + HOUR]);
+      expect(arrive(bookAt(john, tight), all, now)).toEqual({ delivered: 147, mutes: 1 });
+      // Older than two days counts as two days old, however old: a whole resend (32) fits beside that hour's own, not more.
+      const old = (n: number) => Array.from({ length: n }, (_, i) => at0 - (n - i) * HOUR);
+      expect(arrive(bookAt(john, tight), sentAt([...old(32), at0, at0 + 1, at0 + 2, at0 + HOUR]), now)).toEqual({ delivered: 36, mutes: 0 });
+      expect(arrive(bookAt(john, tight), sentAt(old(40)), now)).toEqual({ delivered: 35, mutes: 1 });
+      expect(arrive(bookAt(john, tight), sentAt([1, 2, 3, 4].map((m) => now + m * 60_000)), now)).toEqual({ delivered: 3, mutes: 1 });
+    });
+
+    it('keeps two days of counts at most, and reads a book an older version wrote', () => {
+      const book = bookAt(john, tight);
+      const ms = sentAt([...hours(40, 1), at0 + 200 * HOUR]);
+      arrive(book, ms.slice(0, 40), at0 + 40 * HOUR);
+      const chain = book.group(GROUP)!.chains![dana.id];
+      expect(Object.keys(chain.rate![0])).toHaveLength(40);
+      arrive(book, ms.slice(40), at0 + 200 * HOUR);
+      expect(chain.rate).toEqual([{ [at0 + 200 * HOUR]: 1 }, { [at0 + 200 * HOUR]: 1 }]);
+      const old = bookAt(john, tight);
+      const three = sentAt(hours(1, 2));
+      arrive(old, three.slice(0, 1), at0 + 1000);
+      old.group(GROUP)!.chains![dana.id].rate = [{ start: at0, count: 3 }, { start: at0, count: 3 }];
+      expect(arrive(old, three.slice(1), at0 + 2000)).toEqual({ delivered: 1, mutes: 0 });
+      expect(old.group(GROUP)!.chains![dana.id].rate![0]).toEqual({ [at0]: 1 });
+    });
+  });
+
   it("our own ceiling applies whatever member_rate the admin wrote", () => {
     const loose = state(alex, 1, s0, [member(alex, 'admin'), member(john), member(dana)], '100000/hour');
     const book = bookAt(john, loose);

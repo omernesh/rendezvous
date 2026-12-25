@@ -313,8 +313,8 @@ The protocol library, then the task and meeting layer.
 | `sign` | — | Signed JSON documents (canonical JSON + Ed25519) |
 | `card` | §4.3 | Create and verify address cards |
 | `discovery` | §4.4 | `dtopic()`, `idtopic()` (the agent ID's topic, NOTES 83), address and agent-ID canonicalization, binding levels |
-| `contact` | §5 | Contact request / grant / revoke, and the contact book (policy, replay, rate limits) |
-| `envelope` | §6.4, §7 | Encrypted, signed envelopes; `seq`/`prev` ordering with gap detection |
+| `contact` | §5 | Contact request / grant / revoke, and the contact book (policy, replay, rate limits, counted when a message was sent: NOTES 150) |
+| `envelope` | §6.4, §7 | Encrypted, signed envelopes; `seq`/`prev` ordering with gap detection; going on after a loss: expired envelopes (NOTES 147), and `gone_to` when the sender no longer has what is missing (NOTES 149) |
 | `delivery` | §6.4.2 | Delivery receipts: the `rdv/ack` payload (`ackSeq`), per-contact pending and owed acks, the retry backoff (`RECEIPT_TIMING`, `retryDue`, `nextDeliveryDue`), summaries for hosts (NOTES 98) |
 | `files` | §7.7 | File references (`FilePart` + files extension): strict validation, `encryptFile`, `verifyAndDecrypt`, inline parts |
 | `filefetch` | §7.7 | `fetchFileRef`: https only, SSRF-blocked and DNS-pinned, no credentials, capped, hash-verified |

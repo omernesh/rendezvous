@@ -204,6 +204,9 @@ export class FeedTransport implements Transport {
     this.envHandler = handler;
     return () => (this.envHandler = undefined);
   }
+  connected() {
+    return this.real.connected?.() ?? true;
+  }
   onReconnect(handler: (relay: string) => void) {
     this.reconnectHandler = handler;
     return () => (this.reconnectHandler = undefined);
@@ -308,6 +311,7 @@ async function handleLocked(
       const grants: Promise<unknown>[] = [];
       const inbox: InboxEntry[] = [];
       const messageEvents = new Map<InboxEntry, Emitted>();
+      const sentAt = new Map<InboxEntry, string>();
       const groupIn: GroupInbound = { deliveries: [], departures: [] };
       let flushed = 0;
       // Inbox first, then state: a crash in between re-delivers rather than loses.
@@ -391,6 +395,7 @@ async function handleLocked(
       agent.on('message', (from, payload, env) => {
         const entry: InboxEntry = { ts: new Date().toISOString(), from, seq: env.seq, payload };
         inbox.push(entry);
+        sentAt.set(entry, env.created);
         const ev: Emitted = { obj: { event: 'message', ...entry }, human: `message ${inboxText(entry)}` };
         messageEvents.set(entry, ev);
         events.push(ev);
@@ -458,7 +463,7 @@ async function handleLocked(
         }
       }
       await agent.idle();
-      await routeInbound(home, opts, agent, inbox, messageEvents, sweep, events);
+      await routeInbound(home, opts, agent, inbox, messageEvents, sentAt, sweep, events);
       await agent.idle();
       await groupTasks(home, opts, agent, groupIn, sweep, events);
       await agent.idle();
@@ -498,6 +503,7 @@ async function routeInbound(
   agent: Agent,
   inbox: InboxEntry[],
   messageEvents: Map<InboxEntry, Emitted>,
+  sentAt: ReadonlyMap<InboxEntry, string>,
   sweep: boolean,
   events: Emitted[],
 ): Promise<void> {
@@ -529,16 +535,16 @@ async function routeInbound(
     events.push({ obj: { event: 'error', message: (err as Error).message }, human: `error: ${clean((err as Error).message)}` });
   }
   if (!route) {
-    if (opts.negotiate) await negotiateInbound(home, opts.negotiate, agent, inbox.filter((e) => isA2APayload(e.payload)), sweep, events);
+    if (opts.negotiate) await negotiateInbound(home, opts.negotiate, agent, inbox.filter((e) => isA2APayload(e.payload)), sentAt, sweep, events);
     return;
   }
   for (const e of route.tasks) {
     const m = messageEvents.get(e);
     if (m) m.obj.routed = 'tasks';
   }
-  if (opts.negotiate) await negotiateInbound(home, opts.negotiate, agent, route.rest.filter((e) => isA2APayload(e.payload)), sweep, events);
+  if (opts.negotiate) await negotiateInbound(home, opts.negotiate, agent, route.rest.filter((e) => isA2APayload(e.payload)), sentAt, sweep, events);
   if (route.tasks.length === 0 && !(sweep && tasksExpiring(home))) return;
-  const run = await tasksInbound(home, opts.tasks?.registry ?? hostRegistry(), agent, route.tasks, sweep);
+  const run = await tasksInbound(home, opts.tasks?.registry ?? hostRegistry(), agent, route.tasks, sweep, sentAt);
   for (const ev of run.events) events.push({ obj: taskEventView(ev), human: taskEventText(ev) });
   for (const n of run.notices) {
     events.push({
@@ -580,6 +586,7 @@ async function negotiateInbound(
   n: NegotiateOptions,
   agent: Agent,
   a2a: InboxEntry[],
+  sentAt: ReadonlyMap<InboxEntry, string>,
   sweep: boolean,
   events: Emitted[],
 ): Promise<void> {
@@ -595,7 +602,7 @@ async function negotiateInbound(
     // checked here under the lock like a task gate; one we started still waits for our human (the engine checks the role).
     const autoConfirmPeerStarted = !ctx.autoConfirm && peerStarted(state, e.from, e.payload) && meetingAutoApproved(home, subjectOf(agent), e.from, now);
     // Core's per-capability limiter on the meetings URI (issue #41): max_open and max_frequency from our grant; gross abuse revokes.
-    const step = receive(state, e.from, e.payload, { ...ctx, autoConfirmPeerStarted, limit: (cap, o) => agent.admitTask(e.from, cap, o, now) });
+    const step = receive(state, e.from, e.payload, { ...ctx, autoConfirmPeerStarted, limit: (cap, o) => agent.admitTask(e.from, cap, { ...o, sent: sentAt.get(e) }, now) });
     for (const ev of step.events) {
       if (ev.autoConfirmed && ev.taskId) audits.push(meetingAuditLine(now, ev.peer, ev.taskId, ev.kind, ev.slot));
     }
