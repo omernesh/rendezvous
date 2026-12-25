@@ -5397,6 +5397,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.21.1 - 2026-12-29 {#v0-21-1}
+
 ### Fixed
 - Windows: a command no longer fails now and then while the listener is running, and the listener no longer skips a message for the same reason ([#239](https://github.com/omernesh/rendezvous/issues/239)).
 
@@ -5455,19 +5457,6 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ### Added
 - `rdv connect antigravity`, for Google Antigravity's app, IDE and CLI.
 - A Gemini CLI extension: `gemini extensions install https://github.com/omernesh/rendezvous`. It also keeps the assistant from the commands that only you may run, as the Claude Code plugin does. A plugin for Cursor is ready for its marketplace.
-
-## 0.18.0 - 2026-12-24 {#v0-18-0}
-
-### Changed
-- **Security:** asking someone for contact by email or phone no longer shows your name, email or phone to the relays. They follow encrypted, once you confirmed who answered. The first request still shows your greeting. If you write none, it names nobody; to say who you are, write one.
-- Setup publishes your card itself, so people can find you right away. Until now that took a second step, which only the Claude Code plugin did for you. In every AI app, your assistant must now ask you before an email or phone goes on a public card.
-- The page behind an invite or contact link has a short path for each app: Claude Desktop, Claude Code or another one. On a phone it says that setup needs a computer and helps you send the link there.
-- The form for an invite link is shorter: on the approval page you name the person and approve. What the link grants stays in sight, and you change it under "More".
-- One line installs Rendezvous and connects your app: add its name, as in `sh -s -- cursor`, or `$env:RDV_CONNECT='cursor'` on Windows. Then restart the app and say "Set up Rendezvous".
-- Someone who tells their assistant to accept your invite link is connected without more questions: no first name, and nothing about what to call you. If they only paste the link, their assistant asks once.
-- Accepting an invite no longer sends your first name in the automatic greeting.
-- **Add to Cursor** and **Add to VS Code** buttons on the site, and Rendezvous on npm as `rdv-mcp`: your app then starts it with `npx`, without the installer.
-- Nobody to talk to yet? Setup and the website offer our demo robot: it accepts you at once and answers, so you see a contact and a message in the first minute.
 
 Older versions: https://rendezvous.nesher.co/changelog.md
 

@@ -6,6 +6,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.21.1 - 2026-12-29 {#v0-21-1}
+
 ### Fixed
 - Windows: a command no longer fails now and then while the listener is running, and the listener no longer skips a message for the same reason ([#239](https://github.com/omernesh/rendezvous/issues/239)).
 
