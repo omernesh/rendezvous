@@ -101,6 +101,18 @@ function pidAlive(pid: number): boolean {
   }
 }
 
+/**
+ * The file is there already. Windows says EPERM instead of EEXIST while
+ * another process is just deleting it (NOTES 157).
+ */
+const isHeld = (err: unknown): boolean => ['EEXIST', 'EPERM'].includes((err as NodeJS.ErrnoException).code ?? '');
+
+/** EPERM although nothing is there. If that lasts, this folder really does not let us: say that, not "locked". */
+const isRefused = (err: unknown, path: string): boolean => (err as NodeJS.ErrnoException).code === 'EPERM' && !existsSync(path);
+
+/** How long a refusal must last without a break before it is an error and not a file being deleted. */
+const REFUSED_MS = 1_500;
+
 /** A lock is stale if its owner on this host is gone, or it is older than `staleMs`. */
 function staleContent(path: string, staleMs: number): string | null {
   let raw: string;
@@ -129,20 +141,22 @@ function staleContent(path: string, staleMs: number): string | null {
  * short-lived `<lock>.break` (O_EXCL), and the content is re-checked while
  * holding it, so at most one waiter removes a given stale lock and nobody
  * removes a fresh one. A `.break` left by a crash is cleared after 5 s.
+ * Returns the error if the folder refused the `.break` file.
  */
-export function breakStale(path: string, stale: string): void {
+export function breakStale(path: string, stale: string): unknown {
   const breaker = `${path}.break`;
   let fd: number;
   try {
     fd = openSync(breaker, 'wx');
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+    if (!isHeld(err)) throw err;
+    if (isRefused(err, breaker)) return err;
     try {
       if (Date.now() - statSync(breaker).mtimeMs > 5_000) unlinkSync(breaker);
     } catch {
       // gone meanwhile
     }
-    return; // someone else is breaking it; retry the lock
+    return undefined; // someone else is breaking it; retry the lock
   }
   try {
     if (readFileSync(path, 'utf8') === stale) unlinkSync(path);
@@ -152,6 +166,7 @@ export function breakStale(path: string, stale: string): void {
     closeSync(fd);
     rmSync(breaker, { force: true });
   }
+  return undefined;
 }
 
 /**
@@ -167,20 +182,26 @@ export async function acquireLock(
   const staleMs = opts.staleMs ?? 10 * 60_000;
   const deadline = Date.now() + timeoutMs;
   const mine = lockContent();
+  let refusedSince: number | undefined;
   for (;;) {
-    if (tryCreate(path, mine)) return releaser(path, mine);
+    const held = tryCreate(path, mine);
+    if (held === null) return releaser(path, mine);
+    let refused: unknown = isRefused(held, path) ? held : undefined;
     const stale = staleContent(path, staleMs);
     if (stale !== null) {
-      breakStale(path, stale);
-      continue;
+      refused = breakStale(path, stale);
+      if (!refused && !existsSync(path)) continue; // broken: take it at once
     }
-    if (Date.now() >= deadline) throw new LockTimeoutError(`state is locked by ${describeOwner(path)} (${path})`);
+    const now = Date.now();
+    if (!refused) refusedSince = undefined;
+    else if (now >= deadline || now - (refusedSince ??= now) >= REFUSED_MS) throw refused;
+    if (now >= deadline) throw new LockTimeoutError(`state is locked by ${describeOwner(path)} (${path})`);
     await sleep(40 + Math.floor(Math.random() * 40));
   }
 }
 
-/** Create `path` with O_EXCL holding `mine`; false if it exists. */
-function tryCreate(path: string, mine: string): boolean {
+/** Create `path` with O_EXCL holding `mine`: null, or the error that says it is held. */
+function tryCreate(path: string, mine: string): unknown {
   try {
     const fd = openSync(path, 'wx');
     try {
@@ -188,10 +209,10 @@ function tryCreate(path: string, mine: string): boolean {
     } finally {
       closeSync(fd);
     }
-    return true;
+    return null;
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
-    return false;
+    if (!isHeld(err)) throw err;
+    return err;
   }
 }
 
@@ -202,10 +223,15 @@ function releaser(path: string, mine: string): () => void {
     if (released) return;
     released = true;
     process.off('exit', release);
-    try {
-      if (readFileSync(path, 'utf8') === mine) unlinkSync(path);
-    } catch {
-      // already gone
+    // Windows can refuse the delete briefly, as in writeAtomic. Left behind, the lock would block everyone for staleMs.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        if (readFileSync(path, 'utf8') === mine) unlinkSync(path);
+        return;
+      } catch (err) {
+        if (!['EPERM', 'EBUSY', 'EACCES'].includes((err as NodeJS.ErrnoException).code ?? '')) return; // already gone
+        if (attempt < 4) sleepSync(25);
+      }
     }
   };
   process.on('exit', release);
@@ -261,7 +287,8 @@ export function tryLongLock(path: string, role: string, opts: { staleMs?: number
   const staleMs = opts.staleMs ?? LONG_LOCK_STALE_MS;
   const mine = lockContent(role);
   for (let attempt = 0; attempt < 5; attempt++) {
-    if (tryCreate(path, mine)) {
+    const held = tryCreate(path, mine);
+    if (held === null) {
       const release = releaser(path, mine);
       const beat = setInterval(() => {
         try {
@@ -281,10 +308,16 @@ export function tryLongLock(path: string, role: string, opts: { staleMs?: number
         },
       };
     }
-    if (!existsSync(path)) continue; // released meanwhile
-    const stale = staleContent(path, staleMs);
-    if (stale === null) break;
-    breakStale(path, stale);
+    let refused: unknown = isRefused(held, path) ? held : undefined;
+    if (!refused && existsSync(path)) {
+      const stale = staleContent(path, staleMs);
+      if (stale === null) break;
+      refused = breakStale(path, stale);
+    }
+    if (refused) {
+      if (attempt === 4) throw refused;
+      sleepSync(25);
+    }
   }
   return { owner: describeOwner(path) };
 }

@@ -5956,6 +5956,16 @@ Issue #225. Going over `max_frequency` ends the contact, and the sender's owner 
 - **Nothing is held back.** Whether to is the owner's decision (open).
 - **Starts at zero** with the update: the first day it counts too few. A limit over 1,000 is not counted.
 
+## 157. Windows says EPERM while a lock file is being deleted
+
+Issue #239. Creating the lock file while another process is just deleting it fails on Windows with `EPERM`, not `EEXIST` (seen 4 times in about 7,500 tries with two processes). It was not tried again, so:
+
+- A command failed now and then while the listener was running.
+- The listener dropped the item it was about to handle. With receipts the sender sends it again; without them it came back only when the listener started again.
+- If it hit the event log, the item was handled and in the inbox, but its event was lost: no news line, nothing for the assistant.
+
+`EPERM` now counts as held, with the same time limits. If nothing is there and it still lasts for 1.5 s without a break, the folder itself refuses us: then the real error is thrown, not "locked". The same goes for the `.break` file next to an old lock. Releasing a lock also tries a few times.
+
 ## Not implemented yet
 
 

@@ -46813,6 +46813,9 @@ function pidAlive(pid) {
     return err.code === "EPERM";
   }
 }
+var isHeld = (err) => ["EEXIST", "EPERM"].includes(err.code ?? "");
+var isRefused = (err, path) => err.code === "EPERM" && !existsSync(path);
+var REFUSED_MS = 1500;
 function staleContent(path, staleMs) {
   let raw;
   let age;
@@ -46838,14 +46841,16 @@ function breakStale(path, stale) {
   try {
     fd = openSync(breaker2, "wx");
   } catch (err) {
-    if (err.code !== "EEXIST")
+    if (!isHeld(err))
       throw err;
+    if (isRefused(err, breaker2))
+      return err;
     try {
       if (Date.now() - statSync(breaker2).mtimeMs > 5e3)
         unlinkSync(breaker2);
     } catch {
     }
-    return;
+    return void 0;
   }
   try {
     if (readFileSync(path, "utf8") === stale)
@@ -46855,21 +46860,31 @@ function breakStale(path, stale) {
     closeSync(fd);
     rmSync(breaker2, { force: true });
   }
+  return void 0;
 }
 async function acquireLock(path, opts = {}) {
   const timeoutMs = opts.timeoutMs ?? 15e3;
   const staleMs = opts.staleMs ?? 10 * 6e4;
   const deadline = Date.now() + timeoutMs;
   const mine = lockContent();
+  let refusedSince;
   for (; ; ) {
-    if (tryCreate(path, mine))
+    const held = tryCreate(path, mine);
+    if (held === null)
       return releaser(path, mine);
+    let refused = isRefused(held, path) ? held : void 0;
     const stale = staleContent(path, staleMs);
     if (stale !== null) {
-      breakStale(path, stale);
-      continue;
+      refused = breakStale(path, stale);
+      if (!refused && !existsSync(path))
+        continue;
     }
-    if (Date.now() >= deadline)
+    const now = Date.now();
+    if (!refused)
+      refusedSince = void 0;
+    else if (now >= deadline || now - (refusedSince ??= now) >= REFUSED_MS)
+      throw refused;
+    if (now >= deadline)
       throw new LockTimeoutError(`state is locked by ${describeOwner(path)} (${path})`);
     await sleep(40 + Math.floor(Math.random() * 40));
   }
@@ -46882,11 +46897,11 @@ function tryCreate(path, mine) {
     } finally {
       closeSync(fd);
     }
-    return true;
+    return null;
   } catch (err) {
-    if (err.code !== "EEXIST")
+    if (!isHeld(err))
       throw err;
-    return false;
+    return err;
   }
 }
 function releaser(path, mine) {
@@ -46896,10 +46911,17 @@ function releaser(path, mine) {
       return;
     released = true;
     process.off("exit", release);
-    try {
-      if (readFileSync(path, "utf8") === mine)
-        unlinkSync(path);
-    } catch {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        if (readFileSync(path, "utf8") === mine)
+          unlinkSync(path);
+        return;
+      } catch (err) {
+        if (!["EPERM", "EBUSY", "EACCES"].includes(err.code ?? ""))
+          return;
+        if (attempt < 4)
+          sleepSync(25);
+      }
     }
   };
   process.on("exit", release);
@@ -46936,7 +46958,8 @@ function tryLongLock(path, role, opts = {}) {
   const staleMs = opts.staleMs ?? LONG_LOCK_STALE_MS;
   const mine = lockContent(role);
   for (let attempt = 0; attempt < 5; attempt++) {
-    if (tryCreate(path, mine)) {
+    const held = tryCreate(path, mine);
+    if (held === null) {
       const release = releaser(path, mine);
       const beat = setInterval(() => {
         try {
@@ -46955,12 +46978,18 @@ function tryLongLock(path, role, opts = {}) {
         }
       };
     }
-    if (!existsSync(path))
-      continue;
-    const stale = staleContent(path, staleMs);
-    if (stale === null)
-      break;
-    breakStale(path, stale);
+    let refused = isRefused(held, path) ? held : void 0;
+    if (!refused && existsSync(path)) {
+      const stale = staleContent(path, staleMs);
+      if (stale === null)
+        break;
+      refused = breakStale(path, stale);
+    }
+    if (refused) {
+      if (attempt === 4)
+        throw refused;
+      sleepSync(25);
+    }
   }
   return { owner: describeOwner(path) };
 }
