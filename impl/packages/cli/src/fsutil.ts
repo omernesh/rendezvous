@@ -101,6 +101,15 @@ function pidAlive(pid: number): boolean {
   }
 }
 
+/**
+ * The file is there already. Windows says EPERM instead of EEXIST while
+ * another process is just deleting it (NOTES 157).
+ */
+const isHeld = (err: unknown): boolean => ['EEXIST', 'EPERM'].includes((err as NodeJS.ErrnoException).code ?? '');
+
+/** EPERM although nothing is there: this folder really does not let us. Say that, not "locked". */
+const isRefused = (err: unknown, path: string): boolean => (err as NodeJS.ErrnoException).code === 'EPERM' && !existsSync(path);
+
 /** A lock is stale if its owner on this host is gone, or it is older than `staleMs`. */
 function staleContent(path: string, staleMs: number): string | null {
   let raw: string;
@@ -136,7 +145,7 @@ export function breakStale(path: string, stale: string): void {
   try {
     fd = openSync(breaker, 'wx');
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+    if (!isHeld(err)) throw err;
     try {
       if (Date.now() - statSync(breaker).mtimeMs > 5_000) unlinkSync(breaker);
     } catch {
@@ -168,19 +177,21 @@ export async function acquireLock(
   const deadline = Date.now() + timeoutMs;
   const mine = lockContent();
   for (;;) {
-    if (tryCreate(path, mine)) return releaser(path, mine);
+    const held = tryCreate(path, mine);
+    if (held === null) return releaser(path, mine);
     const stale = staleContent(path, staleMs);
     if (stale !== null) {
       breakStale(path, stale);
       continue;
     }
+    if (Date.now() >= deadline && isRefused(held, path)) throw held;
     if (Date.now() >= deadline) throw new LockTimeoutError(`state is locked by ${describeOwner(path)} (${path})`);
     await sleep(40 + Math.floor(Math.random() * 40));
   }
 }
 
-/** Create `path` with O_EXCL holding `mine`; false if it exists. */
-function tryCreate(path: string, mine: string): boolean {
+/** Create `path` with O_EXCL holding `mine`: null, or the error that says it is held. */
+function tryCreate(path: string, mine: string): unknown {
   try {
     const fd = openSync(path, 'wx');
     try {
@@ -188,10 +199,10 @@ function tryCreate(path: string, mine: string): boolean {
     } finally {
       closeSync(fd);
     }
-    return true;
+    return null;
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
-    return false;
+    if (!isHeld(err)) throw err;
+    return err;
   }
 }
 
@@ -261,7 +272,8 @@ export function tryLongLock(path: string, role: string, opts: { staleMs?: number
   const staleMs = opts.staleMs ?? LONG_LOCK_STALE_MS;
   const mine = lockContent(role);
   for (let attempt = 0; attempt < 5; attempt++) {
-    if (tryCreate(path, mine)) {
+    const held = tryCreate(path, mine);
+    if (held === null) {
       const release = releaser(path, mine);
       const beat = setInterval(() => {
         try {
@@ -280,6 +292,10 @@ export function tryLongLock(path: string, role: string, opts: { staleMs?: number
           release();
         },
       };
+    }
+    if (isRefused(held, path)) {
+      if (attempt === 4) throw held;
+      sleepSync(25);
     }
     if (!existsSync(path)) continue; // released meanwhile
     const stale = staleContent(path, staleMs);

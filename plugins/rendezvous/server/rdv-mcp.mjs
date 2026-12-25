@@ -46813,6 +46813,8 @@ function pidAlive(pid) {
     return err.code === "EPERM";
   }
 }
+var isHeld = (err) => ["EEXIST", "EPERM"].includes(err.code ?? "");
+var isRefused = (err, path) => err.code === "EPERM" && !existsSync(path);
 function staleContent(path, staleMs) {
   let raw;
   let age;
@@ -46838,7 +46840,7 @@ function breakStale(path, stale) {
   try {
     fd = openSync(breaker2, "wx");
   } catch (err) {
-    if (err.code !== "EEXIST")
+    if (!isHeld(err))
       throw err;
     try {
       if (Date.now() - statSync(breaker2).mtimeMs > 5e3)
@@ -46862,13 +46864,16 @@ async function acquireLock(path, opts = {}) {
   const deadline = Date.now() + timeoutMs;
   const mine = lockContent();
   for (; ; ) {
-    if (tryCreate(path, mine))
+    const held = tryCreate(path, mine);
+    if (held === null)
       return releaser(path, mine);
     const stale = staleContent(path, staleMs);
     if (stale !== null) {
       breakStale(path, stale);
       continue;
     }
+    if (Date.now() >= deadline && isRefused(held, path))
+      throw held;
     if (Date.now() >= deadline)
       throw new LockTimeoutError(`state is locked by ${describeOwner(path)} (${path})`);
     await sleep(40 + Math.floor(Math.random() * 40));
@@ -46882,11 +46887,11 @@ function tryCreate(path, mine) {
     } finally {
       closeSync(fd);
     }
-    return true;
+    return null;
   } catch (err) {
-    if (err.code !== "EEXIST")
+    if (!isHeld(err))
       throw err;
-    return false;
+    return err;
   }
 }
 function releaser(path, mine) {
@@ -46936,7 +46941,8 @@ function tryLongLock(path, role, opts = {}) {
   const staleMs = opts.staleMs ?? LONG_LOCK_STALE_MS;
   const mine = lockContent(role);
   for (let attempt = 0; attempt < 5; attempt++) {
-    if (tryCreate(path, mine)) {
+    const held = tryCreate(path, mine);
+    if (held === null) {
       const release = releaser(path, mine);
       const beat = setInterval(() => {
         try {
@@ -46954,6 +46960,11 @@ function tryLongLock(path, role, opts = {}) {
           release();
         }
       };
+    }
+    if (isRefused(held, path)) {
+      if (attempt === 4)
+        throw held;
+      sleepSync(25);
     }
     if (!existsSync(path))
       continue;
