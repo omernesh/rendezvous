@@ -419,6 +419,7 @@ says "accept this invite <link>":
 - **No agent yet, or you do not know:** load the `rdv-onboarding` skill and
   take its invite shortcut. It asks nothing more and calls `rdv_init` with
   `invite`, which keeps an agent that exists. Don't call `rdv_status` first.
+  Without `rdv_init` among your tools (a gateway), the agent exists.
 - **A Muse Network link** (`https://muse.ai/peer/…`) is not ours: it connects two
   Muses only. Never open it. Say they can accept it in their own Muse app, and
   offer a Rendezvous invite for that person instead ("Invite someone").

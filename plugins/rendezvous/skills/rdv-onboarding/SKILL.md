@@ -169,7 +169,9 @@ agent.
    it looks cut off or changed, ask for the full link, exactly as it was
    sent; never guess or repair the missing part.
 2. **No look first.** Do not call `rdv_status`: the call in 4 creates the agent
-   if there is none, keeps the one that exists, and accepts the invite.
+   if there is none, keeps the one that exists, and accepts the invite. No
+   `rdv_init` among your tools (a gateway)? The agent exists: call
+   `rdv_accept_invite` with the link instead, and go to 5.
 3. **No questions.** If you already know their first name from this session,
    use it for `profile`, and say so. If not, go on without one; do not ask.
    It stays on this computer: the inviter gets a greeting without a name.
