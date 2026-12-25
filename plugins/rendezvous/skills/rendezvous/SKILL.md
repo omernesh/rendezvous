@@ -295,6 +295,9 @@ Only when the user asks ("use my own relay", "drop nostr.example.com",
    (something from the contact is lost): the `summary` says what it was (a
    message, a task, a file, a group message…) and `next_step` what helps. Tell
    the user both; send nothing again unless they want it.
+   `send_limit`: the user's messages come close to the most this contact
+   allows. Tell the user, and send only what cannot wait until `frees_at`:
+   going over ends the contact.
    **No answer to the request yet** (`unanswered_requests` in `rdv_status`)?
    `rdv_send` with `agent_id` keeps the message on this computer
    (`kept: true`) and sends it by itself once they are connected

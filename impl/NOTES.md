@@ -5945,6 +5945,17 @@ Issue #212. Nobody heard that an invite was accepted or a message came unless th
 - **One question instead of two.** Setup asks whom to invite and how the link is sent together, as plain text, because the best answer is a name and not one of a list.
 - **Unchanged:** every yes. The user still says "accept", approves an invite in the form, and approves what others may do.
 
+## 156. A warning before too many messages end a contact (follows 150)
+
+Issue #225. Going over `max_frequency` ends the contact, and the sender's owner heard nothing before.
+
+- **Counted where every counted message passes.** `sendGated` carries exactly what the receiver counts (`dispatch`, `default`): notes, tasks, meetings, files. Receipts, resends, grants and group messages are not counted there, so not here.
+- **When.** Once per window from 80 % on, and with every message from the last allowed one on.
+- **The limit is often not known.** Whoever granted (made the invite) got no grant back, so the other side's default applies, 50 a day in ours, and nobody says so. We assume the same default and say "about".
+- **How it is told.** An event `send-limit` in the shared log, so `rdv listen`, the inbox and the news line have it, whichever process sent. `rdv send` prints it too. With `news` off it is only in the inbox.
+- **Nothing is held back.** Whether to is the owner's decision (open).
+- **Starts at zero** with the update: the first day it counts too few. A limit over 1,000 is not counted.
+
 ## Not implemented yet
 
 

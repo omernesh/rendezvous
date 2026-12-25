@@ -909,7 +909,10 @@ Rules:
   signed `created`, not when it arrives, so what waited while the receiver
   was off does not count as sent at once (**spec change**, issue #223). The
   receiver reads a `created` ahead of its own clock as now, and one before
-  the last message it counted as that one's time.
+  the last message it counted as that one's time. The sender SHOULD count
+  the same way and tell its owner before the limit is reached; until the peer
+  granted it anything, it does not know that limit and assumes the reference
+  default above.
 - **`scope.invoke`** is an object whose keys are capability URIs the grantee
   may invoke on the grantor, each mapping to its limits:
 

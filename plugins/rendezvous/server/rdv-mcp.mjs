@@ -37023,6 +37023,8 @@ function countedAt(list3, sent, now) {
   const at = sent === void 0 ? now : parseTimestamp(sent) ?? now;
   return Math.min(now, Math.max(at, list3.at(-1) ?? at));
 }
+var SEND_LIMIT_NEAR = 0.8;
+var SEND_LIMIT_MAX = 1e3;
 function pendingRank(p) {
   return [BINDING_STRENGTH[p.binding] ?? 0, p.direct === true ? 1 : 0, p.received];
 }
@@ -37770,6 +37772,34 @@ var ContactBook = class {
     window.push(now.getTime());
     this.state.rate[key] = window;
     return true;
+  }
+  /**
+   * Count one message of ours to `peer` the way the peer does (admitInbound:
+   * the last window, by the time it was sent) and say when its limit is near:
+   * once per window from 80 % on, and for every message from the last allowed
+   * one on. Counting only; nothing is held back (issue #225).
+   */
+  countSent(peer, counts, now = /* @__PURE__ */ new Date()) {
+    const c = this.contact(peer, now);
+    const t = now.getTime();
+    if (!c || !Number.isFinite(t))
+      return null;
+    const assumed = c.outboundTs === void 0 && c.outboundScope?.max_frequency === void 0;
+    const limit = parseFrequency(assumed ? DEFAULT_INBOUND_SCOPE.max_frequency : c.outboundScope?.max_frequency);
+    if (!limit || limit.count > SEND_LIMIT_MAX) {
+      delete counts[peer];
+      return null;
+    }
+    const before = Object.hasOwn(counts, peer) ? counts[peer] : void 0;
+    const at = [...within(before?.at, limit.windowMs, t), t].slice(-SEND_LIMIT_MAX);
+    const warned = typeof before?.warned === "number" && before.warned > t - limit.windowMs && before.warned <= t ? before.warned : void 0;
+    const tell = at.length >= limit.count || warned === void 0 && at.length >= limit.count * SEND_LIMIT_NEAR;
+    const keep = tell ? t : warned;
+    counts[peer] = { at, ...keep === void 0 ? {} : { warned: keep } };
+    if (!tell)
+      return null;
+    const per = limit.windowMs === 6e4 ? "minute" : limit.windowMs === 36e5 ? "hour" : "day";
+    return { peer, sent: at.length, allowed: limit.count, per, assumed, frees_at: new Date(at[0] + limit.windowMs).toISOString() };
   }
   /**
    * May `peer` deliver a (non-contact-request) message to us now? Enforces
@@ -40229,6 +40259,7 @@ var Agent = class _Agent extends EventEmitter {
   channels;
   groups;
   outbox;
+  sent;
   buffer;
   cardSent;
   delivery;
@@ -40272,6 +40303,7 @@ var Agent = class _Agent extends EventEmitter {
       if (d && typeof d === "object" && typeof d.acked === "number" && Array.isArray(d.pending))
         this.delivery[peer] = d;
     }
+    this.sent = state2?.sent && typeof state2.sent === "object" ? { ...state2.sent } : {};
     this.groups = new GroupBook(state2?.groups && typeof state2.groups === "object" ? state2.groups : void 0);
     const r = state2?.restored;
     if (r && typeof r === "object" && typeof r.at === "string" && typeof r.backup_created === "string")
@@ -40296,8 +40328,14 @@ var Agent = class _Agent extends EventEmitter {
       cardSent: Object.fromEntries(Object.entries(this.cardSent).filter(([peer]) => Object.hasOwn(this.book.state.contacts, peer))),
       ...this.groups.isEmpty() ? {} : { groups: this.groups.toJSON() },
       ...this.restored ? { restored: this.restored } : {},
-      ...this.deliveryToPersist()
+      ...this.deliveryToPersist(),
+      ...this.sentToPersist()
     };
+  }
+  /** Only contacts' counts are kept. */
+  sentToPersist() {
+    const kept = Object.entries(this.sent).filter(([peer]) => Object.hasOwn(this.book.state.contacts, peer));
+    return kept.length ? { sent: Object.fromEntries(kept) } : {};
   }
   /** Only contacts' receipts are kept (a revoked or removed contact's go with it). */
   deliveryToPersist() {
@@ -40754,6 +40792,7 @@ var Agent = class _Agent extends EventEmitter {
     const c = this.book.contact(peer);
     this.book.revoke(peer);
     this.groups.forgetPeer(peer);
+    delete this.sent[peer];
     delete this.delivery[peer];
     const revoke = c && createRevoke(this.key, peer, c.grantId);
     if (!c || !revoke)
@@ -41388,6 +41427,9 @@ var Agent = class _Agent extends EventEmitter {
       throw new Error(`no active contact with ${peer}`);
     if (c.outboundScope && c.outboundScope.may_initiate === false)
       throw new Error("grant does not allow initiating");
+    const near = this.book.countSent(peer, this.sent);
+    if (near)
+      this.emit("send-limit", near);
     return this.deliver(peer, payload, relaysOf(c.card));
   }
   // -------------------------------------------------------------------------
@@ -41860,6 +41902,7 @@ var Agent = class _Agent extends EventEmitter {
         if (this.book.receiveRevoke(payload, this.id)) {
           this.groups.forgetPeer(from);
           delete this.delivery[from];
+          delete this.sent[from];
           this.emit("revoked", from);
         }
         return;
@@ -52167,6 +52210,17 @@ function neverArrivedView(x, label) {
 function neverArrivedText(x, label) {
   return `never arrived: ${lostWords(x.what, x.seqs.length)} to ${who(x.peer, label)} expired before their agent was back. ${lostNext(x.what, true)}`;
 }
+function sendLimitView(l, label) {
+  return { event: "send-limit", peer: l.peer, label, sent: l.sent, allowed: l.allowed, per: l.per, assumed: l.assumed, frees_at: l.frees_at };
+}
+function sendLimitText(l, label) {
+  return `message limit: ${l.sent} of ${l.assumed ? "about " : ""}${l.allowed} messages a ${l.per} to ${who(l.peer, label)}. ${l.sent >= l.allowed ? "One more" : `More than ${l.allowed}`} ends the contact, and you both have to connect again. The next one is free at ${l.frees_at}.`;
+}
+function collectSendLimits(agent) {
+  const found = [];
+  agent.on("send-limit", (l) => found.push(sendLimitView(l, agent.book.state.contacts[l.peer]?.label)));
+  return found;
+}
 function messageExpiredView(x, label) {
   return { event: "message-expired", peer: x.peer, label, messages: x.messages, what: x.what, sent: x.sent };
 }
@@ -53489,7 +53543,7 @@ var ITEMS_MAX = 500;
 var NAMES_MAX = 3;
 var NAME_CHARS = 40;
 var CLAIM_MS = 6e4;
-var KINDS = ["accepted", "contact", "request", "message", "group"];
+var KINDS = ["accepted", "contact", "request", "message", "group", "limit"];
 function newsOn(home) {
   try {
     return home.readConfig().news ?? NEWS_DEFAULT;
@@ -53519,6 +53573,8 @@ function kindOf({ obj: e, negotiated }) {
       return e.kind === "confirm-needed" ? { kind: "request" } : void 0;
     case "group-message":
       return { kind: "group" };
+    case "send-limit":
+      return { kind: "limit", peer: e.peer, used: `${Number(e.sent)} of ${e.assumed ? "about " : ""}${Number(e.allowed)} messages a ${e.per === "minute" || e.per === "hour" ? e.per : "day"}` };
     default:
       return void 0;
   }
@@ -53537,6 +53593,7 @@ function newsLine(items) {
   const known = new Set(accepted.map((i3) => i3.peer));
   const contacts = of("contact").filter((i3) => !known.has(i3.peer));
   const [requests, messages2, group] = [of("request"), of("message"), of("group")];
+  const limits = [...new Map(of("limit").map((i3) => [i3.peer, i3])).values()];
   const people = (n) => `${n} people`;
   const count2 = (n, what) => `${n} new ${what}${n === 1 ? "" : "s"}`;
   const out = [
@@ -53544,11 +53601,12 @@ function newsLine(items) {
     ...contacts.length ? [`You are now connected with ${list2(contacts, "someone new", people)}.`] : [],
     ...requests.length ? [`${count2(requests.length, "request")} for you.`] : [],
     ...messages2.length ? [`${count2(messages2.length, "message")} from ${list2(messages2, "a contact without a name", (n) => `${n} contacts`)}.`] : [],
-    ...group.length ? [`${count2(group.length, "group message")}.`] : []
+    ...group.length ? [`${count2(group.length, "group message")}.`] : [],
+    ...limits.map((i3) => `You sent ${i3.name ?? "a contact without a name"} ${i3.used ?? "nearly all the messages they allow"}; going over ends the contact.`)
   ];
   return out.length ? `Rendezvous: ${out.join(" ")}` : "";
 }
-var isItem = (i3) => typeof i3 === "object" && i3 !== null && Number.isSafeInteger(i3.n) && KINDS.includes(i3.kind) && [i3.peer, i3.name].every((x) => x === void 0 || typeof x === "string");
+var isItem = (i3) => typeof i3 === "object" && i3 !== null && Number.isSafeInteger(i3.n) && KINDS.includes(i3.kind) && [i3.peer, i3.name, i3.used].every((x) => x === void 0 || typeof x === "string");
 function readNews(home) {
   try {
     const f = JSON.parse(readFileSync7(home.newsPath, "utf8"));
@@ -53589,12 +53647,12 @@ function noteNews(home, events) {
       home.dropNewsClaims();
     }
     const contacts = found.some((f) => typeof f.peer === "string") ? home.readAgentState()?.book.contacts ?? {} : {};
-    const items = found.map(({ e, kind, peer }) => {
+    const items = found.map(({ e, kind, peer, used }) => {
       if (typeof peer !== "string")
         return { n: e.n, kind };
       const label = Object.hasOwn(contacts, peer) ? contacts[peer].label : void 0;
       const name = label ? [...clean4(label)] : [];
-      return { n: e.n, kind, peer, ...name.length ? { name: name.length > NAME_CHARS ? `${name.slice(0, NAME_CHARS).join("")}\u2026` : name.join("") } : {} };
+      return { n: e.n, kind, peer, ...used ? { used } : {}, ...name.length ? { name: name.length > NAME_CHARS ? `${name.slice(0, NAME_CHARS).join("")}\u2026` : name.join("") } : {} };
     });
     const before = readNews(home).filter((i3) => i3.n > told && i3.n < items[0].n);
     writeNews(home, [...before, ...items].slice(-ITEMS_MAX));
@@ -55051,6 +55109,7 @@ async function handleLocked(home, real, feed, opts, sweep, events, timeoutMs) {
     agent.on("delivery-unconfirmed", (u) => events.push({ obj: unconfirmedView(u, labelOf2(u.peer)), human: unconfirmedText(u, labelOf2(u.peer)) }));
     agent.on("delivery-confirmed", (c) => events.push({ obj: confirmedView(c, labelOf2(c.peer)), human: confirmedText(c, labelOf2(c.peer)) }));
     agent.on("delivery-expired", (x) => events.push({ obj: neverArrivedView(x, labelOf2(x.peer)), human: neverArrivedText(x, labelOf2(x.peer)) }));
+    agent.on("send-limit", (l) => events.push({ obj: sendLimitView(l, labelOf2(l.peer)), human: sendLimitText(l, labelOf2(l.peer)) }));
     agent.on("message-expired", (x) => events.push({ obj: messageExpiredView(x, labelOf2(x.peer)), human: messageExpiredText(x, labelOf2(x.peer)) }));
     agent.on("group-invite", (i3) => events.push({ obj: inviteView2(agent, i3), human: `group invite: ${describeInvite(agent, i3)}
   your decision: rdv group pending` }));
@@ -55997,6 +56056,7 @@ async function withAgent(home, fn, opts = {}) {
     });
     agent.beforeSend = (a) => home.writeAgentState(a.toJSON());
     recordChat(home, agent);
+    const limits = collectSendLimits(agent);
     try {
       const result2 = await fn(agent, config2);
       if (opts.save !== false) {
@@ -56006,6 +56066,9 @@ async function withAgent(home, fn, opts = {}) {
       return result2;
     } finally {
       agent.close();
+      if (limits.length)
+        await appendEvents(home, limits).catch(() => {
+        });
     }
   });
 }
@@ -65839,6 +65902,22 @@ function toModelEvent(e, negotiating) {
         next_step: `Tell your user: "${lostNext(e.what, true)}" Send nothing again unless they want it. Later messages are not affected.`
       };
     }
+    case "send-limit": {
+      const [sent, allowed] = [count(e.sent), count(e.allowed)];
+      return {
+        type: "send_limit",
+        peer: agentId2(e.peer),
+        fingerprint: fp(e.peer),
+        local_label: typeof e.label === "string" ? safe4(e.label) : null,
+        sent,
+        allowed,
+        per: oneOf(["minute", "hour", "day"])(e.per),
+        assumed: e.assumed === true,
+        frees_at: typeof e.frees_at === "string" ? safe4(e.frees_at) : null,
+        summary: `${sent} of ${e.assumed === true ? "about " : ""}${allowed} messages a ${oneOf(["minute", "hour", "day"])(e.per)} to ${labelOr(e)} are used. Going over ends the contact.`,
+        next_step: "Tell your user, and send this contact only what cannot wait until frees_at. Nothing is held back: a message over the limit ends the contact, and both have to connect again."
+      };
+    }
     case "message-expired":
       return {
         type: "message_expired",
@@ -67794,7 +67873,12 @@ Your messages and your card go to every relay your agent listens on. Only allow 
       });
       agent.beforeSend = (a) => this.home.writeAgentState(a.toJSON());
       recordChat(this.home, agent);
-      const r = await fn(agent, config2);
+      const limits = collectSendLimits(agent);
+      const r = await fn(agent, config2).finally(async () => {
+        if (limits.length)
+          await appendEvents(this.home, limits).then(() => this.syncEvents()).catch(() => {
+          });
+      });
       this.home.writeAgentState(agent.toJSON());
       const auto = sweepAutoApprove(this.home, subjectOf(agent));
       if (auto.ended.length)

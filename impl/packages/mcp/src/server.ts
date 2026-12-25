@@ -245,6 +245,7 @@ import {
   type NegotiateOptions,
   ownerSecretInfo,
   appendEvents,
+  collectSendLimits,
   claimNews,
   dropNews,
   pendingNews,
@@ -2415,7 +2416,11 @@ export class RdvMcpServer {
       agent.on('error', () => {});
       agent.beforeSend = (a) => this.home.writeAgentState(a.toJSON()); // issue #4
       recordChat(this.home, agent); // the owner's reading copy (NOTES 128)
-      const r = await fn(agent, config);
+      const limits = collectSendLimits(agent);
+      const r = await fn(agent, config).finally(async () => {
+        // Too close to a contact's message limit (issue #225): an event, and the news on this very result.
+        if (limits.length) await appendEvents(this.home, limits).then(() => this.syncEvents()).catch(() => {});
+      });
       this.home.writeAgentState(agent.toJSON());
       // A revoke, block or new grant ends a contact's auto-approve (issue #25): off and audited now.
       const auto = sweepAutoApprove(this.home, subjectOf(agent));

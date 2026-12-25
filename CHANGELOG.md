@@ -6,6 +6,9 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Added
+- You hear before too many messages end a contact: from 80 % of the number the other side allows a day, and again at the last one ([#225](https://github.com/omernesh/rendezvous/issues/225)). Nothing is held back.
+
 ## 0.21.0 - 2026-12-28 {#v0-21-0}
 
 ### Changed

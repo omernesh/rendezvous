@@ -15,6 +15,8 @@ import {
   type InviteView,
   type ProbeOverflow,
   type PendingRequest,
+  type SendLimit,
+  type SentCount,
   type TaskAbuse,
   type TaskAdmission,
   type Tier,
@@ -299,6 +301,8 @@ export interface AgentState {
   restored?: { at: string; backup_created: string };
   /** Delivery receipts per contact (NOTES 98): what it has not confirmed, and the ack we owe it. Absent until the first. */
   delivery?: Record<string, PeerDelivery>;
+  /** Per contact, when our messages of its last window were sent (issue #225). Absent until the first. */
+  sent?: Record<string, SentCount>;
 }
 
 /** A failed send in a group fan-out (the others still went). */
@@ -402,6 +406,8 @@ export interface AgentEvents {
   'delivery-confirmed': [DeliveryNews];
   /** Envelopes of ours expired before the contact got them, and it says so: tell the human they never arrived (NOTES 147). */
   'delivery-expired': [DeliveryNews & { what: LostKind }];
+  /** Our messages come close to what a contact allows, or reached it; one more than that ends the contact: tell the human (issue #225). */
+  'send-limit': [SendLimit];
   /** Messages of a contact came too late or never: they are lost, and what it wrote after them goes on (NOTES 147). */
   'message-expired': [MessageExpired];
   dropped: [reason: string, detail?: unknown];
@@ -413,6 +419,7 @@ export class Agent extends EventEmitter<AgentEvents> {
   readonly channels: Channels;
   readonly groups: GroupBook;
   private outbox: Record<string, Envelope[]>;
+  private sent: Record<string, SentCount>;
   private buffer: Record<string, Envelope[]>;
   private cardSent: Record<string, string>;
   private delivery: Record<string, PeerDelivery>;
@@ -447,7 +454,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     readonly key: AgentKey,
     public card: AddressCard,
     readonly transport: Transport,
-    state?: Partial<Pick<AgentState, 'book' | 'channels' | 'outbox' | 'buffer' | 'cardSent' | 'groups' | 'restored' | 'delivery'>>,
+    state?: Partial<Pick<AgentState, 'book' | 'channels' | 'outbox' | 'buffer' | 'cardSent' | 'groups' | 'restored' | 'delivery' | 'sent'>>,
   ) {
     super();
     this.book = new ContactBook({ policy: card.policy.inbound, ...state?.book });
@@ -459,6 +466,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     for (const [peer, d] of Object.entries(state?.delivery && typeof state.delivery === 'object' ? state.delivery : {})) {
       if (d && typeof d === 'object' && typeof d.acked === 'number' && Array.isArray(d.pending)) this.delivery[peer] = d;
     }
+    this.sent = state?.sent && typeof state.sent === 'object' ? { ...state.sent } : {};
     this.groups = new GroupBook(state?.groups && typeof state.groups === 'object' ? state.groups : undefined);
     const r = state?.restored;
     if (r && typeof r === 'object' && typeof r.at === 'string' && typeof r.backup_created === 'string') this.restored = { at: r.at, backup_created: r.backup_created };
@@ -486,7 +494,14 @@ export class Agent extends EventEmitter<AgentEvents> {
       ...(this.groups.isEmpty() ? {} : { groups: this.groups.toJSON() }),
       ...(this.restored ? { restored: this.restored } : {}),
       ...this.deliveryToPersist(),
+      ...this.sentToPersist(),
     };
+  }
+
+  /** Only contacts' counts are kept. */
+  private sentToPersist(): { sent?: Record<string, SentCount> } {
+    const kept = Object.entries(this.sent).filter(([peer]) => Object.hasOwn(this.book.state.contacts, peer));
+    return kept.length ? { sent: Object.fromEntries(kept) } : {};
   }
 
   /** Only contacts' receipts are kept (a revoked or removed contact's go with it). */
@@ -970,6 +985,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     const c = this.book.contact(peer);
     this.book.revoke(peer);
     this.groups.forgetPeer(peer);
+    delete this.sent[peer];
     delete this.delivery[peer]; // nothing of this contact period is waited for any more
     const revoke = c && createRevoke(this.key, peer, c.grantId);
     if (!c || !revoke) return;
@@ -1592,6 +1608,9 @@ export class Agent extends EventEmitter<AgentEvents> {
     const c = this.book.contact(peer);
     if (!c) throw new Error(`no active contact with ${peer}`);
     if (c.outboundScope && c.outboundScope.may_initiate === false) throw new Error('grant does not allow initiating');
+    // What passes here is what the peer counts towards max_frequency (dispatch, `default`). Counted first, so beforeSend saves it.
+    const near = this.book.countSent(peer, this.sent);
+    if (near) this.emit('send-limit', near);
     return this.deliver(peer, payload, relaysOf(c.card));
   }
 
@@ -2046,6 +2065,7 @@ export class Agent extends EventEmitter<AgentEvents> {
         if (this.book.receiveRevoke(payload, this.id)) {
           this.groups.forgetPeer(from);
           delete this.delivery[from];
+          delete this.sent[from];
           this.emit('revoked', from);
         }
         return;

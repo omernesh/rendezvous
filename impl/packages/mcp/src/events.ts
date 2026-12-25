@@ -507,6 +507,23 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         next_step: `Tell your user: "${lostNext(e.what, true)}" Send nothing again unless they want it. Later messages are not affected.`,
       };
     }
+    // Our own count against the contact's limit (issue #225, NOTES 156): no peer text.
+    case 'send-limit': {
+      const [sent, allowed] = [count(e.sent), count(e.allowed)];
+      return {
+        type: 'send_limit',
+        peer: agentId(e.peer),
+        fingerprint: fp(e.peer),
+        local_label: typeof e.label === 'string' ? safe(e.label) : null,
+        sent,
+        allowed,
+        per: oneOf(['minute', 'hour', 'day'])(e.per),
+        assumed: e.assumed === true,
+        frees_at: typeof e.frees_at === 'string' ? safe(e.frees_at) : null,
+        summary: `${sent} of ${e.assumed === true ? 'about ' : ''}${allowed} messages a ${oneOf(['minute', 'hour', 'day'])(e.per)} to ${labelOr(e)} are used. Going over ends the contact.`,
+        next_step: 'Tell your user, and send this contact only what cannot wait until frees_at. Nothing is held back: a message over the limit ends the contact, and both have to connect again.',
+      };
+    }
     case 'message-expired':
       return {
         type: 'message_expired',
