@@ -117,10 +117,13 @@ describe('the installer with a release', () => {
     const r = await run(pinned());
     const line = r.out.split('\n').find((l) => / whoami\s*$/.test(l))!.trim();
     expect(line).toContain(bin);
+    // The list of apps below it, too.
+    expect(r.out).toContain(`To connect one:  ${line.replace(/ whoami$/, '')} connect `);
     if (WIN) return;
     expect(spawnSync('sh', ['-c', line], { env: env(), encoding: 'utf8' }).stderr).toContain('rdv init');
     const there = await run(pinned(), { PATH: `${bin}:${process.env.PATH}` });
     expect(there.out).toContain('\n  rdv whoami\n');
+    expect(there.out).toContain('To connect one:  rdv connect ');
   }, 60_000);
 
   it.skipIf(WIN)('without Node.js, names the command for this system only where it brings 20 or newer', async () => {

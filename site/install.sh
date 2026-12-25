@@ -306,6 +306,7 @@ main() {
   GUIDE='https://github.com/omernesh/rendezvous/blob/main/docs/agents.md'
   # Versions before `rdv connect` get the guide alone.
   if APPS=$("$BIN_DIR/rdv" connect 2>/dev/null) && [ -n "$APPS" ]; then
+    case "$APPS" in *'  rdv connect '*) APPS="${APPS%%  rdv connect *}  $RDV connect ${APPS#*  rdv connect }" ;; esac
     OTHERS="$APPS
 Guide: $GUIDE"
   else

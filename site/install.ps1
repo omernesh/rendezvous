@@ -65,13 +65,14 @@
   }
   # Claude Desktop brings its own Node.js. No help to somebody who named another app.
   $NoNode = if (-not $App -or $App -eq 'claude-desktop') { '. Claude Desktop needs no Node.js and no installer: https://rendezvous.nesher.co/#setup' } else { '' }
+  $GetNode = "Install Node.js 20 or newer with: winget install OpenJS.NodeJS.LTS (or from https://nodejs.org), open a new terminal, then run this installer again$NoNode"
   function Need([string]$name) {
     if (Tool $name) { return }
     if ($name -eq 'git') {
       Fail 'git is required but was not found on PATH. Install it with: winget install --id Git.Git -e (or from https://git-scm.com/download/win), open a new terminal, then run this installer again'
     }
     if ($name -eq 'node' -or $name -eq 'npm') {
-      Fail "$name is required but was not found on PATH. Install Node.js 20 or newer with: winget install OpenJS.NodeJS.LTS (or from https://nodejs.org), open a new terminal, then run this installer again$NoNode"
+      Fail "$name is required but was not found on PATH. $GetNode"
     }
     Fail "$name is required but was not found on PATH"
   }
@@ -163,7 +164,7 @@
   $nodeVersion = (& $Node -p 'process.versions.node')
   if ($LASTEXITCODE -ne 0 -or -not $nodeVersion) { Fail 'could not read the Node.js version' }
   $nodeMajor = [int]($nodeVersion.Trim().Split('.')[0])
-  if ($nodeMajor -lt 20) { Fail "Node.js 20 or newer is required (found v$nodeVersion). Get it from https://nodejs.org" }
+  if ($nodeMajor -lt 20) { Fail "Node.js 20 or newer is required (found v$nodeVersion). $GetNode" }
 
   if ($env:RDV_BIN_DIR) {
     $BinDir = $env:RDV_BIN_DIR
@@ -316,6 +317,8 @@
     return
   }
   $guide = 'https://github.com/omernesh/rendezvous/blob/main/docs/agents.md'
+  # These work at once, also before the saved PATH is changed.
+  $rdv = if ($onPath) { 'rdv' } else { "& `"$(Join-Path $BinDir 'rdv.cmd')`"" }
   # Versions before "rdv connect" get the guide alone.
   $ErrorActionPreference = 'Continue'
   $apps = (& (Join-Path $BinDir 'rdv.cmd') connect 2>$null | Out-String).Trim()
@@ -323,12 +326,10 @@
   $listed = $LASTEXITCODE -eq 0 -and $apps
   $global:LASTEXITCODE = 0   # an older rdv answered 2; the install worked
   if ($listed) {
-    $others = "$apps`nGuide: $guide"
+    $others = "$($apps.Replace('  rdv connect ', "  $rdv connect "))`nGuide: $guide"
   } else {
     $others = "Other agents (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf,`nGrok Build, OpenClaw, Hermes, Muse Code): $guide"
   }
-  # These work at once, also before the saved PATH is changed.
-  $rdv = if ($onPath) { 'rdv' } else { "& `"$(Join-Path $BinDir 'rdv.cmd')`"" }
   Write-Host @"
 
 Next steps:
