@@ -14,6 +14,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Fixed
 - Codex: an approval form no longer disappears after 45 seconds with nothing approved. It stays open while you read, up to an hour ([#248](https://github.com/omernesh/rendezvous/issues/248)).
+- After installing, the commands shown work at once, also when `rdv` isn't on your PATH yet. Without Node.js, the installer names the command that installs it on your system ([#248](https://github.com/omernesh/rendezvous/issues/248)).
 - The guides say how ChatGPT on the web connects to a gateway now, and that Codex shows approval forms.
 
 ## 0.22.0 - 2026-12-30 {#v0-22-0}

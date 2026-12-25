@@ -144,6 +144,8 @@ model: [`impl/packages/mcp/README.md`](../impl/packages/mcp/README.md#consent-th
   claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Set up Rendezvous"
   ```
 
+  Run it in a folder of your own: Claude Code asks if you trust it, with “No, exit” chosen. Choose Yes to go on.
+
   Or in Claude Code's chat:
 
   ```text
