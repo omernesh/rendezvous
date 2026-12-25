@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DEFAULT_RELAYS, relaysOf, type RelayStatus } from '@rendezvous/core';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { rdv } from '../scenarios/harness.js';
 import { changeRelays, initHome } from '../src/commands.js';
 import { Home } from '../src/home.js';
 import { newsLine } from '../src/news.js';
@@ -190,6 +191,10 @@ describe('the owner decides', () => {
     const named = (await initHome(new Home(join(dir, 'named')), { profile: 'default', relays: all })).config;
     expect(named.auto_relays).toEqual([]);
     expect(autoRelaysOf(named)).toEqual([]);
+    // Named by an installer as its defaults: these may be replaced.
+    const made = new Home(join(dir, 'made'));
+    await rdv(['init', '--relay', urls[0], '--relay', urls[1], '--default-relays'], made.dir);
+    expect(made.readConfig().auto_relays).toEqual(urls.slice(0, 2));
   });
 });
 

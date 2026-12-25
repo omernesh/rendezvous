@@ -1186,9 +1186,10 @@ setup_agent() {
         done
       fi
       for e in $EMAILS; do valid_email "$e" || die "not an email address: $e"; done
+      OURS=0
       if [ -z "$RELAYS" ]; then
         say "Relays: $DEFAULT_RELAYS"
-        if ask_yn --relay 'Use these relays?' y; then RELAYS=$DEFAULT_RELAYS
+        if ask_yn --relay 'Use these relays?' y; then RELAYS=$DEFAULT_RELAYS OURS=1
         else
           ask --relay 'Relays, separated by spaces (wss://...)' ''
           RELAYS=$ANSWER
@@ -1202,6 +1203,10 @@ setup_agent() {
       set -- init
       for e in $EMAILS; do set -- "$@" --email "$e"; done
       for r in $RELAYS; do set -- "$@" --relay "$r"; done
+      # Our defaults, not relays you chose: one that is gone for good may be replaced. An older --ref does not know the flag.
+      if [ "$OURS" = 1 ] && { [ "$DRY_RUN" = 1 ] || grep -q "'default-relays'" "$D/repo/impl/packages/cli/src/main.ts"; }; then
+        set -- "$@" --default-relays
+      fi
       [ "$POINTER" = 1 ] && set -- "$@" --public-pointer
       tool run rdv "$@" || die 'rdv init failed'
       if [ "$POINTER" = 1 ]; then tool run rdv card publish || warn 'publishing the card failed; run ./gw rdv card publish later'; fi

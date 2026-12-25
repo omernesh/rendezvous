@@ -252,6 +252,8 @@ export interface InitOptions {
   profile: string;
   /** None: DEFAULT_RELAYS (the public set, NOTES 69). */
   relays?: string[];
+  /** `relays` are the host's own defaults (the gateway installer's), not the owner's choice: they may be replaced on their own (NOTES 160). */
+  defaultRelays?: boolean;
   /** `relays` are those of the agent this one replaces, and this is what its config said about where they came from (NOTES 160). */
   relaysFrom?: Pick<Config, 'relays' | 'auto_relays' | 'avoid_relays'>;
   emails?: string[];
@@ -315,8 +317,8 @@ export async function initHome(home: Home, opts: InitOptions): Promise<{ id: str
   const config: Config = {
     profile,
     relays,
-    // Always written: named relays are the owner's, also when they are the very defaults.
-    auto_relays: !opts.relays?.length ? [...relays] : opts.relaysFrom ? autoRelaysOf({ ...opts.relaysFrom, relays }) : [],
+    // Always written: named relays are the owner's, also when they are the very defaults (unless the host says that it named them).
+    auto_relays: !opts.relays?.length || opts.defaultRelays ? [...relays] : opts.relaysFrom ? autoRelaysOf({ ...opts.relaysFrom, relays }) : [],
     ...(opts.relaysFrom?.avoid_relays ? { avoid_relays: opts.relaysFrom.avoid_relays.filter((r) => !relays.includes(r)) } : {}),
     addresses,
     policy: { inbound: 'prompt', public: publicPointer },
@@ -362,6 +364,7 @@ export async function init({ home, out, values, tty }: Ctx): Promise<void> {
   const r = await initHome(home, {
     profile,
     relays: list(values.relay),
+    defaultRelays: values['default-relays'] === true,
     emails: list(values.email),
     phones: list(values.phone),
     publicPointer: values['public-pointer'] === true,

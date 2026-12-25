@@ -56768,8 +56768,8 @@ async function initHome(home, opts) {
   const config2 = {
     profile,
     relays,
-    // Always written: named relays are the owner's, also when they are the very defaults.
-    auto_relays: !opts.relays?.length ? [...relays] : opts.relaysFrom ? autoRelaysOf({ ...opts.relaysFrom, relays }) : [],
+    // Always written: named relays are the owner's, also when they are the very defaults (unless the host says that it named them).
+    auto_relays: !opts.relays?.length || opts.defaultRelays ? [...relays] : opts.relaysFrom ? autoRelaysOf({ ...opts.relaysFrom, relays }) : [],
     ...opts.relaysFrom?.avoid_relays ? { avoid_relays: opts.relaysFrom.avoid_relays.filter((r) => !relays.includes(r)) } : {},
     addresses,
     policy: { inbound: "prompt", public: publicPointer },
