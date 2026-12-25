@@ -6,6 +6,13 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Added
+- `rdv connect chatgpt`, and `chatgpt` as the app for the installer: the ChatGPT desktop app reads the same settings file as Codex, so it needs no gateway. Not tried in the ChatGPT app yet ([#248](https://github.com/omernesh/rendezvous/issues/248)).
+
+### Fixed
+- Codex: an approval form no longer disappears after 45 seconds with nothing approved. It stays open while you read, up to an hour ([#248](https://github.com/omernesh/rendezvous/issues/248)).
+- The guides say how ChatGPT on the web connects to a gateway now, and that Codex shows approval forms.
+
 ## 0.23.0 - 2026-12-31 {#v0-23-0}
 
 ### Added

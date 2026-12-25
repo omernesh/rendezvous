@@ -611,7 +611,7 @@ const COMMANDS: Record<string, Command> = {
   },
   connect: {
     usage: 'rdv connect [app] [--dry-run]',
-    summary: `Add Rendezvous to an AI app on this computer: ${CLIENTS.map((c) => c.name).join(', ')}. Without a name: list the apps found here`,
+    summary: `Add Rendezvous to an AI app on this computer: ${CLIENTS.map((c) => c.name).join(', ')}, chatgpt (its desktop app). Without a name: list the apps found here`,
     args: 1,
     optional: true,
     options: { 'dry-run': { type: 'boolean' } },

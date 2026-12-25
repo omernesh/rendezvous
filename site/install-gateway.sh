@@ -1382,8 +1382,8 @@ Connect your assistants (each one sends you to the gateway's page; unlock it wit
 and check that the return address is claude.ai or chatgpt.com before you approve):
   claude.ai     Settings, Connectors, Add custom connector: paste the MCP address,
                 leave the client ID and secret empty.
-  ChatGPT       Settings, Connectors, Advanced: developer mode on; create a connector
-                with the MCP address, authentication OAuth.
+  ChatGPT       on the web: Plugins, +, Add custom MCP server: paste the MCP address,
+                authentication OAuth, Create as a plugin.
   Claude Code   claude mcp add --transport http rendezvous $PUBLIC_URL/mcp
                 then /mcp inside Claude Code to sign in.
   Others (Hermes, a Custom GPT, scripts) use a bearer token you make yourself, shown once:

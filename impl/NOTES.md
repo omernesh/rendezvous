@@ -6005,6 +6005,14 @@ An agent kept the relay list it was made with, so a relay that shut down was nev
 - **Off** with `RDV_UPDATE_CHECK=off`, as the other request to our site. The demo robot has its own relays and is not covered.
 - **Nothing on the wire changes.** An invite link that is out names the relays of its day; it works as long as one of them does.
 
+## 161. First run in Codex and ChatGPT
+
+Tried with Codex CLI 0.180.0 on Linux and a stand-in for its model.
+
+- **Codex shows forms.** It declares `elicitation` and shows a form at once, while the call waits. It stops the call's time limit meanwhile: a form was open for 7 minutes and its answer still counted, although `tool_timeout_sec` is 60 s by default.
+- **It closes the form when the call returns.** With the 45 s of 143, a person who read longer lost the form, and the approval ended as `dismissed`. For `codex-mcp-client` the call now waits up to an hour (`formWaitFor`). A version that gives the call up sooner ends the wait by itself, and the answer, if any, becomes an event as before.
+- **The ChatGPT desktop app** starts local servers and shares `~/.codex/config.toml` with Codex CLI and the IDE extension (OpenAI's MCP docs, read 2026-12-25). So `rdv connect chatgpt` writes the same entry as `codex`. Not tried in the app. ChatGPT on the web doesn't read that file and still needs a gateway.
+
 ## Not implemented yet
 
 

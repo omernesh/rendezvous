@@ -85,7 +85,7 @@ export const CLIENTS: readonly Client[] = [
   { name: 'claude-desktop', title: 'Claude Desktop', file: (p) => join(claudeDir(p), CLAUDE_CONFIG), note: claudeNote, format: 'json', key: 'mcpServers', after: 'Quit Claude Desktop completely and open it again. If you installed the Rendezvous extension there, keep only one of the two.' },
   { name: 'cursor', title: 'Cursor', file: under('.cursor', 'mcp.json'), format: 'json', key: 'mcpServers', after: 'Restart Cursor.' },
   { name: 'vscode', title: 'VS Code', file: (p) => join(appData(p), 'Code', 'User', 'mcp.json'), format: 'json', key: 'servers', extra: { entry: { type: 'stdio' } }, after: 'Restart VS Code, then use Copilot chat in Agent mode.' },
-  { name: 'codex', title: 'Codex CLI', file: (p) => join(p.env.CODEX_HOME || join(p.home, '.codex'), 'config.toml'), format: 'toml', key: 'mcp_servers', after: 'Start a new Codex session.' },
+  { name: 'codex', title: 'Codex CLI', file: (p) => join(p.env.CODEX_HOME || join(p.home, '.codex'), 'config.toml'), format: 'toml', key: 'mcp_servers', after: 'Start a new Codex session. The ChatGPT desktop app reads the same file: restart it to use Rendezvous there.' },
   // Its app, IDE and CLI share this file. Before Gemini CLI, whose ~/.gemini exists wherever this one does.
   { name: 'antigravity', title: 'Antigravity', file: under('.gemini', 'config', 'mcp_config.json'), format: 'json', key: 'mcpServers', after: 'Restart Antigravity, or start a new session of its CLI.' },
   { name: 'gemini', title: 'Gemini CLI', file: under('.gemini', 'settings.json'), format: 'json', key: 'mcpServers', after: 'Start a new Gemini CLI session.' },
@@ -95,6 +95,16 @@ export const CLIENTS: readonly Client[] = [
   { name: 'muse', title: 'Muse Code', file: (p) => join(appData(p, false), 'muse', 'settings.json'), format: 'json', key: 'mcpServers', extra: { root: { schema_version: 1 } }, after: 'Start a new Muse Code session.' },
   { name: 'openclaw', title: 'OpenClaw', dir: under('.openclaw') },
 ];
+
+/** Other names people type. The ChatGPT desktop app reads Codex's file (OpenAI's MCP docs, NOTES 161). */
+const ALSO: Readonly<Record<string, { client: string; title: string; after: string; note: string }>> = {
+  chatgpt: {
+    client: 'codex',
+    title: 'the ChatGPT desktop app (it shares this file with Codex)',
+    after: 'Restart the ChatGPT desktop app.',
+    note: "ChatGPT on the web or on a phone doesn't read this file. It reaches your agent through a gateway: https://rendezvous.nesher.co/docs/gateway-deploy",
+  },
+};
 
 const NAME = 'rendezvous';
 const folderOf = (c: Client, p: Places) => (c.dir ? c.dir(p) : dirname(c.file!(p)));
@@ -256,8 +266,10 @@ export async function connectCmd({ out, values, positionals }: Ctx): Promise<voi
     return;
   }
 
-  const client = CLIENTS.find((c) => c.name === asked.toLowerCase());
-  if (!client) throw new CliError(`unknown app ${q(asked)}. This command knows: ${CLIENTS.map((c) => c.name).join(', ')}. For any other: https://rendezvous.nesher.co/docs/agents`, 2);
+  const also = Object.hasOwn(ALSO, asked.toLowerCase()) ? ALSO[asked.toLowerCase()] : undefined;
+  const known = CLIENTS.find((c) => c.name === (also?.client ?? asked.toLowerCase()));
+  const client = known && also ? { ...known, title: also.title, after: also.after, note: () => also.note } : known;
+  if (!client) throw new CliError(`unknown app ${q(asked)}. This command knows: ${[...CLIENTS.map((c) => c.name), ...Object.keys(ALSO)].join(', ')}. For any other: https://rendezvous.nesher.co/docs/agents`, 2);
   if (!client.file) {
     const how = client.how ?? `openclaw mcp set ${NAME} '${JSON.stringify(entry)}'`;
     out.emit({ event: 'connect', client: client.name, changed: false, run: how }, `${client.title} has its own command for this. Run:\n  ${how}`);
@@ -276,7 +288,7 @@ export async function connectCmd({ out, values, positionals }: Ctx): Promise<voi
   }
   const r = addEntry(client, before, entry);
   if ('already' in r) {
-    out.emit({ event: 'connect', client: client.name, file, changed: false, ...more }, `${client.title} already has Rendezvous (${file}). Nothing was changed.\n${note ? `${note}\n` : ''}To write the entry again, take it out of that file first.`);
+    out.emit({ event: 'connect', client: client.name, file, changed: false, ...more }, `${client.title[0].toUpperCase()}${client.title.slice(1)} already has Rendezvous (${file}). Nothing was changed.\n${note ? `${note}\n` : ''}To write the entry again, take it out of that file first.`);
     return;
   }
   if ('unsure' in r) throw new CliError(`${file} was not changed: ${r.unsure}. ${manual}`);

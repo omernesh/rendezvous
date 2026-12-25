@@ -67286,8 +67286,11 @@ var Declined = class extends Error {
 var DEFAULT_ELICIT_TIMEOUT_MS = 24 * 36e5;
 var CALL_WAIT_MS = 45e3;
 var CLAUDE_CODE_WAIT_MS = 2 * 6e4;
+var CODEX_WAIT_MS = 60 * 6e4;
 var CLAUDE_CODE_SHOWS_FORMS = [2, 1, 358];
 function formWaitFor(client) {
+  if (client?.name === "codex-mcp-client")
+    return CODEX_WAIT_MS;
   if (client?.name !== "claude-code")
     return CALL_WAIT_MS;
   const v = /^(\d+)\.(\d+)\.(\d+)/.exec(client.version ?? "")?.slice(1).map(Number);
