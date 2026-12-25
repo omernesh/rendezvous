@@ -313,7 +313,9 @@ export interface AgentState {
 export interface HeldMessage {
   payload: Payload;
   held: string;
-  /** It could not be sealed or saved: not before this. */
+  /** The hash of the envelope it was sealed in, saved together with it: only that one is sent again, so nobody gets it twice. */
+  sent_as?: string;
+  /** No relay took it, or it could not be saved: not before this. */
   retry?: string;
 }
 
@@ -326,11 +328,16 @@ const HELD_RETRY_MS = 60_000;
 /** `send` or `sendGated` did not send: the message waits (`holdOverLimit`). It leaves by itself at `limit.frees_at`, or with `sendHeld`. */
 export class SendHeldError extends Error {
   constructor(
-    readonly limit: SendLimit,
+    /** Null: there is room, but the ones before it have not left, since no relay took them. */
+    readonly limit: SendLimit | null,
     /** How many wait for this contact now. */
     readonly held: number,
   ) {
-    super(`one more message now would end this contact (its limit is ${limit.allowed} a ${limit.per}), so it waits until ${limit.frees_at}`);
+    super(
+      limit
+        ? `one more message now would end this contact (its limit is ${limit.allowed} a ${limit.per}), so it waits until ${limit.frees_at}`
+        : 'the relays did not take an earlier message to this contact yet, so this one waits behind it',
+    );
     this.name = 'SendHeldError';
   }
 }
@@ -340,7 +347,14 @@ export function nextHeldDue(state: Pick<AgentState, 'book' | 'sent' | 'held'>, n
   const peers = Object.keys(state.held ?? {});
   if (!peers.length) return null;
   const book = new ContactBook(state.book);
-  return Math.min(...peers.map((peer) => Date.parse(book.overLimit(peer, state.sent ?? {}, now)?.frees_at ?? state.held![peer][0]?.retry ?? '') || now.getTime()));
+  return Math.min(
+    ...peers.map((peer) => {
+      const m = state.held![peer][0];
+      // One that is sealed was counted already: only the relays decide.
+      const free = m?.sent_as ? undefined : book.overLimit(peer, state.sent ?? {}, now)?.frees_at;
+      return Date.parse(free ?? m?.retry ?? '') || now.getTime();
+    }),
+  );
 }
 
 /** A failed send in a group fan-out (the others still went). */
@@ -520,7 +534,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     }
     this.sent = state?.sent && typeof state.sent === 'object' ? { ...state.sent } : {};
     this.held = {};
-    for (const [peer, list] of Object.entries(state?.held && typeof state.held === 'object' ? state.held : {})) if (Array.isArray(list) && list.length) this.held[peer] = [...list];
+    for (const [peer, list] of Object.entries(state?.held && typeof state.held === 'object' ? state.held : {})) if (Array.isArray(list) && list.length) this.held[peer] = list.map((m) => ({ ...m }));
     this.groups = new GroupBook(state?.groups && typeof state.groups === 'object' ? state.groups : undefined);
     const r = state?.restored;
     if (r && typeof r === 'object' && typeof r.at === 'string' && typeof r.backup_created === 'string') this.restored = { at: r.at, backup_created: r.backup_created };
@@ -1514,6 +1528,12 @@ export class Agent extends EventEmitter<AgentEvents> {
     return true;
   }
 
+  /** Is that envelope of ours still there to be sent again? */
+  private sendable(peer: string, hash: string, now: Date): boolean {
+    const env = this.outboxEnvelope(peer, hash);
+    return env !== undefined && !isExpired(env, now);
+  }
+
   /** Publish envelopes again, as they are (the receiver drops what it holds). False if none went out. */
   private async republish(peer: string, envs: Envelope[], relays: string[]): Promise<boolean> {
     let sent = 0;
@@ -1666,10 +1686,8 @@ export class Agent extends EventEmitter<AgentEvents> {
     if (!c) throw new Error(`no active contact with ${peer}`);
     if (c.outboundScope && c.outboundScope.may_initiate === false) throw new Error('grant does not allow initiating');
     if (Object.hasOwn(this.held, peer)) await this.sendHeld(peer); // in order
-    if (this.holdOverLimit) {
-      const over = this.book.overLimit(peer, this.sent);
-      if (over) return this.hold(over, payload);
-    }
+    const over = this.holdOverLimit ? this.book.overLimit(peer, this.sent) : null;
+    if (over || this.heldFor(peer)) return this.hold(peer, over, payload);
     return this.sendCounted(c, payload);
   }
 
@@ -1681,22 +1699,31 @@ export class Agent extends EventEmitter<AgentEvents> {
     return this.deliver(peer, payload, relaysOf(c.card));
   }
 
-  private async hold(limit: SendLimit, payload: Payload): Promise<never> {
-    const { peer } = limit;
+  private async hold(peer: string, limit: SendLimit | null, payload: Payload): Promise<never> {
     // Said now, not when its turn comes.
     const size = canonicalBytes(payload).length;
     if (size > MAX_PLAINTEXT_BYTES) throw new EnvelopeTooLargeError(size);
     const list = this.held[peer] ?? [];
-    if (list.length >= HELD_PER_PEER) throw new Error(`${HELD_PER_PEER} messages wait for this contact already, since one more would end it: this one was not kept`);
+    if (list.length >= HELD_PER_PEER) throw new Error(`${HELD_PER_PEER} messages wait for this contact already: this one was not kept`);
     this.held[peer] = [...list, { payload, held: new Date().toISOString() }];
     await this.beforeSend?.(this);
-    this.emit('send-held', { ...limit, held: list.length + 1 });
+    if (limit) this.emit('send-held', { ...limit, held: list.length + 1 });
     throw new SendHeldError(limit, list.length + 1);
   }
 
   /** The limit a message to `peer` would go over now, which ends the contact; null: it may go. */
   sendLimitReached(peer: string): SendLimit | null {
     return this.book.overLimit(peer, this.sent);
+  }
+
+  /** What `peer` allows us, used up or not; null: no limit we know of. */
+  sendLimitOf(peer: string): Pick<SendLimit, 'allowed' | 'per' | 'assumed'> | null {
+    return this.book.sendLimitOf(peer);
+  }
+
+  /** Whether what waits for `peer` was tried already, so it may still arrive when it is forgotten. */
+  heldTried(peer: string): boolean {
+    return this.heldFor(peer) > 0 && this.held[peer][0].sent_as !== undefined;
   }
 
   /** How many messages wait for `peer`. */
@@ -1711,6 +1738,12 @@ export class Agent extends EventEmitter<AgentEvents> {
     return n;
   }
 
+  private shiftHeld(peer: string): void {
+    const rest = this.held[peer].slice(1);
+    if (rest.length) this.held[peer] = rest;
+    else delete this.held[peer];
+  }
+
   private dropHeld(peer: string): void {
     const messages = this.forgetHeld(peer);
     if (messages) this.emit('held-dropped', { peer, messages, reason: 'ended' });
@@ -1719,8 +1752,9 @@ export class Agent extends EventEmitter<AgentEvents> {
   /**
    * Send what waits for `peer` (or everyone), in order, as far as the limit
    * has room now. `overLimit`: all of it, because the human said that the
-   * contact may end. A message leaves the list with the save of its envelope,
-   * so a crash never sends it twice; when no relay takes one, the rest waits.
+   * contact may end. The save of its envelope notes which one it is; it leaves
+   * the list, and counts as sent, once a relay took it. Until then that same
+   * envelope is sent again, so nobody gets it twice, and the rest waits.
    */
   async sendHeld(peer?: string, opts: { overLimit?: boolean } = {}): Promise<number> {
     let total = 0;
@@ -1734,34 +1768,42 @@ export class Agent extends EventEmitter<AgentEvents> {
             this.dropHeld(to);
             break;
           }
-          const [m, ...rest] = this.held[to];
-          const old = !(Date.parse(m.held) + HELD_MS > now.getTime());
-          const refused = c.outboundScope?.may_initiate === false;
-          if (!old && !refused && this.holdOverLimit && !opts.overLimit && this.book.overLimit(to, this.sent, now)) break;
-          if (!old && !refused && !opts.overLimit && Date.parse(m.retry ?? '') > now.getTime()) break;
-          if (rest.length) this.held[to] = rest;
-          else delete this.held[to];
-          if (old) n.expired++;
-          else if (refused) n.refused++;
-          else {
-            let sealed = false;
-            const seen = (_: string, payload: Payload) => {
-              if (payload === m.payload) sealed = true;
-            };
-            this.on('sent', seen);
-            try {
-              await this.sendCounted(c, m.payload);
-            } catch (err) {
-              // Sealed and saved: an envelope like any other, in the outbox. If not, it still waits.
-              if (sealed) n.sent++;
-              else this.held[to] = [{ ...m, retry: new Date(now.getTime() + HELD_RETRY_MS).toISOString() }, ...(this.held[to] ?? [])];
-              this.emit('error', err instanceof Error ? err : new Error(String(err)));
-              break;
-            } finally {
-              this.off('sent', seen);
+          const m = this.held[to][0];
+          const wait = !opts.overLimit && Date.parse(m.retry ?? '') > now.getTime();
+          const sealed = m.sent_as !== undefined && this.sendable(to, m.sent_as, now);
+          if (!sealed) {
+            delete m.sent_as; // it expired with no relay taking it: a new envelope then
+            const old = !(Date.parse(m.held) + HELD_MS > now.getTime());
+            if (old || c.outboundScope?.may_initiate === false) {
+              n[old ? 'expired' : 'refused']++;
+              this.shiftHeld(to);
+              continue;
             }
-            n.sent++;
+            if (this.holdOverLimit && !opts.overLimit && this.book.overLimit(to, this.sent, now)) break;
           }
+          if (wait) break;
+          const save = this.beforeSend;
+          try {
+            if (sealed) await this.sendAgain(to, m.sent_as!, now);
+            else {
+              const before = this.lastOutbound(to);
+              // The restore notice, if one is due, goes first with a save of its own: the message is not in that one.
+              this.beforeSend = async (a) => {
+                const hash = this.lastOutbound(to);
+                if (hash !== before && hash) m.sent_as = hash;
+                await save?.(a);
+              };
+              await this.sendCounted(c, m.payload);
+            }
+          } catch (err) {
+            m.retry = new Date(now.getTime() + HELD_RETRY_MS).toISOString();
+            this.emit('error', err instanceof Error ? err : new Error(String(err)));
+            break;
+          } finally {
+            this.beforeSend = save;
+          }
+          this.shiftHeld(to);
+          n.sent++;
         }
       } finally {
         total += n.sent;
