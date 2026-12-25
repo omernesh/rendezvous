@@ -217,7 +217,7 @@
       if (!entries.some(function (en) { return en.isIntersecting; })) return;
       o.disconnect();
       playOnce();
-    }, { threshold: 0.6 }).observe(secure);
+    }, { rootMargin: '-35% 0px -35% 0px' }).observe(secure);   // when it reaches the middle, also where it is taller than the screen
   }
   if (reduce && reduce.addEventListener) {
     reduce.addEventListener('change', function () {
