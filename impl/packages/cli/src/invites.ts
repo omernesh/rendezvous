@@ -154,10 +154,10 @@ export interface AcceptResult {
 }
 
 /** Send the contact request an invite asks for. Call inside `withAgent`. */
-export async function acceptInviteIn(agent: Agent, inv: Invite, greeting: string, opts: { unsafeAllowRelays?: readonly string[] } = {}): Promise<AcceptResult> {
+export async function acceptInviteIn(agent: Agent, inv: Invite, greeting: string, opts: { unsafeAllowRelays?: readonly string[]; label?: string } = {}): Promise<AcceptResult> {
   let req;
   try {
-    req = await agent.acceptInvite(inv, greeting, new Date(), { unsafeAllowRelays: unsafeInviteRelays(opts.unsafeAllowRelays) });
+    req = await agent.acceptInvite(inv, greeting, new Date(), { unsafeAllowRelays: unsafeInviteRelays(opts.unsafeAllowRelays), label: opts.label });
   } catch (err) {
     if (err instanceof CliError) throw err;
     const msg = (err as Error).message;

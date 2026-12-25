@@ -5418,6 +5418,15 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.24.0 - 2027-01-01 {#v0-24-0}
+
+### Added
+- Accepting an invite asks once what you call the person who invited you, so "Tell Alex hi" works right away. Nothing is sent before you answer. An app that can show neither a form nor a page connects as before, on your word ([#248](https://github.com/omernesh/rendezvous/issues/248)).
+- The front page asks first which assistant you use and shows only that app's step. On a phone it sends the page to your computer.
+
+### Changed
+- In Codex, an approval form says to choose True: it has no box to tick.
+
 ## 0.23.0 - 2026-12-31 {#v0-23-0}
 
 ### Added
@@ -5453,14 +5462,6 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Added
 - The landing page shows in one moving picture how a message stays locked on its way, and still arrives when a relay is down.
-
-## 0.20.0 - 2026-12-26 {#v0-20-0}
-
-### Added
-- You hear when something arrived. Claude Code shows one line when a session starts or you write something, such as "Rendezvous: John accepted your invite. 1 new message from John." In other apps the assistant tells you when it next uses Rendezvous. Only counts and your own names for people, each piece once. To turn it off, ask your assistant to set `"news": false` in the agent's `config.json` ([#212](https://github.com/omernesh/rendezvous/issues/212)).
-
-### Fixed
-- An invite link that was broken over several lines, as when copied from a terminal, now works ([#214](https://github.com/omernesh/rendezvous/issues/214)).
 
 Older versions: https://rendezvous.nesher.co/changelog.md
 

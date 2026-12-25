@@ -6,6 +6,15 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.24.0 - 2027-01-01 {#v0-24-0}
+
+### Added
+- Accepting an invite asks once what you call the person who invited you, so "Tell Alex hi" works right away. Nothing is sent before you answer. An app that can show neither a form nor a page connects as before, on your word ([#248](https://github.com/omernesh/rendezvous/issues/248)).
+- The front page asks first which assistant you use and shows only that app's step. On a phone it sends the page to your computer.
+
+### Changed
+- In Codex, an approval form says to choose True: it has no box to tick.
+
 ## 0.23.0 - 2026-12-31 {#v0-23-0}
 
 ### Added

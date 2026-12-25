@@ -16,6 +16,7 @@ export {
   REMOTE_INSTRUCTIONS,
   type RemoteApprovals,
   TICK_NOTE,
+  trueNote,
   type ToolDef,
   ToolError,
 } from './server.js';

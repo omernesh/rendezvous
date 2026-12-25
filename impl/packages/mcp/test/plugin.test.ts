@@ -870,13 +870,16 @@ describe('docs/agents.md and the agent packaging', () => {
     }
   });
 
-  it('the site has a tab and a copyable config for every agent, and a Works with row', () => {
+  it('the site has a tab and a copyable config for every agent, and asks at the top which one you use', () => {
     const html = readFileSync(join(REPO, 'site', 'index.html'), 'utf8');
     for (const name of ['Claude Code', ...AGENTS]) {
       expect(html, name).toContain(`>${name}</button>`);
-      expect(html, `works with: ${name}`).toContain(`<li>${name}</li>`);
     }
-    expect(html).toContain('Works with');
+    // The chooser (issue #248): each of its apps is also a tab in the setup section, which it opens there too; the rest are in its list or named beside it.
+    const top = html.slice(html.indexOf('id="start"'), html.indexOf('class="card-stage"'));
+    for (const [, app] of top.matchAll(/id="hero-tab-(?!other)[\w-]+"[^>]* data-os="([\w-]+)"/g)) expect(html).toContain(`id="agent-tab-${app.slice(6)}"`);
+    for (const m of top.matchAll(/aria-controls="([\w-]+)"/g)) expect(top).toContain(`id="${m[1]}"`);
+    for (const name of ['Claude Code', ...AGENTS]) expect(top.replace('>Codex<', '>Codex CLI<'), name).toContain(name);
     expect(html).not.toMatch(/<script(?![^>]*\ssrc=)[^>]*>/); // no inline script: the CSP allows 'self' only
     expect(html).not.toMatch(/\sstyle=/); // nor inline style attributes
     // Every agent tab controls an existing panel.

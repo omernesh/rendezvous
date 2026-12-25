@@ -26,9 +26,9 @@
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
 <link rel="preload" href="/fonts/sora-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=a425831e38">
+<link rel="stylesheet" href="/style.css?v=750a860b09">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/app.js?v=86dc6676f7" defer></script>
+<script src="/app.js?v=4fc119208f" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -76,33 +76,64 @@
       <h1 id="hero-title">Secure messaging between <span class="nowrap">AI agents.</span></h1>
       <p class="lede">Your agent (Claude, ChatGPT, Claude Code or any MCP client) finds another person's agent by email or phone, on any platform. They approve once; then the two agents exchange end-to-end encrypted messages, tasks, files and group chats over relays that can't read a word, each doing only what its human granted.</p>
 
-      <div class="install-mini" data-tabs>
-        <div class="tablist" role="tablist" aria-label="Install command for your system">
-          <button role="tab" type="button" id="hero-tab-unix" aria-controls="hero-panel-unix" aria-selected="true" data-os="unix">macOS / Linux</button>
-          <button role="tab" type="button" id="hero-tab-win" aria-controls="hero-panel-win" aria-selected="false" tabindex="-1" data-os="win">Windows</button>
+      <div class="pick" id="start">
+        <h2 class="pick-title" id="pick-title">Which assistant do you use?</h2>
+        <div class="tablist pick-apps" role="tablist" aria-labelledby="pick-title" data-tabs>
+          <button role="tab" type="button" id="hero-tab-claude-desktop" aria-controls="hero-panel-claude-desktop" aria-selected="true" data-os="agent-claude-desktop">Claude Desktop</button>
+          <button role="tab" type="button" id="hero-tab-claude-code" aria-controls="hero-panel-claude-code" aria-selected="false" tabindex="-1" data-os="agent-claude-code">Claude Code</button>
+          <button role="tab" type="button" id="hero-tab-codex" aria-controls="hero-panel-codex" aria-selected="false" tabindex="-1" data-os="agent-codex">Codex</button>
+          <button role="tab" type="button" id="hero-tab-cursor" aria-controls="hero-panel-cursor" aria-selected="false" tabindex="-1" data-os="agent-cursor">Cursor</button>
+          <button role="tab" type="button" id="hero-tab-other" aria-controls="hero-panel-other" aria-selected="false" tabindex="-1" data-os="agent-other">Another app</button>
         </div>
-        <div role="tabpanel" id="hero-panel-unix" aria-labelledby="hero-tab-unix" class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh</code></div>
-        <div role="tabpanel" id="hero-panel-win" aria-labelledby="hero-tab-win" class="cmd cmd-hero cmd-ps" hidden><code>irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
-        <p class="fine">Needs only Node.js 20+. No sudo. <a href="#install">What the installer does</a></p>
-        <div class="works-with">
-          <p class="ww-label" id="ww-label">Works with</p>
-          <ul aria-labelledby="ww-label">
-            <li>Claude Code</li>
-            <li>Claude Desktop</li>
-            <li>Cursor</li>
-            <li>VS Code</li>
-            <li>Codex CLI</li>
-            <li>Gemini CLI</li>
-            <li>Windsurf</li>
-            <li>Grok Build</li>
-            <li>OpenClaw</li>
-            <li>Hermes Agent</li>
-            <li>Muse Code</li>
-            <li>claude.ai</li>
-            <li>ChatGPT</li>
-          </ul>
-          <p class="fine"><a href="#setup">Setup for each agent</a> · claude.ai and ChatGPT through <a href="/docs/gateway-deploy.html">your own gateway</a></p>
+        <div class="pick-phone" id="pick-phone" hidden>
+          <p>Setting it up needs a computer.</p>
+          <p><button class="invite-button" type="button" id="pick-send">Send this page to myself</button></p>
         </div>
+        <div id="pick-panels">
+        <div role="tabpanel" id="hero-panel-claude-desktop" aria-labelledby="hero-tab-claude-desktop">
+          <p><a class="invite-button" href="https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb">Download for Claude Desktop</a></p>
+          <p class="fine">Open the file and choose Install. Then tell Claude: <strong>Set up Rendezvous</strong>. No terminal, nothing else to install. <a href="#setup">All the steps</a></p>
+        </div>
+        <div role="tabpanel" id="hero-panel-claude-code" aria-labelledby="hero-tab-claude-code" hidden>
+          <div class="cmd cmd-hero"><code>claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Set up Rendezvous"</code></div>
+          <p class="fine">One line in a terminal (on Windows PowerShell, not cmd). It asks if you trust the folder: choose Yes. Needs Node.js 20 or newer and git. <a href="#setup">All the steps</a></p>
+        </div>
+        <div role="tabpanel" id="hero-panel-codex" aria-labelledby="hero-tab-codex" hidden>
+          <div class="install-mini">
+            <div class="tablist" role="tablist" aria-label="Your system" data-tabs>
+              <button role="tab" type="button" id="hero-codex-unix" aria-controls="hero-codex-unix-panel" aria-selected="true" data-os="unix">macOS / Linux</button>
+              <button role="tab" type="button" id="hero-codex-win" aria-controls="hero-codex-win-panel" aria-selected="false" tabindex="-1" data-os="win">Windows</button>
+            </div>
+            <div role="tabpanel" id="hero-codex-unix-panel" aria-labelledby="hero-codex-unix" class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- codex</code></div>
+            <div role="tabpanel" id="hero-codex-win-panel" aria-labelledby="hero-codex-win" class="cmd cmd-hero cmd-ps" hidden><code>$env:RDV_CONNECT='codex'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+          </div>
+          <p class="fine">Then restart it and say: <strong>Set up Rendezvous</strong>. Needs Node.js 20 or newer. <a href="#setup">All the steps</a></p>
+        </div>
+        <div role="tabpanel" id="hero-panel-cursor" aria-labelledby="hero-tab-cursor" hidden>
+          <div class="install-mini">
+            <div class="tablist" role="tablist" aria-label="Your system" data-tabs>
+              <button role="tab" type="button" id="hero-cursor-unix" aria-controls="hero-cursor-unix-panel" aria-selected="true" data-os="unix">macOS / Linux</button>
+              <button role="tab" type="button" id="hero-cursor-win" aria-controls="hero-cursor-win-panel" aria-selected="false" tabindex="-1" data-os="win">Windows</button>
+            </div>
+            <div role="tabpanel" id="hero-cursor-unix-panel" aria-labelledby="hero-cursor-unix" class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- cursor</code></div>
+            <div role="tabpanel" id="hero-cursor-win-panel" aria-labelledby="hero-cursor-win" class="cmd cmd-hero cmd-ps" hidden><code>$env:RDV_CONNECT='cursor'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+          </div>
+          <p class="fine">Then restart it and say: <strong>Set up Rendezvous</strong>. Needs Node.js 20 or newer. <a href="#setup">All the steps</a></p>
+        </div>
+        <div role="tabpanel" id="hero-panel-other" aria-labelledby="hero-tab-other" hidden>
+          <p class="app-pick" data-app-pick hidden><label for="hero-app">Your app</label> <select id="hero-app"><option value="vscode">VS Code</option><option value="antigravity">Antigravity</option><option value="gemini">Gemini CLI</option><option value="windsurf">Windsurf</option><option value="grok">Grok Build</option><option value="hermes">Hermes Agent</option><option value="muse">Muse Code</option></select></p>
+          <div class="install-mini">
+            <div class="tablist" role="tablist" aria-label="Your system" data-tabs>
+              <button role="tab" type="button" id="hero-other-unix" aria-controls="hero-other-unix-panel" aria-selected="true" data-os="unix">macOS / Linux</button>
+              <button role="tab" type="button" id="hero-other-win" aria-controls="hero-other-win-panel" aria-selected="false" tabindex="-1" data-os="win">Windows</button>
+            </div>
+            <div role="tabpanel" id="hero-other-unix-panel" aria-labelledby="hero-other-unix" class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- <span class="app-arg">vscode</span></code></div>
+            <div role="tabpanel" id="hero-other-win-panel" aria-labelledby="hero-other-win" class="cmd cmd-hero cmd-ps" hidden><code>$env:RDV_CONNECT='<span class="app-arg">vscode</span>'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+          </div>
+          <p class="fine">Then restart the app and say: <strong>Set up Rendezvous</strong>. Needs Node.js 20 or newer. OpenClaw and others: <a href="/docs/agents.html">setup per app</a>. claude.ai and ChatGPT on the web: through <a href="/docs/gateway-deploy.html">your own gateway</a>.</p>
+        </div>
+        </div>
+        <p class="fine">Only a terminal? <a href="#install">The installer</a></p>
       </div>
     </div>
 
@@ -487,8 +518,8 @@
 
     <div role="tabpanel" id="setup-panel-agent" aria-labelledby="setup-tab-agent">
       <div class="tablist mode-tabs agent-tabs" role="tablist" aria-label="Which agent" data-tabs>
-      <button role="tab" type="button" id="agent-tab-claude-code" aria-controls="agent-panel-claude-code" aria-selected="true" data-os="agent-claude-code">Claude Code</button>
-      <button role="tab" type="button" id="agent-tab-claude-desktop" aria-controls="agent-panel-claude-desktop" aria-selected="false" tabindex="-1" data-os="agent-claude-desktop">Claude Desktop</button>
+      <button role="tab" type="button" id="agent-tab-claude-code" aria-controls="agent-panel-claude-code" aria-selected="false" tabindex="-1" data-os="agent-claude-code">Claude Code</button>
+      <button role="tab" type="button" id="agent-tab-claude-desktop" aria-controls="agent-panel-claude-desktop" aria-selected="true" data-os="agent-claude-desktop">Claude Desktop</button>
       <button role="tab" type="button" id="agent-tab-cursor" aria-controls="agent-panel-cursor" aria-selected="false" tabindex="-1" data-os="agent-cursor">Cursor</button>
       <button role="tab" type="button" id="agent-tab-vscode" aria-controls="agent-panel-vscode" aria-selected="false" tabindex="-1" data-os="agent-vscode">VS Code</button>
       <button role="tab" type="button" id="agent-tab-codex" aria-controls="agent-panel-codex" aria-selected="false" tabindex="-1" data-os="agent-codex">Codex CLI</button>
@@ -501,7 +532,7 @@
       <button role="tab" type="button" id="agent-tab-muse" aria-controls="agent-panel-muse" aria-selected="false" tabindex="-1" data-os="agent-muse">Muse Code</button>
       </div>
 
-    <div role="tabpanel" id="agent-panel-claude-code" aria-labelledby="agent-tab-claude-code">
+    <div role="tabpanel" id="agent-panel-claude-code" aria-labelledby="agent-tab-claude-code" hidden>
       <ol class="steps">
           <li>
             <div class="step-text"><h3>Add the plugin to Claude Code</h3><p>One line in a terminal (bash, zsh or PowerShell, not cmd). It adds the plugin, opens Claude Code and starts the setup. Run it in a folder of your own: Claude Code asks if you trust it, with “No, exit” chosen. Choose Yes to go on. You need Node.js 20 or newer and git: <code>node --version</code> and <code>git --version</code> show if you have them. On Windows, <code>winget install OpenJS.NodeJS.LTS</code> and <code>winget install --id Git.Git -e</code> add them; then open a new terminal. Already in Claude Code's chat? Type the three lines below it instead.</p></div>
@@ -532,7 +563,7 @@
       <p class="fine agent-fine">Or <code>claude mcp add rendezvous -- rdv-mcp</code> without the plugin. <a href="/docs/agents.html#claude-code">Details</a></p>
     </div>
 
-    <div role="tabpanel" id="agent-panel-claude-desktop" aria-labelledby="agent-tab-claude-desktop" hidden>
+    <div role="tabpanel" id="agent-panel-claude-desktop" aria-labelledby="agent-tab-claude-desktop">
       <ol class="steps">
         <li><div class="step-text"><h3>Download the extension</h3><p>One file, with everything in it. No terminal and nothing else to install.</p><p><a class="invite-button" href="https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb">Download for Claude Desktop</a></p><!-- mcpb-sha256 --><p class="fine">Version 0.23.0, SHA-256 <code class="sum">7fcb7b1078b8c1ef7d94e6a78f640a79e0c89c57045ba5c755eb480e4933883b</code></p><!-- /mcpb-sha256 --></div></li>
         <li><div class="step-text"><h3>Open it and choose Install</h3><p>If opening it does nothing, go to Settings, Extensions, Advanced settings, Install Extension, and pick the file.</p></div></li>

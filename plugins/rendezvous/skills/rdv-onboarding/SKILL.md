@@ -180,8 +180,11 @@ agent.
    lowercase, if you know it; else leave it out), `emails` only if they gave
    one (then also `public_pointer`:
    say first that the email goes on a public card, `true` only if they
-   agree), and `invite` set to the link exactly as pasted. It
-   makes the agent (`created: false`: they had one, and it was kept), sends
+   agree), `invite` set to the link exactly as pasted, and `invite_label` if
+   they or the message with the link name the inviter ("alex invites you"). It
+   makes the agent (`created: false`: they had one, and it was kept), asks the
+   user once, in a form or on a page, to connect and what they call the
+   inviter, then sends
    the inviter's agent a contact request that carries the invite, and waits up
    to 10 seconds for the answer. Verify: `invite` has `to` and `fingerprint`,
    and `connected` says whether they are connected. If `invite` has `accepted: false`, the agent
@@ -194,7 +197,8 @@ agent.
    and that the user can write already: "What would you like to tell them? I'll
    send it once you're connected." Send it with `rdv_send` and `agent_id`: if
    not connected yet, the result says `kept: true`.
-6. **Name them, only if they say so.** Say once: "Say 'call them Dana' to name
+6. **No name?** With `local_label` set, they can say "tell Dana hi" from now on.
+   Only if it is null, say once: "Say 'call them Dana' to name
    this contact." On that, `rdv_label` (the user approves the name in a form).
    Never use `name_in_link` as the label on your own.
 7. Finish with step 3's closing lines. Say too that they can add an email later,
