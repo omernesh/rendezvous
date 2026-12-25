@@ -46,6 +46,25 @@ step() {
   printf '==> %s\n' "$*"
 }
 
+# How to get Node.js on this system. A package is named only where it is version 20 or newer: some systems ship an older one.
+node_hint() {
+  hint='Get Node.js 20 or newer from https://nodejs.org/en/download'
+  system=$(uname -s 2>/dev/null) || system=''
+  if [ "$system" = Darwin ]; then
+    if command -v brew >/dev/null 2>&1; then hint='Install it with: brew install node'; fi
+  elif command -v apt-get >/dev/null 2>&1; then
+    major=$(LC_ALL=C apt-cache policy nodejs 2>/dev/null | sed -n 's/^ *Candidate: *\([0-9]*:\)\{0,1\}\([0-9][0-9]*\)\..*/\2/p')
+    if [ "${major:-0}" -ge 20 ]; then hint='Install it with: sudo apt-get install nodejs'; fi
+  elif [ -f /etc/fedora-release ]; then hint='Install it with: sudo dnf install nodejs'
+  elif command -v pacman >/dev/null 2>&1; then hint='Install it with: sudo pacman -S nodejs'
+  fi
+  hint="$hint, then run this installer again"
+  # Claude Desktop brings its own Node.js. No help to somebody who named another app.
+  case "$system-$(printf '%s' "${APP:-}" | tr 'A-Z' 'a-z')" in
+    Darwin- | Darwin-claude-desktop) hint="$hint. Claude Desktop needs no Node.js and no installer: https://rendezvous.nesher.co/#setup" ;;
+  esac
+}
+
 need() {
   command -v "$1" >/dev/null 2>&1 && return 0
   case "$1" in
@@ -63,7 +82,8 @@ need() {
         *) hint='Install it from https://git-scm.com/downloads' ;;
       esac
       die "git is required but was not found on PATH. $hint, then run this installer again" ;;
-    node | npm) die "$1 is required but was not found on PATH. Get Node.js 20 or newer from https://nodejs.org" ;;
+    node) node_hint; die "Node.js is required but was not found on PATH. $hint" ;;
+    npm) die "npm is required but was not found on PATH. Get Node.js 20 or newer, which brings it, from https://nodejs.org/en/download" ;;
     *) die "$1 is required but was not found on PATH" ;;
   esac
 }
@@ -242,7 +262,7 @@ main() {
   case "$node_major" in
     '' | *[!0-9]*) die "could not parse the Node.js version: $node_version" ;;
   esac
-  [ "$node_major" -ge 20 ] || die "Node.js 20 or newer is required (found v$node_version). Get it from https://nodejs.org"
+  [ "$node_major" -ge 20 ] || { node_hint; die "Node.js 20 or newer is required (found v$node_version). $hint"; }
 
   if [ -n "$FROM_SOURCE" ]; then
     step "node v$node_version, $(git --version), npm $(npm --version)"
@@ -263,9 +283,12 @@ main() {
   "$BIN_DIR/rdv" --help >/dev/null || die "rdv --help failed after install"
 
   printf '\nRendezvous is installed.\n'
+  RDV=rdv; RDV_MCP=rdv-mcp
   case ":$PATH:" in
     *":$BIN_DIR:"*) ;;
     *)
+      # The commands below work at once, before the settings line is added.
+      RDV="\"$BIN_DIR/rdv\""; RDV_MCP="\"$BIN_DIR/rdv-mcp\""
       if [ -n "$APP" ]; then
         printf '\nYour app does not need it, but to use `rdv` in a terminal too, %s must be on your PATH.\n' "$BIN_DIR" >&2
       else
@@ -292,16 +315,16 @@ Grok Build, OpenClaw, Hermes, Muse Code): $GUIDE"
   cat <<EOF
 
 Next steps:
-  rdv init --email alex@example.com --public-pointer   # with your email; --public-pointer makes it findable; --relay wss://… for your own
-  rdv whoami
-  rdv listen
+  $RDV init --email alex@example.com --public-pointer   # with your email; --public-pointer makes it findable; --relay wss://… for your own
+  $RDV whoami
+  $RDV listen
 
 Already set up from chat? Skip "rdv init": these commands use the same agent.
 
 Or let your agent do the rest. With Claude Code, in this terminal:
   claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Set up Rendezvous"
 In Claude Code's chat, /rdv-onboarding starts the same setup. (Without the plugin:
-  claude mcp add rendezvous -- rdv-mcp)
+  claude mcp add rendezvous -- $RDV_MCP)
 
 $OTHERS
 

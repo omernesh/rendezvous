@@ -63,13 +63,15 @@
     if ($c) { return $c.Source }
     return $null
   }
+  # Claude Desktop brings its own Node.js. No help to somebody who named another app.
+  $NoNode = if (-not $App -or $App -eq 'claude-desktop') { '. Claude Desktop needs no Node.js and no installer: https://rendezvous.nesher.co/#setup' } else { '' }
   function Need([string]$name) {
     if (Tool $name) { return }
     if ($name -eq 'git') {
       Fail 'git is required but was not found on PATH. Install it with: winget install --id Git.Git -e (or from https://git-scm.com/download/win), open a new terminal, then run this installer again'
     }
     if ($name -eq 'node' -or $name -eq 'npm') {
-      Fail "$name is required but was not found on PATH. Install Node.js 20 or newer with: winget install OpenJS.NodeJS.LTS (or from https://nodejs.org), open a new terminal, then run this installer again"
+      Fail "$name is required but was not found on PATH. Install Node.js 20 or newer with: winget install OpenJS.NodeJS.LTS (or from https://nodejs.org), open a new terminal, then run this installer again$NoNode"
     }
     Fail "$name is required but was not found on PATH"
   }
@@ -325,12 +327,14 @@
   } else {
     $others = "Other agents (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf,`nGrok Build, OpenClaw, Hermes, Muse Code): $guide"
   }
+  # These work at once, also before the saved PATH is changed.
+  $rdv = if ($onPath) { 'rdv' } else { "& `"$(Join-Path $BinDir 'rdv.cmd')`"" }
   Write-Host @"
 
 Next steps:
-  rdv init --email alex@example.com --public-pointer   # with your email; --public-pointer makes it findable; --relay wss://... for your own
-  rdv whoami
-  rdv listen
+  $rdv init --email alex@example.com --public-pointer   # with your email; --public-pointer makes it findable; --relay wss://... for your own
+  $rdv whoami
+  $rdv listen
 
 Already set up from chat? Skip "rdv init": these commands use the same agent.
 
