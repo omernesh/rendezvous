@@ -89,11 +89,33 @@ describe('the name asked when an invite is accepted', () => {
     const args = { profile: 'john', relays: [relay.url], invite: url };
     const r = await ok(j.s, 'rdv_init', args);
     expect(r).toMatchObject({ status: 'awaiting_human', created: true, agent_id: expect.stringMatching(/^rdv1:/) });
-    expect(r.note).toMatch(/^The agent was created/);
+    expect(r.note).toMatch(/^The agent was created.*repeat this call/);
+    // Repeated as the note says: the same form, not a second one.
+    expect(await ok(j.s, 'rdv_init', args)).toMatchObject({ status: 'awaiting_human', approval_id: r.approval_id });
+    expect(j.asked).toHaveLength(1);
     answer(yes({ label: 'Alex' }));
     const ev = await waitEvent(j.s, (e) => e.type === 'approval' && e.approval_id === r.approval_id, 'the outcome', 20_000);
     expect(ev).toMatchObject({ outcome: 'decided', result: { created: true, invite: { connected: true, local_label: 'Alex' } } });
     expect(JSON.stringify(ev)).not.toContain(url.split('#')[1]);
+  }, 60_000);
+
+  it('a name that cannot be used is asked again; the agent just made stays, and the last answer still reports it', async () => {
+    const { alex, url } = await inviter();
+    const j = await john([yes({ label: 'a\u202eb' }), yes({ label: 'Alex' })]);
+    const args = { profile: 'john', relays: [relay.url], invite: url };
+    const no = await j.s.call('rdv_init', args);
+    expect(no.isError).toBe(true);
+    expect(no.text).toContain('ask your user for another name');
+    expect((await ok(alex, 'rdv_invite', { action: 'list' })).invites[0].status).toBe('open');
+    expect(await ok(j.s, 'rdv_init', args)).toMatchObject({ created: true, invite: { connected: true, local_label: 'Alex' } });
+    expect(j.asked).toHaveLength(2);
+  }, 60_000);
+
+  it('a form sent back without a yes: the note fits a box and Codex', async () => {
+    const { url } = await inviter();
+    const j = await john([{ action: 'accept', content: { approve: false } }]);
+    await ok(j.s, 'rdv_init', { profile: 'john', relays: [relay.url] });
+    expect((await ok(j.s, 'rdv_accept_invite', { invite: url })).note).toContain('tick the box, or choose True');
   }, 60_000);
 
   it('no form and no page: accepted on the word of the human, as before, and nobody is named', async () => {

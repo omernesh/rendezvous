@@ -963,6 +963,10 @@ export function pastePath(path: string, placeholder: string): string {
   return /^[\p{L}\p{N} _.\-/\\:~+]{1,512}$/u.test(path) ? path : placeholder;
 }
 
+/** A form sent back without a yes in it. Some clients show a box, Codex True and False (NOTES 162). */
+const uncheckedNote = (outcome: string) =>
+  `Your user sent the approval form back without a yes in it (the box not ticked, or False), which approves nothing. ${outcome} If they meant yes, call the tool again: they must tick the box, or choose True, before they send it.`;
+
 /** Throws the result for a no in a form: never an error, never an approval. */
 function declined(why: 'declined' | 'unchecked', outcome: string, extra: Record<string, unknown> = {}): never {
   throw new Declined({
@@ -972,7 +976,7 @@ function declined(why: 'declined' | 'unchecked', outcome: string, extra: Record<
     note:
       why === 'declined'
         ? `Your user declined in the approval form. ${outcome} Tell them; do not ask again unless they want to.`
-        : `Your user sent the approval form back without ticking the box, which approves nothing. ${outcome} If they meant yes, call again: they must tick the box before Accept.`,
+        : uncheckedNote(outcome),
   });
 }
 
@@ -2779,7 +2783,7 @@ export class RdvMcpServer {
           note:
             fa.why === 'declined'
               ? 'Your user declined in the approval form. Nothing was done. Tell them; do not ask again unless they want to.'
-              : 'Your user sent the approval form back without ticking the box, which approves nothing. Nothing was done. If they meant yes, call the tool again: they must tick the box before Accept.',
+              : uncheckedNote('Nothing was done.'),
         },
       }));
     }
@@ -3044,9 +3048,10 @@ export class RdvMcpServer {
             if (err instanceof AwaitingHuman && created) {
               this.setups.set(link.secret, { card });
               const me = this.status() as { agent_id?: string; fingerprint?: string };
-              err.made = { created: true, agent_id: me.agent_id, fingerprint: me.fingerprint, ...(card ? { card } : {}), note: 'The agent was created: do not create it again. Only the invite waits, and to ask about it again call rdv_accept_invite.' };
+              err.made = { created: true, agent_id: me.agent_id, fingerprint: me.fingerprint, ...(card ? { card } : {}), note: 'The agent was created: do not create it again. Only the invite waits. To ask about it again, repeat this call with the same arguments; another tool would open a second question.' };
             }
-            if (err instanceof AwaitingHuman) throw err;
+            // A name that can't be used is asked again, on the page or by the next call; the agent stays.
+            if (err instanceof AwaitingHuman || err instanceof FormValueError) throw err;
             // An agent that was just made is worth reporting; for one that existed the invite was the whole call.
             if (!created) throw err;
             if (err instanceof Declined) accepted = { accepted: false, ...err.body };
@@ -5965,17 +5970,23 @@ export class RdvMcpServer {
     if (form?.kind !== 'accept') {
       throw new ToolError(`${unansweredNote(form)}The invite was not accepted: this needs your user's answer. Call the tool again for a new form, or they can run "rdv invite accept" with the link in their own terminal.`);
     }
-    const label = formLabel(form.content, shown);
-    if (label !== undefined) {
-      await this.withAgent(async (agent) => {
-        try {
-          agent.book.freeLabel(label, seen.peer);
-        } catch (err) {
-          throw new FormValueError(`${(err as Error).message}. Nothing was done yet.`);
-        }
-      });
+    // The page shows the reason and asks again by itself; after a form the assistant has to.
+    const again = this.remote || this.pageUsable() ? '' : ' The invite waits: ask your user for another name, and call the tool again with the same invite.';
+    try {
+      const label = formLabel(form.content, shown);
+      if (label !== undefined) {
+        await this.withAgent(async (agent) => {
+          try {
+            agent.book.freeLabel(label, seen.peer);
+          } catch (err) {
+            throw new FormValueError(`${(err as Error).message}. Nothing was done yet.`);
+          }
+        });
+      }
+      return label;
+    } catch (err) {
+      throw err instanceof FormValueError ? new FormValueError(err.message + again) : err;
     }
-    return label;
   }
 
 

@@ -67382,12 +67382,13 @@ function approveNote(client, properties) {
 function pastePath(path, placeholder) {
   return /^[\p{L}\p{N} _.\-/\\:~+]{1,512}$/u.test(path) ? path : placeholder;
 }
+var uncheckedNote = (outcome) => `Your user sent the approval form back without a yes in it (the box not ticked, or False), which approves nothing. ${outcome} If they meant yes, call the tool again: they must tick the box, or choose True, before they send it.`;
 function declined(why, outcome, extra = {}) {
   throw new Declined({
     approved: false,
     answer: why === "declined" ? "declined" : "left unticked",
     ...extra,
-    note: why === "declined" ? `Your user declined in the approval form. ${outcome} Tell them; do not ask again unless they want to.` : `Your user sent the approval form back without ticking the box, which approves nothing. ${outcome} If they meant yes, call again: they must tick the box before Accept.`
+    note: why === "declined" ? `Your user declined in the approval form. ${outcome} Tell them; do not ask again unless they want to.` : uncheckedNote(outcome)
   });
 }
 var unansweredNote = (form) => form?.kind === "unanswered" ? `${form.note} ` : "";
@@ -68906,7 +68907,7 @@ ${approveNote(mcp.server.getClientVersion()?.name, form.properties)}`, requested
         result: {
           approved: false,
           answer: fa.why === "declined" ? "declined" : "left unticked",
-          note: fa.why === "declined" ? "Your user declined in the approval form. Nothing was done. Tell them; do not ask again unless they want to." : "Your user sent the approval form back without ticking the box, which approves nothing. Nothing was done. If they meant yes, call the tool again: they must tick the box before Accept."
+          note: fa.why === "declined" ? "Your user declined in the approval form. Nothing was done. Tell them; do not ask again unless they want to." : uncheckedNote("Nothing was done.")
         }
       });
     }
@@ -69112,9 +69113,9 @@ ${approveNote(mcp.server.getClientVersion()?.name, form.properties)}`, requested
           if (err instanceof AwaitingHuman && created) {
             this.setups.set(link.secret, { card });
             const me = this.status();
-            err.made = { created: true, agent_id: me.agent_id, fingerprint: me.fingerprint, ...card ? { card } : {}, note: "The agent was created: do not create it again. Only the invite waits, and to ask about it again call rdv_accept_invite." };
+            err.made = { created: true, agent_id: me.agent_id, fingerprint: me.fingerprint, ...card ? { card } : {}, note: "The agent was created: do not create it again. Only the invite waits. To ask about it again, repeat this call with the same arguments; another tool would open a second question." };
           }
-          if (err instanceof AwaitingHuman)
+          if (err instanceof AwaitingHuman || err instanceof FormValueError)
             throw err;
           if (!created)
             throw err;
@@ -71494,17 +71495,22 @@ Anyone who gets the link first can use it, so send it only to the person you mea
     if (form?.kind !== "accept") {
       throw new ToolError(`${unansweredNote(form)}The invite was not accepted: this needs your user's answer. Call the tool again for a new form, or they can run "rdv invite accept" with the link in their own terminal.`);
     }
-    const label = formLabel(form.content, shown);
-    if (label !== void 0) {
-      await this.withAgent(async (agent) => {
-        try {
-          agent.book.freeLabel(label, seen.peer);
-        } catch (err) {
-          throw new FormValueError(`${err.message}. Nothing was done yet.`);
-        }
-      });
+    const again = this.remote || this.pageUsable() ? "" : " The invite waits: ask your user for another name, and call the tool again with the same invite.";
+    try {
+      const label = formLabel(form.content, shown);
+      if (label !== void 0) {
+        await this.withAgent(async (agent) => {
+          try {
+            agent.book.freeLabel(label, seen.peer);
+          } catch (err) {
+            throw new FormValueError(`${err.message}. Nothing was done yet.`);
+          }
+        });
+      }
+      return label;
+    } catch (err) {
+      throw err instanceof FormValueError ? new FormValueError(err.message + again) : err;
     }
-    return label;
   }
   /** Waits a little for the inviter's agent to connect us, so that no second call has to ask. This call then tells it, so it is no news any more. */
   async connectedBy(peer, base) {

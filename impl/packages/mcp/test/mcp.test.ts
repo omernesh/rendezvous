@@ -266,7 +266,7 @@ describe('rdv-mcp: two Claude sessions book dinner (in-memory relay)', () => {
         answer = 'accept-unchecked';
         const unticked = await j.call('rdv_grant', { request_id: requestId });
         expect([unticked.isError, unticked.json.approved, unticked.json.answer]).toEqual([false, false, 'left unticked']);
-        expect(unticked.text).toContain('tick the box before Accept');
+        expect(unticked.text).toContain('tick the box, or choose True');
         expect((await ok(j, 'rdv_status')).contacts).toEqual([]);
         answer = 'accept';
         const granted = await ok(j, 'rdv_grant', { request_id: requestId, tier: 'business' });
