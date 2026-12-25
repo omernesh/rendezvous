@@ -71188,7 +71188,7 @@ The new agent:
     const terminal = `rdv invite create --tier ${tier}${mayMeet ? "" : " --no-meetings"}${mayAsk ? "" : " --no-requests"}${invoke.length ? " --invoke <capability-uri>" : ""} --expires ${days2}d --name "<your name>" --label "<their name>" --home "${home.dir}"`;
     const box = await this.contactBox(scopeFor(mayMeet, asksForRequests && !remote ? [...invoke, REQUEST_URI] : invoke), { who: "whoever uses this link, and nobody else", editable: true });
     const short = !remote && !this.pageUsable() && a.change_terms !== true;
-    const gates = `you approve each request before it starts and each answer before it leaves${!short && box.offered.includes(REQUEST_URI) ? `, unless you tick "Don't ask again" below` : ""}`;
+    const gates = `you approve each request before it starts and each answer before it leaves${!short && box.offered.includes(REQUEST_URI) ? `, unless you choose "Don't ask again" below` : ""}`;
     const suggested = [
       ...invoke.length ? [`they may also invoke: ${invoke.map((u) => safe4(u)).join(", ")} (only if you tick it below)`] : [],
       ...asksForRequests ? [`they may ask it for other things: ${REQUEST_URI} (untick it below if you do not want that)`] : []
@@ -71201,7 +71201,7 @@ The new agent:
       content = await this.settingForm(terminal, `Rendezvous: make an invite link?
 
 Whoever opens this link first becomes your contact at once, without asking you again:
-  Tier:        ${tier} (${short ? 'tick "Change the terms first" for another one' : "change below"}; family and spouse can be granted once they are a contact)
+  Tier:        ${tier} (${short ? 'choose "Change the terms first" for another one' : "change below"}; family and spouse can be granted once they are a contact)
   They may:    write to you, ${meetingWords(mayMeet, {})}, ${mayAsk ? `ask your assistant for other things (${gates})` : "send no other requests"}${remote ? "" : invokeWords(invoke)}, see your calendar as free/busy slots only, up to 100 messages a day${invokeLine}
   Link works:  ${days2} day(s) from now, once
 ` + (withName ? `  Your name in the link: ${name ? JSON.stringify(clean4(name)) : "(none)"} (optional: the person sees it, unverified, and it makes the link longer)

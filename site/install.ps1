@@ -36,7 +36,7 @@
   # Without a release here, the installer builds from source.
   $Release = '0.24.0'
   $ShaRdv = 'e51b12c73da3eef5152af508435906fa595d9bcad2bde9e88b0399542101ab8c'
-  $ShaRdvMcp = 'b30fcb969ad161f0503c4af153da30329758b17a14cf00abe607689a56c334c7'
+  $ShaRdvMcp = '66d5c9a68d6bc32a631687b8692fe51a32b8d1f0a55374a075bbaca78e91a10e'
   $ShaLicenses = '24d2c07f789bcb1ed409a9aeab37fc256bd68b35cab87b5b932c41ec5c7524cd'
   $ReleaseUrl = 'https://github.com/omernesh/rendezvous/releases/download'
   # A folder holding this file was filled by this installer from a release.

@@ -5614,7 +5614,7 @@ export class RdvMcpServer {
     // tick skips. Locally it does when the call names them, and the texts below then say so (NOTES 127).
     const box = await this.contactBox(scopeFor(mayMeet, asksForRequests && !remote ? [...invoke, REQUEST_URI] : invoke), { who: 'whoever uses this link, and nobody else', editable: true });
     const short = !remote && !this.pageUsable() && a.change_terms !== true;
-    const gates = `you approve each request before it starts and each answer before it leaves${!short && box.offered.includes(REQUEST_URI) ? `, unless you tick "Don't ask again" below` : ''}`;
+    const gates = `you approve each request before it starts and each answer before it leaves${!short && box.offered.includes(REQUEST_URI) ? `, unless you choose "Don't ask again" below` : ''}`;
     const suggested = [
       ...(invoke.length ? [`they may also invoke: ${invoke.map((u) => safe(u)).join(', ')} (only if you tick it below)`] : []),
       ...(asksForRequests ? [`they may ask it for other things: ${REQUEST_URI} (untick it below if you do not want that)`] : []),
@@ -5628,7 +5628,7 @@ export class RdvMcpServer {
         terminal,
         'Rendezvous: make an invite link?\n\n' +
           'Whoever opens this link first becomes your contact at once, without asking you again:\n' +
-          `  Tier:        ${tier} (${short ? 'tick "Change the terms first" for another one' : 'change below'}; family and spouse can be granted once they are a contact)\n` +
+          `  Tier:        ${tier} (${short ? 'choose "Change the terms first" for another one' : 'change below'}; family and spouse can be granted once they are a contact)\n` +
           `  They may:    write to you, ${meetingWords(mayMeet, {})}, ${mayAsk ? `ask your assistant for other things (${gates})` : 'send no other requests'}${remote ? '' : invokeWords(invoke)}, see your calendar as free/busy slots only, up to 100 messages a day${invokeLine}\n` +
           `  Link works:  ${days} day(s) from now, once\n` +
           (withName ? `  Your name in the link: ${name ? JSON.stringify(clean(name)) : '(none)'} (optional: the person sees it, unverified, and it makes the link longer)\n` : '') +

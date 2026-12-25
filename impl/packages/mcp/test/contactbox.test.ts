@@ -287,7 +287,7 @@ describe('the box on rdv_invite "create"', () => {
     expect(box.description).toContain(REQUEST_URI);
     expect(box.description).toContain('Anything you untick above is not covered');
     // Both places say that the box skips the two approvals.
-    const unless = 'each answer before it leaves, unless you tick "Don\'t ask again" below';
+    const unless = 'each answer before it leaves, unless you choose "Don\'t ask again" below';
     expect((h.asked[0] as { message: string }).message).toContain(unless);
     expect(h.asked[0].properties.may_send_requests.description).toContain(unless);
     // Locally the assistant must carry the link, so the box says it sees it.
