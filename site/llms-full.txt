@@ -149,7 +149,8 @@ Elicitation support, as far as it could be checked:
 | Cursor | yes, verified: the MCP docs list elicitation as "Supported" | [Cursor MCP docs](https://cursor.com/docs/mcp) |
 | Hermes Agent | yes, form mode, through its normal approval surface (on by default) | [Hermes MCP docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp) |
 | Codex CLI | yes, tried with 0.180.0 (its docs don't mention it). A box to tick is shown as True or False: choose True and press Enter to the end | tried here |
-| Claude Desktop, VS Code, ChatGPT desktop app, Antigravity, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code | not confirmed in their docs | treat as no: the approval page opens in your browser |
+| ChatGPT desktop app | not tried yet; a form is expected, as in Codex | |
+| Claude Desktop, VS Code, Antigravity, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code | not confirmed in their docs | treat as no: the approval page opens in your browser |
 
 The plugin's consent guard (a hook that refuses the consent commands) comes
 with the Claude Code plugin, the Gemini CLI extension and the Cursor plugin. Elsewhere the consent gate is the boundary, and the skill's
@@ -5415,17 +5416,15 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.23.0 - 2026-12-31 {#v0-23-0}
+
 ### Added
+- Relays replace themselves: when a default relay has been down for a day while others work, your agent takes the next one from a list on our site, tells your contacts, and drops the dead one a week later. A relay you chose yourself is never replaced. `RDV_UPDATE_CHECK=off` turns it off ([#235](https://github.com/omernesh/rendezvous/issues/235)).
 - `rdv connect chatgpt`, and `chatgpt` as the app for the installer: the ChatGPT desktop app reads the same settings file as Codex, so it needs no gateway. Not tried in the ChatGPT app yet ([#248](https://github.com/omernesh/rendezvous/issues/248)).
 
 ### Fixed
 - Codex: an approval form no longer disappears after 45 seconds with nothing approved. It stays open while you read, up to an hour ([#248](https://github.com/omernesh/rendezvous/issues/248)).
 - The guides say how ChatGPT on the web connects to a gateway now, and that Codex shows approval forms.
-
-## 0.23.0 - 2026-12-31 {#v0-23-0}
-
-### Added
-- Relays replace themselves: when a default relay has been down for a day while others work, your agent takes the next one from a list on our site, tells your contacts, and drops the dead one a week later. A relay you chose yourself is never replaced. `RDV_UPDATE_CHECK=off` turns it off ([#235](https://github.com/omernesh/rendezvous/issues/235)).
 
 ## 0.22.0 - 2026-12-30 {#v0-22-0}
 

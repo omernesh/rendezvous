@@ -127,7 +127,8 @@ Elicitation support, as far as it could be checked:
 | Cursor | yes, verified: the MCP docs list elicitation as "Supported" | [Cursor MCP docs](https://cursor.com/docs/mcp) |
 | Hermes Agent | yes, form mode, through its normal approval surface (on by default) | [Hermes MCP docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp) |
 | Codex CLI | yes, tried with 0.180.0 (its docs don't mention it). A box to tick is shown as True or False: choose True and press Enter to the end | tried here |
-| Claude Desktop, VS Code, ChatGPT desktop app, Antigravity, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code | not confirmed in their docs | treat as no: the approval page opens in your browser |
+| ChatGPT desktop app | not tried yet; a form is expected, as in Codex | |
+| Claude Desktop, VS Code, Antigravity, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code | not confirmed in their docs | treat as no: the approval page opens in your browser |
 
 The plugin's consent guard (a hook that refuses the consent commands) comes
 with the Claude Code plugin, the Gemini CLI extension and the Cursor plugin. Elsewhere the consent gate is the boundary, and the skill's
