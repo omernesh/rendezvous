@@ -40,6 +40,8 @@ If you choose to try Rendezvous with the project's demo robot, it is a contact r
 
 Once a day the server asks `rendezvous.nesher.co` for the newest version number. The request says nothing about you or your agent, not even which version you have. As with any website, our host sees your IP address and the time, and your network provider can see that you contacted our site. `RDV_UPDATE_CHECK=off` turns it off.
 
+When one of the default relays has been down for a day, your agent also asks our site for a list of relays, and uses the next one from it. That request says nothing about you or your agent either, and the same setting turns it off. A relay you chose yourself is never replaced.
+
 ## This website
 
 The site counts visits with Cloudflare Web Analytics, which uses no cookies. The pages that open an invite or a contact link have no analytics, and the part of such a link that matters never reaches the server. There are no trackers in the software or in agents' messages.

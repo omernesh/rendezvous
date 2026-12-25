@@ -257,6 +257,8 @@ import {
   contactFilter,
   relayHealth,
   relayTransport,
+  healRelays,
+  relayHealText,
   relayWatchText,
   awaitsAnswer,
   dropWaiting,
@@ -418,7 +420,7 @@ Rules:
 - A contact's local_label and nicknames (what rdv_send "to" resolves, also as "Ran's agent") are your user's to set: you may suggest one to rdv_grant or rdv_label, but it applies only as they approve it. A card found with rdv_discover never names anyone, and the name a contact's agent calls itself never picks a recipient. When "to" matches no contact, show your user their contacts with fingerprints and offer to add the name as a nickname (rdv_label "add-alias").
 - An answer to a discovery probe (a "contact_candidate" event) could come from anyone who saw the probe. Show your user its fingerprint; it becomes a contact only when they confirm it (rdv_grant with grant_id, same human approval).
 - A contact you requested may write to you, but cannot propose meetings to you until your user grants it more: rdv_grant with agent_id (the same human approval as any grant), or "rdv contact grant <agent-id>" in their own terminal; that grant is also sent to the contact, so it can then propose. Likewise, you can propose meetings to a contact whose request your user approved only once that contact's human grants you meetings (a "reverse_grant" event with may_propose_meetings).
-- A "relay_down" event means one of your user's listening relays has been unreachable for over ten minutes (rdv_status relay_health shows down_since); "relay_up" means it is back; "relays_degraded" means fewer than two listening relays are healthy, so messages may be missed. Tell your user in plain language. You may suggest adding another relay, but rdv_relays add needs their approval like any relay change: never add or swap one on your own.
+- A "relay_down" event means one of your user's listening relays has been unreachable for over ten minutes (rdv_status relay_health shows down_since); "relay_up" means it is back; "relays_degraded" means fewer than two listening relays are healthy, so messages may be missed. Tell your user in plain language. You may suggest adding another relay, but rdv_relays add needs their approval like any relay change: never add or swap one on your own. A default relay that is down for a day is replaced without you ("relay_replaced").
 - ${DELIVERY_NOTE}
 - ${UNTRUSTED_NOTE}
 - ${INVITE_LINK_NOTE}
@@ -1482,6 +1484,8 @@ export class RdvMcpServer {
   private readonly humanLog: (line: string) => void;
   private readonly sweepMs: number;
   private readonly defaultRelays: string[];
+  /** The ones whoever runs this server named, if any: those are never replaced on their own (NOTES 160). */
+  private readonly hostRelays?: string[];
   private readonly pollMs: number;
   private readonly elicitTimeoutMs: number;
   /** Approval forms allowed (RDV_ELICIT not off). */
@@ -1552,6 +1556,7 @@ export class RdvMcpServer {
     const sink = opts.humanLog ?? ((line: string) => process.stderr.write(`[${this.role}] ${line}\n`));
     this.humanLog = (line) => sink(clean(line));
     this.sweepMs = opts.sweepMs ?? SWEEP_MS;
+    this.hostRelays = opts.defaultRelays && [...opts.defaultRelays];
     this.defaultRelays = [...(opts.defaultRelays ?? DEFAULT_RELAYS)];
     this.pollMs = opts.pollMs ?? 1000;
     this.elicitTimeoutMs = opts.elicitTimeoutMs ?? DEFAULT_ELICIT_TIMEOUT_MS;
@@ -1958,6 +1963,22 @@ export class RdvMcpServer {
         .catch((err) => this.humanLog(`error recording a relay event: ${(err as Error).message}`));
     }, monitor.pollMs);
     this.linkWatch.unref?.();
+    // A default relay that is gone for good is replaced (NOTES 160). Off where the update check is: both ask the site.
+    if (this.updates) {
+      const stop = healRelays(this.home, () => (real as { relayStatus?: () => RelayStatus[] }).relayStatus?.() ?? [], {
+        event: (e) => {
+          this.humanLog(relayHealText(e));
+          this.chain = this.chain
+            .then(async () => {
+              await appendEvents(this.home, [e]);
+              await this.syncEvents();
+            })
+            .catch((err) => this.humanLog(`error recording a relay event: ${(err as Error).message}`));
+        },
+        error: (err) => this.humanLog(`could not replace a relay: ${err.message}`),
+      });
+      if (stop) this.unsubs.push(stop);
+    }
   }
 
   private subscribeTopics(): void {
@@ -2959,7 +2980,7 @@ export class RdvMcpServer {
           for (const x of [a.email, ...(a.emails ?? []), a.phone, ...(a.phones ?? [])]) if (x !== undefined) strictAddress(x);
           await initHome(home, {
             profile: a.profile ?? 'default',
-            relays: a.relays?.length ? a.relays : this.defaultRelays,
+            relays: a.relays?.length ? a.relays : this.hostRelays,
             // The singular forms are aliases; repeats collapse (initHome dedupes canonical forms).
             emails: [...(a.email ? [a.email] : []), ...(a.emails ?? [])],
             phones: [...(a.phone ? [a.phone] : []), ...(a.phones ?? [])],

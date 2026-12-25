@@ -1541,7 +1541,7 @@ Commands follow the order you use them: set up an identity, find and connect to 
 | `rdv address add <email\|+phone> [--public\|--private]` | Add one (default public). A public one re-signs the card with a later `created`, republishes it if the public pointer is on, and a running `listen` / `rdv-mcp` starts answering probes on it within a second. Duplicates (in any spelling) and a ninth address are refused |
 | `rdv address remove <email\|+phone>` | Remove one: probes on it are refused at once and its topic is dropped; with the public pointer on, the new card is also published on the removed topic, replacing the old one there. Contacts are kept (NOTES 63) |
 | `rdv address private <email\|+phone>` | Take a public address off the card in one step and keep it private; the new card replaces the old one on the relays, contacts are kept (NOTES 122) |
-| `rdv relays list` | The relays the agent listens on (envelopes and the card go there; keep it small), with their health, and its discovery mirrors (the card only) |
+| `rdv relays list` | The relays the agent listens on (envelopes and the card go there; keep it small), with their health, and its discovery mirrors (the card only). A default relay that stays down for a day is replaced on its own while the agent listens, one you added never (NOTES 160; off with `RDV_UPDATE_CHECK=off`) |
 | `rdv relays add <wss://…> [--mirror]` | Listen on another relay (at most 8): re-signs the card with it, republishes it if the public pointer is on, and a running `listen` / `rdv-mcp` subscribes there within a second. `wss://` only; `ws://` only for a relay on this machine. `--mirror`: add a discovery mirror instead (config only) |
 | `rdv relays remove <wss://…> [--mirror]` | Stop listening on a relay (never the last one): re-signs and republishes the card, there too, so it serves the newer card. The new card is sent to every contact (`rdv/card-update`, NOTES 82); one that is offline or on older software keeps the old card, so it may still send to the removed relay. `--mirror`: remove a discovery mirror |
 | `rdv card publish [--mirror]` | Publish public pointers (if enabled at init), and send the card to contacts that do not hold it yet. `--mirror`: to our relays and then each discovery mirror, one relay at a time and paced, one try each, then a read-back; one line per relay (`accepted` / `rejected` with the relay's reason / `timeout` / `skipped` when cooling down, and `served`) and a summary (NOTES 81) |
@@ -2145,6 +2145,10 @@ never updates anything, and never waits for the answer. The request says nothing
 about you or your agent; like any web request it shows the web host your IP
 address. `RDV_UPDATE_CHECK=off` turns it off (also for `rdv-gateway`).
 
+When a default relay has been down for a day while others work, the server asks
+the same site for `relays.json` and adds the next relay from it (NOTES 160). A
+relay you chose yourself is never replaced. The same setting turns this off.
+
 ## Tools
 
 | Tool | Input | Output |
@@ -2185,7 +2189,7 @@ arrive, so a client that subscribes needn't poll.
 
 Events: `contact_request`, `contact_candidate` (an answer to our discovery
 probe, confirmed through the same human gate as a grant), `contact`, `message`, `revoked`, `dropped`, `error`,
-`relay_down` (a listening relay unreachable for 10 minutes or more), `relay_up`, `relays_degraded` (fewer than two healthy listening relays; the server never swaps relays itself),
+`relay_down` (a listening relay unreachable for 10 minutes or more), `relay_up`, `relays_degraded` (fewer than two healthy listening relays), `relay_replaced` (a default relay was down for a day, so another one was added; NOTES 160), `relay_dropped` (a week later the dead one left the card),
 `delivery_resent` (a relay came back and messages a contact had not confirmed were sent again), `delivery_unconfirmed` (no receipt after every retry, about 30 minutes: "not confirmed delivered", never "failed"), `delivery_confirmed` (a late receipt for those), `delivery_expired` (it never arrived: it expired before that agent was back), `message_expired` (something from a contact came too late, or can no longer be sent again, and is lost); both say `what` it was, when known (`message`, `task`, `file`, `contact-request`, `group-invite`, `group-message`, `group-change`), `send_limit` (your user's messages come close to the most a contact allows, with how many are `left`; from the last one on also `frees_at`), `send_held` (a message was not sent, since one more would end the contact; it waits until `frees_at`), `held_messages_sent`, `held_messages_dropped`,
 `contact_restored` (a contact restored its agent from a backup),
 `reverse_grant` (what a contact's human now lets us do: `may_propose_meetings` and `invoke`, the capability URIs),
@@ -5398,6 +5402,9 @@ What changed in Rendezvous, newest first. Versions are those of the Claude Code 
 The format follows Keep a Changelog. One line per change a user can see; PR numbers link to GitHub.
 
 ## Unreleased
+
+### Added
+- Relays replace themselves: when a default relay has been down for a day while others work, your agent takes the next one from a list on our site, tells your contacts, and drops the dead one a week later. A relay you chose yourself is never replaced. `RDV_UPDATE_CHECK=off` turns it off ([#235](https://github.com/omernesh/rendezvous/issues/235)).
 
 ## 0.22.0 - 2026-12-30 {#v0-22-0}
 

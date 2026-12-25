@@ -5988,6 +5988,22 @@ Approved by the owner from a picture. An app's own form cannot fold fields (139)
 - **If the call has returned** before the first answer, the second form goes on under the same `approval_id`, and one `approval` event says what became of it.
 - The pages stay as in 139.
 
+## 160. Default relays that are gone for good are replaced (issue #235, part 1)
+
+An agent kept the relay list it was made with, so a relay that shut down was never replaced. `cli/relayheal.ts`, run by whoever receives for the home (`rdv listen`, `rdv-mcp`, `rdv-gateway`), looks once a minute.
+
+- **When.** A default relay is down since 24 hours by the clock, and a running listener saw it down for an hour in all while another relay worked, without a return in between. Everything down is the connection at home; a computer that slept saw nothing. The relay is then not removed: the next one from the list is added. It leaves 7 days after that, since contacts may hold the old card.
+- **Not more than before.** Nothing is added while as many relays work as an agent starts with (4), or at 8 in all. One that returns within the week stays, beside the new one.
+- **One change a day**, also over a restart. So a bad list, or a network that blocks relays, moves nobody all at once.
+- **Only defaults.** `auto_relays` in `config.json` names them; what the owner adds is never in it, and what they remove goes to `avoid_relays` and does not come back on its own. A home from before has no such list: there the four relays every version so far started with count as defaults, if all four are still there.
+- **The list** is `site/relays.json`, in order of preference: the defaults, then the spares of the second survey (11a) that still answered on 2026-12-25 (`nostr-pub.wellorder.net` did not). A new relay reaches agents without a new version. It is asked for only when a replacement is due, at most once an hour, never as routine. Only `wss://` with a public host name and no port or path is taken, at most 32.
+- **What a wrong list can do:** agents whose default relay is dead would listen on a relay of its choice, besides their others, one a day. That relay sees who writes to whom and when, and could lose messages; it cannot read or change any. No agent with healthy relays asks.
+- **Checked before use:** does the relay answer a subscription, asked with a throwaway key. Whether it keeps what it takes is not checked; the list has to be right about that.
+- **The change** is the one `rdv relays` makes: card signed again, published, sent to the contacts. If no relay takes the card, nothing changes, and it is tried again an hour later.
+- **Told:** `relay-replaced` as an event and in the news line, `relay-dropped` as an event only.
+- **Off** with `RDV_UPDATE_CHECK=off`, as the other request to our site. The demo robot has its own relays and is not covered.
+- **Nothing on the wire changes.** An invite link that is out names the relays of its day; it works as long as one of them does.
+
 ## Not implemented yet
 
 

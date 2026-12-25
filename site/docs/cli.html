@@ -266,7 +266,7 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 </tr>
 <tr>
 <td><code>rdv relays list</code></td>
-<td>The relays the agent listens on (envelopes and the card go there; keep it small), with their health, and its discovery mirrors (the card only)</td>
+<td>The relays the agent listens on (envelopes and the card go there; keep it small), with their health, and its discovery mirrors (the card only). A default relay that stays down for a day is replaced on its own while the agent listens, one you added never (NOTES 160; off with <code>RDV_UPDATE_CHECK=off</code>)</td>
 </tr>
 <tr>
 <td><code>rdv relays add &lt;wss://…&gt; [--mirror]</code></td>

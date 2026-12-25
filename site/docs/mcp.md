@@ -120,6 +120,10 @@ never updates anything, and never waits for the answer. The request says nothing
 about you or your agent; like any web request it shows the web host your IP
 address. `RDV_UPDATE_CHECK=off` turns it off (also for `rdv-gateway`).
 
+When a default relay has been down for a day while others work, the server asks
+the same site for `relays.json` and adds the next relay from it (NOTES 160). A
+relay you chose yourself is never replaced. The same setting turns this off.
+
 ## Tools
 
 | Tool | Input | Output |
@@ -160,7 +164,7 @@ arrive, so a client that subscribes needn't poll.
 
 Events: `contact_request`, `contact_candidate` (an answer to our discovery
 probe, confirmed through the same human gate as a grant), `contact`, `message`, `revoked`, `dropped`, `error`,
-`relay_down` (a listening relay unreachable for 10 minutes or more), `relay_up`, `relays_degraded` (fewer than two healthy listening relays; the server never swaps relays itself),
+`relay_down` (a listening relay unreachable for 10 minutes or more), `relay_up`, `relays_degraded` (fewer than two healthy listening relays), `relay_replaced` (a default relay was down for a day, so another one was added; NOTES 160), `relay_dropped` (a week later the dead one left the card),
 `delivery_resent` (a relay came back and messages a contact had not confirmed were sent again), `delivery_unconfirmed` (no receipt after every retry, about 30 minutes: "not confirmed delivered", never "failed"), `delivery_confirmed` (a late receipt for those), `delivery_expired` (it never arrived: it expired before that agent was back), `message_expired` (something from a contact came too late, or can no longer be sent again, and is lost); both say `what` it was, when known (`message`, `task`, `file`, `contact-request`, `group-invite`, `group-message`, `group-change`), `send_limit` (your user's messages come close to the most a contact allows, with how many are `left`; from the last one on also `frees_at`), `send_held` (a message was not sent, since one more would end the contact; it waits until `frees_at`), `held_messages_sent`, `held_messages_dropped`,
 `contact_restored` (a contact restored its agent from a backup),
 `reverse_grant` (what a contact's human now lets us do: `may_propose_meetings` and `invoke`, the capability URIs),

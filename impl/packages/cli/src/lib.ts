@@ -58,6 +58,7 @@ export {
   parseInviteExpiry,
   readInvite,
 } from './invites.js';
+export { healRelays, type RelayHealEvent, relayHealText } from './relayheal.js';
 export { RelayLinkMonitor, relayWatchText, type RelayWatchEvent } from './relaywatch.js';
 export { awaitsAnswer, dropWaiting, keepMessage, sendWaiting, unanswered, type WaitingResult, WAITING_PER_PEER } from './waiting.js';
 export { collectSendLimits, heldDroppedWhy, holdPolicy, sendOrHold, confirmedText, confirmedView, contactFilter, DeliveryClock, lostNext, lostWords, receiptTiming, resentText, resentView, sendLimitWords, unconfirmedText, unconfirmedView } from './delivery.js';

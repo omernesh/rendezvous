@@ -52,6 +52,14 @@ export interface Config {
    * set applies (mirrorRelaysOf).
    */
   mirror_relays?: string[];
+  /**
+   * The relays in `relays` that came as defaults, or replaced one (relayheal.ts,
+   * NOTES 160): only these are ever replaced on their own. Absent: an agent
+   * from before that, or one whose owner named its relays (autoRelaysOf).
+   */
+  auto_relays?: string[];
+  /** Relays the owner removed: never brought back on their own. */
+  avoid_relays?: string[];
   /** All our addresses; the card lists the public ones, in this order. */
   addresses: ConfigAddress[];
   policy: { inbound: InboundPolicy; public: boolean };
@@ -529,6 +537,10 @@ export class Home {
   get holdsPath() {
     return join(this.dir, 'holds.json');
   }
+  /** What relayheal.ts knows about default relays that are down (NOTES 160). */
+  get relayHealPath() {
+    return join(this.dir, 'relay-heal.json');
+  }
   get relaysPath() {
     return join(this.dir, 'relays.json');
   }
@@ -831,6 +843,7 @@ export class Home {
       this.newsToldPath,
       this.holdsPath,
       this.waitingPath,
+      this.relayHealPath,
       this.relaysPath, // bans and cooldowns were earned by the old key's carrier pubkey
     ]) {
 
