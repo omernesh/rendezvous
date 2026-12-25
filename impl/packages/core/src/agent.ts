@@ -974,7 +974,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     greeting: string,
     now = new Date(),
     /** `resolve` and `lookup` are TEST ONLY: a stub resolver, or the whole lookup the invite's connections use. */
-    opts: { unsafeAllowRelays?: readonly string[]; resolve?: Resolver; lookup?: LookupFunction } = {},
+    opts: { unsafeAllowRelays?: readonly string[]; resolve?: Resolver; lookup?: LookupFunction; /** Our human's name for the inviter (local, never sent): the contact gets it. */ label?: string } = {},
   ): Promise<ContactRequest> {
     if (invite.agentId === this.id) throw new Error('that invite is your own');
     // Checked again here, whoever parsed the link: its relays are dialled at once (review of PR #120).
@@ -984,7 +984,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     const isolated = this.transport.sendEnvelopeIsolated?.bind(this.transport);
     if (!isolated) throw new Error('this transport cannot send to an invite link\'s relays');
     const req = createContactRequest(this.key, this.card, { toHint: invite.agentId, greeting, invite: invite.secret, now });
-    this.book.trackOutstanding(req, 'claimed', invite.agentId, undefined, inviteRef(invite.secret));
+    this.book.trackOutstanding(req, 'claimed', invite.agentId, opts.label, inviteRef(invite.secret));
     // Only after every check, and only for this send: connections of its own to the link's relays, whose names
     // resolve only to public addresses (pinned), closed afterwards. Our own relay connections are never used or
     // changed, even when the link names one of our relays (re-review of PR #120).

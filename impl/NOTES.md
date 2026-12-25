@@ -6013,6 +6013,13 @@ Tried with Codex CLI 0.180.0 on Linux and a stand-in for its model.
 - **It closes the form when the call returns.** With the 45 s of 143, a person who read longer lost the form, and the approval ended as `dismissed`. For `codex-mcp-client` the call now waits up to an hour (`formWaitFor`). A version that gives the call up sooner ends the wait by itself, and the answer, if any, becomes an event as before.
 - **The ChatGPT desktop app** starts local servers and shares `~/.codex/config.toml` with Codex CLI and the IDE extension (OpenAI's MCP docs, read 2026-12-25). So `rdv connect chatgpt` writes the same entry as `codex`. Not tried in the app. ChatGPT on the web doesn't read that file and still needs a gateway.
 
+## 162. The inviter's name, and a yes in Codex's words
+
+- **One question when an invite is accepted.** Until now the new contact had no `local_label`, so the first "tell Alex hi" was refused and naming took a second approval. `rdv_accept_invite` and `rdv_init` with `invite` now ask in the usual form or page: connect, and "What do you call them?". The field starts with the name the assistant passes from its user's words (`label`, `invite_label`), else with the name in the link, shown as the inviter's own claim. On the gateway the assistant's name stands beside the field, never in it. What the human leaves in the field is the label; nothing is sent before their answer. It travels only in our own outstanding request (`OutstandingRequest.label`), as for a request by card. **No wire change.**
+- **Where nobody can be asked,** a client without forms on a computer that can't open a page, the invite is accepted on the human's word to the assistant, as before, and nobody is named. A page that opened and waits is not passed by calling again.
+- **`rdv_init` makes the agent before it asks.** A result that waits says so (`created`, `agent_id`), and the run with the answer still reports `created: true` and the card. A no leaves the agent and the link as they are.
+- **Codex** shows a yes or no question as a list of True and False. For `codex-mcp-client` the sentence under a form names the question and says to choose True (`trueNote`). Other clients keep `TICK_NOTE`.
+
 ## Not implemented yet
 
 

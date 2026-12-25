@@ -1618,35 +1618,46 @@ q {
   margin: 12px 0 0;
 }
 
-/* ---------- works with (hero) ---------- */
-.works-with {
-  margin-top: 22px;
+/* ---------- "Which assistant do you use?" (hero) ---------- */
+.pick {
+  margin-top: 28px;
 }
-.ww-label {
-  margin: 0 0 8px;
-  font-size: 0.8rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--on-field-muted);
+.pick-title {
+  margin: 0 0 12px;
+  font-size: 1.25rem;
+  color: var(--on-field);
 }
-.works-with ul {
+.hero .pick-apps {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
+  gap: 8px;
   padding: 0;
-  list-style: none;
+  margin-bottom: 18px;
+  background: none;
 }
-.works-with li {
-  padding: 4px 10px;
+.hero .pick-apps [role='tab'] {
+  min-height: 40px;
+  padding: 9px 15px;
   border: 1px solid var(--on-field-line);
   border-radius: 999px;
-  font-size: 0.84rem;
+  font-size: 0.95rem;
   color: var(--on-field);
-  white-space: nowrap;
 }
-.works-with .fine {
-  margin-top: 10px;
+.hero .pick-apps [role='tab'][aria-selected='true'] {
+  color: #1b2166;
+}
+.pick .install-mini {
+  margin-top: 0;
+}
+.pick .invite-button {
+  margin-top: 0;
+}
+.pick .app-pick {
+  margin: 0 0 14px;
+}
+.pick .app-pick select {
+  border-color: var(--on-field-line);
+  background: var(--field-code);
 }
 
 /* ---------- docs link in the header (the section nav is hidden on small screens) ---------- */

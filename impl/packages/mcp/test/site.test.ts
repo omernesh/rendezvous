@@ -200,6 +200,14 @@ describe('site CSP', () => {
     }
   });
 
+  it('the front page offers its other apps by names the installer knows', () => {
+    const known = text(join(SITE, '..', 'impl', 'packages', 'cli', 'src', 'connect.ts'));
+    const top = /id="start"[\s\S]*?class="card-stage"/.exec(text(join(SITE, 'index.html')))![0];
+    const apps = [...top.matchAll(/<option value="([a-z-]+)">|sh -s -- (?:<span class="app-arg">)?([a-z-]+)|RDV_CONNECT='(?:<span class="app-arg">)?([a-z-]+)/g)].map((m) => m[1] ?? m[2] ?? m[3]);
+    expect(apps.length).toBeGreaterThan(10);
+    for (const app of apps) expect(known, app).toContain(`name: '${app}'`);
+  });
+
   it('every page names its scripts and styles by content, so an old copy in a cache is never used', () => {
     for (const page of PAGES) {
       for (const m of text(join(SITE, page)).matchAll(/\s(?:src|href)="(\/[^"?]+\.(?:js|css))(?:\?v=([0-9a-f]*))?"/g)) {
