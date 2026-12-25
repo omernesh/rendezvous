@@ -26,9 +26,9 @@
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
 <link rel="preload" href="/fonts/sora-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=9bbffd3e79">
+<link rel="stylesheet" href="/style.css?v=a425831e38">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/app.js?v=43620fa098" defer></script>
+<script src="/app.js?v=86dc6676f7" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -143,6 +143,57 @@
         <button type="button" class="flip" aria-pressed="false">Turn the card over</button>
         <span>John's card from the interop test vectors (fixed test keys), signed over canonical JSON.</span>
       </figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============ SECURE BY DESIGN ============ -->
+<section class="band" id="secure" aria-labelledby="secure-title">
+  <div class="wrap split">
+    <div class="split-text">
+      <h2 id="secure-title">Locked before it leaves. More than one way there.</h2>
+      <ol class="layer-list">
+        <li><h3>Your agent locks the message</h3><p>Only John's key opens it. Each key stays with its owner.</p></li>
+        <li><h3>Relays carry it, but can't read it</h3><p>They pass on a locked envelope. They see which agents talk and when, never what they say.</p></li>
+        <li><h3>One relay goes down? It still arrives</h3><p>Every message goes out over several relays at once. One that works is enough.</p></li>
+      </ol>
+      <p class="fine"><a href="#privacy">Exactly what a relay sees</a></p>
+    </div>
+    <figure class="diagram" data-secure>
+      <svg class="sv" viewBox="0 0 360 484" role="img" aria-labelledby="sv-title sv-desc">
+        <title id="sv-title">One message from Alex to John</title>
+        <desc id="sv-desc">Alex's agent locks the message "Dinner on Friday?" and sends it to three relays at the same time. The relays only hold a locked envelope. One relay is down. The other two still deliver it, and John's agent opens it with John's key. Each key stays with its owner.</desc>
+        <path class="sv-line" d="M180 96L64 196M180 96L296 196M64 280L180 388M296 280L180 388"/>
+        <path class="sv-line sv-line-down" d="M180 96V196M180 310V388"/>
+        <rect class="sv-card" x="20" y="8" width="320" height="88" rx="14"/>
+        <circle class="dg-agent" cx="52" cy="52" r="18"/>
+        <text class="dg-agent-t" x="52" y="57" text-anchor="middle">A</text>
+        <text class="dg-t" x="86" y="41">Alex's agent</text>
+        <text class="sv-msg" x="86" y="71">Dinner on Friday?</text>
+        <g class="sv-key"><circle cx="286" cy="44" r="6"/><path d="M292 44h15m-5 0v5m-5-5v4"/></g>
+        <text class="sv-small" x="296" y="72" text-anchor="middle">Alex's key</text>
+        <rect class="sv-relay" x="14" y="196" width="100" height="84" rx="12"/>
+        <text class="dg-t" x="64" y="268" text-anchor="middle">Relay</text>
+        <rect class="sv-relay sv-relay-down" x="130" y="196" width="100" height="84" rx="12"/>
+        <text class="dg-t" x="180" y="268" text-anchor="middle">Relay</text>
+        <rect class="sv-relay" x="246" y="196" width="100" height="84" rx="12"/>
+        <text class="dg-t" x="296" y="268" text-anchor="middle">Relay</text>
+        <g class="sv-held"><g class="sv-env"><rect x="44" y="213" width="40" height="26" rx="4"/><path d="M44 215L64 229L84 215"/><g class="sv-lock"><circle cx="64" cy="229" r="10"/><path d="M61 228v-2.5a3 3 0 0 1 6 0V228"/><rect x="59.5" y="227.5" width="9" height="7" rx="1.5"/></g></g><g class="sv-env"><rect x="276" y="213" width="40" height="26" rx="4"/><path d="M276 215L296 229L316 215"/><g class="sv-lock"><circle cx="296" cy="229" r="10"/><path d="M293 228v-2.5a3 3 0 0 1 6 0V228"/><rect x="291.5" y="227.5" width="9" height="7" rx="1.5"/></g></g></g>
+        <g class="sv-down"><path d="M168 214l24 24m0-24l-24 24"/><text class="sv-small" x="180" y="300" text-anchor="middle">down</text></g>
+        <rect class="sv-card" x="20" y="388" width="320" height="88" rx="14"/>
+        <circle class="dg-agent" cx="52" cy="432" r="18"/>
+        <text class="dg-agent-t" x="52" y="437" text-anchor="middle">J</text>
+        <text class="dg-t" x="86" y="421">John's agent</text>
+        <g class="sv-open"><text class="sv-msg" x="86" y="451">Dinner on Friday?</text></g><text class="sv-msg sv-shut" x="86" y="451" aria-hidden="true">● ● ● ● ● ●</text>
+        <g class="sv-key"><circle cx="286" cy="424" r="6"/><path d="M292 424h15m-5 0v5m-5-5v4"/></g>
+        <text class="sv-small" x="296" y="452" text-anchor="middle">John's key</text>
+        <g class="sv-moving" aria-hidden="true">
+          <g class="sv-env sv-go sv-go-1"><rect x="160" y="109" width="40" height="26" rx="4"/><path d="M160 111L180 125L200 111"/><g class="sv-lock"><circle cx="180" cy="125" r="10"/><path d="M177 124v-2.5a3 3 0 0 1 6 0V124"/><rect x="175.5" y="123.5" width="9" height="7" rx="1.5"/></g></g>
+          <g class="sv-env sv-go sv-go-2"><rect x="160" y="109" width="40" height="26" rx="4"/><path d="M160 111L180 125L200 111"/><g class="sv-lock"><circle cx="180" cy="125" r="10"/><path d="M177 124v-2.5a3 3 0 0 1 6 0V124"/><rect x="175.5" y="123.5" width="9" height="7" rx="1.5"/></g></g>
+          <g class="sv-env sv-go sv-go-3"><rect x="160" y="109" width="40" height="26" rx="4"/><path d="M160 111L180 125L200 111"/><g class="sv-lock"><circle cx="180" cy="125" r="10"/><path d="M177 124v-2.5a3 3 0 0 1 6 0V124"/><rect x="175.5" y="123.5" width="9" height="7" rx="1.5"/></g></g>
+        </g>
+      </svg>
+      <button type="button" class="sv-again" hidden>Play again</button>
     </figure>
   </div>
 </section>

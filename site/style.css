@@ -1490,6 +1490,75 @@ q {
 }
 
 /* ---------- motion preferences ---------- */
+
+/* One message, locked, over three relays. The still picture is complete; .play runs it once. */
+#secure h2 { margin-bottom: 28px; }
+.sv { display: block; width: 100%; height: auto; }
+.sv-card { fill: var(--surface); stroke: var(--line-strong); }
+.sv-relay { fill: var(--sealed-bg); stroke: var(--mk-d); }
+.sv-relay-down { fill: none; stroke: var(--line-strong); stroke-dasharray: 5 5; }
+.sv-line { fill: none; stroke: var(--mk-d); stroke-width: 2; }
+.sv-line-down { stroke: var(--line-strong); stroke-dasharray: 3 7; }
+.sv-msg { font: 600 17px var(--font-body); fill: var(--clear-ink); }
+.sv-small { font: 13px var(--font-body); fill: var(--muted); }
+.sv-key { fill: none; stroke: var(--clear-ink); stroke-width: 2.5; stroke-linecap: round; }
+.sv-env > rect { fill: var(--surface); stroke: var(--accent); stroke-width: 1.5; }
+.sv-env > path { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.sv-lock circle { fill: var(--accent); }
+.sv-lock path { fill: none; stroke: var(--surface); stroke-width: 1.6; }
+.sv-lock rect { fill: var(--surface); }
+.sv-down path { fill: none; stroke: var(--muted); stroke-width: 4; stroke-linecap: round; }
+.sv-go, .sv-shut { opacity: 0; }
+.sv-again {
+  display: block;
+  margin: 10px auto 0;
+  padding: 8px 16px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--accent);
+  background: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.sv-again[hidden] { display: none; }
+.sv-again:hover { color: var(--accent-hover); border-color: currentColor; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .play .sv-go { animation: 7s ease-in-out both; }
+  .play .sv-go-1 { animation-name: sv-left; }
+  .play .sv-go-2 { animation-name: sv-middle; }
+  .play .sv-go-3 { animation-name: sv-right; }
+  .play .sv-held { animation: sv-held 7s both; }
+  .play .sv-down, .play .sv-open { animation: sv-late 7s both; }
+  .play .sv-down { animation-name: sv-breaks; }
+  .play .sv-shut { animation: sv-shut 7s both; }
+}
+@keyframes sv-left {
+  0%, 4% { opacity: 0; transform: none; }
+  12%, 16% { opacity: 1; transform: none; }
+  38%, 54% { opacity: 1; transform: translate(-116px, 104px); }
+  78% { opacity: 1; transform: translate(0, 250px); }
+  84%, 100% { opacity: 0; transform: translate(0, 266px); }
+}
+@keyframes sv-right {
+  0%, 4% { opacity: 0; transform: none; }
+  12%, 16% { opacity: 1; transform: none; }
+  38%, 54% { opacity: 1; transform: translate(116px, 104px); }
+  78% { opacity: 1; transform: translate(0, 250px); }
+  84%, 100% { opacity: 0; transform: translate(0, 266px); }
+}
+@keyframes sv-middle {
+  0%, 4% { opacity: 0; transform: none; }
+  12%, 16% { opacity: 1; transform: none; }
+  38%, 42% { opacity: 1; transform: translate(0, 104px); }
+  48%, 100% { opacity: 0; transform: translate(0, 104px); }
+}
+@keyframes sv-held { 0%, 38% { opacity: 0; } 39%, 100% { opacity: 1; } }
+@keyframes sv-breaks { 0%, 43% { opacity: 0; } 49%, 100% { opacity: 1; } }
+@keyframes sv-late { 0%, 84% { opacity: 0; } 90%, 100% { opacity: 1; } }
+@keyframes sv-shut { 0%, 76% { opacity: 0; } 80%, 84% { opacity: 1; } 88%, 100% { opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
