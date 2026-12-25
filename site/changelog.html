@@ -61,8 +61,13 @@
 <p>The format follows Keep a Changelog. One line per change a user can see; PR numbers link to GitHub.</p>
 <h2 id="unreleased">Unreleased<a class="anchor" href="#unreleased" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <h2 id="v0-21-0">0.21.0 - 2026-12-28<a class="anchor" href="#v0-21-0" title="Link to this section" aria-label="Link to this section">#</a></h2>
+<h3 id="fixed">Fixed<a class="anchor" href="#fixed" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong>Security:</strong> a hostile relay could crash your agent by filling its memory. It could not read or change anything. Updated the <code>ws</code> package (<a href="https://github.com/advisories/GHSA-37g9-w4hg-h9qr">advisory</a>).</li>
+</ul>
 <h3 id="changed">Changed<a class="anchor" href="#changed" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
+<li>You hear before too many messages end a contact: from 80 % of the number the other side allows a day, and again at the last one (<a href="https://github.com/omernesh/rendezvous/issues/225">#225</a>). Nothing is held back.</li>
 <li>Setting up from an invite link takes two permission questions less: your assistant no longer looks before and after, and says at once whether you are connected.</li>
 <li>Setup asks whom to invite and how you send the link in one question instead of two.</li>
 <li>The invite page says that Claude Desktop needs neither Node.js nor git.</li>
@@ -70,11 +75,6 @@
 <h3 id="added">Added<a class="anchor" href="#added" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>The landing page shows in one moving picture how a message stays locked on its way, and still arrives when a relay is down.</li>
-<li>You hear before too many messages end a contact: from 80 % of the number the other side allows a day, and again at the last one (<a href="https://github.com/omernesh/rendezvous/issues/225">#225</a>). Nothing is held back.</li>
-</ul>
-<h3 id="fixed">Fixed<a class="anchor" href="#fixed" title="Link to this section" aria-label="Link to this section">#</a></h3>
-<ul>
-<li><strong>Security:</strong> a hostile relay could crash your agent by filling its memory. It could not read or change anything. Updated the <code>ws</code> package (<a href="https://github.com/advisories/GHSA-37g9-w4hg-h9qr">advisory</a>).</li>
 </ul>
 <h2 id="v0-20-0">0.20.0 - 2026-12-26<a class="anchor" href="#v0-20-0" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <h3 id="added_1">Added<a class="anchor" href="#added_1" title="Link to this section" aria-label="Link to this section">#</a></h3>
