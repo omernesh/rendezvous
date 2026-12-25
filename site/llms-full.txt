@@ -5394,6 +5394,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.21.0 - 2026-12-28 {#v0-21-0}
+
 ### Changed
 - Setting up from an invite link takes two permission questions less: your assistant no longer looks before and after, and says at once whether you are connected.
 - Setup asks whom to invite and how you send the link in one question instead of two.
@@ -5453,18 +5455,6 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - Accepting an invite no longer sends your first name in the automatic greeting.
 - **Add to Cursor** and **Add to VS Code** buttons on the site, and Rendezvous on npm as `rdv-mcp`: your app then starts it with `npx`, without the installer.
 - Nobody to talk to yet? Setup and the website offer our demo robot: it accepts you at once and answers, so you see a contact and a message in the first minute.
-
-## 0.17.0 - 2026-12-24 {#v0-17-0}
-
-### Added
-- `rdv connect cursor` adds Rendezvous to an AI app for you, with the right paths on every system: Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf, Grok Build, Hermes and Muse Code. It keeps the rest of the app's settings and a copy of the file as it was. `rdv connect` alone lists the apps it finds, and so does the installer when it is done.
-- A [privacy page](https://rendezvous.nesher.co/docs/privacy.md): what stays on your computer, and what relays, contacts and your assistant can see.
-
-### Changed
-- AI apps show a readable name for each Rendezvous tool, such as "Send a message" instead of `rdv_send`.
-
-### Fixed
-- **Security:** when you say No in your AI app's own approval form, a confirm phrase you got earlier for the same thing stops working too. The approval page already did this.
 
 Older versions: https://rendezvous.nesher.co/changelog.md
 

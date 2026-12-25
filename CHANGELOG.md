@@ -6,6 +6,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.21.0 - 2026-12-28 {#v0-21-0}
+
 ### Changed
 - Setting up from an invite link takes two permission questions less: your assistant no longer looks before and after, and says at once whether you are connected.
 - Setup asks whom to invite and how you send the link in one question instead of two.
