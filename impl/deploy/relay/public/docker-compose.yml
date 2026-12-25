@@ -4,10 +4,11 @@ services:
     # strfry 1.1.2-148-g4cd3cf6 (amd64 and arm64), as in ../docker-compose.yml.
     image: ghcr.io/hoytech/strfry@sha256:36f1886d185a88ca57c66ebe52e6e9e8428dac2486eea0a5d50ff934f18b60c3
     restart: unless-stopped
-    entrypoint: ["sh", "-c", "sh /etc/relay/prune.sh & exec /app/strfry --config=/etc/relay/strfry.conf relay"]
+    entrypoint: ["sh", "/etc/relay/start.sh"]
     init: true
     environment:
       KEEP_DAYS: ${KEEP_DAYS:-7}
+      MAX_DB_MB: ${MAX_DB_MB:-5120}
     ports:
       - "127.0.0.1:7777:7777"
     volumes:

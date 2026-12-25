@@ -15,21 +15,24 @@ docker compose version >/dev/null 2>&1 || curl -fsSL https://get.docker.com | sh
 mkdir -p "$DIR/relay" "$DIR/data" "$DIR/caddy"
 cd "$DIR"
 chown 1000:1000 data   # the relay does not run as root
-for f in docker-compose.yml Caddyfile relay/strfry.conf relay/policy.awk relay/prune.sh; do
+for f in docker-compose.yml Caddyfile relay/strfry.conf relay/policy.awk relay/prune.sh relay/start.sh; do
   curl -fsSL "$FROM/$f" -o "$f.new"
 done
-for f in docker-compose.yml Caddyfile relay/strfry.conf relay/policy.awk relay/prune.sh; do mv "$f.new" "$f"; done
+for f in docker-compose.yml Caddyfile relay/strfry.conf relay/policy.awk relay/prune.sh relay/start.sh; do mv "$f.new" "$f"; done
 grep -v '^RELAY_HOST=' .env > .env.new 2>/dev/null || true
 echo "RELAY_HOST=$HOST" >> .env.new
 mv .env.new .env
 
 # Some images (Oracle's Ubuntu) refuse everything but SSH in iptables.
-if command -v iptables >/dev/null && iptables -S INPUT | grep -q -- '-j REJECT'; then
+saved=
+for t in iptables ip6tables; do
+  command -v $t >/dev/null && $t -S INPUT 2>/dev/null | grep -q -- '-j REJECT' || continue
   for p in 80 443; do
-    iptables -C INPUT -p tcp --dport $p -j ACCEPT 2>/dev/null || iptables -I INPUT -p tcp --dport $p -j ACCEPT
+    $t -C INPUT -p tcp --dport $p -j ACCEPT 2>/dev/null || $t -I INPUT -p tcp --dport $p -j ACCEPT
   done
-  ! command -v netfilter-persistent >/dev/null || netfilter-persistent save
-fi
+  saved=1
+done
+[ -z "$saved" ] || ! command -v netfilter-persistent >/dev/null || netfilter-persistent save
 
 docker compose up -d --force-recreate
 i=0
