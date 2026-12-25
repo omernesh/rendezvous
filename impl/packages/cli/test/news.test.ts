@@ -35,7 +35,7 @@ describe('newsLine', () => {
     [[item('message', 'John'), item('message', undefined, 'y')], 'Rendezvous: 2 new messages from John and 1 other.'],
     [['a', 'b', 'c', 'd', 'e'].map((n) => item('message', n)), 'Rendezvous: 5 new messages from a, b, c and 2 others.'],
     [[item('group')], 'Rendezvous: 1 new group message.'],
-    [[{ ...item('limit', 'John'), used: '80 of 100 messages a day' }, { ...item('limit', 'John'), used: '100 of 100 messages a day' }], 'Rendezvous: You sent John 100 of 100 messages a day; going over ends the contact.'],
+    [[{ ...item('limit', 'John'), used: '80 of 100 messages a day, 20 left' }, { ...item('limit', 'John'), used: '100 of 100 messages a day, none left; one more ends the contact' }], 'Rendezvous: You sent John 100 of 100 messages a day, none left; one more ends the contact.'],
   ])('%#: %s', (items, line) => expect(newsLine(items)).toBe(line));
 });
 

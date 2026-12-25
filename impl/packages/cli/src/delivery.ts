@@ -168,11 +168,24 @@ export function sendLimitView(l: SendLimit, label?: string) {
   return { event: 'send-limit', peer: l.peer, label, sent: l.sent, allowed: l.allowed, per: l.per, assumed: l.assumed, frees_at: l.frees_at };
 }
 
+/** How much of the limit is used, and what that means now: some left, none left, or already over. For every place that tells it. */
+export function sendLimitWords(l: { sent: number; allowed: number; per: unknown; assumed?: unknown }): { used: string; means: string } {
+  const per = l.per === 'minute' ? 'a minute' : l.per === 'hour' ? 'an hour' : 'a day';
+  const about = l.assumed === true ? 'about ' : '';
+  const left = l.allowed - l.sent;
+  return {
+    used: `${l.sent} of ${about}${l.allowed} messages ${per}`,
+    means: left > 0 ? `${about}${left} left; going over ends the contact` : left === 0 ? 'none left; one more ends the contact' : 'over the limit, which ends the contact',
+  };
+}
+
 export function sendLimitText(l: SendLimit, label?: string): string {
-  return (
-    `message limit: ${l.sent} of ${l.assumed ? 'about ' : ''}${l.allowed} messages a ${l.per} to ${who(l.peer, label)}. ` +
-    `${l.sent >= l.allowed ? 'One more' : `More than ${l.allowed}`} ends the contact, and you both have to connect again. The next one is free at ${l.frees_at}.`
-  );
+  const w = sendLimitWords(l);
+  const d = new Date(l.frees_at);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const at = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+  const next = l.sent === l.allowed ? ` The next one is free at ${at}.` : l.sent > l.allowed ? ' If they no longer answer, connect again.' : '';
+  return `message limit: ${w.used} to ${who(l.peer, label)}, ${w.means}.${next}`;
 }
 
 /** Collect these warnings while an agent sends, as events for the shared log. */

@@ -52213,8 +52213,22 @@ function neverArrivedText(x, label) {
 function sendLimitView(l, label) {
   return { event: "send-limit", peer: l.peer, label, sent: l.sent, allowed: l.allowed, per: l.per, assumed: l.assumed, frees_at: l.frees_at };
 }
+function sendLimitWords(l) {
+  const per = l.per === "minute" ? "a minute" : l.per === "hour" ? "an hour" : "a day";
+  const about = l.assumed === true ? "about " : "";
+  const left = l.allowed - l.sent;
+  return {
+    used: `${l.sent} of ${about}${l.allowed} messages ${per}`,
+    means: left > 0 ? `${about}${left} left; going over ends the contact` : left === 0 ? "none left; one more ends the contact" : "over the limit, which ends the contact"
+  };
+}
 function sendLimitText(l, label) {
-  return `message limit: ${l.sent} of ${l.assumed ? "about " : ""}${l.allowed} messages a ${l.per} to ${who(l.peer, label)}. ${l.sent >= l.allowed ? "One more" : `More than ${l.allowed}`} ends the contact, and you both have to connect again. The next one is free at ${l.frees_at}.`;
+  const w = sendLimitWords(l);
+  const d = new Date(l.frees_at);
+  const two = (n) => String(n).padStart(2, "0");
+  const at = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+  const next = l.sent === l.allowed ? ` The next one is free at ${at}.` : l.sent > l.allowed ? " If they no longer answer, connect again." : "";
+  return `message limit: ${w.used} to ${who(l.peer, label)}, ${w.means}.${next}`;
 }
 function collectSendLimits(agent) {
   const found = [];
@@ -53551,6 +53565,10 @@ function newsOn(home) {
     return false;
   }
 }
+var limitUsed = (e) => {
+  const w = sendLimitWords({ sent: Number(e.sent), allowed: Number(e.allowed), per: e.per, assumed: e.assumed });
+  return `${w.used}, ${w.means}`;
+};
 function kindOf({ obj: e, negotiated }) {
   switch (e.event) {
     case "invite-redeemed":
@@ -53574,7 +53592,7 @@ function kindOf({ obj: e, negotiated }) {
     case "group-message":
       return { kind: "group" };
     case "send-limit":
-      return { kind: "limit", peer: e.peer, used: `${Number(e.sent)} of ${e.assumed ? "about " : ""}${Number(e.allowed)} messages a ${e.per === "minute" || e.per === "hour" ? e.per : "day"}` };
+      return { kind: "limit", peer: e.peer, used: limitUsed(e) };
     default:
       return void 0;
   }
@@ -53602,7 +53620,7 @@ function newsLine(items) {
     ...requests.length ? [`${count2(requests.length, "request")} for you.`] : [],
     ...messages2.length ? [`${count2(messages2.length, "message")} from ${list2(messages2, "a contact without a name", (n) => `${n} contacts`)}.`] : [],
     ...group.length ? [`${count2(group.length, "group message")}.`] : [],
-    ...limits.map((i3) => `You sent ${i3.name ?? "a contact without a name"} ${i3.used ?? "nearly all the messages they allow"}; going over ends the contact.`)
+    ...limits.map((i3) => `You sent ${i3.name ?? "a contact without a name"} ${i3.used ?? "nearly all the messages they allow"}.`)
   ];
   return out.length ? `Rendezvous: ${out.join(" ")}` : "";
 }
@@ -65903,7 +65921,8 @@ function toModelEvent(e, negotiating) {
       };
     }
     case "send-limit": {
-      const [sent, allowed] = [count(e.sent), count(e.allowed)];
+      const [sent, allowed] = [count(e.sent) ?? 0, count(e.allowed) ?? 0];
+      const w = sendLimitWords({ sent, allowed, per: e.per, assumed: e.assumed });
       return {
         type: "send_limit",
         peer: agentId2(e.peer),
@@ -65911,11 +65930,14 @@ function toModelEvent(e, negotiating) {
         local_label: typeof e.label === "string" ? safe4(e.label) : null,
         sent,
         allowed,
+        left: Math.max(0, allowed - sent),
         per: oneOf(["minute", "hour", "day"])(e.per),
         assumed: e.assumed === true,
-        frees_at: typeof e.frees_at === "string" ? safe4(e.frees_at) : null,
-        summary: `${sent} of ${e.assumed === true ? "about " : ""}${allowed} messages a ${oneOf(["minute", "hour", "day"])(e.per)} to ${labelOr(e)} are used. Going over ends the contact.`,
-        next_step: "Tell your user, and send this contact only what cannot wait until frees_at. Nothing is held back: a message over the limit ends the contact, and both have to connect again."
+        summary: `${w.used} to ${labelOr(e)}: ${w.means}.`,
+        ...sent < allowed ? { next_step: "Tell your user once how many are left. Go on sending what they ask for: nothing has to wait yet." } : {
+          frees_at: typeof e.frees_at === "string" ? safe4(e.frees_at) : null,
+          next_step: sent === allowed ? "Tell your user before you send this contact anything more: the next message ends the contact, unless it waits until frees_at. Nothing is held back by itself." : "Tell your user that this went over the limit, so the contact has probably ended on the other side. If they no longer answer, both have to connect again."
+        }
       };
     }
     case "message-expired":

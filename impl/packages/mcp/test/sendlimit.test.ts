@@ -31,19 +31,22 @@ it('the inviter hears it at 40 and 50 of the 50 a day that the other side allows
       if (r.news) news.push(`${n}: ${r.news.line}`);
     };
     for (let i = 1; i <= 49; i++) await send(i);
-    expect(news).toEqual(['40: Rendezvous: You sent John 40 of about 50 messages a day; going over ends the contact.']);
+    expect(news).toEqual(['40: Rendezvous: You sent John 40 of about 50 messages a day, about 10 left; going over ends the contact.']);
+    const early = (await ok(alex, 'rdv_inbox', { limit: 200 })).events.find((x: { type: string }) => x.type === 'send_limit');
+    expect(early).toMatchObject({ sent: 40, left: 10, next_step: expect.stringContaining('nothing has to wait yet') });
+    expect(early).not.toHaveProperty('frees_at');
     // From a terminal: printed there, and in the same log.
     const peer = (await ok(alex, 'rdv_status')).contacts[0].agent_id as string;
     const { stdout } = await promisify(execFile)(process.execPath, rdvArgv(['send', peer, '--payload', '{"type":"note","text":"n50"}', '--home', alex.home.dir]), { windowsHide: true });
-    expect(stdout).toContain('message limit: 50 of about 50 messages a day to rdv1:');
-    expect(stdout).toContain('One more ends the contact');
+    expect(stdout).toMatch(/message limit: 50 of about 50 messages a day to John \(rdv1:.*\), none left; one more ends the contact\. The next one is free at \d{4}-\d\d-\d\d \d\d:\d\d\./);
     const e = await waitEvent(alex, (x) => x.type === 'send_limit' && x.sent === 50, 'send_limit');
-    expect(e).toMatchObject({ local_label: 'John', allowed: 50, assumed: true, summary: '50 of about 50 messages a day to John are used. Going over ends the contact.' });
+    expect(e).toMatchObject({ local_label: 'John', allowed: 50, assumed: true, left: 0, frees_at: expect.any(String), summary: '50 of about 50 messages a day to John: none left; one more ends the contact.' });
 
     // And it is true: 50 arrive, the next one ends the contact there.
     await waitEvent(john, (x) => x.type === 'message' && JSON.stringify(x).includes('n50'), 'the 50th message', 30_000);
     expect((await ok(john, 'rdv_status')).contacts).toHaveLength(1);
     await send(51);
+    expect(news.at(-1)).toBe('51: Rendezvous: You sent John 51 of about 50 messages a day, over the limit, which ends the contact.');
     for (let i = 0; i < 100 && (await ok(john, 'rdv_status')).contacts.length; i++) await new Promise((r) => setTimeout(r, 100));
     expect((await ok(john, 'rdv_status')).contacts).toHaveLength(0);
   } finally {
