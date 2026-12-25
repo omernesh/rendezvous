@@ -37949,6 +37949,11 @@ var ContactBook = class {
       return null;
     return { ...limit, assumed, per: limit.windowMs === 6e4 ? "minute" : limit.windowMs === 36e5 ? "hour" : "day" };
   }
+  /** The limit `peer` counts our messages against, used up or not; null: none we know of. */
+  sendLimitOf(peer, now = /* @__PURE__ */ new Date()) {
+    const l = this.limitOnUs(peer, now);
+    return l && { allowed: l.count, per: l.per, assumed: l.assumed };
+  }
   /**
    * Would one more message to `peer` now go over its limit, and so end the
    * contact there? Then `frees_at` says when it no longer would (a second
@@ -40424,7 +40429,7 @@ var SendHeldError = class extends Error {
   limit;
   held;
   constructor(limit, held) {
-    super(`one more message now would end this contact (its limit is ${limit.allowed} a ${limit.per}), so it waits until ${limit.frees_at}`);
+    super(limit ? `one more message now would end this contact (its limit is ${limit.allowed} a ${limit.per}), so it waits until ${limit.frees_at}` : "the relays did not take an earlier message to this contact yet, so this one waits behind it");
     this.limit = limit;
     this.held = held;
     this.name = "SendHeldError";
@@ -40435,7 +40440,11 @@ function nextHeldDue(state2, now = /* @__PURE__ */ new Date()) {
   if (!peers.length)
     return null;
   const book = new ContactBook(state2.book);
-  return Math.min(...peers.map((peer) => Date.parse(book.overLimit(peer, state2.sent ?? {}, now)?.frees_at ?? state2.held[peer][0]?.retry ?? "") || now.getTime()));
+  return Math.min(...peers.map((peer) => {
+    const m = state2.held[peer][0];
+    const free = m?.sent_as ? void 0 : book.overLimit(peer, state2.sent ?? {}, now)?.frees_at;
+    return Date.parse(free ?? m?.retry ?? "") || now.getTime();
+  }));
 }
 var Agent = class _Agent extends EventEmitter {
   key;
@@ -40501,7 +40510,7 @@ var Agent = class _Agent extends EventEmitter {
     this.held = {};
     for (const [peer, list3] of Object.entries(state2?.held && typeof state2.held === "object" ? state2.held : {}))
       if (Array.isArray(list3) && list3.length)
-        this.held[peer] = [...list3];
+        this.held[peer] = list3.map((m) => ({ ...m }));
     this.groups = new GroupBook(state2?.groups && typeof state2.groups === "object" ? state2.groups : void 0);
     const r = state2?.restored;
     if (r && typeof r === "object" && typeof r.at === "string" && typeof r.backup_created === "string")
@@ -41467,6 +41476,11 @@ var Agent = class _Agent extends EventEmitter {
     await this.transport.sendEnvelope(env, relaysOf(c.card));
     return true;
   }
+  /** Is that envelope of ours still there to be sent again? */
+  sendable(peer, hash2, now) {
+    const env = this.outboxEnvelope(peer, hash2);
+    return env !== void 0 && !isExpired(env, now);
+  }
   /** Publish envelopes again, as they are (the receiver drops what it holds). False if none went out. */
   async republish(peer, envs, relays) {
     let sent = 0;
@@ -41630,11 +41644,9 @@ var Agent = class _Agent extends EventEmitter {
       throw new Error("grant does not allow initiating");
     if (Object.hasOwn(this.held, peer))
       await this.sendHeld(peer);
-    if (this.holdOverLimit) {
-      const over = this.book.overLimit(peer, this.sent);
-      if (over)
-        return this.hold(over, payload);
-    }
+    const over = this.holdOverLimit ? this.book.overLimit(peer, this.sent) : null;
+    if (over || this.heldFor(peer))
+      return this.hold(peer, over, payload);
     return this.sendCounted(c, payload);
   }
   async sendCounted(c, payload) {
@@ -41644,22 +41656,30 @@ var Agent = class _Agent extends EventEmitter {
       this.emit("send-limit", near);
     return this.deliver(peer, payload, relaysOf(c.card));
   }
-  async hold(limit, payload) {
-    const { peer } = limit;
+  async hold(peer, limit, payload) {
     const size2 = canonicalBytes(payload).length;
     if (size2 > MAX_PLAINTEXT_BYTES)
       throw new EnvelopeTooLargeError(size2);
     const list3 = this.held[peer] ?? [];
     if (list3.length >= HELD_PER_PEER)
-      throw new Error(`${HELD_PER_PEER} messages wait for this contact already, since one more would end it: this one was not kept`);
+      throw new Error(`${HELD_PER_PEER} messages wait for this contact already: this one was not kept`);
     this.held[peer] = [...list3, { payload, held: (/* @__PURE__ */ new Date()).toISOString() }];
     await this.beforeSend?.(this);
-    this.emit("send-held", { ...limit, held: list3.length + 1 });
+    if (limit)
+      this.emit("send-held", { ...limit, held: list3.length + 1 });
     throw new SendHeldError(limit, list3.length + 1);
   }
   /** The limit a message to `peer` would go over now, which ends the contact; null: it may go. */
   sendLimitReached(peer) {
     return this.book.overLimit(peer, this.sent);
+  }
+  /** What `peer` allows us, used up or not; null: no limit we know of. */
+  sendLimitOf(peer) {
+    return this.book.sendLimitOf(peer);
+  }
+  /** Whether what waits for `peer` was tried already, so it may still arrive when it is forgotten. */
+  heldTried(peer) {
+    return this.heldFor(peer) > 0 && this.held[peer][0].sent_as !== void 0;
   }
   /** How many messages wait for `peer`. */
   heldFor(peer) {
@@ -41671,6 +41691,13 @@ var Agent = class _Agent extends EventEmitter {
     delete this.held[peer];
     return n;
   }
+  shiftHeld(peer) {
+    const rest = this.held[peer].slice(1);
+    if (rest.length)
+      this.held[peer] = rest;
+    else
+      delete this.held[peer];
+  }
   dropHeld(peer) {
     const messages2 = this.forgetHeld(peer);
     if (messages2)
@@ -41679,8 +41706,9 @@ var Agent = class _Agent extends EventEmitter {
   /**
    * Send what waits for `peer` (or everyone), in order, as far as the limit
    * has room now. `overLimit`: all of it, because the human said that the
-   * contact may end. A message leaves the list with the save of its envelope,
-   * so a crash never sends it twice; when no relay takes one, the rest waits.
+   * contact may end. The save of its envelope notes which one it is; it leaves
+   * the list, and counts as sent, once a relay took it. Until then that same
+   * envelope is sent again, so nobody gets it twice, and the rest waits.
    */
   async sendHeld(peer, opts = {}) {
     let total = 0;
@@ -41694,42 +41722,45 @@ var Agent = class _Agent extends EventEmitter {
             this.dropHeld(to);
             break;
           }
-          const [m, ...rest] = this.held[to];
-          const old = !(Date.parse(m.held) + HELD_MS > now.getTime());
-          const refused = c.outboundScope?.may_initiate === false;
-          if (!old && !refused && this.holdOverLimit && !opts.overLimit && this.book.overLimit(to, this.sent, now))
-            break;
-          if (!old && !refused && !opts.overLimit && Date.parse(m.retry ?? "") > now.getTime())
-            break;
-          if (rest.length)
-            this.held[to] = rest;
-          else
-            delete this.held[to];
-          if (old)
-            n.expired++;
-          else if (refused)
-            n.refused++;
-          else {
-            let sealed = false;
-            const seen = (_, payload) => {
-              if (payload === m.payload)
-                sealed = true;
-            };
-            this.on("sent", seen);
-            try {
-              await this.sendCounted(c, m.payload);
-            } catch (err) {
-              if (sealed)
-                n.sent++;
-              else
-                this.held[to] = [{ ...m, retry: new Date(now.getTime() + HELD_RETRY_MS).toISOString() }, ...this.held[to] ?? []];
-              this.emit("error", err instanceof Error ? err : new Error(String(err)));
-              break;
-            } finally {
-              this.off("sent", seen);
+          const m = this.held[to][0];
+          const wait = !opts.overLimit && Date.parse(m.retry ?? "") > now.getTime();
+          const sealed = m.sent_as !== void 0 && this.sendable(to, m.sent_as, now);
+          if (!sealed) {
+            delete m.sent_as;
+            const old = !(Date.parse(m.held) + HELD_MS > now.getTime());
+            if (old || c.outboundScope?.may_initiate === false) {
+              n[old ? "expired" : "refused"]++;
+              this.shiftHeld(to);
+              continue;
             }
-            n.sent++;
+            if (this.holdOverLimit && !opts.overLimit && this.book.overLimit(to, this.sent, now))
+              break;
           }
+          if (wait)
+            break;
+          const save2 = this.beforeSend;
+          try {
+            if (sealed)
+              await this.sendAgain(to, m.sent_as, now);
+            else {
+              const before = this.lastOutbound(to);
+              this.beforeSend = async (a) => {
+                const hash2 = this.lastOutbound(to);
+                if (hash2 !== before && hash2)
+                  m.sent_as = hash2;
+                await save2?.(a);
+              };
+              await this.sendCounted(c, m.payload);
+            }
+          } catch (err) {
+            m.retry = new Date(now.getTime() + HELD_RETRY_MS).toISOString();
+            this.emit("error", err instanceof Error ? err : new Error(String(err)));
+            break;
+          } finally {
+            this.beforeSend = save2;
+          }
+          this.shiftHeld(to);
+          n.sent++;
         }
       } finally {
         total += n.sent;
@@ -69161,7 +69192,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
           throw new ToolError("forget_kept goes with agent_id alone");
         const { n, tried } = await this.withAgent(async (agent) => {
           const w = home.readWaiting();
-          return { tried: (Object.hasOwn(w, agent_id) ? w[agent_id] : []).some((m) => m.sent_as), n: dropWaiting(home, agent_id) + agent.forgetHeld(agent_id) };
+          return { tried: (Object.hasOwn(w, agent_id) ? w[agent_id] : []).some((m) => m.sent_as) || agent.heldTried(agent_id), n: dropWaiting(home, agent_id) + agent.forgetHeld(agent_id) };
         });
         return { dropped: n, note: !n ? "Nothing was kept for that agent (or it left already)." : tried ? "Dropped. One was already being sent when no relay answered, so that one may still arrive." : "Dropped: they were never sent." };
       }
@@ -69210,7 +69241,7 @@ ${TICK_NOTE}`, requestedSchema: { type: "object", properties: form.properties, r
         };
       }
       if (res.waits) {
-        if (res.waits.limit.per === "minute")
+        if (!res.waits.limit || res.waits.limit.per === "minute")
           return this.heldResult(peer, res.waits.limit, res.waits.held);
         const call = this.calls.getStore();
         if (call)
@@ -70002,6 +70033,16 @@ Check that the fingerprint is your agent's, and restore only a backup you made y
   }
   /** What a message that waits for the contact's limit looks like to the assistant. */
   heldResult(peer, l, waiting, said) {
+    if (!l) {
+      return {
+        sent: false,
+        waits: true,
+        to: safe4(peer),
+        fingerprint: safe4(fingerprint(peer)),
+        messages_waiting: waiting,
+        note: `${said ?? "Not sent yet: the relays did not take it, or an earlier one it waits behind."} It waits on this computer and is tried again by itself; do not send it again. Tell your user in one line. To drop it: rdv_send with this agent_id and forget_kept: true.`
+      };
+    }
     return {
       sent: false,
       waits: true,
@@ -70021,13 +70062,14 @@ Check that the fingerprint is your agent's, and restore only a backup you made y
   async askSendHeld(peer) {
     if (!isAgentId(peer))
       throw new ToolError("agent_id is not an agent ID (rdv1:\u2026): rdv_status lists your contacts");
-    const look = (agent) => ({ waiting: agent.heldFor(peer), limit: agent.sendLimitReached(peer), label: agent.book.contact(peer)?.label });
+    const look = (agent) => ({ waiting: agent.heldFor(peer), limit: agent.sendLimitReached(peer), allows: agent.sendLimitOf(peer), label: agent.book.contact(peer)?.label });
     const seen = await this.withAgent(async (agent) => look(agent));
     const none = { sent: false, messages_waiting: 0, note: "Nothing waits for this contact now: it was sent when there was room again, or dropped. rdv_inbox says which." };
     if (!seen.waiting)
       return none;
-    if (seen.limit) {
-      const l = seen.limit;
+    let yes = false;
+    const l = seen.limit ?? (this.calls.getStore()?.approval ? seen.allows : null);
+    if (l) {
       const form = await this.askForm(`Rendezvous: send this now, even if it ends the contact?
 
   Contact:      ${seen.label ? clean4(seen.label) : "(no name)"}
@@ -70045,24 +70087,25 @@ With "Never ask me again", your agent sends such messages by itself from now on,
           default: false
         }
       }, ["approve"], bindOf({ peer }));
-      if (form?.kind !== "accept") {
+      yes = form?.kind === "accept";
+      if (!yes && seen.limit) {
         const why = form?.kind === "no" && form.why === "declined" ? "Your user said no to sending it now, so do not ask again." : void 0;
-        return this.heldResult(peer, l, seen.waiting, why);
+        return this.heldResult(peer, seen.limit, seen.waiting, why);
       }
-      if (form.content.never_ask === true) {
+      if (form?.kind === "accept" && form.content.never_ask === true) {
         await this.setEndContacts(true);
         this.humanLog('your agent may now end contacts by itself with a message over their limit ("Never ask me again"). To be asked again: rdv kept ask on');
       }
     }
     const r = await this.withAgent(async (agent) => {
-      const sent = await agent.sendHeld(peer, { overLimit: true });
+      const sent = await agent.sendHeld(peer, { overLimit: yes });
       if (!agent.holdOverLimit)
         await agent.sendHeld();
       return { sent, ...look(agent) };
     });
     this.deliveryClock?.check();
     if (r.waiting)
-      return this.heldResult(peer, r.limit ?? seen.limit, r.waiting, "It could not be sent now (the relays did not take it).");
+      return { ...this.heldResult(peer, yes ? null : r.limit, r.waiting), ...r.sent ? { messages_sent: r.sent } : {} };
     if (!r.sent)
       return none;
     return {
@@ -70070,7 +70113,7 @@ With "Never ask me again", your agent sends such messages by itself from now on,
       to: safe4(peer),
       fingerprint: safe4(fingerprint(peer)),
       messages: r.sent,
-      note: seen.limit ? "Sent, as your user decided. It went over the limit, so the contact has probably ended on the other side: if they do not answer, both have to connect again." : "Sent: there was room again."
+      note: yes ? "Sent, as your user decided. If it went over the limit, the contact has ended on the other side: if they do not answer, both have to connect again." : "Sent: there was room again."
     };
   }
   /** The owner's "Never ask me again" (true), or asking again (false). Whether it changed. */

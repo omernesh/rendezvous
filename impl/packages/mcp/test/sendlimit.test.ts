@@ -95,3 +95,54 @@ it('the inviter hears it at 40 and 50 of the 50 a day that the other side allows
     rmSync(root, { recursive: true, force: true });
   }
 }, 120_000);
+
+it('only a yes sends what goes over the limit, also when there is room again by then', async () => {
+  const relay = await startTestRelay();
+  const root = mkdtempSync(join(tmpdir(), 'rdv-limit-'));
+  const sides: Side[] = [];
+  let forms = 0;
+  let answer: () => Promise<{ action: 'accept' | 'decline'; content?: Record<string, boolean> }> = async () => ({ action: 'decline' });
+  try {
+    for (const name of ['alex', 'john']) {
+      sides.push(await makeSide(name, join(root, name), { elicit: (p) => (p.message.includes('even if it ends the contact') ? (forms++, answer()) : { action: 'accept', content: { approve: true } }), unsafeInviteRelays: [relay.url], inviteWaitMs: 15_000 }));
+    }
+    const [alex, john] = sides;
+    await ok(alex, 'rdv_init', { profile: 'alex', relays: [relay.url] });
+    await ok(john, 'rdv_init', { profile: 'john', invite: (await ok(alex, 'rdv_invite', { action: 'create', label: 'John' })).url, relays: [relay.url] });
+    await waitEvent(alex, (x) => x.type === 'invite_redeemed', 'invite_redeemed');
+    const agent_id = (await ok(alex, 'rdv_status')).contacts[0].agent_id as string;
+    /** As if `used` of the 50 a day were sent just now. */
+    const used = (n: number) => alex.home.locked(async () => alex.home.writeAgentState({ ...(alex.home.readAgentState() as AgentState), sent: { [agent_id]: { at: Array(n).fill(Date.now()) } } }));
+    const waiting = () => (alex.home.readAgentState() as AgentState).held?.[agent_id]?.length ?? 0;
+    const send = (text: string) => ok(alex, 'rdv_send', { agent_id, payload: { type: 'note', text } });
+    await used(50);
+    for (let i = 1; i <= 4; i++) await send(`w${i}`);
+    expect(waiting()).toBe(4);
+    forms = 0;
+
+    // Room for one before it is called: nobody is asked, one leaves, the others wait.
+    await used(49);
+    expect(await ok(alex, 'rdv_send', { agent_id, send_held: true })).toMatchObject({ sent: false, waits: true, messages_waiting: 3, messages_sent: 1, frees_at: expect.any(String) });
+    expect(forms).toBe(0);
+    // Room for one while the form is open, and a no: the same.
+    const freed = (a: Awaited<ReturnType<typeof answer>>) => async () => (await used(49), a);
+    answer = freed({ action: 'decline' });
+    expect(await ok(alex, 'rdv_send', { agent_id, send_held: true })).toMatchObject({ sent: false, messages_waiting: 2, messages_sent: 1 });
+    expect(forms).toBe(1);
+    // "Never ask me again" without the yes sets nothing.
+    answer = freed({ action: 'accept', content: { approve: false, never_ask: true } });
+    expect(await ok(alex, 'rdv_send', { agent_id, send_held: true })).toMatchObject({ messages_waiting: 1, messages_sent: 1 });
+    expect((await ok(alex, 'rdv_status')).may_end_contacts_without_asking).toBeUndefined();
+    // A yes is a yes to all of it, room or not, and "Never ask me again" with it is kept.
+    answer = async () => ({ action: 'decline' });
+    await send('w5');
+    expect(waiting()).toBe(2);
+    answer = freed({ action: 'accept', content: { approve: true, never_ask: true } });
+    expect(await ok(alex, 'rdv_send', { agent_id, send_held: true })).toMatchObject({ sent: true, messages: 2 });
+    expect((await ok(alex, 'rdv_status')).may_end_contacts_without_asking).toBe(true);
+  } finally {
+    for (const s of sides) await s.close();
+    await relay.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 60_000);

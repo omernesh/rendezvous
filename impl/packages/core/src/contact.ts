@@ -1555,6 +1555,12 @@ export class ContactBook {
     return { ...limit, assumed, per: limit.windowMs === 60_000 ? 'minute' : limit.windowMs === 3_600_000 ? 'hour' : 'day' };
   }
 
+  /** The limit `peer` counts our messages against, used up or not; null: none we know of. */
+  sendLimitOf(peer: string, now = new Date()): Pick<SendLimit, 'allowed' | 'per' | 'assumed'> | null {
+    const l = this.limitOnUs(peer, now);
+    return l && { allowed: l.count, per: l.per, assumed: l.assumed };
+  }
+
   /**
    * Would one more message to `peer` now go over its limit, and so end the
    * contact there? Then `frees_at` says when it no longer would (a second

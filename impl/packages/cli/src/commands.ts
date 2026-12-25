@@ -1799,6 +1799,10 @@ export async function send({ home, out, values, positionals }: Ctx): Promise<voi
   }
   if (res.waits) {
     const { limit: l, held } = res.waits;
+    if (!l) {
+      out.emit({ event: 'waits', to: peer, type: payload.type, messages: held }, `waits: the relays did not take an earlier message to ${peer} yet, so this one leaves after it. rdv listen tries again.`);
+      return;
+    }
     out.emit({ event: 'waits', to: peer, type: payload.type, messages: held, frees_at: l.frees_at }, sendHeldText({ ...l, held }, res.label));
     return;
   }
