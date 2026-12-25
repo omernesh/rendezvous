@@ -5397,9 +5397,6 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
-### Added
-- You hear before too many messages end a contact: from 80 % of the number the other side allows a day, and again at the last one ([#225](https://github.com/omernesh/rendezvous/issues/225)). Nothing is held back.
-
 ## 0.21.0 - 2026-12-28 {#v0-21-0}
 
 ### Changed
@@ -5409,6 +5406,10 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Added
 - The landing page shows in one moving picture how a message stays locked on its way, and still arrives when a relay is down.
+- You hear before too many messages end a contact: from 80 % of the number the other side allows a day, and again at the last one ([#225](https://github.com/omernesh/rendezvous/issues/225)). Nothing is held back.
+
+### Fixed
+- **Security:** a hostile relay could crash your agent by filling its memory. It could not read or change anything. Updated the `ws` package ([advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)).
 
 ## 0.20.0 - 2026-12-26 {#v0-20-0}
 
