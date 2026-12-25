@@ -230,6 +230,7 @@ export function backupAgentState(state: AgentState): AgentState {
   s.book.candidates = {};
   s.outbox = {};
   delete s.buffer;
+  delete s.held; // as the outbox: the agent this replaces may have sent it
   delete s.restored;
   if (s.groups) s.groups.invites = {};
   for (const c of Object.values(s.channels ?? {})) delete c.restoreNotice;

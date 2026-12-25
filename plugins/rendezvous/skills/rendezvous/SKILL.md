@@ -297,8 +297,13 @@ Only when the user asks ("use my own relay", "drop nostr.example.com",
    the user both; send nothing again unless they want it.
    `send_limit`: the user's messages come close to the most this contact
    allows; going over ends the contact. Tell the user how many are `left`
-   and go on. Only with none left: ask before you send more, or wait until
-   `frees_at`.
+   and go on.
+   `waits: true`, or a `send_held` event: a message was not sent, because one
+   more would end the contact. It leaves by itself at `frees_at`. `rdv_send`
+   asks the user whether to send it now anyway; for a `send_held` event, tell
+   them, and only if they want it now call `rdv_send` with `agent_id` and
+   `send_held: true`. If they ticked "Never ask me again" and want to be asked
+   again: `rdv_send` with `ask_over_limit: true`.
    **No answer to the request yet** (`unanswered_requests` in `rdv_status`)?
    `rdv_send` with `agent_id` keeps the message on this computer
    (`kept: true`) and sends it by itself once they are connected

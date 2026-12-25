@@ -20,7 +20,9 @@ import {
   WindowError,
 } from '@rendezvous/a2a';
 import { createHash } from 'node:crypto';
-import { type Agent, type Contact, type GrantScope, MEETINGS_CAPABILITY, type Payload, scopeAllows } from '@rendezvous/core';import { writeAtomic } from './fsutil.js';
+import { type Agent, type Contact, type GrantScope, MEETINGS_CAPABILITY, type Payload, scopeAllows } from '@rendezvous/core';
+import { sendOrHold } from './delivery.js';
+import { writeAtomic } from './fsutil.js';
 import { type AuditEntry, CliError, type Home } from './home.js';
 import { clean } from './output.js';
 
@@ -175,7 +177,7 @@ export async function carryOut(agent: Agent, home: Home, calendarPath: string | 
   }
   for (const o of step.outgoing) {
     try {
-      await agent.sendGated(o.to, o.payload as unknown as Payload);
+      await sendOrHold(agent, o.to, o.payload as unknown as Payload);
     } catch (err) {
       errors.push(`sending to ${o.to} failed: ${(err as Error).message}`);
     }

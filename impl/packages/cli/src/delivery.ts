@@ -6,7 +6,7 @@
 // (`nextDeliveryDue`) and runs an empty item then: `handleInbound` ends every
 // item with `deliveryTick`. A relay that comes back runs a reconnect item
 // (`FeedTransport.feedReconnect`), which republishes what is unconfirmed.
-import { type Agent, type AgentEvents, type DeliveryNews, type DeliveryResent, type DeliveryUnconfirmed, fingerprint, LOST_KINDS, type LostKind, type MessageExpired, nextDeliveryDue, nextGoneDue, RECEIPT_TIMING, type ReceiptTiming, type SendLimit } from '@rendezvous/core';
+import { type Agent, type AgentEvents, type DeliveryNews, type DeliveryResent, type DeliveryUnconfirmed, fingerprint, LOST_KINDS, type LostKind, type MessageExpired, nextDeliveryDue, nextGoneDue, nextHeldDue, type Payload, RECEIPT_TIMING, type ReceiptTiming, SendHeldError, type SendLimit } from '@rendezvous/core';
 import type { Home } from './home.js';
 import { clean } from './output.js';
 import { nextWaitingDue } from './waiting.js';
@@ -74,7 +74,7 @@ export class DeliveryClock {
     let due: number | null;
     try {
       const state = this.home.readAgentState();
-      const dues = [nextDeliveryDue(state.delivery, this.timing), nextGoneDue(state.channels), nextWaitingDue(this.home)].filter((x) => x !== null);
+      const dues = [nextDeliveryDue(state.delivery, this.timing), nextGoneDue(state.channels), nextWaitingDue(this.home), nextHeldDue(state)].filter((x) => x !== null);
       due = dues.length ? Math.min(...dues) : null;
     } catch {
       return; // mid-write: the next check looks again
@@ -181,17 +181,73 @@ export function sendLimitWords(l: { sent: number; allowed: number; per: unknown;
 
 export function sendLimitText(l: SendLimit, label?: string): string {
   const w = sendLimitWords(l);
-  const d = new Date(l.frees_at);
-  const two = (n: number) => String(n).padStart(2, '0');
-  const at = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
-  const next = l.sent === l.allowed ? ` The next one is free at ${at}.` : l.sent > l.allowed ? ' If they no longer answer, connect again.' : '';
+  const next = l.sent === l.allowed ? ` The next one is free at ${localTime(l.frees_at)}.` : l.sent > l.allowed ? ' If they no longer answer, connect again.' : '';
   return `message limit: ${w.used} to ${who(l.peer, label)}, ${w.means}.${next}`;
 }
 
-/** Collect these warnings while an agent sends, as events for the shared log. */
-export function collectSendLimits(agent: Agent): Array<ReturnType<typeof sendLimitView>> {
-  const found: Array<ReturnType<typeof sendLimitView>> = [];
-  agent.on('send-limit', (l) => found.push(sendLimitView(l, agent.book.state.contacts[l.peer]?.label)));
+/** A message waits, since one more now would end the contact (NOTES 158). */
+export function sendHeldView(l: SendLimit & { held: number }, label?: string) {
+  return { ...sendLimitView(l, label), event: 'send-held', held: l.held };
+}
+
+const localTime = (iso: string): string => {
+  const d = new Date(iso);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+};
+
+export function sendHeldText(l: SendLimit & { held: number }, label?: string): string {
+  return (
+    `not sent yet: one more message now would end the contact with ${who(l.peer, label)} (${sendLimitWords(l).used}). ${l.held === 1 ? 'It waits' : `${l.held} messages wait`} and ${l.held === 1 ? 'leaves' : 'leave'} by ${l.held === 1 ? 'itself' : 'themselves'} from ${localTime(l.frees_at)} on.\n` +
+    `  to send now, even if the contact ends: rdv kept send ${clean(l.peer)}`
+  );
+}
+
+export function heldSentView(x: AgentEvents['held-sent'][0], label?: string) {
+  return { event: 'held-sent', peer: x.peer, label, messages: x.messages };
+}
+
+export function heldSentText(x: AgentEvents['held-sent'][0], label?: string): string {
+  return `sent ${plural(x.messages, 'message')} to ${who(x.peer, label)} that waited for the message limit`;
+}
+
+export function heldDroppedView(x: AgentEvents['held-dropped'][0], label?: string) {
+  return { event: 'held-dropped', peer: x.peer, label, messages: x.messages, reason: x.reason };
+}
+
+/** Why what waited never leaves. */
+export const heldDroppedWhy = (reason: unknown): string =>
+  reason === 'expired' ? 'it waited more than 30 days' : reason === 'refused' ? 'they do not accept messages from you now' : 'they are not a contact any more';
+
+export function heldDroppedText(x: AgentEvents['held-dropped'][0], label?: string): string {
+  return `dropped ${plural(x.messages, 'message')} to ${who(x.peer, label)} that waited for the message limit: ${heldDroppedWhy(x.reason)}`;
+}
+
+/** Hold back what would end a contact, unless the owner said "never ask me again". For every agent built from a home. */
+export function holdPolicy(home: Home, agent: Agent): void {
+  agent.holdOverLimit = home.readOwner(agent.key.secretKey).end_contacts !== true;
+}
+
+/** An engine's message: sent, or waiting for the limit (false; `send-held` told it). Anything else throws. */
+export async function sendOrHold(agent: Agent, to: string, payload: Payload): Promise<boolean> {
+  try {
+    await agent.sendGated(to, payload);
+    return true;
+  } catch (err) {
+    if (err instanceof SendHeldError) return false;
+    throw err;
+  }
+}
+
+/** Set the owner's choice, and collect what an agent says about limits while it sends, as events for the shared log. */
+export function collectSendLimits(home: Home, agent: Agent): Array<{ event: string } & Record<string, unknown>> {
+  holdPolicy(home, agent);
+  const found: Array<{ event: string } & Record<string, unknown>> = [];
+  const label = (peer: string) => agent.book.state.contacts[peer]?.label;
+  agent.on('send-limit', (l) => found.push(sendLimitView(l, label(l.peer))));
+  agent.on('send-held', (l) => found.push(sendHeldView(l, label(l.peer))));
+  agent.on('held-sent', (x) => found.push(heldSentView(x, label(x.peer))));
+  agent.on('held-dropped', (x) => found.push(heldDroppedView(x, label(x.peer))));
   return found;
 }
 

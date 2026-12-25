@@ -26,7 +26,7 @@ const NAME_CHARS = 40;
 /** A claim older than this was left behind: telling a line takes no time. */
 const CLAIM_MS = 60_000;
 
-const KINDS = ['accepted', 'contact', 'request', 'message', 'group', 'limit'] as const;
+const KINDS = ['accepted', 'contact', 'request', 'message', 'group', 'limit', 'held'] as const;
 type Kind = (typeof KINDS)[number];
 export interface NewsItem {
   n: number;
@@ -87,6 +87,8 @@ function kindOf({ obj: e, negotiated }: Logged): { kind: Kind; peer?: unknown; u
       return { kind: 'group' };
     case 'send-limit':
       return { kind: 'limit', peer: e.peer, used: limitUsed(e) };
+    case 'send-held':
+      return { kind: 'held', peer: e.peer };
     default:
       return undefined;
   }
@@ -111,6 +113,8 @@ export function newsLine(items: NewsItem[]): string {
   const [requests, messages, group] = [of('request'), of('message'), of('group')];
   // The latest count for each contact.
   const limits = [...new Map(of('limit').map((i) => [i.peer, i])).values()];
+  // Said once for each contact, however many wait.
+  const held = [...new Map(of('held').map((i) => [i.peer, i])).values()];
   const people = (n: number) => `${n} people`;
   const count = (n: number, what: string) => `${n} new ${what}${n === 1 ? '' : 's'}`;
   const out = [
@@ -120,6 +124,7 @@ export function newsLine(items: NewsItem[]): string {
     ...(messages.length ? [`${count(messages.length, 'message')} from ${list(messages, 'a contact without a name', (n) => `${n} contacts`)}.`] : []),
     ...(group.length ? [`${count(group.length, 'group message')}.`] : []),
     ...limits.map((i) => `You sent ${i.name ?? 'a contact without a name'} ${i.used ?? 'nearly all the messages they allow'}.`),
+    ...(held.length ? [`What you wrote to ${list(held, 'a contact without a name', (n) => `${n} contacts`)} waits: one more message now would end the contact.`] : []),
   ];
   return out.length ? `Rendezvous: ${out.join(' ')}` : '';
 }

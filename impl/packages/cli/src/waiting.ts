@@ -9,7 +9,7 @@
 // leaves before the other human's yes, and the owner can list and drop what
 // is kept (`rdv kept`). It ends with the contact: revoke and block drop it.
 import { randomBytes } from 'node:crypto';
-import { type Agent, type ContactBookState, fingerprint, type Payload } from '@rendezvous/core';
+import { type Agent, type ContactBookState, fingerprint, type Payload, SendHeldError } from '@rendezvous/core';
 import { CliError, type Home } from './home.js';
 import { clean } from './output.js';
 
@@ -114,7 +114,7 @@ export async function sendWaiting(home: Home, agent: Agent, now = new Date()): P
         if (m.retry && Date.parse(m.retry) > now.getTime()) break; // in order: the ones after it wait too
         const got = await sendOne(home, agent, peer, m, change, now);
         if (got === 'held') break;
-        count[got]++;
+        if (got !== 'limit') count[got]++; // it waits with the agent now, for the contact's limit (NOTES 158)
         change(peer, m.id);
       }
     }
@@ -132,7 +132,7 @@ async function sendOne(
   m: WaitingMessage,
   change: (peer: string, id: string, f: (m: WaitingMessage) => WaitingMessage) => void,
   now: Date,
-): Promise<'sent' | 'refused' | 'held'> {
+): Promise<'sent' | 'refused' | 'held' | 'limit'> {
   let as = m.sent_as;
   const save = agent.beforeSend;
   try {
@@ -149,7 +149,8 @@ async function sendOne(
     };
     await agent.send(peer, m.payload);
     return 'sent';
-  } catch {
+  } catch (err) {
+    if (err instanceof SendHeldError) return 'limit';
     if (!as) return 'refused'; // never sealed: this contact's grant does not take it
     // A contact that confirms delivery: the envelope is tracked and sent again on its own, like any message.
     if (agent.toJSON().delivery?.[peer]?.pending.some((p) => p.hash === as)) return 'sent';

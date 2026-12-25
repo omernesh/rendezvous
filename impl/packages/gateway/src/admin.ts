@@ -77,6 +77,8 @@ export interface AdminAgent extends AgentLabel {
   /** The command that adds `invite_created_by_assistant` to this agent's webhook, set when it has one that omits the event. */
   inviteEventCommand?: string;
   assistantInvites: AdminAssistantInvite[];
+  /** The owner said "Never ask me again" about a message that ends a contact (NOTES 158). */
+  endsContacts: boolean;
   webhook?: AdminWebhook;
   dead: number;
 }
@@ -195,6 +197,14 @@ function assistantInvitesPart(a: AdminAgent, csrf: string): string {
   return `<h3>My assistant may create invites without asking</h3>${what}${hook}${toggle}${requests}${open}`;
 }
 
+/** A message over a contact's limit ends that contact: ask first (the default), or not since the owner ticked "Never ask me again" on that question. */
+function endsContactsPart(a: AdminAgent, csrf: string): string {
+  const now = a.endsContacts
+    ? `<p>Your agent does not ask: it sends such a message, and the contact ends.</p>${button('/approve/admin/over-limit/ask', csrf, { agent: a.name }, 'Ask me again')}`
+    : '<p>Your agent asks you first, and the message waits. You can turn that off with "Never ask me again" on the question itself.</p>';
+  return `<h3>Messages that would end a contact</h3><p class="muted">Each contact allows a number of messages a day. One more than that ends the contact on their side.</p>${now}`;
+}
+
 function createForm(agent: string, csrf: string): string {
   const scopes = SCOPES.map((s) => `<label class="check"><input type="checkbox" name="s_${e(s)}" value="1"> <span><b>${e(s)}</b>: ${e(SCOPE_TEXT[s])}</span></label>`).join('');
   return `<details><summary>Make an access token</summary><form method="post" action="/approve/admin/token/create">${hidden('csrf', csrf)}${hidden('agent', agent)}
@@ -220,6 +230,7 @@ function agentPart(a: AdminAgent, csrf: string, multi: boolean): string {
 <h3>Connected apps (OAuth)</h3>${grantRows(a.grants, a.name, csrf)}
 <h3>Auto-approved contacts</h3><p class="muted">These contacts no longer need your approval for what is listed. You turn this on only when you tick "Don't ask again" on an approval form; Turn off takes effect at once.</p>${autoRows(a.autoApproved, a.name, csrf)}${armedRows(a.armedInvites, a.name, csrf)}
 ${assistantInvitesPart(a, csrf)}
+${endsContactsPart(a, csrf)}
 <h3>Webhook</h3>${webhookPart(a, csrf)}</section>`;
 }
 

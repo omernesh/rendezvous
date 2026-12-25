@@ -1,6 +1,6 @@
 // A warning before our messages go over a contact's max_frequency (issue #225, NOTES 156).
 import { describe, expect, it } from 'vitest';
-import { Agent, type AgentState, ContactBook, createCard, createContactRequest, createGrant, generateKey, type SendLimit, type SentCount, type Transport } from '../src/index.js';
+import { Agent, type AgentState, backupAgentState, ContactBook, createCard, createContactRequest, createGrant, generateKey, HELD_PER_PEER, nextHeldDue, type SendLimit, type SentCount, type Transport } from '../src/index.js';
 
 const DAY = 86_400_000;
 const T0 = Date.parse('2026-12-01T00:00:00Z');
@@ -83,5 +83,110 @@ describe('send limit', () => {
     const agent = Agent.fromJSON(state, () => pipe);
     await agent.revoke(john.id);
     expect(agent.toJSON().sent).toBeUndefined();
+  });
+});
+
+describe('a message that would end the contact waits (NOTES 158)', () => {
+  /** Alex with a limit of `max` set by John, as a host that builds an agent per item; `at`: what was sent already. */
+  function side(max: string, at: number[] = []) {
+    const { alex, john, alexCard, a, j } = pair(max);
+    const left: string[] = [];
+    let down = false;
+    const pipe = { sendEnvelope: async (e: { seq: number }) => void (down ? (() => { throw new Error('no relay'); })() : left.push(String(e.seq))), close: () => {} } as unknown as Transport;
+    let state = JSON.parse(JSON.stringify({ ...new Agent(alex, alexCard, pipe, { book: a.toJSON() }).toJSON(), sent: { [john.id]: { at } } })) as AgentState;
+    const events: unknown[] = [];
+    const open = (hold = true) => {
+      const agent = Agent.fromJSON(state, () => pipe);
+      agent.holdOverLimit = hold;
+      agent.on('error', () => {});
+      agent.beforeSend = (x) => void (state = JSON.parse(JSON.stringify(x.toJSON())) as AgentState);
+      for (const e of ['send-held', 'held-sent', 'held-dropped'] as const) agent.on(e, (x: unknown) => events.push([e, x]));
+      return agent;
+    };
+    return { alex, john, j, left, events, open, state: () => state, set: (s: AgentState) => (state = s), relays: (up: boolean) => (down = !up) };
+  }
+  const note = (text: string) => ({ type: 'note', text });
+  const texts = (s: AgentState) => Object.values(s.held ?? {}).flat().map((m) => m.payload.text);
+
+  it('holds from the first one over on, saves it, and sends all of it in order once the human says so', async () => {
+    const s = side('2/day');
+    await s.open().send(s.john.id, note('1'));
+    await s.open().send(s.john.id, note('2'));
+    await expect(s.open().send(s.john.id, note('3'))).rejects.toMatchObject({ name: 'SendHeldError', held: 1, limit: { sent: 2, allowed: 2, per: 'day' } });
+    await expect(s.open().sendGated(s.john.id, { type: 'a2a/message', text: '4' })).rejects.toMatchObject({ held: 2 });
+    expect(s.left).toHaveLength(2);
+    expect(texts(s.state())).toEqual(['3', '4']);
+    expect(nextHeldDue(s.state())! - Date.now()).toBeGreaterThan(DAY - 60_000);
+    // A tick changes nothing before there is room.
+    await s.open().deliveryTick();
+    expect(s.left).toHaveLength(2);
+    const agent = s.open();
+    expect(await agent.sendHeld(s.john.id, { overLimit: true })).toBe(2);
+    expect(s.left).toHaveLength(4);
+    expect(s.state().held).toBeUndefined();
+    expect(s.events.at(-1)).toEqual(['held-sent', { peer: s.john.id, messages: 2 }]);
+    // Still over: the next one waits again.
+    await expect(s.open().send(s.john.id, note('5'))).rejects.toMatchObject({ held: 1 });
+  });
+
+  it('leaves by itself when there is room, and the receiver still knows us', async () => {
+    const old = Date.now() - DAY - 1000 + 400;
+    const s = side('2/day', [old, Date.now() - 5000]);
+    await expect(s.open().send(s.john.id, note('waits'))).rejects.toThrow('would end this contact');
+    await new Promise((r) => setTimeout(r, Math.max(0, nextHeldDue(s.state())! - Date.now()) + 5));
+    await s.open().deliveryTick();
+    expect(s.left).toHaveLength(1);
+    for (const at of [old, ...s.state().sent![s.john.id].at]) expect(s.j.admitInbound(s.alex.id, new Date(at), new Date(at).toISOString())).toBe(true);
+  });
+
+  it('goes out at once where the host does not hold, and what waited before goes first', async () => {
+    const s = side('1/day', [Date.now()]);
+    await expect(s.open().send(s.john.id, note('first'))).rejects.toThrow();
+    const agent = s.open(false);
+    const order: unknown[] = [];
+    agent.on('sent', (_, p) => order.push(p.text));
+    await agent.send(s.john.id, note('second'));
+    expect(order).toEqual(['first', 'second']);
+  });
+
+  it('is not lost or sent twice when no relay answers, and one that was never sealed keeps its place', async () => {
+    const s = side('1/day', [Date.now()]);
+    await expect(s.open().send(s.john.id, note('a'))).rejects.toThrow();
+    await expect(s.open().send(s.john.id, note('b'))).rejects.toThrow();
+    s.relays(false);
+    const agent = s.open();
+    expect(await agent.sendHeld(s.john.id, { overLimit: true })).toBe(1); // sealed: in the outbox like any other
+    expect(texts(agent.toJSON())).toEqual(['b']);
+    agent.beforeSend = () => {
+      throw new Error('disk full');
+    };
+    expect(await agent.sendHeld(s.john.id, { overLimit: true })).toBe(0);
+    expect(texts(agent.toJSON())).toEqual(['b']);
+    expect(agent.toJSON().held![s.john.id][0].retry).toBeDefined();
+  });
+
+  it('ends with the contact, after 30 days, and stays out of a backup', async () => {
+    const s = side('1/day', [Date.now()]);
+    await expect(s.open().send(s.john.id, note('a'))).rejects.toThrow();
+    expect(backupAgentState(s.state()).held).toBeUndefined();
+    const late = JSON.parse(JSON.stringify(s.state())) as AgentState;
+    late.held![s.john.id][0].held = new Date(Date.now() - 31 * DAY).toISOString();
+    await s.open().revoke(s.john.id);
+    expect(s.events.at(-1)).toEqual(['held-dropped', { peer: s.john.id, messages: 1, reason: 'ended' }]);
+    s.set(late);
+    const agent = s.open();
+    await agent.deliveryTick();
+    expect(agent.toJSON().held).toBeUndefined();
+    expect(s.events.at(-1)).toEqual(['held-dropped', { peer: s.john.id, messages: 1, reason: 'expired' }]);
+    expect(s.left).toHaveLength(1); // the revoke
+  });
+
+  it('refuses what is too large at once, and more than it keeps', async () => {
+    const s = side('1/day', [Date.now()]);
+    await expect(s.open().send(s.john.id, note('x'.repeat(40_000)))).rejects.toMatchObject({ name: 'EnvelopeTooLargeError' });
+    const agent = s.open();
+    for (let i = 0; i < HELD_PER_PEER; i++) await expect(agent.send(s.john.id, note('m'))).rejects.toMatchObject({ held: i + 1 });
+    await expect(agent.send(s.john.id, note('one more'))).rejects.toThrow('was not kept');
+    expect(agent.forgetHeld(s.john.id)).toBe(HELD_PER_PEER);
   });
 });

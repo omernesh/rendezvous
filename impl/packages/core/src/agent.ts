@@ -54,7 +54,7 @@ import {
   seqRanges,
 } from './delivery.js';
 import { type Binding, canonAgentId, dtopic, idtopic, normalizeAddresses, topicForHint } from './discovery.js';
-import { b64decode, b64encode, parseTimestamp } from './encoding.js';
+import { b64decode, b64encode, canonicalBytes, parseTimestamp } from './encoding.js';
 import {
   Channels,
   type ChannelState,
@@ -62,11 +62,13 @@ import {
   type Envelope,
   type Payload,
   type RefusedChannel,
+  EnvelopeTooLargeError,
   envelopeHash,
   GONE_SETTLE_MS,
   GONE_WAIT_MS,
   isExpired,
   MAX_CLOCK_SKEW_MS,
+  MAX_PLAINTEXT_BYTES,
   MAX_TTL_MS,
   openEnvelope,
   sealEnvelope,
@@ -303,6 +305,42 @@ export interface AgentState {
   delivery?: Record<string, PeerDelivery>;
   /** Per contact, when our messages of its last window were sent (issue #225). Absent until the first. */
   sent?: Record<string, SentCount>;
+  /** Per contact, oldest first, what waits because it would go over that contact's limit (`holdOverLimit`, NOTES 158). Absent until the first. */
+  held?: Record<string, HeldMessage[]>;
+}
+
+/** A message of ours held back, since one more would end the contact (NOTES 158). */
+export interface HeldMessage {
+  payload: Payload;
+  held: string;
+  /** It could not be sealed or saved: not before this. */
+  retry?: string;
+}
+
+/** Held for one contact at most; more is an error, so nothing piles up unseen. */
+export const HELD_PER_PEER = 50;
+/** As long as the kept messages of NOTES 144: later than this it would surprise the one who wrote it. */
+const HELD_MS = 30 * 24 * 3_600_000;
+const HELD_RETRY_MS = 60_000;
+
+/** `send` or `sendGated` did not send: the message waits (`holdOverLimit`). It leaves by itself at `limit.frees_at`, or with `sendHeld`. */
+export class SendHeldError extends Error {
+  constructor(
+    readonly limit: SendLimit,
+    /** How many wait for this contact now. */
+    readonly held: number,
+  ) {
+    super(`one more message now would end this contact (its limit is ${limit.allowed} a ${limit.per}), so it waits until ${limit.frees_at}`);
+    this.name = 'SendHeldError';
+  }
+}
+
+/** When a host that builds an agent per item must run `sendHeld` (ms), or null. */
+export function nextHeldDue(state: Pick<AgentState, 'book' | 'sent' | 'held'>, now = new Date()): number | null {
+  const peers = Object.keys(state.held ?? {});
+  if (!peers.length) return null;
+  const book = new ContactBook(state.book);
+  return Math.min(...peers.map((peer) => Date.parse(book.overLimit(peer, state.sent ?? {}, now)?.frees_at ?? state.held![peer][0]?.retry ?? '') || now.getTime()));
 }
 
 /** A failed send in a group fan-out (the others still went). */
@@ -408,6 +446,12 @@ export interface AgentEvents {
   'delivery-expired': [DeliveryNews & { what: LostKind }];
   /** Our messages come close to what a contact allows, or reached it; one more than that ends the contact: tell the human (issue #225). */
   'send-limit': [SendLimit];
+  /** A message waits, since one more would end the contact (`holdOverLimit`): ask the human, or let it wait (NOTES 158). */
+  'send-held': [SendLimit & { held: number }];
+  /** Messages that waited have left. */
+  'held-sent': [{ peer: string; messages: number }];
+  /** Messages that waited will never leave: too old, the contact ended, or it no longer takes them. */
+  'held-dropped': [{ peer: string; messages: number; reason: 'expired' | 'ended' | 'refused' }];
   /** Messages of a contact came too late or never: they are lost, and what it wrote after them goes on (NOTES 147). */
   'message-expired': [MessageExpired];
   dropped: [reason: string, detail?: unknown];
@@ -420,6 +464,14 @@ export class Agent extends EventEmitter<AgentEvents> {
   readonly groups: GroupBook;
   private outbox: Record<string, Envelope[]>;
   private sent: Record<string, SentCount>;
+  private held: Record<string, HeldMessage[]>;
+  /**
+   * Hold back a message that would go over the contact's limit, which ends the
+   * contact there, instead of sending it (NOTES 158). The host's choice, not
+   * saved with the state; off, a message always leaves. What waits leaves in
+   * `deliveryTick`, once there is room (`nextHeldDue`).
+   */
+  holdOverLimit = false;
   private buffer: Record<string, Envelope[]>;
   private cardSent: Record<string, string>;
   private delivery: Record<string, PeerDelivery>;
@@ -454,7 +506,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     readonly key: AgentKey,
     public card: AddressCard,
     readonly transport: Transport,
-    state?: Partial<Pick<AgentState, 'book' | 'channels' | 'outbox' | 'buffer' | 'cardSent' | 'groups' | 'restored' | 'delivery' | 'sent'>>,
+    state?: Partial<Pick<AgentState, 'book' | 'channels' | 'outbox' | 'buffer' | 'cardSent' | 'groups' | 'restored' | 'delivery' | 'sent' | 'held'>>,
   ) {
     super();
     this.book = new ContactBook({ policy: card.policy.inbound, ...state?.book });
@@ -467,6 +519,8 @@ export class Agent extends EventEmitter<AgentEvents> {
       if (d && typeof d === 'object' && typeof d.acked === 'number' && Array.isArray(d.pending)) this.delivery[peer] = d;
     }
     this.sent = state?.sent && typeof state.sent === 'object' ? { ...state.sent } : {};
+    this.held = {};
+    for (const [peer, list] of Object.entries(state?.held && typeof state.held === 'object' ? state.held : {})) if (Array.isArray(list) && list.length) this.held[peer] = [...list];
     this.groups = new GroupBook(state?.groups && typeof state.groups === 'object' ? state.groups : undefined);
     const r = state?.restored;
     if (r && typeof r === 'object' && typeof r.at === 'string' && typeof r.backup_created === 'string') this.restored = { at: r.at, backup_created: r.backup_created };
@@ -495,6 +549,7 @@ export class Agent extends EventEmitter<AgentEvents> {
       ...(this.restored ? { restored: this.restored } : {}),
       ...this.deliveryToPersist(),
       ...this.sentToPersist(),
+      ...(Object.keys(this.held).length ? { held: this.held } : {}),
     };
   }
 
@@ -986,6 +1041,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     this.book.revoke(peer);
     this.groups.forgetPeer(peer);
     delete this.sent[peer];
+    this.dropHeld(peer);
     delete this.delivery[peer]; // nothing of this contact period is waited for any more
     const revoke = c && createRevoke(this.key, peer, c.grantId);
     if (!c || !revoke) return;
@@ -1481,6 +1537,7 @@ export class Agent extends EventEmitter<AgentEvents> {
    */
   async deliveryTick(now = new Date()): Promise<void> {
     const t = this.receiptTiming;
+    await this.sendHeld();
     for (const peer of Object.keys(this.delivery)) {
       const d = this.delivery[peer];
       const c = this.book.contact(peer, now);
@@ -1608,10 +1665,111 @@ export class Agent extends EventEmitter<AgentEvents> {
     const c = this.book.contact(peer);
     if (!c) throw new Error(`no active contact with ${peer}`);
     if (c.outboundScope && c.outboundScope.may_initiate === false) throw new Error('grant does not allow initiating');
+    if (Object.hasOwn(this.held, peer)) await this.sendHeld(peer); // in order
+    if (this.holdOverLimit) {
+      const over = this.book.overLimit(peer, this.sent);
+      if (over) return this.hold(over, payload);
+    }
+    return this.sendCounted(c, payload);
+  }
+
+  private async sendCounted(c: Contact, payload: Payload): Promise<Envelope> {
+    const peer = c.peer;
     // What passes here is what the peer counts towards max_frequency (dispatch, `default`). Counted first, so beforeSend saves it.
     const near = this.book.countSent(peer, this.sent);
     if (near) this.emit('send-limit', near);
     return this.deliver(peer, payload, relaysOf(c.card));
+  }
+
+  private async hold(limit: SendLimit, payload: Payload): Promise<never> {
+    const { peer } = limit;
+    // Said now, not when its turn comes.
+    const size = canonicalBytes(payload).length;
+    if (size > MAX_PLAINTEXT_BYTES) throw new EnvelopeTooLargeError(size);
+    const list = this.held[peer] ?? [];
+    if (list.length >= HELD_PER_PEER) throw new Error(`${HELD_PER_PEER} messages wait for this contact already, since one more would end it: this one was not kept`);
+    this.held[peer] = [...list, { payload, held: new Date().toISOString() }];
+    await this.beforeSend?.(this);
+    this.emit('send-held', { ...limit, held: list.length + 1 });
+    throw new SendHeldError(limit, list.length + 1);
+  }
+
+  /** The limit a message to `peer` would go over now, which ends the contact; null: it may go. */
+  sendLimitReached(peer: string): SendLimit | null {
+    return this.book.overLimit(peer, this.sent);
+  }
+
+  /** How many messages wait for `peer`. */
+  heldFor(peer: string): number {
+    return Object.hasOwn(this.held, peer) ? this.held[peer].length : 0;
+  }
+
+  /** Forget what waits for `peer`, so it never leaves; how many it was. */
+  forgetHeld(peer: string): number {
+    const n = this.heldFor(peer);
+    delete this.held[peer];
+    return n;
+  }
+
+  private dropHeld(peer: string): void {
+    const messages = this.forgetHeld(peer);
+    if (messages) this.emit('held-dropped', { peer, messages, reason: 'ended' });
+  }
+
+  /**
+   * Send what waits for `peer` (or everyone), in order, as far as the limit
+   * has room now. `overLimit`: all of it, because the human said that the
+   * contact may end. A message leaves the list with the save of its envelope,
+   * so a crash never sends it twice; when no relay takes one, the rest waits.
+   */
+  async sendHeld(peer?: string, opts: { overLimit?: boolean } = {}): Promise<number> {
+    let total = 0;
+    for (const to of peer === undefined ? Object.keys(this.held) : [peer]) {
+      const n = { sent: 0, expired: 0, refused: 0 };
+      try {
+        while (this.heldFor(to)) {
+          const now = new Date();
+          const c = this.book.contact(to, now);
+          if (!c || this.book.isBlocked(to)) {
+            this.dropHeld(to);
+            break;
+          }
+          const [m, ...rest] = this.held[to];
+          const old = !(Date.parse(m.held) + HELD_MS > now.getTime());
+          const refused = c.outboundScope?.may_initiate === false;
+          if (!old && !refused && this.holdOverLimit && !opts.overLimit && this.book.overLimit(to, this.sent, now)) break;
+          if (!old && !refused && !opts.overLimit && Date.parse(m.retry ?? '') > now.getTime()) break;
+          if (rest.length) this.held[to] = rest;
+          else delete this.held[to];
+          if (old) n.expired++;
+          else if (refused) n.refused++;
+          else {
+            let sealed = false;
+            const seen = (_: string, payload: Payload) => {
+              if (payload === m.payload) sealed = true;
+            };
+            this.on('sent', seen);
+            try {
+              await this.sendCounted(c, m.payload);
+            } catch (err) {
+              // Sealed and saved: an envelope like any other, in the outbox. If not, it still waits.
+              if (sealed) n.sent++;
+              else this.held[to] = [{ ...m, retry: new Date(now.getTime() + HELD_RETRY_MS).toISOString() }, ...(this.held[to] ?? [])];
+              this.emit('error', err instanceof Error ? err : new Error(String(err)));
+              break;
+            } finally {
+              this.off('sent', seen);
+            }
+            n.sent++;
+          }
+        }
+      } finally {
+        total += n.sent;
+        if (n.sent) this.emit('held-sent', { peer: to, messages: n.sent });
+        for (const reason of ['expired', 'refused'] as const) if (n[reason]) this.emit('held-dropped', { peer: to, messages: n[reason], reason });
+      }
+    }
+    return total;
   }
 
   // -------------------------------------------------------------------------
@@ -2066,6 +2224,7 @@ export class Agent extends EventEmitter<AgentEvents> {
           this.groups.forgetPeer(from);
           delete this.delivery[from];
           delete this.sent[from];
+          this.dropHeld(from);
           this.emit('revoked', from);
         }
         return;

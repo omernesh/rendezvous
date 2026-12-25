@@ -116,6 +116,8 @@ import {
   INVITE_BUDGET_WINDOW_MS,
   INVITE_TIERS,
   VERSION,
+  SendHeldError,
+  type SendLimit,
 } from '@rendezvous/core';
 import {
   chatOn,
@@ -246,6 +248,7 @@ import {
   ownerSecretInfo,
   appendEvents,
   collectSendLimits,
+  sendOrHold,
   claimNews,
   dropNews,
   pendingNews,
@@ -597,7 +600,11 @@ class AwaitingHuman extends Error {
   pageNote?: string;
   /** Added to what the client is told: why this one asks. */
   clientNote?: string;
-  constructor(readonly form: ApprovalForm) {
+  constructor(
+    readonly form: ApprovalForm,
+    /** What the answer runs, as the digest was made over it. */
+    readonly args: Record<string, unknown>,
+  ) {
     super('awaiting human');
   }
 }
@@ -872,7 +879,7 @@ interface OpenForm {
  * reaches its form before anything else, so the digest check holds the "no" to
  * exactly what the human saw. Any other "no" runs nothing.
  */
-const DECLINE_RUNS = new Set(['rdv_task/approve-start', 'rdv_task/approve-release', 'rdv_negotiate/confirm']);
+const DECLINE_RUNS = new Set(['rdv_send/', 'rdv_task/approve-start', 'rdv_task/approve-release', 'rdv_negotiate/confirm']);
 
 /** Which stored confirm phrases (action, id) a tool call would use; undefined when it takes none. */
 export function phraseOf(tool: string, args: Record<string, unknown>): ((action: string, id: string) => boolean) | undefined {
@@ -1612,7 +1619,7 @@ export class RdvMcpServer {
       if (err instanceof Declined) return { ok: true, value: this.remoteSafe(err.body) };
       if (err instanceof AwaitingHuman && this.remote) {
         try {
-          return { ok: true, value: this.awaiting(name, input, err, caller.principal) };
+          return { ok: true, value: this.awaiting(name, err.args, err, caller.principal) };
         } catch (e) {
           return { ok: false, error: clean(this.modelSafeError(name, e), true) };
         }
@@ -2416,7 +2423,7 @@ export class RdvMcpServer {
       agent.on('error', () => {});
       agent.beforeSend = (a) => this.home.writeAgentState(a.toJSON()); // issue #4
       recordChat(this.home, agent); // the owner's reading copy (NOTES 128)
-      const limits = collectSendLimits(agent);
+      const limits = collectSendLimits(this.home, agent);
       const r = await fn(agent, config).finally(async () => {
         // Too close to a contact's message limit (issue #225): an event, and the news on this very result.
         if (limits.length) await appendEvents(this.home, limits).then(() => this.syncEvents()).catch(() => {});
@@ -2570,11 +2577,11 @@ export class RdvMcpServer {
     const args = call?.args ?? {};
     const form: ApprovalForm = { message, properties, required, ...(more ? { more } : {}), digest: formDigest(tool, args, message, properties, required, bind) };
     const a = call?.approval;
-    if (!a) throw new AwaitingHuman(form);
+    if (!a) throw new AwaitingHuman(form, args);
     if (a.used) throw new ToolError('this step asks your user twice, which an answered form does not support. Nothing was approved.');
     a.used = true;
     const same = a.digest.length === form.digest.length && timingSafeEqual(Buffer.from(a.digest), Buffer.from(form.digest));
-    if (!same) throw new AwaitingHuman(form);
+    if (!same) throw new AwaitingHuman(form, args);
     if (a.answer.kind !== 'accept') return a.answer;
     // Only the form's own fields, as the human left them; approving is the box they ticked (or the page's button).
     const content: Record<string, unknown> = {};
@@ -2872,12 +2879,12 @@ export class RdvMcpServer {
       if (err instanceof AwaitingHuman) {
         try {
           // Remote: the gateway's page. Here: an approval form sent to this client, or a page in the user's browser.
-          if (this.remote) return result(this.awaiting(d.name, args, err, principal));
+          if (this.remote) return result(this.awaiting(d.name, err.args, err, principal));
           // Run again with the answer, the form came out different: the item changed while it was open, so the answer
           // approves nothing (and no new form is sent unasked, so a form that changes every time can never loop).
           if (ctx.approval) return failure(CHANGED_NOTE);
-          if (this.pageUsable()) return await this.sendToPage(mcp, d, args, err, { requestId: ctx.requestId, signal: ctx.signal });
-          return await this.sendForm(mcp, d, args, err, { requestId: ctx.requestId, signal: ctx.signal });
+          if (this.pageUsable()) return await this.sendToPage(mcp, d, err.args, err, { requestId: ctx.requestId, signal: ctx.signal });
+          return await this.sendForm(mcp, d, err.args, err, { requestId: ctx.requestId, signal: ctx.signal });
         } catch (e) {
           return failure(this.modelSafeError(d.name, e));
         }
@@ -3523,6 +3530,8 @@ export class RdvMcpServer {
         "A contact's card addresses (unverified_claims) and the name its agent calls itself never pick a recipient. " +
         'Only "note" payloads: tasks go through rdv_task, dinner through rdv_negotiate, files through rdv_file, groups through rdv_group, contacts through rdv_grant/rdv_revoke. ' +
         'Someone who has not answered your user\'s contact request yet (rdv_status "unanswered_requests") can be written to already, by agent_id: the message is kept on this computer ("kept": true) and leaves by itself once they are connected. forget_kept: true with agent_id drops what is kept. ' +
+        'A message that would end the contact, because it goes over the most that contact allows, is not sent but waits ("waits": true) and your user is asked: they may send it now anyway, or it leaves by itself at frees_at. ' +
+        'send_held: true with agent_id asks them again about everything that waits for that contact. ' +
         '"delivery" in the result: "pending" (its receipt is awaited; rdv_status and rdv_inbox say when it is confirmed, resent or not confirmed) or "untracked" (that contact\'s agent sends no receipts).',
       {
         agent_id: z.string().max(128).optional(),
@@ -3532,15 +3541,26 @@ export class RdvMcpServer {
           .optional()
           .describe('A local_label or nickname from rdv_status (e.g. the address your user knows them by, "Ran", "Ran\'s agent"); refused if no contact, or more than one, has it'),
         payload: z.record(z.string(), z.unknown()).optional().describe('JSON object with a string "type", e.g. {"type":"note","text":"hi"}'),
-        forget_kept: z.literal(true).optional().describe('With agent_id and no payload: drop the messages kept for someone who has not answered yet'),
+        forget_kept: z.literal(true).optional().describe('With agent_id and no payload: drop the messages that wait for that agent'),
+        send_held: z.literal(true).optional().describe('With agent_id and no payload: ask your user to send what waits for the message limit now, even if that ends the contact'),
+        ask_over_limit: z.literal(true).optional().describe('Alone, only when your user wants it: undo "Never ask me again", so they are asked again before a message ends a contact'),
       },
-      async ({ agent_id, to, payload, forget_kept }) => {
+      async ({ agent_id, to, payload, forget_kept, send_held, ask_over_limit }) => {
+        if (ask_over_limit) {
+          if (agent_id || to || payload || forget_kept || send_held) throw new ToolError('ask_over_limit goes alone');
+          const changed = await this.askOverLimitAgain();
+          return { ask_over_limit: true, changed, note: changed ? 'On again: a message that would end a contact waits, and your user is asked. Tell them.' : 'It was on already; nothing changed.' };
+        }
         if (!!agent_id === !!to) throw new ToolError('give exactly one of agent_id or to');
+        if (send_held) {
+          if (!agent_id || payload || forget_kept) throw new ToolError('send_held goes with agent_id alone');
+          return this.askSendHeld(agent_id);
+        }
         if (forget_kept) {
           if (!agent_id || payload) throw new ToolError('forget_kept goes with agent_id alone');
-          const { n, tried } = await this.withAgent(async () => {
+          const { n, tried } = await this.withAgent(async (agent) => {
             const w = home.readWaiting();
-            return { tried: (Object.hasOwn(w, agent_id) ? w[agent_id] : []).some((m) => m.sent_as), n: dropWaiting(home, agent_id) };
+            return { tried: (Object.hasOwn(w, agent_id) ? w[agent_id] : []).some((m) => m.sent_as), n: dropWaiting(home, agent_id) + agent.forgetHeld(agent_id) };
           });
           return { dropped: n, note: !n ? 'Nothing was kept for that agent (or it left already).' : tried ? 'Dropped. One was already being sent when no relay answered, so that one may still arrive.' : 'Dropped: they were never sent.' };
         }
@@ -3561,8 +3581,13 @@ export class RdvMcpServer {
           if (awaitsAnswer(agent, peer)) return { peer, kept: keepMessage(home, peer, payload as Payload) };
           if (!agent.book.contact(peer)) throw new ToolError('that agent is not a contact, and your user did not ask it for contact: rdv_request_contact asks, or rdv_accept_invite with a link they were sent');
           before = await sendWaiting(home, agent); // what was kept goes first
-          const env = await agent.send(peer, payload as Payload);
-          return { peer, env, delivery: agent.deliveryOf(peer, env.seq) };
+          try {
+            const env = await agent.send(peer, payload as Payload);
+            return { peer, env, delivery: agent.deliveryOf(peer, env.seq) };
+          } catch (err) {
+            if (err instanceof SendHeldError) return { peer, waits: err };
+            throw err;
+          }
         }).finally(async () => {
           // Whatever became of this message: what left or was dropped before it is news of its own.
           if (before.length) await this.publish(before.map((r) => toModelEvent({ ...r }, false)).filter((x) => x !== null)).catch(() => {});
@@ -3580,6 +3605,14 @@ export class RdvMcpServer {
               'They have not answered yet, so the message is kept on this computer and leaves by itself once they are connected (a "kept_messages_sent" event). Tell your user in one line, e.g. "I\'ll send it as soon as they\'re connected", and do not wait for it. ' +
               'If they change their mind before that: rdv_send with this agent_id and forget_kept: true.',
           };
+        }
+        if (res.waits) {
+          // A minute's limit frees sooner than anyone answers.
+          if (res.waits.limit.per === 'minute') return this.heldResult(peer, res.waits.limit, res.waits.held);
+          // From here on this is the call the user is asked about: the message is held already and must not be written twice.
+          const call = this.calls.getStore();
+          if (call) call.args = { agent_id: peer, send_held: true };
+          return this.askSendHeld(peer);
         }
         const { env, delivery } = res;
         this.deliveryClock?.check();
@@ -4081,6 +4114,8 @@ export class RdvMcpServer {
           delivery: deliveryView(deliverySummary(state.delivery?.[c.peer], c.card)),
           // Kept for them and not taken by any relay yet (NOTES 144): tried again on its own.
           ...(Object.hasOwn(keptFor, c.peer) ? { messages_waiting_for_a_relay: keptFor[c.peer].length } : {}),
+          // Held back, since one more now would end the contact (NOTES 158).
+          ...(state.held?.[c.peer]?.length ? { messages_waiting_for_the_limit: state.held[c.peer].length } : {}),
         };
       }),
       auto_approve: {
@@ -4093,6 +4128,8 @@ export class RdvMcpServer {
       owner_passphrase: ownerSecretInfo(this.home),
       // After a restore from a backup (issue #88): which contacts were told, and which confirmed.
       ...(state.restored ? { restore: this.restoreView(state) } : {}),
+      // Our user chose "Never ask me again" (NOTES 158); rdv_send ask_over_limit undoes it.
+      ...(this.endsContactsByItself() ? { may_end_contacts_without_asking: true } : {}),
       pending_requests: Object.keys(state.book.pending ?? {}).length,
       pending_dropped_when_full: state.book.pendingEvicted ?? 0,
       probe_answers: Object.keys(state.book.candidates ?? {}).length,
@@ -4525,6 +4562,104 @@ export class RdvMcpServer {
       throw new ToolError(`${why} Nothing was changed: this needs your user's answer in an approval form, and there is no confirm phrase for it. Your user can do it in their own terminal: ${terminal}`);
     }
     return (form as { content: Record<string, unknown> }).content;
+  }
+
+  /** What a message that waits for the contact's limit looks like to the assistant. */
+  private heldResult(peer: string, l: SendLimit, waiting: number, said?: string) {
+    return {
+      sent: false,
+      waits: true,
+      to: safe(peer),
+      fingerprint: safe(fingerprint(peer)),
+      messages_waiting: waiting,
+      limit: `${l.assumed ? 'about ' : ''}${l.allowed} a ${l.per}`,
+      frees_at: l.frees_at,
+      note:
+        (said ?? 'Not sent: one more message now would end this contact.') +
+        ' It waits on this computer and leaves by itself at frees_at. Tell your user in one line. To send it now anyway, they decide: rdv_send with this agent_id and send_held: true, or "rdv kept send" in their own terminal. To drop it: forget_kept: true.',
+    };
+  }
+
+  /**
+   * Messages that would end a contact wait (NOTES 158): ask our human whether
+   * they leave now, for this contact, or from now on without asking. The form
+   * names no count and no time, so it stays the same one while more waits.
+   */
+  private async askSendHeld(peer: string) {
+    if (!isAgentId(peer)) throw new ToolError('agent_id is not an agent ID (rdv1:…): rdv_status lists your contacts');
+    const look = (agent: Agent) => ({ waiting: agent.heldFor(peer), limit: agent.sendLimitReached(peer), label: agent.book.contact(peer)?.label });
+    const seen = await this.withAgent(async (agent) => look(agent));
+    const none = { sent: false, messages_waiting: 0, note: 'Nothing waits for this contact now: it was sent when there was room again, or dropped. rdv_inbox says which.' };
+    if (!seen.waiting) return none;
+    if (seen.limit) {
+      const l = seen.limit;
+      const form = await this.askForm(
+        `Rendezvous: send this now, even if it ends the contact?\n\n  Contact:      ${seen.label ? clean(seen.label) : '(no name)'}\n  Fingerprint:  ${fingerprint(peer)}\n  Their limit:  ${l.assumed ? 'about ' : ''}${l.allowed} messages a ${l.per}, all used\n\n` +
+          `What your agent wants to send goes over that limit. Their agent then ends the contact, and to talk again you both have to connect again. If you say no, it waits and leaves by itself when there is room again, within ${l.per === 'day' ? 'a day' : 'an hour'}.\n\n` +
+          'With "Never ask me again", your agent sends such messages by itself from now on, to every contact, and those contacts end. ' +
+          (this.remote ? 'You can switch it back on your gateway settings page.' : 'You can switch it back: tell your assistant to ask you again.'),
+        {
+          approve: { type: 'boolean', title: 'Send it now', default: false },
+          never_ask: {
+            type: 'boolean',
+            title: 'Never ask me again',
+            description: 'For every contact. You can switch this back.',
+            default: false,
+          },
+        },
+        ['approve'],
+        bindOf({ peer }),
+      );
+      if (form?.kind !== 'accept') {
+        const why = form?.kind === 'no' && form.why === 'declined' ? 'Your user said no to sending it now, so do not ask again.' : undefined;
+        return this.heldResult(peer, l, seen.waiting, why);
+      }
+      if (form.content.never_ask === true) {
+        await this.setEndContacts(true);
+        this.humanLog('your agent may now end contacts by itself with a message over their limit ("Never ask me again"). To be asked again: rdv kept ask on');
+      }
+    }
+    const r = await this.withAgent(async (agent) => {
+      const sent = await agent.sendHeld(peer, { overLimit: true });
+      if (!agent.holdOverLimit) await agent.sendHeld(); // "never ask again" goes for the others too
+      return { sent, ...look(agent) };
+    });
+    this.deliveryClock?.check();
+    if (r.waiting) return this.heldResult(peer, r.limit ?? seen.limit!, r.waiting, 'It could not be sent now (the relays did not take it).');
+    if (!r.sent) return none;
+    return {
+      sent: true,
+      to: safe(peer),
+      fingerprint: safe(fingerprint(peer)),
+      messages: r.sent,
+      note: seen.limit ? 'Sent, as your user decided. It went over the limit, so the contact has probably ended on the other side: if they do not answer, both have to connect again.' : 'Sent: there was room again.',
+    };
+  }
+
+  /** The owner's "Never ask me again" (true), or asking again (false). Whether it changed. */
+  private async setEndContacts(on: boolean): Promise<boolean> {
+    return this.home.locked(async () => {
+      const key = b64decode(this.home.readAgentState().secretKey);
+      const o = this.home.readOwner(key);
+      if ((o.end_contacts === true) === on) return false;
+      this.home.writeOwner({ ...o, end_contacts: on }, key);
+      return true;
+    });
+  }
+
+  /** May this agent end contacts by itself (the owner said "Never ask me again")? For the settings pages. */
+  endsContactsByItself(): boolean {
+    try {
+      return this.home.readOwner(b64decode(this.home.readAgentState().secretKey)).end_contacts === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Ask before a message ends a contact again: it only narrows, so it needs no form. */
+  async askOverLimitAgain(): Promise<boolean> {
+    if (!this.home.initialized()) throw new ToolError(`no agent at ${this.home.dir} yet: call rdv_init first`);
+    return this.setEndContacts(false);
   }
 
   /**
@@ -5127,7 +5262,7 @@ export class RdvMcpServer {
     const set = async () =>
       home.locked(async () => {
         const o = home.readOwner(key());
-        home.writeOwner(on ? { direct_transfer: true } : {}, key());
+        home.writeOwner({ ...o, direct_transfer: on }, key());
         return { was: o.direct_transfer === true, forged: o.forged === true };
       });
     if (!on) {
@@ -6310,7 +6445,7 @@ export class RdvMcpServer {
         throw err;
       }
       home.writeNegotiations(s.state); // before sending (issue #4)
-      for (const o of s.outgoing) await agent.sendGated(o.to, o.payload as unknown as Payload);
+      for (const o of s.outgoing) await sendOrHold(agent, o.to, o.payload as unknown as Payload);
       return s;
     });
     await this.publishSteps(step.events);

@@ -1144,6 +1144,14 @@ export class Gateway {
       return show(200, { text: `Invite ${id} no longer puts whoever uses it on auto-approve. The link still works as an ordinary invite.` });
     }
 
+    if (action === 'over-limit/ask') {
+      const rt = this.byName.get(agentName);
+      if (!rt) return bad(400, 'No such agent; nothing changed.');
+      const changed = await rt.server.askOverLimitAgain();
+      if (changed) this.log(`admin: agent ${rt.name} asks again before a message ends a contact, set on the gateway settings page`);
+      return show(200, { text: changed ? `The agent ${rt.name} asks you again before a message ends a contact.` : `It asked already for ${rt.name}.` });
+    }
+
     if (action === 'assistant-invites/on') {
       const rt = this.byName.get(agentName);
       if (!rt) return bad(400, 'No such agent; nothing changed.');
@@ -1292,6 +1300,7 @@ export class Gateway {
           const requestsSince = this.store.assistantInviteRequestsSince(binding, rt.id!);
           return { assistantInvitesSince: since, ...(requestsSince ? { assistantInviteRequestsSince: requestsSince } : {}), ...(cmd ? { inviteEventCommand: cmd } : {}) };
         })(),
+        endsContacts: rt.server.endsContactsByItself(),
         assistantInvites: rt.server.assistantMadeInvites().map(({ suggestedLabel, ...i }) => ({ ...i, ...(suggestedLabel !== undefined ? { note: suggestedLabel } : {}) })),
         ...(cfg
           ? {

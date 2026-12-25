@@ -998,7 +998,8 @@ capped.</p>
   the last message it counted as that one's time. The sender SHOULD count
   the same way and tell its owner before the limit is reached; until the peer
   granted it anything, it does not know that limit and assumes the reference
-  default above.
+  default above. It SHOULD hold back a message that would exceed the limit,
+  unless its owner accepts that the contact ends.
 - <strong><code>scope.invoke</code></strong> is an object whose keys are capability URIs the grantee
   may invoke on the grantor, each mapping to its limits:</p>
 <p><code>json

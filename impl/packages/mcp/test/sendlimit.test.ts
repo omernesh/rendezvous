@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { rdvArgv } from '../../cli/scenarios/harness.js';
 import { startTestRelay } from '@rendezvous/core/testing';
+import type { AgentState } from '@rendezvous/core';
 import { expect, it } from 'vitest';
 import { makeSide, ok, type Side, waitEvent } from './flow.js';
 
@@ -13,9 +14,15 @@ it('the inviter hears it at 40 and 50 of the 50 a day that the other side allows
   const relay = await startTestRelay();
   const root = mkdtempSync(join(tmpdir(), 'rdv-limit-'));
   const sides: Side[] = [];
+  const forms: string[] = [];
+  const answers: Array<{ action: 'accept' | 'decline'; content?: Record<string, boolean> }> = [];
   try {
     for (const name of ['alex', 'john']) {
-      sides.push(await makeSide(name, join(root, name), { elicit: () => ({ action: 'accept', content: { approve: true } }), unsafeInviteRelays: [relay.url], inviteWaitMs: 15_000 }));
+      sides.push(await makeSide(name, join(root, name), { elicit: (p) => {
+        if (!p.message.includes('even if it ends the contact')) return { action: 'accept', content: { approve: true } };
+        forms.push(p.message);
+        return answers.shift() ?? { action: 'decline' };
+      }, unsafeInviteRelays: [relay.url], inviteWaitMs: 15_000 }));
     }
     const [alex, john] = sides;
     await ok(alex, 'rdv_init', { profile: 'alex', relays: [relay.url] });
@@ -45,8 +52,41 @@ it('the inviter hears it at 40 and 50 of the 50 a day that the other side allows
     // And it is true: 50 arrive, the next one ends the contact there.
     await waitEvent(john, (x) => x.type === 'message' && JSON.stringify(x).includes('n50'), 'the 50th message', 30_000);
     expect((await ok(john, 'rdv_status')).contacts).toHaveLength(1);
-    await send(51);
-    expect(news.at(-1)).toBe('51: Rendezvous: You sent John 51 of about 50 messages a day, over the limit, which ends the contact.');
+
+    // The next one waits and the user is asked (NOTES 158). A no: it stays, and leaves by itself later.
+    const note = (text: string) => ({ to: 'John', payload: { type: 'note', text } });
+    const no = await ok(alex, 'rdv_send', note('n51'));
+    expect(no).toMatchObject({ sent: false, waits: true, messages_waiting: 1, limit: 'about 50 a day', note: expect.stringContaining('said no') });
+    expect(no.news.line).toContain('What you wrote to John waits: one more message now would end the contact.');
+    expect(forms).toHaveLength(1);
+    expect(forms[0]).toContain('John');
+    const waiting = (await ok(alex, 'rdv_status')).contacts[0].messages_waiting_for_the_limit as number;
+    expect(waiting).toBe(1);
+    expect(forms).toHaveLength(1);
+    expect((await ok(alex, 'rdv_inbox', { limit: 200 })).events.some((x: { type: string; next_step?: string }) => x.type === 'send_held' && x.next_step?.includes('send_held: true'))).toBe(true);
+    const { stdout: listed } = await promisify(execFile)(process.execPath, rdvArgv(['kept', '--home', alex.home.dir]), { windowsHide: true });
+    expect(listed).toContain('n51');
+    expect((await ok(john, 'rdv_status')).contacts).toHaveLength(1);
+
+    // "Never ask me again" alone, without the yes, is no yes.
+    answers.push({ action: 'accept', content: { approve: false, never_ask: true } });
+    expect((await ok(alex, 'rdv_send', { agent_id: peer, send_held: true })).sent).not.toBe(true);
+    expect((await ok(alex, 'rdv_status')).may_end_contacts_without_asking).toBeUndefined();
+
+    // With it: sent now, the contact ends there, and from here on nobody is asked.
+    answers.push({ action: 'accept', content: { approve: true, never_ask: true } });
+    expect(await ok(alex, 'rdv_send', { agent_id: peer, send_held: true })).toMatchObject({ sent: true, messages: waiting });
+    expect((await ok(alex, 'rdv_status')).may_end_contacts_without_asking).toBe(true);
+    expect(forms).toHaveLength(3);
+    await send(52);
+    expect(forms).toHaveLength(3);
+    expect(news.at(-1)).toMatch(/^52: .*over the limit, which ends the contact\./);
+    // And back, as the assistant may: it only narrows.
+    expect(await ok(alex, 'rdv_send', { ask_over_limit: true })).toMatchObject({ ask_over_limit: true, changed: true });
+    expect(await ok(alex, 'rdv_send', note('n53'))).toMatchObject({ waits: true, messages_waiting: 1 });
+    expect(forms).toHaveLength(4);
+    expect(await ok(alex, 'rdv_send', { agent_id: peer, forget_kept: true })).toMatchObject({ dropped: 1 });
+    expect((alex.home.readAgentState() as AgentState).held).toBeUndefined();
     for (let i = 0; i < 100 && (await ok(john, 'rdv_status')).contacts.length; i++) await new Promise((r) => setTimeout(r, 100));
     expect((await ok(john, 'rdv_status')).contacts).toHaveLength(0);
   } finally {

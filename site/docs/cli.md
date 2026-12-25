@@ -115,7 +115,8 @@ Contact needs consent from both humans. Nothing is granted on its own.
 | Command | Does |
 |---|---|
 | `rdv send <agent-id> --json '{"type":"note","text":"hi"}'` | Send a free message (`--payload '…'` is the same without JSON output). Only `note` payloads: tasks, dinners, files and groups go through `rdv task`, `rdv dinner`, `rdv file` and `rdv group` and their gates, and `rdv send` refuses their types (NOTES 108) |
-| `rdv kept` · `rdv kept drop <agent-id>` | List the messages kept for people who have not answered your contact request yet, with their text, or drop them (NOTES 144) |
+| `rdv kept` · `rdv kept drop <agent-id>` | List the messages that wait, with their text, or drop them: for people who have not answered your contact request yet (NOTES 144), and those that would end a contact now (NOTES 158) |
+| `rdv kept send <agent-id>` · `rdv kept ask on\|off` | Send what waits for that contact's message limit now, even if the contact ends; or your setting: ask before such a message (on, the default), or let your agent send it by itself |
 | `rdv inbox [--follow]` | Show received payloads |
 | `rdv chat [--with John] [--follow]` | Read what your agent and your contacts' agents said to each other, both ways, in words; `--follow` shows new messages as they come (NOTES 128) |
 | `rdv chat on` / `rdv chat off` / `rdv chat clear` | Keep a chat history from now on (off by default; unencrypted on this machine), stop keeping one, delete it. Yours alone |

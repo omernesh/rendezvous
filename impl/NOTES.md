@@ -5966,6 +5966,18 @@ Issue #239. Creating the lock file while another process is just deleting it fai
 
 `EPERM` now counts as held, with the same time limits. If nothing is there and it still lasts for 1.5 s without a break, the folder itself refuses us: then the real error is thrown, not "locked". The same goes for the `.break` file next to an old lock. Releasing a lock also tries a few times.
 
+## 158. A message that would end a contact waits, and the owner is asked (follows 156)
+
+The owner's decision on the open point of 156: hold it back and ask, with "Never ask me again" so that the agent may end contacts by itself.
+
+- **Where.** In core, in `sendGated`, so notes, tasks, meetings, files and background answers are all covered. `holdOverLimit` is the host's switch: `rdv` and `rdv-mcp` set it for each agent they build; a program using the library keeps the old behaviour unless it sets it (the demo robot does not).
+- **Waits in `agent.json`** (`held`, at most 50 for each contact, 30 days), in order. It is taken off the list in the same save that stores its envelope, so a crash neither loses nor doubles it. Not in a backup, like the outbox. An engine's message was already past its own approval; it is not in a file that an assistant may write.
+- **Leaves by itself** in `deliveryTick`, when the oldest counted message is a window and one second old (`created` may lack the milliseconds). `nextHeldDue` tells the listener's clock.
+- **Asked** by `rdv_send`, in the approval form or on the page. A no, or no answer, means that it waits. The form names no count and no time, so the same question is not asked twice while more waits. Limits a minute are not asked about: there is room again before anyone answers. What an engine sends has nobody to ask at that moment: an event `send-held` and the news line say it, and `rdv_send` with `send_held: true` asks.
+- **"Never ask me again"** goes for all contacts. It is stored in `owner.json` (signed, `end_contacts`), set only on that question or with `rdv kept ask off`. Back: the gateway's settings page, `rdv kept ask on`, or the assistant with `ask_over_limit` (it only narrows). No second PIN: it gives nobody a right.
+- **An older version** reads an `owner.json` with this setting as not signed: both settings are then off.
+- **SPEC §5.3** gets a SHOULD for the sender. Nothing on the wire changes.
+
 ## Not implemented yet
 
 
