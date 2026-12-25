@@ -228,7 +228,7 @@ export function holdPolicy(home: Home, agent: Agent): void {
   agent.holdOverLimit = home.readOwner(agent.key.secretKey).end_contacts !== true;
 }
 
-/** An engine's message: sent, or waiting for the limit (false; `send-held` told it). Anything else throws. */
+/** An engine's message: sent, or waiting (false): for the limit (`send-held` told it), or behind one that no relay took. Anything else throws. */
 export async function sendOrHold(agent: Agent, to: string, payload: Payload): Promise<boolean> {
   try {
     await agent.sendGated(to, payload);
