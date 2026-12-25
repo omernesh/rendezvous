@@ -46,7 +46,7 @@ State lives in a directory: `--home <dir>`, else `$RDV_HOME`, else
 | File | Holds |
 |---|---|
 | `agent.json` | `Agent.toJSON()`, including the secret key (mode 600 where the OS supports it) |
-| `config.json` | profile, relays (listening), `mirror_relays` (discovery mirrors, once changed; absent: the default set for an all-`wss://` agent, none otherwise), addresses (public ones are on the card; `private: true` ones are kept here only), policy, `receipts` (`false`: send no delivery receipts and take the receipts capability off the card at the next `rdv listen`; absent: on, NOTES 98) |
+| `config.json` | profile, relays (listening), `mirror_relays` (discovery mirrors, once changed; absent: the default set for an all-`wss://` agent, none otherwise), addresses (public ones are on the card; `private: true` ones are kept here only), policy, `receipts` (`false`: send no delivery receipts and take the receipts capability off the card at the next `rdv listen`; absent: on, NOTES 98), `news` (`false`: never say the news line; absent: on, NOTES 153) |
 | `relays.json` | per-relay diagnostics and cooldowns (last OK, last error), written after each publish and read by `rdv whoami` / `rdv_status` |
 | `inbox.jsonl` | received payloads, one JSON object per line |
 | `waiting.json` | messages kept for people who have not answered yet, until they can be sent (mode 600) |
@@ -64,6 +64,7 @@ State lives in a directory: `--home <dir>`, else `$RDV_HOME`, else
 | `consent.json` | salted scrypt hashes of the confirm phrases for pending requests, probe answers and held dinners, each bound to what the human was shown (written by `rdv-mcp`; `contact pending` and `dinner list` issue and show a fresh phrase in text mode) |
 | `holds.json` | which calendar file holds each tentative dinner hold, so `dinner confirm`/`cancel` can finalize or release it |
 | `events.jsonl` | shared event log: what the home's listener handled, plus `rdv-mcp`'s own events; `rdv_inbox` is a view of it |
+| `news.json`, `news-told` | what arrived and was not told yet, as one line of counts and your own names for contacts, and the event told last (mode 600; NOTES 153) |
 | `events.lock` | held while appending to `events.jsonl` |
 | `lock` | held while a command reads and writes state |
 | `listener.lock` | held for its lifetime by the home's one inbound consumer (`rdv listen` or `rdv-mcp`) |

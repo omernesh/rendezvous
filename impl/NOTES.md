@@ -5914,6 +5914,30 @@ Issue #223. `max_frequency` counted a message when it arrived. After two days of
 - **Not changed:** the group terms (`admitGroupInvoke`: `max_open`, `max_frequency` over all members together) count by arrival. Over them one task is refused and its sender told; nobody is muted or loses contact.
 - An older version's count is dropped once, at the update.
 
+## 152. An invite link with line breaks in it is read (**spec change**, follows 105)
+
+Issue #214. A link copied from a terminal comes with a line break and spaces in it, and was refused as cut although every character was there.
+
+- **Join, then check.** Only when the first piece does not read alone, the runs of base64url after it are added one by one, separated by nothing but whitespace, until the whole reads. Spaces count too: a one-line input field turns a line break into one.
+- **A cut link stays refused.** The two check bytes must fit, and every field after them: words after a cut link pass by chance 1 time in 65,536 for each piece tried (32 at most). A piece that is not pure base64url (another link) or has "…" after it ends the search, so a cut link is still never skipped for another one (105).
+- **Version 2 only.** Version 1 has no check, and nothing makes it any more.
+- **A break between "/" and "i#"** is read too. The page drops whitespace from the address before its own check.
+- **Not changed:** contact links (`/to#`, 78 characters) and a link with a break that is typed into a shell without quotes, which the shell splits.
+
+## 153. One line about what arrived
+
+Issue #212. Nobody heard that an invite was accepted or a message came unless they asked.
+
+- **The writer makes the line, the readers only say it.** Whoever appends to `events.jsonl` also keeps `news.json`: the items not told yet and the finished line. The plugin's hook (`hooks/news.mjs`) needs no labels, no key and no library, only that file. `news-told` holds the event told last, shared by the hook and `rdv-mcp`, so a piece is told once, whoever tells it.
+- **What is in it.** Contacts, requests, messages, task answers and group messages, as counts, and the owner's own labels. Never a word, a name or an address another agent wrote: the line reaches the assistant without having been asked for, so peer text in it would be an injection. A contact without a label is "someone new".
+- **Where.** In Claude Code at `SessionStart` and `UserPromptSubmit`; the second because the agent often fetches its messages after the session has started. In a terminal `systemMessage` shows the line itself, seen with 2.1.358 for both events. For the desktop app, VS Code and the web that is not documented, so there the assistant is asked to say it. Everywhere else it is the field `news` in the next tool result.
+- **Who does not get it.** Script runs (`claude -p`, the Agent SDK), which would use the news up with nobody reading. On a gateway, a token that may not read the inbox.
+- **Read counts as told.** `rdv_inbox` takes the events it returned out of `news.json`; what a limit cut off stays news.
+- **Once, also at the same moment.** Whoever tells a line first creates `.news-told.<n>`, which only one can, looks at `news-told` again and renames the claim to it. Two sessions that start together say it once. A claim left behind goes after a minute with the next news, and all of them with `rdv init --force`.
+- **Silence over nagging.** The hook marks first and prints then, so a home it can't write to gives no line instead of one with every prompt. A missing, broken or huge file gives none either. It took 30 ms on Linux (median; Node alone 23) and 113 ms on a Windows PC (Node alone 97).
+- **One setting.** `news` in `config.json`, read by the writer, `rdv-mcp` and the hook, so off is off at once, also for a line that waits; without it `NEWS_DEFAULT` in `news.ts` decides, the only place that holds the default.
+- **Not built.** A notification from the computer while no app is open. Cursor's and Gemini CLI's own session hooks: there the tool result does it.
+
 ## Not implemented yet
 
 

@@ -72,6 +72,10 @@ What it contains:
   reachable while Claude Code is closed. The server uses the profile
   `rdv` uses: `$RDV_HOME`, else `~/.rendezvous/$RDV_PROFILE`, else
   `~/.rendezvous/default`.
+- `hooks/news.mjs`: when a session starts or you write something, one line
+  about what arrived since you last heard: counts and your own names for
+  people, never what they wrote. It reads one local file, uses no network and
+  approves nothing. `"news": false` in the agent's `config.json` turns it off.
 - `hooks/hooks.json`: a consent guard on every tool call. It stops Claude
   from running the `rdv` commands that grant consent or print confirm phrases
   (`rdv contact grant`, `rdv dinner confirm`, `rdv task approve`,

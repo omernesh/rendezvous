@@ -122,8 +122,8 @@ describe('invite payload', () => {
     expect(() => parseInvite(`${url.slice(0, 60)}…`)).toThrow(CUT);
     expect(() => parseInvite(`${url.slice(0, 60)}...`)).toThrow(CUT);
     for (let n = 1; n < p.length; n += 7) expect(() => parseInvite(url.slice(0, url.length - n)), `cut ${n}`).toThrow(CUT);
-    // Wrapped by a chat client: the second half is not part of the first word.
-    expect(() => parseInvite(`${url.slice(0, 70)}\n${url.slice(70)}`)).toThrow(CUT);
+    // Wrapped by a chat client: nothing is missing, so it reads (issue #214).
+    expect(parseInvite(`${url.slice(0, 70)}\n${url.slice(70)}`)).toEqual(parseInvite(url));
     // One character changed anywhere: the check bytes catch it (2 bytes: 1 in 65536 slips through, by design never forgery-proof).
     for (const at of [0, 5, 20, 40, 60, p.length - 3]) {
       const c = p[at] === 'A' ? 'B' : 'A';
@@ -792,9 +792,35 @@ describe('invite links: security review of PR #129 (L1 to L7)', () => {
     expect(parseInvite(`${ua} rdv-invite:${payloadOf(ua)}`)).toEqual(A);
   });
 
+  it('a link broken over lines reads (issue #214); a cut one with words after it does not', () => {
+    const A = inv({ name: 'Alice', relays: ['wss://relay.nesher.co'] });
+    const ua = inviteUrl(A);
+    const wrapped = (width: number, br: string) => ua.match(new RegExp(`.{1,${width}}`, 'g'))!.join(br);
+    for (const width of [20, 28, 29, 30, 31, 40, 60, 80, ua.length - 1]) {
+      for (const br of ['\n', '\r\n', '\n  ', ' ', '\n\t']) {
+        const at = `${width} ${JSON.stringify(br)}`;
+        expect(parseInvite(wrapped(width, br)), at).toEqual(A);
+        expect(parseInvite(`Alex invites you:\n  ${wrapped(width, br)}\n  Accept it please.`), at).toEqual(A);
+      }
+    }
+    expect(parseInvite(payloadOf(ua).replace(/.{30}/g, '$&\n'))).toEqual(A);
+    expect(parseInvite(`#12 (${wrapped(60, '\n ')}). Thanks`)).toEqual(A);
+    // Every cut, with words after it: still cut.
+    const start = ua.indexOf('#') + 1;
+    for (let n = start + 1; n < ua.length; n++) expect(() => parseInvite(`${ua.slice(0, n)}\nplease accept it today`), `cut at ${n}`).toThrow(/cut off or changed|not an invite/);
+    // Never completed from, or skipped for, another link; and "…" anywhere in it is a cut.
+    const ub = inviteUrl(inv({ name: 'Mallory', relays: ['wss://relay.nesher.co'] }));
+    expect(() => parseInvite(`${ua.slice(0, 80)}\n${ub}`)).toThrow(CUT);
+    expect(() => parseInvite(`${ua.slice(0, 80)}\n${payloadOf(ub)}`)).toThrow(CUT);
+    expect(() => parseInvite(`${ua.slice(0, 80)}\n${ua.slice(80, 90)}…\n${ua.slice(90)}`)).toThrow(CUT);
+    expect(() => parseInvite(`${wrapped(60, '\n')} ${ub}`)).toThrow(/more than one invite link/);
+    // A missing middle piece.
+    expect(() => parseInvite(`${ua.slice(0, 60)}\n${ua.slice(70)}`)).toThrow(CUT);
+  });
+
   it('LOW (narrow review): candidates are found in linear time; relay spellings are idempotent', () => {
     const t0 = Date.now();
-    for (const t of ['#'.repeat(200_000), ('#' + 'A'.repeat(1000)).repeat(200), '/i#'.repeat(70_000)]) expect(() => parseInvite(t)).toThrow();
+    for (const t of ['#'.repeat(200_000), ('#' + 'A'.repeat(1000)).repeat(200), '/i#Ag ' + 'A '.repeat(100_000), ('/i#Ag ' + 'A '.repeat(40)).repeat(2000), '/i#'.repeat(70_000)]) expect(() => parseInvite(t)).toThrow();
     expect(Date.now() - t0).toBeLessThan(5000);
     const cases = ['wss://relay.nesher.co/?', 'wss://relay.nesher.co/#', 'wss://relay.nesher.co/#/', 'wss://relay.nesher.co:443', 'wss://RELAY.nesher.co/./', 'wss://relay.nesher.co/a/../', 'wss://relay.example.com/x?y=1', 'wss://bücher.example/'];
     for (const r of cases) {

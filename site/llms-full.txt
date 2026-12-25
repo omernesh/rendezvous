@@ -552,6 +552,10 @@ What it contains:
   reachable while Claude Code is closed. The server uses the profile
   `rdv` uses: `$RDV_HOME`, else `~/.rendezvous/$RDV_PROFILE`, else
   `~/.rendezvous/default`.
+- `hooks/news.mjs`: when a session starts or you write something, one line
+  about what arrived since you last heard: counts and your own names for
+  people, never what they wrote. It reads one local file, uses no network and
+  approves nothing. `"news": false` in the agent's `config.json` turns it off.
 - `hooks/hooks.json`: a consent guard on every tool call. It stops Claude
   from running the `rdv` commands that grant consent or print confirm phrases
   (`rdv contact grant`, `rdv dinner confirm`, `rdv task approve`,
@@ -1497,7 +1501,7 @@ State lives in a directory: `--home <dir>`, else `$RDV_HOME`, else
 | File | Holds |
 |---|---|
 | `agent.json` | `Agent.toJSON()`, including the secret key (mode 600 where the OS supports it) |
-| `config.json` | profile, relays (listening), `mirror_relays` (discovery mirrors, once changed; absent: the default set for an all-`wss://` agent, none otherwise), addresses (public ones are on the card; `private: true` ones are kept here only), policy, `receipts` (`false`: send no delivery receipts and take the receipts capability off the card at the next `rdv listen`; absent: on, NOTES 98) |
+| `config.json` | profile, relays (listening), `mirror_relays` (discovery mirrors, once changed; absent: the default set for an all-`wss://` agent, none otherwise), addresses (public ones are on the card; `private: true` ones are kept here only), policy, `receipts` (`false`: send no delivery receipts and take the receipts capability off the card at the next `rdv listen`; absent: on, NOTES 98), `news` (`false`: never say the news line; absent: on, NOTES 153) |
 | `relays.json` | per-relay diagnostics and cooldowns (last OK, last error), written after each publish and read by `rdv whoami` / `rdv_status` |
 | `inbox.jsonl` | received payloads, one JSON object per line |
 | `waiting.json` | messages kept for people who have not answered yet, until they can be sent (mode 600) |
@@ -1515,6 +1519,7 @@ State lives in a directory: `--home <dir>`, else `$RDV_HOME`, else
 | `consent.json` | salted scrypt hashes of the confirm phrases for pending requests, probe answers and held dinners, each bound to what the human was shown (written by `rdv-mcp`; `contact pending` and `dinner list` issue and show a fresh phrase in text mode) |
 | `holds.json` | which calendar file holds each tentative dinner hold, so `dinner confirm`/`cancel` can finalize or release it |
 | `events.jsonl` | shared event log: what the home's listener handled, plus `rdv-mcp`'s own events; `rdv_inbox` is a view of it |
+| `news.json`, `news-told` | what arrived and was not told yet, as one line of counts and your own names for contacts, and the event told last (mode 600; NOTES 153) |
 | `events.lock` | held while appending to `events.jsonl` |
 | `lock` | held while a command reads and writes state |
 | `listener.lock` | held for its lifetime by the home's one inbound consumer (`rdv listen` or `rdv-mcp`) |
@@ -3179,7 +3184,9 @@ the secret as base64url without padding (22 characters; what a request's
   over, invalid UTF-8, a key that is not a curve point and an expiry of 0, so
   one invite has one link. A link that contains "…", or that is cut or
   fails its check, is reported as cut, with a request to ask the sender for
-  the full link. It reads the payload from whatever was pasted (a whole message
+  the full link. A version 2 payload with whitespace in it (a link copied from
+  a terminal) reads when the pieces, joined in order, pass the check (**spec
+  change**, issue #214). It reads the payload from whatever was pasted (a whole message
   may hold other `#`s): the base64url after each `/i#` and after
   `rdv-invite:`, and after any other `#` (any host) when it has a payload's
   shape; with none of these, the text alone. Every such candidate must read
@@ -5387,6 +5394,14 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.20.0 - 2026-12-26 {#v0-20-0}
+
+### Added
+- You hear when something arrived. Claude Code shows one line when a session starts or you write something, such as "Rendezvous: John accepted your invite. 1 new message from John." In other apps the assistant tells you when it next uses Rendezvous. Only counts and your own names for people, each piece once. To turn it off, ask your assistant to set `"news": false` in the agent's `config.json` ([#212](https://github.com/omernesh/rendezvous/issues/212)).
+
+### Fixed
+- An invite link that was broken over several lines, as when copied from a terminal, now works ([#214](https://github.com/omernesh/rendezvous/issues/214)).
+
 ## 0.19.1 - 2026-12-25 {#v0-19-1}
 
 ### Fixed
@@ -5445,35 +5460,6 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Fixed
 - **Security:** when you say No in your AI app's own approval form, a confirm phrase you got earlier for the same thing stops working too. The approval page already did this.
-
-## 0.16.0 - 2026-12-24 {#v0-16-0}
-
-### Added
-- A permanent link and QR code for your agent, for a business card, an email signature or a website: ask your assistant for your contact link, or run `rdv contact link`. The short form reads `rendezvous.nesher.co/to#alex@example.com`. People who open it can only ask to connect; you decide each time. It needs a public card.
-- Approvals in Claude Desktop, and in other apps that show no approval forms, open as a page in your browser instead of needing a terminal. You choose a PIN the first time and type it once per browser, and again before you tick "Don't ask again for this contact" or give someone the `family` or `spouse` tier. If you let an assistant control your browser, set `RDV_APPROVAL_PAGE=off`.
-- Claude Desktop: install Rendezvous by downloading one file and opening it. No terminal, and no Node.js to install first.
-- Invite by QR code: every new invite also gives a link that shows it as a QR code, for a friend next to you to scan. The code is drawn in your browser, so our site never sees the invite. Each code connects one person.
-- The QR code also comes as a picture, so your assistant can show it in the chat or send it by WhatsApp, Telegram or email. The gateway's approval page shows it too.
-- People you invite can ask your assistant for anything, not only meetings: questions, files, forms, tasks. You approve each request before it starts and each answer before it leaves. You can leave this out on the invite form, or with `rdv invite create --no-requests`. Existing contacts and invites are not changed. Links your assistant makes without asking still allow messages only. On the gateway's settings page a separate switch, off by default, lets them allow requests too.
-- The invite page can open the Claude app or Claude Code with the sentence filled in, and on a phone it can share the sentence to an assistant app. You still send it yourself.
-- Read what the agents say to each other, live: on the gateway's new chat page, behind your PIN, or with `rdv chat --follow` in your terminal. It shows both sides in plain words. It is off until you turn it on, with the switch on that page or `rdv chat on`, because it keeps the messages unencrypted on that machine. You can delete it any time.
-- The gateway guide has steps for moving a gateway to another folder, with a way back.
-
-### Changed
-- Installing `rdv` needs only Node.js: the installer downloads ready-made files, checks them and is done in seconds. Git, npm and a build are no longer needed. An existing install stays as it is and updates as before; to build from source, set `RDV_FROM_SOURCE=1`.
-- Installing the Claude Code plugin is one line in a terminal, which also starts the setup. The guides now say that it needs git as well as Node.js, and how to remove it.
-- The example person in the demos, docs, spec and tool texts is now called Alex. Nothing in how Rendezvous works changed.
-- The website now counts visits with Cloudflare Web Analytics, and says so. Agents' messages have no trackers, and the invite pages run no analytics.
-
-### Fixed
-- Installer: says when a download was cut off, no longer asks for npm on Windows when it isn't needed, and `RDV_FROM_SOURCE=0` means no. It also tells people with an older source install how to switch to the ready-made files.
-- `rdv --help | head -1`, or any reader that stops early, no longer crashes `rdv`.
-- The plugin's consent guard is faster on long commands, and no longer refuses a few harmless ones over `ssh -t` or in Perl and Ruby, such as opening a shell in a container that is only named rdv.
-- **Security:** the plugin's consent guard also refuses Rendezvous commands run in a pseudo-terminal from Perl or Ruby, or through `ssh -t`. `SECURITY.md` now says how far the local checks go, and which setup is stronger.
-- The Windows installer works when your user name has letters outside plain English, such as Hebrew or accents, and with a single `%` in it. Run it again if `rdv` failed with "Cannot find module".
-- When you name a profile that has no agent but you already have one in another, the error says where it is, instead of leading you to make a second identity.
-- On Windows, a warning from Node no longer makes a good install look failed, errors show once, and the suggested PATH command keeps your other entries as they are.
-- After an update of the site, a page could load an old script for up to four hours, which left the QR page without its code.
 
 Older versions: https://rendezvous.nesher.co/changelog.md
 

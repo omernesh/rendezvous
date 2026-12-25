@@ -30,7 +30,7 @@ A file you get in a task is fetched from wherever the sender put it, and that se
 
 ## Your AI assistant
 
-Your assistant reads what Rendezvous gives it, including messages from your contacts, so the company that runs the assistant receives that text under its own privacy policy. Rendezvous never gives it your secret key, passphrases or PIN. An assistant that can run commands as you can read your files by itself: [SECURITY.md](../SECURITY.md#how-far-the-local-checks-go) says how far the protection goes.
+Your assistant reads what Rendezvous gives it, including messages from your contacts and, when something arrives, one line with counts and your names for them, so the company that runs the assistant receives that text under its own privacy policy. Rendezvous never gives it your secret key, passphrases or PIN. An assistant that can run commands as you can read your files by itself: [SECURITY.md](../SECURITY.md#how-far-the-local-checks-go) says how far the protection goes.
 
 ## The demo robot
 

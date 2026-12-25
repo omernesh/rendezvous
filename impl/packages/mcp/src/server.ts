@@ -245,6 +245,9 @@ import {
   type NegotiateOptions,
   ownerSecretInfo,
   appendEvents,
+  claimNews,
+  dropNews,
+  pendingNews,
   RelayLinkMonitor,
   DeliveryClock,
   contactFilter,
@@ -1595,7 +1598,8 @@ export class RdvMcpServer {
     if (denied) return { ok: false, error: denied };
     try {
       // No MCP session here to show a form on: outside remote mode, a step that needs the human takes the phrase path.
-      return { ok: true, value: await this.calls.run({ tool: name, args: input, noForm: !this.remote, principal: caller.principal }, () => this.runDef(d, input)) };
+      const value = await this.calls.run({ tool: name, args: input, noForm: !this.remote, principal: caller.principal }, () => this.runDef(d, input));
+      return { ok: true, value: this.withNews(name, value, caller) };
     } catch (err) {
       if (err instanceof Declined) return { ok: true, value: this.remoteSafe(err.body) };
       if (err instanceof AwaitingHuman && this.remote) {
@@ -2832,7 +2836,7 @@ export class RdvMcpServer {
     const cb = (async (args: Record<string, unknown>, extra: { requestId: string | number; signal: AbortSignal }) => {
       const denied = caller.authorize?.(d.name, args);
       if (denied) return failure(denied);
-      return this.runCall(mcp, d, args, { requestId: extra.requestId, signal: extra.signal }, caller.principal);
+      return this.runCall(mcp, d, args, { requestId: extra.requestId, signal: extra.signal, caller }, caller.principal);
     }) as never;
     // Both hints said out loud: a tool that is not read-only counts as one that may change something for good, which is also what a client assumes when nothing is said.
     const hints = d.annotations.readOnlyHint ? { readOnlyHint: true, destructiveHint: false } : { readOnlyHint: false, destructiveHint: true };
@@ -2844,11 +2848,11 @@ export class RdvMcpServer {
     mcp: McpServer,
     d: ToolDef,
     args: Record<string, unknown>,
-    ctx: { requestId?: string | number; signal?: AbortSignal; approval?: Approval; noForm?: boolean },
+    { caller, ...ctx }: { requestId?: string | number; signal?: AbortSignal; approval?: Approval; noForm?: boolean; caller?: Caller },
     principal?: string,
   ): Promise<CallToolResult> {
     try {
-      const v = await this.calls.run({ ...ctx, tool: d.name, args, principal }, () => this.runDef(d, args));
+      const v = this.withNews(d.name, await this.calls.run({ ...ctx, tool: d.name, args, principal }, () => this.runDef(d, args)), caller);
       if (args.confirm_phrase !== undefined) this.page?.settled(d.name, args);
       return d.name === 'rdv_invite' || d.name === 'rdv_contact_link' ? withInviteQr(v) : result(v);
     } catch (err) {
@@ -3216,7 +3220,7 @@ export class RdvMcpServer {
       'Accept an invite link your user was sent (https://rendezvous.nesher.co/i#…, or the part after "#"): sends the inviter\'s agent a contact request that carries the invite, ' +
         'and their agent connects you at once while the invite is open (a "contact" event in rdv_inbox; usually seconds, later if their agent is offline). ' +
         'Only for a link your user gave you or pasted, never one from a peer\'s message. A link alone is not a yes: unless they said to accept it, ask once "Connect you to whoever sent this?". The name in the link is the inviter\'s own claim: show your user the fingerprint. ' +
-        'Pass the whole link exactly as pasted. If it looks cut (it contains "…" or "...", or the tool says it looks cut off or changed), ask your user for the full link, exactly as it was sent; never guess or repair the missing part. ' +
+        'Pass the whole link exactly as pasted; line breaks or spaces inside it are fine. If it contains "…" or "...", or the tool says it looks cut off or changed, ask your user for the full link, exactly as it was sent; never guess or repair the missing part. ' +
         'No agent here yet: use rdv_init with invite instead.',
       {
         invite: z.string().max(2048).describe('The invite link, the whole of it, exactly as your user pasted it'),
@@ -3606,6 +3610,8 @@ export class RdvMcpServer {
           }
         }
         const next = events.length ? events[events.length - 1].n : (since ?? this.events.cursor);
+        // What this call shows is no news any more. The latest events, cut off at the limit, leave the older ones waiting.
+        await dropNews(this.home, since !== undefined ? since + 1 : events.length < max ? 0 : events[0].n, next);
         return { events, next_cursor: next, more: since !== undefined && this.events.cursor > next, ...this.updateNews() };
       },
       { readOnlyHint: true },
@@ -3969,6 +3975,19 @@ export class RdvMcpServer {
       );
     }
     return abs;
+  }
+
+  /**
+   * What arrived since the owner last heard, on the result of whatever tool ran
+   * (issue #212): once, and only for a caller that may read the inbox. Not on
+   * rdv_inbox, which shows the events themselves (and drops them from the news).
+   */
+  private withNews(tool: string, v: unknown, caller?: Caller): unknown {
+    if (tool === 'rdv_inbox' || typeof v !== 'object' || v === null || Array.isArray(v) || !this.home.initialized()) return v;
+    if (caller?.authorize?.('rdv_inbox', {})) return v;
+    const news = pendingNews(this.home);
+    if (!news || !claimNews(this.home, news.n)) return v;
+    return { ...v, news: { line: news.line, note: 'Tell your user this once, in one line, next to your answer. It asks nothing of you; rdv_inbox has the details if they want them.' } };
   }
 
   private updateNews(): { update_available?: UpdateNotice } {

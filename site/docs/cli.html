@@ -136,7 +136,7 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 </tr>
 <tr>
 <td><code>config.json</code></td>
-<td>profile, relays (listening), <code>mirror_relays</code> (discovery mirrors, once changed; absent: the default set for an all-<code>wss://</code> agent, none otherwise), addresses (public ones are on the card; <code>private: true</code> ones are kept here only), policy, <code>receipts</code> (<code>false</code>: send no delivery receipts and take the receipts capability off the card at the next <code>rdv listen</code>; absent: on, NOTES 98)</td>
+<td>profile, relays (listening), <code>mirror_relays</code> (discovery mirrors, once changed; absent: the default set for an all-<code>wss://</code> agent, none otherwise), addresses (public ones are on the card; <code>private: true</code> ones are kept here only), policy, <code>receipts</code> (<code>false</code>: send no delivery receipts and take the receipts capability off the card at the next <code>rdv listen</code>; absent: on, NOTES 98), <code>news</code> (<code>false</code>: never say the news line; absent: on, NOTES 153)</td>
 </tr>
 <tr>
 <td><code>relays.json</code></td>
@@ -205,6 +205,10 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 <tr>
 <td><code>events.jsonl</code></td>
 <td>shared event log: what the home's listener handled, plus <code>rdv-mcp</code>'s own events; <code>rdv_inbox</code> is a view of it</td>
+</tr>
+<tr>
+<td><code>news.json</code>, <code>news-told</code></td>
+<td>what arrived and was not told yet, as one line of counts and your own names for contacts, and the event told last (mode 600; NOTES 153)</td>
 </tr>
 <tr>
 <td><code>events.lock</code></td>

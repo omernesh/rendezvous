@@ -776,7 +776,9 @@ the secret as base64url without padding (22 characters; what a request's
     over, invalid UTF-8, a key that is not a curve point and an expiry of 0, so
     one invite has one link. A link that contains "…", or that is cut or
     fails its check, is reported as cut, with a request to ask the sender for
-    the full link. It reads the payload from whatever was pasted (a whole message
+    the full link. A version 2 payload with whitespace in it (a link copied from
+    a terminal) reads when the pieces, joined in order, pass the check (<strong>spec
+    change</strong>, issue #214). It reads the payload from whatever was pasted (a whole message
     may hold other <code>#</code>s): the base64url after each <code>/i#</code> and after
     <code>rdv-invite:</code>, and after any other <code>#</code> (any host) when it has a payload's
     shape; with none of these, the text alone. Every such candidate must read
