@@ -6,7 +6,7 @@
 // (`nextDeliveryDue`) and runs an empty item then: `handleInbound` ends every
 // item with `deliveryTick`. A relay that comes back runs a reconnect item
 // (`FeedTransport.feedReconnect`), which republishes what is unconfirmed.
-import { type AgentEvents, type DeliveryNews, type DeliveryResent, type DeliveryUnconfirmed, fingerprint, LOST_KINDS, type LostKind, type MessageExpired, nextDeliveryDue, nextGoneDue, RECEIPT_TIMING, type ReceiptTiming } from '@rendezvous/core';
+import { type Agent, type AgentEvents, type DeliveryNews, type DeliveryResent, type DeliveryUnconfirmed, fingerprint, LOST_KINDS, type LostKind, type MessageExpired, nextDeliveryDue, nextGoneDue, RECEIPT_TIMING, type ReceiptTiming, type SendLimit } from '@rendezvous/core';
 import type { Home } from './home.js';
 import { clean } from './output.js';
 import { nextWaitingDue } from './waiting.js';
@@ -161,6 +161,25 @@ export function neverArrivedView(x: AgentEvents['delivery-expired'][0], label?: 
 
 export function neverArrivedText(x: AgentEvents['delivery-expired'][0], label?: string): string {
   return `never arrived: ${lostWords(x.what, x.seqs.length)} to ${who(x.peer, label)} expired before their agent was back. ${lostNext(x.what, true)}`;
+}
+
+/** Our messages come close to the most a contact allows (issue #225, NOTES 156): for events.jsonl and `rdv listen --json`. */
+export function sendLimitView(l: SendLimit, label?: string) {
+  return { event: 'send-limit', peer: l.peer, label, sent: l.sent, allowed: l.allowed, per: l.per, assumed: l.assumed, frees_at: l.frees_at };
+}
+
+export function sendLimitText(l: SendLimit, label?: string): string {
+  return (
+    `message limit: ${l.sent} of ${l.assumed ? 'about ' : ''}${l.allowed} messages a ${l.per} to ${who(l.peer, label)}. ` +
+    `${l.sent >= l.allowed ? 'One more' : `More than ${l.allowed}`} ends the contact, and you both have to connect again. The next one is free at ${l.frees_at}.`
+  );
+}
+
+/** Collect these warnings while an agent sends, as events for the shared log. */
+export function collectSendLimits(agent: Agent): Array<ReturnType<typeof sendLimitView>> {
+  const found: Array<ReturnType<typeof sendLimitView>> = [];
+  agent.on('send-limit', (l) => found.push(sendLimitView(l, agent.book.state.contacts[l.peer]?.label)));
+  return found;
 }
 
 export function messageExpiredView(x: MessageExpired, label?: string) {

@@ -41,6 +41,7 @@ import {
   plainSendFamily,
   type ReservedFamily,
   type Payload,
+  type SendLimit,
   type RelayStatus,
   type Tier,
   TIERS as CORE_TIERS,
@@ -111,6 +112,7 @@ import {
   type TaskRun,
 } from './tasks.js';
 
+import { collectSendLimits, sendLimitText, sendLimitView } from './delivery.js';
 import { appendEvents } from './events.js';
 import { awaitsAnswer, dropWaiting, keepMessage, sendWaiting, type WaitingResult, waitingText } from './waiting.js';
 import { type Attachment, attachFiles, declineTransfer, describeFile, fetchIncoming, fileSummaries, outgoingView, prepareFile, transferEventText, transferView } from './files.js';
@@ -226,6 +228,7 @@ export async function withAgent<T>(
     agent.on('error', () => {}); // never started, but don't let a stray error crash us
     agent.beforeSend = (a) => home.writeAgentState(a.toJSON());
     recordChat(home, agent);
+    const limits = collectSendLimits(agent);
     try {
       const result = await fn(agent, config);
       if (opts.save !== false) {
@@ -236,6 +239,8 @@ export async function withAgent<T>(
       return result;
     } finally {
       agent.close();
+      // For the assistant and the news line; a full disk must not turn a sent message into an error.
+      if (limits.length) await appendEvents(home, limits).catch(() => {});
     }
   });
 }
@@ -1770,11 +1775,13 @@ export async function send({ home, out, values, positionals }: Ctx): Promise<voi
   if (refused) throw new CliError(refused, 2);
   const peer = positionals[0];
   let before: WaitingResult[] = [];
+  let limit: SendLimit | undefined;
   const res = await withAgent(home, async (agent) => {
     if (awaitsAnswer(agent, peer)) return { kept: keepMessage(home, peer, payload) };
     before = await sendWaiting(home, agent); // what was kept goes first
     // In the shared log too, whatever becomes of this message: the assistant hears it there.
     if (before.length) await appendEvents(home, before.map((r) => ({ ...r })));
+    agent.on('send-limit', (l) => (limit = l));
     const env = await agent.send(peer, payload);
     return { env, delivery: agent.deliveryOf(peer, env.seq) };
   }).finally(() => {
@@ -1788,6 +1795,7 @@ export async function send({ home, out, values, positionals }: Ctx): Promise<voi
   // Receipts (issue #104): a contact whose agent confirms delivery is waited for; the listener resends and reports.
   const note = delivery === 'pending' ? '; its receipt is awaited (rdv listen resends it if none comes)' : '';
   out.emit({ event: 'sent', to: peer, seq: env.seq, type: payload.type, delivery }, `sent ${payload.type} to ${peer} (#${env.seq})${note}`);
+  if (limit) out.emit(sendLimitView(limit), sendLimitText(limit));
 }
 
 /** What is kept for people who have not answered yet (NOTES 144), the text included: it is the owner's own. */

@@ -747,6 +747,30 @@ function countedAt(list: number[], sent: string | undefined, now: number): numbe
   return Math.min(now, Math.max(at, list.at(-1) ?? at));
 }
 
+/** How close our own messages to a contact are to its `max_frequency`, the limit whose excess ends the contact (issue #225, NOTES 156). */
+export interface SendLimit {
+  peer: string;
+  /** Messages of ours that count now, the one being sent included. */
+  sent: number;
+  allowed: number;
+  per: 'minute' | 'hour' | 'day';
+  /** The peer never told us a limit (we granted, it did not): the default of §5.3 is assumed. */
+  assumed: boolean;
+  /** When the oldest of them stops counting. */
+  frees_at: string;
+}
+
+/** What we sent a contact within its window, and when we last said that the limit is near. */
+export interface SentCount {
+  at: number[];
+  warned?: number;
+}
+
+/** Warn from this share of the limit on. */
+const SEND_LIMIT_NEAR = 0.8;
+/** A limit above this is not counted: nobody writes that much, and the count is kept in the state. */
+const SEND_LIMIT_MAX = 1000;
+
 /** Eviction order for a full pending list: smaller goes first. */
 function pendingRank(p: PendingRequest): [number, number, string] {
   // Recorded at receipt (receiveRequest `arrival`), not read from the sender-chosen to_hint.
@@ -1493,6 +1517,34 @@ export class ContactBook {
     window.push(now.getTime());
     this.state.rate[key] = window;
     return true;
+  }
+
+  /**
+   * Count one message of ours to `peer` the way the peer does (admitInbound:
+   * the last window, by the time it was sent) and say when its limit is near:
+   * once per window from 80 % on, and for every message from the last allowed
+   * one on. Counting only; nothing is held back (issue #225).
+   */
+  countSent(peer: string, counts: Record<string, SentCount>, now = new Date()): SendLimit | null {
+    const c = this.contact(peer, now);
+    const t = now.getTime();
+    if (!c || !Number.isFinite(t)) return null;
+    // A contact we granted, whose own human granted us nothing yet, applies its default to us (§5.3) and doesn't say so.
+    const assumed = c.outboundTs === undefined && c.outboundScope?.max_frequency === undefined;
+    const limit = parseFrequency(assumed ? DEFAULT_INBOUND_SCOPE.max_frequency : c.outboundScope?.max_frequency);
+    if (!limit || limit.count > SEND_LIMIT_MAX) {
+      delete counts[peer];
+      return null;
+    }
+    const before = Object.hasOwn(counts, peer) ? counts[peer] : undefined;
+    const at = [...within(before?.at, limit.windowMs, t), t].slice(-SEND_LIMIT_MAX);
+    const warned = typeof before?.warned === 'number' && before.warned > t - limit.windowMs && before.warned <= t ? before.warned : undefined;
+    const tell = at.length >= limit.count || (warned === undefined && at.length >= limit.count * SEND_LIMIT_NEAR);
+    const keep = tell ? t : warned;
+    counts[peer] = { at, ...(keep === undefined ? {} : { warned: keep }) };
+    if (!tell) return null;
+    const per = limit.windowMs === 60_000 ? 'minute' : limit.windowMs === 3_600_000 ? 'hour' : 'day';
+    return { peer, sent: at.length, allowed: limit.count, per, assumed, frees_at: new Date(at[0] + limit.windowMs).toISOString() };
   }
 
   /**
