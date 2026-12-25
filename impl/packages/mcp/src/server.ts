@@ -2614,12 +2614,13 @@ export class RdvMcpServer {
     later?: string,
   ): Promise<CallToolResult> {
     const form = err.form;
-    for (const open of this.openForms.values()) {
+    // The form that goes on with an answered one always opens: it takes that one's place, and nobody waits for a refusal.
+    for (const open of later ? [] : this.openForms.values()) {
       if (open.form.digest === form.digest) return result(this.formAwaiting(open.id, true));
     }
     // Too many open (forms the client never shows, or a flood of asks): this step takes the confirm-phrase path
     // instead, as for a client without forms, so the human always keeps a way to answer (security review).
-    if (this.openForms.size >= MAX_OPEN_FORMS) return this.runCall(mcp, d, args, { ...ctx, noForm: true });
+    if (!later && this.openForms.size >= MAX_OPEN_FORMS) return this.runCall(mcp, d, args, { ...ctx, noForm: true });
     const id = later ?? randomBytes(8).toString('hex');
     const open: OpenForm = { id, tool: d.name, args, form, mcp };
     this.openForms.set(id, open);

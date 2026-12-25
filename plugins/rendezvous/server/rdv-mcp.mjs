@@ -68536,11 +68536,11 @@ Your messages and your card go to every relay your agent listens on. Only allow 
    */
   async sendForm(mcp, d, args, err, ctx, later) {
     const form = err.form;
-    for (const open3 of this.openForms.values()) {
+    for (const open3 of later ? [] : this.openForms.values()) {
       if (open3.form.digest === form.digest)
         return result(this.formAwaiting(open3.id, true));
     }
-    if (this.openForms.size >= MAX_OPEN_FORMS)
+    if (!later && this.openForms.size >= MAX_OPEN_FORMS)
       return this.runCall(mcp, d, args, { ...ctx, noForm: true });
     const id = later ?? randomBytes12(8).toString("hex");
     const open2 = { id, tool: d.name, args, form, mcp };
