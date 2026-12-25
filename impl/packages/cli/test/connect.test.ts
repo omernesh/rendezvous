@@ -146,6 +146,16 @@ describe('rdv connect', () => {
     expect(readdirSync(join(home, '.cursor'))).toEqual([]);
   });
 
+  it('knows ChatGPT: its desktop app reads the same file as Codex', () => {
+    const home = temp();
+    const first = rdv(home, 'ChatGPT');
+    expect(first.code).toBe(0);
+    expect(first.out).toContain('Restart the ChatGPT desktop app');
+    expect(first.out).toContain('gateway');
+    expect(readFileSync(join(home, '.codex', 'config.toml'), 'utf8')).toContain('[mcp_servers.rendezvous]');
+    expect(rdv(home, 'codex').out).toContain('Codex CLI already has Rendezvous');
+  });
+
   it('makes the file, starts a server that answers, and changes nothing the second time', () => {
     const home = temp();
     const file = join(home, '.cursor', 'mcp.json');

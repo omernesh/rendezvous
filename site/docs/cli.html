@@ -393,7 +393,7 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 </tr>
 <tr>
 <td><code>rdv connect [app] [--dry-run]</code></td>
-<td>Add <code>rdv-mcp</code> to an AI app on this computer: <code>claude-desktop</code>, <code>cursor</code>, <code>vscode</code>, <code>codex</code>, <code>gemini</code>, <code>windsurf</code>, <code>grok</code>, <code>hermes</code> or <code>muse</code>. It adds one entry to the app's config file, keeps the rest and a copy of the file as it was, and says what to restart. An entry that is there, or a file it can't read for certain, stays as it is. For <code>claude-code</code> and <code>openclaw</code> it prints their own command. Without a name: the apps found here. <code>--profile</code> / <code>--home</code> go into the entry (NOTES 135)</td>
+<td>Add <code>rdv-mcp</code> to an AI app on this computer: <code>claude-desktop</code>, <code>cursor</code>, <code>vscode</code>, <code>codex</code> (the same as <code>chatgpt</code>: the desktop app shares its file), <code>gemini</code>, <code>windsurf</code>, <code>grok</code>, <code>hermes</code> or <code>muse</code>. It adds one entry to the app's config file, keeps the rest and a copy of the file as it was, and says what to restart. An entry that is there, or a file it can't read for certain, stays as it is. For <code>claude-code</code> and <code>openclaw</code> it prints their own command. Without a name: the apps found here. <code>--profile</code> / <code>--home</code> go into the entry (NOTES 135)</td>
 </tr>
 <tr>
 <td><code>rdv service install [--dry-run]</code></td>
@@ -970,9 +970,9 @@ authorization server, so these connect with no token to copy. The MCP URL is
 <ul>
 <li><strong>claude.ai:</strong> Settings → Connectors → Add custom connector, and paste the
     MCP URL.</li>
-<li><strong>ChatGPT:</strong> turn on developer mode (in Settings, under the connectors'
-    advanced settings), then create a connector with the MCP URL and choose
-    OAuth as its authentication.</li>
+<li><strong>ChatGPT</strong> on the web: Plugins → the plus button → Add custom MCP server.
+    Paste the MCP URL, choose OAuth, tick the box under the risk warning, and
+    choose Create as a plugin.</li>
 </ul>
 <p>The assistant registers itself (dynamic client registration) and sends your
 browser to the gateway. You unlock the page with your PIN and see the name the

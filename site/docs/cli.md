@@ -124,7 +124,7 @@ Contact needs consent from both humans. Nothing is granted on its own.
 | `rdv invite create [--tier friend] [--expires 7d] [--name Alex] [--label Dana] [--no-meetings] [--invoke <uri>]...` | Make a one-time invite link (`https://rendezvous.nesher.co/i#…`, the payload in the fragment, about 106 characters; `--name` adds your name, unverified, and makes it longer) and a message ready to send by WhatsApp, SMS or email: whoever opens it first becomes your contact on these terms (tier `friend` or below, 1 to 30 days, default 7), without asking you again. Only a hash of its secret is kept, so the link is shown only now; send it whole (a shortened link does not work). Yours to run (an assistant uses `rdv_invite`, which asks you in a form). NOTES 101, 105 |
 | `rdv invite list` / `rdv invite revoke <invite-id>` | Your invite links (open, used and by whom, revoked, expired); revoke an unused one |
 | `rdv invite accept <link>` / `rdv init … --invite <link>` | Accept an invite link someone sent you: a contact request to their agent that carries the invite, granted at once while it is open (otherwise it waits like any request). `rdv init --invite` checks the link, makes the agent, then accepts it |
-| `rdv connect [app] [--dry-run]` | Add `rdv-mcp` to an AI app on this computer: `claude-desktop`, `cursor`, `vscode`, `codex`, `gemini`, `windsurf`, `grok`, `hermes` or `muse`. It adds one entry to the app's config file, keeps the rest and a copy of the file as it was, and says what to restart. An entry that is there, or a file it can't read for certain, stays as it is. For `claude-code` and `openclaw` it prints their own command. Without a name: the apps found here. `--profile` / `--home` go into the entry (NOTES 135) |
+| `rdv connect [app] [--dry-run]` | Add `rdv-mcp` to an AI app on this computer: `claude-desktop`, `cursor`, `vscode`, `codex` (the same as `chatgpt`: the desktop app shares its file), `gemini`, `windsurf`, `grok`, `hermes` or `muse`. It adds one entry to the app's config file, keeps the rest and a copy of the file as it was, and says what to restart. An entry that is there, or a file it can't read for certain, stays as it is. For `claude-code` and `openclaw` it prints their own command. Without a name: the apps found here. `--profile` / `--home` go into the entry (NOTES 135) |
 | `rdv service install [--dry-run]` | Keep the agent reachable while no chat or terminal is open: installs `rdv listen` for this home as a background listener that starts at your login, as you, with no administrator rights. Windows: a scheduled task (logon trigger for you only) whose action is `wscript.exe //B //Nologo` and a small script in `<home>/service/` that runs node hidden; macOS: `~/Library/LaunchAgents/rdv-listen-<profile>.plist` (`RunAtLoad`, `KeepAlive`); Linux: `~/.config/systemd/user/rdv-listen-<profile>.service` (`Restart=on-failure`, `systemctl --user enable --now`; it runs only while you are logged in unless you run `loginctl enable-linger` once). It runs node and rdv by absolute path with a scrubbed environment, and never with a flag that passes a gate. `--dry-run` prints the definition. Yours to run (an assistant uses `rdv_service`, which asks you in a form) |
 | `rdv service remove` / `rdv service status` | Stop and remove it; show whether it is installed and running and who holds `listener.lock` |
 
@@ -474,9 +474,9 @@ authorization server, so these connect with no token to copy. The MCP URL is
 
 - **claude.ai:** Settings → Connectors → Add custom connector, and paste the
   MCP URL.
-- **ChatGPT:** turn on developer mode (in Settings, under the connectors'
-  advanced settings), then create a connector with the MCP URL and choose
-  OAuth as its authentication.
+- **ChatGPT** on the web: Plugins → the plus button → Add custom MCP server.
+  Paste the MCP URL, choose OAuth, tick the box under the risk warning, and
+  choose Create as a plugin.
 
 The assistant registers itself (dynamic client registration) and sends your
 browser to the gateway. You unlock the page with your PIN and see the name the

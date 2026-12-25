@@ -795,11 +795,18 @@ export const DEFAULT_ELICIT_TIMEOUT_MS = 24 * 3_600_000;
 export const CALL_WAIT_MS = 45_000;
 /** Claude Code gives a tool call hours, so it may wait longer. Not longer than this: another window of it may still hide the form. */
 const CLAUDE_CODE_WAIT_MS = 2 * 60_000;
+/**
+ * Codex shows a form at once, stops the call's time limit while the form is open, and closes the form without an answer
+ * when the call returns (0.180.0, tried; NOTES 161). So the call waits for the person. A version that gives the call up
+ * sooner ends the wait itself, as before.
+ */
+const CODEX_WAIT_MS = 60 * 60_000;
 /** The first Claude Code seen to show a form while its tool call waits. Older ones showed it only after the turn (issue #103). */
 const CLAUDE_CODE_SHOWS_FORMS = [2, 1, 358];
 
 /** How long a call that sent a form waits for its answer, by the client that shows it. 0: not at all. */
 export function formWaitFor(client: { name?: string; version?: string } | undefined): number {
+  if (client?.name === 'codex-mcp-client') return CODEX_WAIT_MS;
   if (client?.name !== 'claude-code') return CALL_WAIT_MS;
   const v = /^(\d+)\.(\d+)\.(\d+)/.exec(client.version ?? '')?.slice(1).map(Number);
   if (!v) return 0;

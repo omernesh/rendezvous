@@ -196,8 +196,9 @@ assistants they use:
 
 - **claude.ai**: Settings, Connectors, Add custom connector; paste the
   address; leave the client ID and secret empty.
-- **ChatGPT**: Settings, Connectors, Advanced: developer mode on; create a
-  connector with the address, authentication OAuth.
+- **ChatGPT** on the web: Plugins, the plus button, Add custom MCP server;
+  paste the address, authentication OAuth, tick the box under the risk
+  warning, Create as a plugin. (The desktop app needs no gateway: `rdv connect chatgpt`.)
 - **Claude Code** on another computer: `claude mcp add --transport http
   rendezvous <address>/mcp`, then `/mcp` to sign in.
 - **Others with a token** (Hermes, a Custom GPT, a script): the user makes
