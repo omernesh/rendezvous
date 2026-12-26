@@ -153,7 +153,7 @@ import {
   requestView,
 } from './output.js';
 
-import { acceptAfterInit, acceptText, noNameText, profileArg, readInvite } from './invites.js';
+import { acceptAfterInit, acceptText, askInviterName, inviteAccept, noNameText, profileArg, readInvite } from './invites.js';
 
 export const TIERS: Tier[] = [...CORE_TIERS];
 
@@ -351,17 +351,22 @@ function initNextSteps(profile: string, publishable: boolean): { cmd: string; wh
           { cmd: `rdv card publish --mirror${p}`, why: 'optional: also put it on the discovery mirrors' },
         ]
       : []),
-    { cmd: `rdv whoami${p}`, why: 'check your id, addresses and relays' },
+    { cmd: `rdv invite create --label <name>${p}`, why: 'a link that connects a friend to you' },
     { cmd: `rdv listen${p}`, why: 'receive contact requests and messages' },
-    { cmd: `rdv invite create --label <name>${p}`, why: 'a link that connects a friend to you, in a second terminal' },
   ];
 }
 
-export async function init({ home, out, values }: Ctx): Promise<void> {
+export async function init({ home, out, values, tty }: Ctx): Promise<void> {
   const profile = str(values.profile) ?? process.env.RDV_PROFILE ?? 'default';
   // An invite link (NOTES 101): checked before anything is made, redeemed right after.
   const given = str(values.invite);
   const link = given !== undefined ? readInvite(given) : undefined;
+  // With an agent here and nothing else asked for, the link is accepted with that agent, as rdv_init does (NOTES 177).
+  if (link && home.initialized() && Object.keys(values).every((k) => ['invite', 'home', 'profile', 'json'].includes(k))) {
+    return inviteAccept({ home, out, values, positionals: [given!], tty });
+  }
+  // Before anything is made: whoever stops at the question has nothing half done.
+  const label = link && !home.initialized() ? await askInviterName(values, tty) : undefined;
   const r = await initHome(home, {
     profile,
     relays: list(values.relay),
@@ -376,7 +381,7 @@ export async function init({ home, out, values }: Ctx): Promise<void> {
   const next = initNextSteps(profile, publishable);
   out.emit(
     { event: 'init', id: r.id, fingerprint: r.fingerprint, profile, home: home.dir, next_steps: next.map((n) => n.cmd) },
-    `initialized profile "${profile}" at ${home.dir}\nid:          ${r.id}\nfingerprint: ${r.fingerprint}\n\nNext steps:\n${next.map((n) => `  ${n.why}:\n    ${n.cmd}`).join('\n')}`,
+    `initialized profile "${profile}" at ${home.dir}\nid:          ${r.id}\nfingerprint: ${r.fingerprint}${link ? '' : `\n\nNext steps:\n${next.map((n) => `  ${n.why}:\n    ${n.cmd}`).join('\n')}`}`, // with a link, what follows says the next step
   );
   if (publishable) {
     try {
@@ -393,8 +398,8 @@ export async function init({ home, out, values }: Ctx): Promise<void> {
     }
   }
   if (link) {
-    const sent = await acceptAfterInit(home, link);
-    out.emit({ event: 'request-sent', via: 'invite', ...sent }, acceptText(sent, profileArg(profile)));
+    const sent = await acceptAfterInit(home, link, label);
+    out.emit({ event: 'request-sent', via: 'invite', ...sent }, acceptText(sent, profileArg(profile), label));
   }
 }
 

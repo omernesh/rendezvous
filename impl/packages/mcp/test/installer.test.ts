@@ -122,17 +122,17 @@ describe('the installer with a release', () => {
 
   it('shows commands that work at once, before PATH is changed (issue #248)', async () => {
     const r = await run(pinned());
-    const line = r.out.split('\n').find((l) => / whoami\s*$/.test(l))!.trim();
+    const line = r.out.split('\n').find((l) => / listen\s*$/.test(l))!.trim();
     expect(line).toContain(bin);
     // The list of apps below it, too.
-    expect(r.out).toContain(`To connect one:  ${line.replace(/ whoami$/, '')} connect `);
+    expect(r.out).toContain(`To connect one:  ${line.replace(/ listen$/, '')} connect `);
     if (WIN) {
       // The site's line runs it through iex, in the window itself: there `rdv` works at once, and nothing is saved (NOTES 174).
       const script = join(root, NAME);
       const own = `iex (Get-Content -Raw -Encoding UTF8 '${script}'); rdv --version; [Environment]::GetEnvironmentVariable('Path', 'User')`;
       const p = await promisify(execFile)('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', own], { env: env(), encoding: 'utf8' });
       expect(p.stdout).toContain("In this window 'rdv' works already");
-      expect(p.stdout).toMatch(/\n {2}rdv whoami\r?\n/);
+      expect(p.stdout).toMatch(/\n {2}rdv listen\r?\n/);
       const after = p.stdout.split(/\r?\n/).slice(p.stdout.split(/\r?\n/).lastIndexOf(VERSION));
       expect(after[0]).toBe(VERSION);
       expect(after.join('\n')).not.toContain(bin);
@@ -143,7 +143,7 @@ describe('the installer with a release', () => {
     expect(spawnSync('sh', ['-c', `${paste}\nrdv --version`], { env: env(), encoding: 'utf8' }).stdout.trim()).toBe(VERSION);
     expect(spawnSync('sh', ['-c', line], { env: env(), encoding: 'utf8' }).stderr).toContain('rdv init');
     const there = await run(pinned(), { PATH: `${bin}:${process.env.PATH}` });
-    expect(there.out).toContain('\n  rdv whoami\n');
+    expect(there.out).toContain('\n  rdv listen\n');
     expect(there.out).toContain('To connect one:  rdv connect ');
   }, 60_000);
 

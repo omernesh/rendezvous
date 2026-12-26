@@ -342,9 +342,9 @@ EOF
   else
     cat <<EOF
 
-Next steps, with your own email (--public-pointer makes it findable; add --relay wss://… for a relay of your own):
+Next steps, with your own email (--public-pointer makes it findable; the second line makes a link for a friend; add --relay wss://… for a relay of your own):
   $RDV init --email alex@example.com --public-pointer
-  $RDV whoami
+  $RDV invite create --label John
   $RDV listen
 
 Already set up from chat? Skip "rdv init": these commands use the same agent.

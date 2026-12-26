@@ -163,6 +163,16 @@ describe('rdv commands', () => {
     expect(usage.code).toBe(2);
   });
 
+  it('rdv alone shows how to start, --help every command, and status names whoami (NOTES 177)', async () => {
+    const run = (args: string[]) => spawnSync(process.execPath, [RDV_BIN, ...args], { encoding: 'utf8', windowsHide: true });
+    const start = run([]);
+    expect(start.status).toBe(2);
+    expect(start.stdout.split('\n').length).toBeLessThan(15);
+    for (const c of ['rdv init', 'rdv invite create', 'rdv listen', 'rdv connect', 'rdv --help']) expect(start.stdout).toContain(c);
+    expect(run(['--help']).stdout).toContain('owner-secret set');
+    expect(run(['status']).stderr).toContain('did you mean "rdv whoami"?');
+  });
+
   it('first-run text: init prints next steps, whoami words the unpublished relays and the unset passphrase calmly (issue #58)', async () => {
     // Not execFileSync: it would freeze the relay, which runs in this process.
     const text = async (home: string, args: string[]) => (await promisify(execFile)(process.execPath, [RDV_BIN, ...args, '--home', home], { encoding: 'utf8', windowsHide: true })).stdout;
@@ -173,9 +183,9 @@ describe('rdv commands', () => {
     expect(a).toMatch(/published card on \d+ topic\(s\)/);
     expect(a).not.toContain('rdv card publish --profile alex');
     expect(a).toContain('rdv card publish --mirror --profile alex');
-    expect(a.indexOf('rdv card publish --mirror')).toBeLessThan(a.indexOf('rdv whoami --profile alex'));
-    expect(a.indexOf('rdv whoami --profile alex')).toBeLessThan(a.indexOf('rdv listen --profile alex'));
-    expect(a.indexOf('rdv listen --profile alex')).toBeLessThan(a.indexOf('rdv invite create --label <name> --profile alex'));
+    // The link first: it needs no second terminal beside a running listen (NOTES 177).
+    expect(a.indexOf('rdv card publish --mirror')).toBeLessThan(a.indexOf('rdv invite create --label <name> --profile alex'));
+    expect(a.indexOf('rdv invite create --label <name> --profile alex')).toBeLessThan(a.indexOf('rdv listen --profile alex'));
     // No relay answers: the agent is made all the same, and init says how to publish later.
     const c = await text(join(root, 'ux-offline'), ['init', '--email', 'alex@example.com', '--relay', 'ws://127.0.0.1:9', '--public-pointer']);
     expect(c).toMatch(/fingerprint: rdv1:/);
@@ -185,10 +195,10 @@ describe('rdv commands', () => {
     const priv = join(root, 'ux-private');
     const b = await text(priv, ['init', '--email', 'alex@example.com', '--relay', relay.url]);
     expect(b).not.toContain('rdv card publish');
-    expect(b).toMatch(/\n {4}rdv whoami\n/); // alone on its line: zsh takes no # note behind it
+    expect(b).toMatch(/\n {4}rdv invite create --label <name>\n/); // alone on its line: zsh takes no # note behind it
     expect(b).toContain('rdv listen');
     const json = await rdv(['init', '--email', 'alex@example.com', '--relay', relay.url], join(root, 'ux-json'));
-    expect(json.lines[0].next_steps).toEqual(['rdv whoami', 'rdv listen', 'rdv invite create --label <name>']);
+    expect(json.lines[0].next_steps).toEqual(['rdv invite create --label <name>', 'rdv listen']);
     // whoami on a fresh home: no alarming first line, a calm optional line, relays "not published yet".
     const w = await text(priv, ['whoami']);
     expect(w.startsWith('OWNER PASSPHRASE')).toBe(false);

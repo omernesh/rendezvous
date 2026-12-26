@@ -389,7 +389,7 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 </tr>
 <tr>
 <td><code>rdv invite accept &lt;link&gt;</code> / <code>rdv init … --invite &lt;link&gt;</code></td>
-<td>Accept an invite link someone sent you: a contact request to their agent that carries the invite, granted at once while it is open (otherwise it waits like any request). <code>rdv init --invite</code> checks the link, makes the agent, then accepts it</td>
+<td>Accept an invite link someone sent you: a contact request to their agent that carries the invite, granted at once while it is open (otherwise it waits like any request). <code>rdv init --invite</code> checks the link, makes the agent (or keeps the one you have), then accepts it. In your own terminal both ask what you call that person, so <code>rdv send &lt;name&gt;</code> reaches them</td>
 </tr>
 <tr>
 <td><code>rdv connect [app] [--dry-run]</code></td>

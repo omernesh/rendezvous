@@ -6259,6 +6259,18 @@ The form for a contact request got "They may ask my assistant for things" in NOT
 - **Not a grant by the library:** only a human's answer in the form sets it. A client with neither form nor page, the confirm phrase and the terminal are as before.
 - No wire change: the reverse grant is the one of NOTES 60.
 
+## 177. The first ten minutes in a terminal
+
+A walk with the published 0.28.0 as new people: in an app, one sentence and one form connected two people. In a terminal, whoever accepted an invite could not write back: `rdv send Alex` knew no Alex until a second command, with the whole agent ID, named them.
+
+- **The name is asked while accepting** (`askInviterName`), by `rdv init --invite` and `rdv invite accept`, and is kept with our own request like the app's form does it. Enter leaves it out. A name is checked before anything is sent.
+- **Asked before the agent is made,** so Ctrl-C there leaves nothing half done.
+- **`rdv init --invite` with an agent here** accepts the link with that agent, as `rdv_init` does, when no other option is given. Before, it refused and named `--force`, which replaces the key for good. With another option (an address, a relay) it still refuses.
+- **A question, not an option:** a name picks the recipient of "tell Alex", so only the human sets one. It is asked only in an interactive terminal and never with `--json`. An assistant's shell has none, so nothing changes there and it can't name anybody.
+- **Fewer steps in print:** `rdv init --invite` ends with what to do about the invite and leaves the general steps out. The invite link comes before `rdv listen`, so it needs no second terminal. `rdv whoami` is no step any more: `rdv init` prints the ID and the fingerprint.
+- **`rdv` alone** shows how to start; `rdv --help` has every command. The exit code is still 2. `rdv status` names `rdv whoami`.
+- No wire change.
+
 ## Not implemented yet
 
 
