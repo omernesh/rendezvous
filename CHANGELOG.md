@@ -6,6 +6,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.28.0 - 2026-12-26 {#v0-28-0}
+
 ### Added
 - When you accept an invite, or confirm that you found the right person, the form has the line "They may ask my assistant for things" too. It is off until you tick it, and you still approve each request. Before, you had to approve a second form later.
 
