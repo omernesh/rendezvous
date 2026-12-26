@@ -71,6 +71,8 @@ steps above is up to you.
   `files` (sha256 and the https URL the user uploaded to) or `inline_files`
   (at most 16 KiB each). The release form shows each file's name, size,
   sha256, URL and source path. The key never appears in any view you get.
+  `rdv_task` `request` takes the same two, only for files the user named: its
+  own form shows all of it first, and without a form it is refused.
 - Incoming: listed, never fetched on arrival. `rdv_file` `fetch` works only
   after the task's start gate (or for results of a task you requested), over
   https only, never to a private address, never with credentials, at most
