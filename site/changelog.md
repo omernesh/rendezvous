@@ -6,6 +6,14 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.28.2 - 2026-12-27 {#v0-28-2}
+
+### Fixed
+- "Add to Cursor" on the site works on Windows as well: there the button starts the package in the way Windows needs.
+- `rdv uninstall --with-agents` checks before it asks whether your AI app or a terminal is using the agent at that moment. If so, it names it and removes nothing. Before, it removed the rest first and then stopped.
+- `rdv uninstall --with-agents` no longer fails now and then because the background listener it had just stopped was still closing.
+- `rdv service install` says "Restarted" only when a listener was running before, and otherwise "Installed".
+
 ## 0.28.1 - 2026-12-26 {#v0-28-1}
 
 ### Changed

@@ -21,6 +21,7 @@ import {
   quoteSystemd,
   quoteWin,
   removeService,
+  installVerb,
   restartDue,
   type RunResult,
   serviceDefinition,
@@ -271,6 +272,18 @@ async function machine(platform: 'linux' | 'darwin' | 'win32') {
 const platforms = (['linux', 'darwin', 'win32'] as const).filter((p) => p !== 'win32' || process.platform === 'win32');
 
 describe('install, status and remove', () => {
+  it('says "Restarted" only when a listener of ours was running', async () => {
+    const m = await machine('linux');
+    const s = serviceStatus(m.home, 'alex', m.env, m.run);
+    const at = (over: Partial<typeof s>) => installVerb({ ...s, installed: true, ours: true, current: true, running: false, ...over });
+    expect(installVerb(s)).toBe('Installed'); // nothing there before
+    expect(at({ running: true })).toBe('Restarted');
+    expect(at({ running: true, current: false })).toBe('Restarted'); // an older definition, replaced while it ran
+    expect(at({ running: null, holds_listener_lock: true })).toBe('Restarted');
+    expect(at({})).toBe('Installed'); // it had stopped
+    expect(at({ running: null })).toBe('Installed');
+  });
+
   // The Windows definition's files are Windows paths: written only where they mean something.
   it.each(platforms)('%s: installs, reports, refuses another home, removes', async (platform) => {
     const m = await machine(platform);

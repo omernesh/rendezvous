@@ -5433,6 +5433,14 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.28.2 - 2026-12-27 {#v0-28-2}
+
+### Fixed
+- "Add to Cursor" on the site works on Windows as well: there the button starts the package in the way Windows needs.
+- `rdv uninstall --with-agents` checks before it asks whether your AI app or a terminal is using the agent at that moment. If so, it names it and removes nothing. Before, it removed the rest first and then stopped.
+- `rdv uninstall --with-agents` no longer fails now and then because the background listener it had just stopped was still closing.
+- `rdv service install` says "Restarted" only when a listener was running before, and otherwise "Installed".
+
 ## 0.28.1 - 2026-12-26 {#v0-28-1}
 
 ### Changed
@@ -5481,26 +5489,6 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - You approve someone who found you by email and write to them right away: your message now reaches them as soon as they confirm you. Before, it was lost, though your agent could be told it had arrived.
 - The same for a group invite, changed permissions and a changed card you send that early ([#260](https://github.com/omernesh/rendezvous/issues/260)).
 - In a terminal: `rdv contact request` no longer sounds as if nothing was sent when the other agent has no public card, `rdv contact grant` and `confirm` say how to name a contact without a name, and `rdv listen` no longer starts with a "dropped" line after you accept an invite.
-
-## 0.25.0 - 2026-12-26 {#v0-25-0}
-
-### Added
-- `rdv uninstall` takes Rendezvous off your computer: it shows what it removes and asks first. Your agents, with their keys and contacts, stay unless you add `--with-agents`.
-- Relays are reached through the proxy in `HTTPS_PROXY` (with `NO_PROXY`), so Rendezvous works on networks where nothing else leads out. When the proxy refuses, you are told why.
-
-### Changed
-- When someone removes you as a contact, you are told by the name you gave them.
-- Without Node.js, the installer on macOS and Linux names one line to paste instead of a page to choose from.
-- `rdv listen` shows a message under the name you gave its sender, and says how to name a contact that has none.
-- The site and the README show the terminal steps for inviting someone by link, sending a file, updating and removing.
-- In the terminal, `rdv send Dana "hello"` works: the name you gave a contact and plain text, no agent ID and no JSON. `rdv task request` takes the name too.
-
-### Fixed
-- An answer with too many files for one message (about 20 KiB in all) is refused before you are asked to approve it. Before, it never left, and the other side was told the task was done.
-- When no relay can be reached (no internet, or a network that blocks WebSocket connections), your assistant and the terminal say so within seconds, with what to try. An invite is still made, with the warning beside it.
-- From a chat, a request with a file was sent without the file, and nobody was told. It is refused now, with the terminal line that does send it.
-- The steps to update the Claude Code plugin really update it: the old ones could leave the old version running.
-- Asking a contact for something they have not allowed yet now says that a message works, and who can allow it.
 
 Older versions: https://rendezvous.nesher.co/changelog.md
 

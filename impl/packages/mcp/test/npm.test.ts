@@ -121,9 +121,12 @@ describe('the Add buttons', () => {
     const links = addLinks('1.2.3');
     const server = { command: 'npx', args: ['-y', 'rdv-mcp@1.2.3'] };
     expect(JSON.parse(Buffer.from(new URL(links.cursor).searchParams.get('config')!, 'base64').toString())).toEqual(server);
+    // Windows: npx is npx.cmd there, which Cursor may not start by itself.
+    expect(JSON.parse(Buffer.from(new URL(links.cursorWindows).searchParams.get('config')!, 'base64').toString())).toEqual({ command: 'cmd', args: ['/c', 'npx', '-y', 'rdv-mcp@1.2.3'] });
     expect(JSON.parse(decodeURIComponent(links.vscode.slice(links.vscode.indexOf('?') + 1)))).toEqual({ name: 'rendezvous', type: 'stdio', ...server });
     const on = pinButtons(page, '1.2.3', true);
     expect(on).toContain(`href="${links.cursor}"`);
+    expect(on).toContain(`data-windows-href="${links.cursorWindows}"`);
     expect(on).toContain(`href="${links.vscode}"`);
     expect(pinButtons(on, '1.2.3', false)).toBe(page);
     expect(() => pinButtons('no place', '1.2.3', true)).toThrow('Cursor');
@@ -133,8 +136,8 @@ describe('the Add buttons', () => {
     for (const [name, then] of Object.entries(BUTTON_PAGES)) {
       const html = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'site', name), 'utf8');
       expect(pinButtons(html, VERSION, NPM_LIVE, then) === html, `${name}: run npm run release`).toBe(true);
-      expect(html.split('href="cursor:').length - 1, name).toBe(name === 'index.html' ? 2 : 1);
-      expect(html.split('href="vscode:').length - 1, name).toBe(name === 'index.html' ? 2 : 1);
+      expect(html.split(' href="cursor:').length - 1, name).toBe(name === 'index.html' ? 2 : 1);
+      expect(html.split(' href="vscode:').length - 1, name).toBe(name === 'index.html' ? 2 : 1);
     }
   });
 

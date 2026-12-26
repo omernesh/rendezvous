@@ -717,8 +717,10 @@ function stopWindowsListener(home: Home, d: ServiceDefinition, run: ServiceRunne
   try {
     process.kill(h.pid);
   } catch {
-    // gone already
+    return; // gone already
   }
+  // Windows keeps its files busy until it is really gone: the next step takes the lock again, or deletes the folder.
+  for (const end = Date.now() + 5_000; Date.now() < end && longLockHolder(home.listenerLockPath)?.pid === h.pid; ) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
 }
 
 const notOurs = (d: ServiceDefinition, other: string | null): CliError =>
@@ -891,6 +893,9 @@ export function describeService(d: ServiceDefinition, opts: { removeHint: string
   ].join('\n');
 }
 
+/** What `rdv service install` did: "Restarted" only when a listener of ours was running before. */
+export const installVerb = (before: ServiceStatus): 'Restarted' | 'Installed' => (before.ours && (before.running === true || before.holds_listener_lock) ? 'Restarted' : 'Installed');
+
 /** The service's name and definition for this home (its profile from config.json). */
 export function homeService(home: Home, env: ServiceEnv = defaultServiceEnv()): ServiceDefinition {
   return serviceDefinition(home.dir, home.readConfig().profile, env);
@@ -1021,7 +1026,7 @@ export async function serviceInstallCmd({ home, out, values }: Ctx): Promise<voi
   const holder = after.listener && !after.holds_listener_lock ? after.listener.holder : undefined;
   out.emit(
     { ...after, changed: true },
-    `${before.current ? 'Restarted' : 'Installed'} ${d.name}:\n${text}\n\n` +
+    `${installVerb(before)} ${d.name}:\n${text}\n\n` +
       (holds
         ? 'It is running and receives for this agent now.'
         : holder

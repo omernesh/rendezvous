@@ -10,7 +10,7 @@ import { CliError, Home, PROFILE_RE } from './home.js';
 import { NPM_PACKAGE, npmCopy } from './npmcopy.js';
 import { clean } from './output.js';
 import { longLockHolder, tryLongLock } from './fsutil.js';
-import { defaultServiceEnv, homeService, registeredListeners, removeService, type ServiceRunner, serviceStatus, spawnRunner } from './service.js';
+import { defaultServiceEnv, homeService, registeredListeners, removeService, serviceRole, type ServiceRunner, serviceStatus, spawnRunner } from './service.js';
 
 const SHIM_MARKER = 'rendezvous-installer-shim';
 const READY = 'rendezvous-release.txt';
@@ -177,6 +177,18 @@ export async function uninstallCmd({ out, values, tty }: Ctx, run: ServiceRunner
 
   const term = tty ?? processTty();
   if (!term.interactive) throw new CliError('uninstalling needs an interactive terminal: run it yourself. "rdv uninstall --dry-run" only shows what it would remove');
+  // Said before anything is removed: a listener or app that still uses an agent keeps its folder.
+  const inUse = (h: Home): string | undefined => {
+    const by = longLockHolder(h.listenerLockPath);
+    // Only our own background listener is stopped below. That one is installed says nothing about who holds the agent now.
+    if (!by || (plan.services.includes(h) && by.role === serviceRole(homeService(h).name))) return undefined;
+    const how = by.role?.startsWith('rdv listen') ? 'Stop it (Ctrl-C in its terminal)' : by.role?.startsWith('rdv service') ? `Stop it: rdv service remove --home "${h.dir}"` : 'Close your AI app';
+    return `${h.dir}: in use by ${by.role ?? 'another process'} (pid ${by.pid}${by.here ? '' : ` on ${by.host}`}). ${how}`;
+  };
+  if (withAgents) {
+    const busy = plan.agents.flatMap((h) => inUse(h) ?? []);
+    if (busy.length) throw new CliError(`${lines('An agent that would be deleted is in use:', busy).join('\n')}Then run this again. Nothing was changed.`);
+  }
   term.say(`${shown}\n`);
   const nothing = () => out.emit({ event: 'uninstall', changed: false, ...view }, 'Nothing was changed.');
   if (withAgents && plan.agents.length) {
@@ -201,12 +213,14 @@ export async function uninstallCmd({ out, values, tty }: Ctx, run: ServiceRunner
     });
   }
   if (withAgents) {
+    // A listener that was just stopped may need a moment to be gone.
+    for (const end = Date.now() + 5_000; Date.now() < end && plan.services.some((h) => longLockHolder(h.listenerLockPath)?.role?.startsWith('rdv service')); ) await new Promise((r) => setTimeout(r, 100));
     for (const h of plan.agents) {
       attempt(h.dir, () => {
         const lock = tryLongLock(h.listenerLockPath, 'rdv uninstall');
         if (lock.owner !== undefined) throw new Error(`in use by ${lock.owner}. ${lock.owner.startsWith('rdv listen') ? 'Stop it (Ctrl-C in its terminal)' : 'Close your AI app'} and run this again`);
         lock.release();
-        rmSync(h.dir, { recursive: true, force: true });
+        rmSync(h.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); // Windows may hold a file a little longer
       });
     }
   }
