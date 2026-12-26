@@ -15,6 +15,7 @@ import {
   generateKey,
   MEETING_CAPABILITIES,
   MEETINGS_CAPABILITY,
+  nextEarlyDue,
   NostrTransport,
   openEnvelope,
   plainSendFamily,
@@ -68,6 +69,52 @@ describe('two agents over a Nostr relay', () => {
     agents.push(a);
     return a;
   };
+
+  it('keeps what somebody we asked by email writes before our human confirms them, until the yes (NOTES 171)', async () => {
+    const alex = make('alex@example.com');
+    const john = make('john@doe.com');
+    const dana = make('dana@example.com');
+    await new Promise((r) => setTimeout(r, 200));
+    const got: unknown[] = [];
+    alex.on('message', (_p, payload) => got.push(payload.text));
+    const early = () => Object.values(alex.toJSON().early ?? {}).flat().length;
+    const ask = async (who: Agent, email: string, n: number) => {
+      const asked = waitFor<{ request: { id: string } }>(who, 'request');
+      const answered = waitFor<{ grant: { id: string } }>(alex, 'candidate');
+      await alex.requestContact(email);
+      await who.grant((await asked).request.id);
+      const { grant } = await answered;
+      for (let i = 1; i <= n; i++) await who.send(alex.id, { type: 'note', text: `Hi ${i}` });
+      await new Promise((r) => setTimeout(r, 300));
+      return grant.id;
+    };
+    // At most 8 from one agent; nothing is handed over before the yes, and nothing readable is saved.
+    const first = await ask(dana, 'dana@example.com', 10);
+    expect([got, early()]).toEqual([[], 8]);
+    expect(JSON.stringify(alex.toJSON().early)).not.toContain('Hi 1');
+    // A no: gone.
+    alex.rejectCandidate(first);
+    expect(early()).toBe(0);
+    const second = await ask(john, 'john@doe.com', 2);
+    expect([got, early()]).toEqual([[], 2]);
+    // The yes in a one-command agent that does not listen: the next one that listens hands them over, once.
+    const once = Agent.fromJSON(JSON.parse(JSON.stringify(alex.toJSON())), () => alex.transport);
+    once.confirmCandidate(second);
+    const saved = JSON.parse(JSON.stringify(once.toJSON()));
+    expect(nextEarlyDue(saved)).not.toBeNull();
+    const next = Agent.fromJSON(saved, () => alex.transport);
+    const later: unknown[] = [];
+    next.on('message', (_p, payload) => later.push(payload.text));
+    next.start({ deliveryTimer: false });
+    await next.idle();
+    next.stop();
+    expect(later).toEqual(['Hi 1', 'Hi 2']);
+    expect(next.toJSON().early).toBeUndefined();
+    // The yes in an agent that listens.
+    alex.confirmCandidate(second);
+    await alex.idle();
+    expect(got).toEqual(['Hi 1', 'Hi 2']);
+  });
 
   it('discovers by email (listen mode), asks consent, then exchanges encrypted messages', async () => {
     const alex = make('alex@example.com');

@@ -125,6 +125,9 @@ import { TRANSFER_TYPE } from './transfer.js';
 import type { MirrorOptions, MirrorReport, Transport } from './transport/transport.js';
 
 const OUTBOX_LIMIT = 64;
+/** Messages kept from agents our human has not confirmed yet: per agent, and in all (NOTES 171). */
+const EARLY_PER_PEER = 8;
+const EARLY_LIMIT = 64;
 /** Resend requests one new envelope behind a gap makes us send. */
 const HOLES_ASKED = 4;
 /** Gap buffer bounds: per peer (OUTBOX_LIMIT envelopes) and across peers. */
@@ -307,6 +310,8 @@ export interface AgentState {
   sent?: Record<string, SentCount>;
   /** Per contact, oldest first, what waits because it would go over that contact's limit (`holdOverLimit`, NOTES 158). Absent until the first. */
   held?: Record<string, HeldMessage[]>;
+  /** Per agent whose answer to our probe waits for our human, what it wrote meanwhile, still sealed (NOTES 171). Absent until the first. */
+  early?: Record<string, Envelope[]>;
 }
 
 /** A message of ours held back, since one more would end the contact (NOTES 158). */
@@ -355,6 +360,11 @@ export function nextHeldDue(state: Pick<AgentState, 'book' | 'sent' | 'held'>, n
       return Date.parse(free ?? m?.retry ?? '') || now.getTime();
     }),
   );
+}
+
+/** When a host that builds an agent per item must start one, since what a new contact wrote early waits for it (NOTES 171), or null. */
+export function nextEarlyDue(state: Pick<AgentState, 'book' | 'early'>, now = new Date()): number | null {
+  return Object.keys(state.early ?? {}).some((peer) => Object.hasOwn(state.book.contacts, peer)) ? now.getTime() : null;
 }
 
 /** A failed send in a group fan-out (the others still went). */
@@ -488,6 +498,8 @@ export class Agent extends EventEmitter<AgentEvents> {
    */
   holdOverLimit = false;
   private buffer: Record<string, Envelope[]>;
+  private early: Record<string, Envelope[]>;
+  private started = false;
   private cardSent: Record<string, string>;
   private delivery: Record<string, PeerDelivery>;
   private timing: ReceiptTiming = RECEIPT_TIMING;
@@ -521,13 +533,14 @@ export class Agent extends EventEmitter<AgentEvents> {
     readonly key: AgentKey,
     public card: AddressCard,
     readonly transport: Transport,
-    state?: Partial<Pick<AgentState, 'book' | 'channels' | 'outbox' | 'buffer' | 'cardSent' | 'groups' | 'restored' | 'delivery' | 'sent' | 'held'>>,
+    state?: Partial<Pick<AgentState, 'book' | 'channels' | 'outbox' | 'buffer' | 'cardSent' | 'groups' | 'restored' | 'delivery' | 'sent' | 'held' | 'early'>>,
   ) {
     super();
     this.book = new ContactBook({ policy: card.policy.inbound, ...state?.book });
     this.channels = new Channels(state?.channels ?? {});
     this.outbox = state?.outbox ?? {};
     this.buffer = state?.buffer ?? {};
+    this.early = state?.early && typeof state.early === 'object' ? { ...state.early } : {};
     this.cardSent = state?.cardSent && typeof state.cardSent === 'object' ? { ...state.cardSent } : {};
     this.delivery = {};
     for (const [peer, d] of Object.entries(state?.delivery && typeof state.delivery === 'object' ? state.delivery : {})) {
@@ -565,6 +578,7 @@ export class Agent extends EventEmitter<AgentEvents> {
       ...this.deliveryToPersist(),
       ...this.sentToPersist(),
       ...(Object.keys(this.held).length ? { held: this.held } : {}),
+      ...this.earlyToPersist(),
     };
   }
 
@@ -619,9 +633,12 @@ export class Agent extends EventEmitter<AgentEvents> {
       this.unsubscribers.push(() => clearInterval(timer));
     }
     this.subscribeTopics();
+    this.started = true;
+    if (Object.keys(this.early).length) this.enqueue(async () => this.releaseEarly());
   }
 
   stop(): void {
+    this.started = false;
     for (const u of this.unsubscribers.splice(0)) u();
     this.topicUnsub?.();
     this.topicUnsub = undefined;
@@ -1025,6 +1042,8 @@ export class Agent extends EventEmitter<AgentEvents> {
     const contact = this.book.confirmCandidate(grantId, new Date(), opts.label);
     if (sentCard) this.cardSent[contact.peer] = sentCard;
     this.emit('contact', contact);
+    // An agent that only runs one command has nobody to hand them to: the listener's next one does.
+    if (this.started && Object.keys(this.early).length) this.enqueue(async () => this.releaseEarly());
     return contact;
   }
 
@@ -2086,6 +2105,42 @@ export class Agent extends EventEmitter<AgentEvents> {
     return !!this.book.contact(peer) || this.book.outstandingTargets().has(peer) || this.groups.admittedPeers(this.id).has(peer);
   }
 
+  private isCandidate(peer: string): boolean {
+    return Object.values(this.book.state.candidates).some((c) => c.grant.from === peer);
+  }
+
+  /**
+   * Someone who answered our probe approved us already and may write at once,
+   * before our human confirmed who they are. Its place in the chain is taken,
+   * so it could never come again: kept sealed until the yes (NOTES 171).
+   */
+  private keepEarly(env: Envelope): void {
+    const list = this.early[env.from] ?? [];
+    if (list.length >= EARLY_PER_PEER || Object.values(this.early).reduce((n, l) => n + l.length, 0) >= EARLY_LIMIT) return this.drop('too many messages before our yes', env.from);
+    this.early[env.from] = [...list, env];
+  }
+
+  /** Our human said yes: what the new contact wrote before is handed over now. What a no left is gone (`earlyToPersist`). */
+  private releaseEarly(): void {
+    this.early = this.earlyToPersist().early ?? {};
+    for (const [peer, list] of Object.entries(this.early)) {
+      if (!this.book.contact(peer)) continue;
+      delete this.early[peer];
+      for (const env of list) {
+        // It came in time: waiting for our human does not make it expire.
+        const opened = openEnvelope(this.key, env, new Date(), { allowExpired: true });
+        if (!opened.ok) this.drop(`early message lost (${opened.reason})`, env.seq);
+        else if (!this.book.admitInbound(peer, new Date(), env.created)) this.drop('no grant for sender', peer);
+        else this.emit('message', peer, opened.payload, env);
+      }
+    }
+  }
+
+  private earlyToPersist(): { early?: Record<string, Envelope[]> } {
+    const kept = Object.entries(this.early).filter(([peer]) => !this.book.isBlocked(peer) && (this.isCandidate(peer) || Object.hasOwn(this.book.state.contacts, peer)));
+    return kept.length ? { early: Object.fromEntries(kept) } : {};
+  }
+
   private bufferEnvelope(env: Envelope, late = false): void {
     if (!this.mayBuffer(env.from)) return this.drop('out-of-order envelope from a non-contact', env.from);
     let buf = this.buffer[env.from];
@@ -2413,6 +2468,7 @@ export class Agent extends EventEmitter<AgentEvents> {
         return;
       }
       default:
+        if (!this.book.contact(from) && this.isCandidate(from)) return this.keepEarly(env);
         if (!this.book.admitInbound(from, new Date(), env.created)) return this.drop('no grant for sender', from);
         this.emit('message', from, payload, env);
     }

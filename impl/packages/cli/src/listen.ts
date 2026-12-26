@@ -51,7 +51,7 @@ import {
   requestText,
   requestView,
 } from './output.js';
-import { profileArg } from './invites.js';
+import { noNameText } from './invites.js';
 import { applyInviteStanding, meetingAutoApproved, subjectOf, sweepAutoApprove } from './autoapprove.js';
 import {
   changeText,
@@ -342,7 +342,7 @@ async function handleLocked(
         }),
       );
       agent.on('probe-overflow', (o) => events.push({ obj: overflowView(o), human: overflowText(o) }));
-      agent.on('contact', (c) => events.push({ obj: { event: 'contact', ...contactView(c) }, human: `contact ${contactText(c)}${c.label === undefined ? `\n  no name for them yet: rdv contact label ${clean(c.peer)} <name>${profileArg(home.readConfig().profile)}, then "rdv send <name> …" reaches them` : ''}` }));
+      agent.on('contact', (c) => events.push({ obj: { event: 'contact', ...contactView(c) }, human: `contact ${contactText(c)}${noNameText(c, home.readConfig().profile)}` }));
       // One of our human's invite links was used (NOTES 101): tell them who it was, so they can revoke if it was not who they meant.
       // Its secret came on a public topic: revoked, so whoever read it can't use it (review of PR #120).
       agent.on('invite-exposed', (x) =>
@@ -448,7 +448,8 @@ async function handleLocked(
       // We revoked a contact for gross abuse of per-capability limits (§5.3, issue #28): an rdv/revoke went out.
       agent.on('task-abuse', (a) => events.push({ obj: { event: 'task-abuse', ...a }, human: abuseText(a) }));
       agent.on('dropped', (reason, detail) => {
-        const quiet = reason.includes('duplicate'); // relay replays on every restart
+        // Relay replays on every restart, and the receipt of somebody whose yes comes right after it: nothing for the human.
+        const quiet = reason.includes('duplicate') || reason === 'ack from a non-contact';
         // A contact's fork or rollback: its messages are refused until the owner re-syncs (issue #13).
         const peer = (detail as { peer?: unknown } | undefined)?.peer;
         const hint =

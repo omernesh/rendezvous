@@ -153,7 +153,7 @@ import {
   requestView,
 } from './output.js';
 
-import { acceptAfterInit, acceptText, profileArg, readInvite } from './invites.js';
+import { acceptAfterInit, acceptText, noNameText, profileArg, readInvite } from './invites.js';
 
 export const TIERS: Tier[] = [...CORE_TIERS];
 
@@ -1098,7 +1098,7 @@ export async function contactRequest({ home, out, values, positionals }: Ctx): P
     { event: 'request-sent', ...res },
     `request ${res.id} sent to ${res.to} (${res.via === 'topic' ? 'topic probe' : res.fetched ? 'direct to the card fetched by agent ID' : 'direct to card'}, binding ${res.binding})` +
       ('agent_found' in res && !res.agent_found
-        ? `\nNo agent was found for ${res.to}: they may not have Rendezvous yet. Make an invite link to send them: rdv invite create --label "${res.label ?? res.to}"`
+        ? `\nNo agent was found for ${res.to}: they may not have Rendezvous yet. The request was sent anyway and works if their agent is listening. Make an invite link to send them: rdv invite create --label "${res.label ?? res.to}"`
         : ''),
   );
 }
@@ -1177,7 +1177,7 @@ export async function contactConfirm({ home, out, positionals }: Ctx): Promise<v
     await agent.sendCardUpdates(); // our probe carried only the short card; one that fails goes at the next listener start
     return confirmed;
   });
-  out.emit({ event: 'confirmed', ...contactView(contact) }, `confirmed: ${contactText(contact)}`);
+  out.emit({ event: 'confirmed', ...contactView(contact) }, `confirmed: ${contactText(contact)}${noNameText(contact, home.readConfig().profile)}`);
 }
 
 /** `rdv contact reject <grant-id> [--block]`: not the peer we probed for. The probe stays open for others. */
@@ -1260,7 +1260,7 @@ export async function contactGrant({ home, out, values, positionals }: Ctx): Pro
       ...contactView(contact),
       ...(autoApprove ? { auto_approve: autoApprove.ended ? 'off' : { covers: autoApprove.capabilities, not_covered: autoApprove.uncovered } } : {}),
     },
-    `granted: ${contactText(contact)}` + (autoApprove ? `\n${autoApproveKeptText(contact.peer, autoApprove)}` : ''),
+    `granted: ${contactText(contact)}${noNameText(contact, home.readConfig().profile)}` + (autoApprove ? `\n${autoApproveKeptText(contact.peer, autoApprove)}` : ''),
   );
 }
 
