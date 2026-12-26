@@ -100,9 +100,13 @@ function lookAround(p: Places, run: ServiceRunner): Plan {
     const env = defaultServiceEnv();
     const goes = (file: string | null): boolean => file !== null && ((program !== undefined && within(program, file, p)) || (npmCopy() === 'npm' && key(real(file), p) === key(real(env.bin), p)));
     for (const l of registeredListeners(env, run)) {
+      if (l.unsure) {
+        byHand.push(`The background listener ${l.name}, if it is yours (Windows did not say): schtasks /Delete /TN ${l.name} /F`);
+        continue;
+      }
       note(l.home);
       if (!goes(l.program)) {
-        others.push(`the background listener ${l.name}: it starts another copy of Rendezvous (${l.program ?? 'which one could not be read'})`);
+        others.push(`the background listener ${l.name}: ${l.program === null ? 'its program could not be read' : `it starts another copy of Rendezvous (${l.program})`}`);
         continue;
       }
       const h = [...agents, ...elsewhere].find((a) => key(a.dir, p) === key(resolve(l.home), p));

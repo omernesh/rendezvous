@@ -170,16 +170,20 @@ describe('rdv uninstall', () => {
   });
 
   it('on Windows takes only this user\'s tasks, by name or SID', () => {
-    const ids = (user: string) => {
+    const ids = (user: string, self = 'PC\\zoe') => {
       const win: ServiceRunner = (argv) => ({
         code: 0,
         stderr: '',
         stdout: argv[0].endsWith('whoami.exe') ? '"pc\\zoe","S-1-5-21-7"\r\n' : argv.includes('/XML') ? `<Task><Description>rdv-home: &quot;C:\\\\far&quot;</Description><UserId>${user}</UserId></Task>` : '"\\rdv-listen-far","N/A","Ready"\r\n"\\Other","N/A","Ready"\r\n',
       });
-      return registeredListeners({ platform: 'win32', node: 'n', bin: 'b', userHome: root, user: 'PC\\zoe' }, win);
+      return registeredListeners({ platform: 'win32', node: 'n', bin: 'b', userHome: root, user: self }, win);
     };
     for (const me of ['PC\\Zoe', 'S-1-5-21-7']) expect(ids(me), me).toEqual([{ name: 'rdv-listen-far', home: 'C:\\far', program: null }]);
     for (const other of ['PC\\john', 'S-1-5-21-77', 'zoe']) expect(ids(other), other).toEqual([]);
+    // No USERDOMAIN: a name can't be compared, so it is named as unsure; a SID still can.
+    expect(ids('PC\\Zoe', 'zoe')).toEqual([{ name: 'rdv-listen-far', home: 'C:\\far', program: null, unsure: true }]);
+    expect(ids('S-1-5-21-7', 'zoe')).toEqual([{ name: 'rdv-listen-far', home: 'C:\\far', program: null }]);
+    for (const other of ['S-1-5-21-77', 'PC\\john', 'PC\\azoe']) expect(ids(other, 'zoe'), other).toEqual([]);
   });
 
   // The definitions are files only here; what differs elsewhere is covered above.
@@ -198,7 +202,9 @@ describe('rdv uninstall', () => {
     const mine = unit('one', join(root, '.rendezvous/src/impl/packages/cli/dist/src/bin.js'));
     const clone = join(root, 'clone/impl/packages/cli/dist/src/bin.js');
     const theirs = unit('two', clone);
+    writeFileSync(join(dir, 'rdv-listen-gone.service'), `# rdv-home: ${JSON.stringify(join(root, 'far', 'gone'))}\n[Unit]\n`);
     const r = await run({}, 'y');
+    expect(r.said).toContain('rdv-listen-gone: its program could not be read');
     expect(r.said).toContain(`the background listener of ${join(root, 'far', 'one')}`);
     expect(r.said.split('This stays too')[1]).toContain(`rdv-listen-two: it starts another copy of Rendezvous (${clone})`);
     expect([existsSync(mine), existsSync(theirs)]).toEqual([false, true]);

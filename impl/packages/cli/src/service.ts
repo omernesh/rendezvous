@@ -899,8 +899,10 @@ export interface RegisteredListener {
   name: string;
   /** The agent it serves, as its marker says. */
   home: string;
-  /** The rdv it starts. */
+  /** The rdv it starts; null when its definition could not be read. */
   program: string | null;
+  /** Windows did not say who we are (no USERDOMAIN), so it may be another user's: never removed, only named. */
+  unsure?: true;
 }
 
 /**
@@ -909,7 +911,7 @@ export interface RegisteredListener {
  */
 export function registeredListeners(env: ServiceEnv, run: ServiceRunner = spawnRunner): RegisteredListener[] {
   const found: RegisteredListener[] = [];
-  const add = (name: string, text: string, definition: (home: string) => string = () => text) => {
+  const add = (name: string, text: string, definition: (home: string) => string = () => text, unsure = false) => {
     const home = SERVICE_NAME_RE.test(name) ? markedHome(text) : null;
     if (home === null) return;
     let program: string | null = null;
@@ -918,7 +920,7 @@ export function registeredListeners(env: ServiceEnv, run: ServiceRunner = spawnR
     } catch {
       // its script is gone
     }
-    found.push({ name, home, program });
+    found.push({ name, home, program, ...(unsure ? { unsure } : {}) });
   };
   if (env.platform === 'win32') {
     const all = run(['schtasks', '/Query', '/FO', 'CSV', '/NH']).stdout;
@@ -933,7 +935,9 @@ export function registeredListeners(env: ServiceEnv, run: ServiceRunner = spawnR
     for (const name of new Set([...all.matchAll(/^"\\(rdv-listen-[A-Za-z0-9_.-]+)"/gm)].map((m) => m[1]))) {
       const task = run(['schtasks', '/Query', '/TN', name, '/XML']).stdout;
       const users = [...task.matchAll(/<UserId>([^<]*)<\/UserId>/g)].map((m) => unxml(m[1]).trim());
-      if (users.length && users.every(mine)) add(name, task, (home) => readFileSync(join(home, 'service', `${name}.vbs`)).toString('utf16le'));
+      // Without USERDOMAIN we have only our bare name: the same name in some domain may be us, or not.
+      const maybe = (id: string): boolean => !!env.user && !env.user.includes('\\') && id.toLowerCase().endsWith(`\\${env.user.toLowerCase()}`);
+      if (users.length && users.every((id) => mine(id) || maybe(id))) add(name, task, (home) => readFileSync(join(home, 'service', `${name}.vbs`)).toString('utf16le'), !users.every(mine));
     }
     return found;
   }

@@ -6093,6 +6093,10 @@ say. What had to be known, or went wrong:
   `rdv listen` without it, which found no agent. It uses the default profile.
 - `rdv uninstall --with-agents` told the user to close an AI app when the
   agent was in use by `rdv listen`.
+- From the review of #253: a listener whose script is gone is called
+  unreadable, not "another copy"; and on Windows without `USERDOMAIN` a
+  listener whose owner is given by name can't be told from another user's,
+  so `rdv uninstall` leaves it and names it with the command to remove it.
 
 ## Not implemented yet
 
