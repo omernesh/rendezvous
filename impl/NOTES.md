@@ -6180,8 +6180,8 @@ was taken, and the first receipt after Alex's yes covered it: John read
   it (`rdv/resend`) after the yes. After a no the chain goes on without it.
 - The peer's revoke also ends its answer to our probe: a yes to that would
   make a contact only we have.
-- Only messages. A group invite, a card update or changed permissions sent
-  before the yes are still dropped.
+- Only messages at first; a group invite, a card update and changed
+  permissions since NOTES 173.
 - The yes is often given in an agent that runs one command and has nobody to
   hand messages to. `start()` does it, and `nextEarlyDue` wakes the listener.
 - Not in a backup. No wire change: the sender needs no update.
@@ -6208,6 +6208,20 @@ was taken, and the first receipt after Alex's yes covered it: John read
   has it and this field is not shown. The confirm phrase, the terminal and
   the asker's own form ("is this the agent you were looking for?") are as
   before.
+
+## 173. A group invite, a newer card and changed permissions before the yes (issue #260)
+
+NOTES 171 kept only messages. The other three things a new contact may send
+were dropped the same way: refused as a non-contact's, their place in the
+chain taken, and later covered by a receipt.
+
+- `forContacts` names what waits for the yes: messages, files, card updates,
+  group invites and reverse grants. All of it shares the limits, the order
+  and the end (a no, a block, a revoke) of NOTES 171.
+- After the yes each goes through `dispatch` like any contact's, with its own
+  checks and rate limits. The yes covers none of them: a group invite still
+  asks its own question, and what the peer allows us counts only from then.
+- No wire change.
 
 ## Not implemented yet
 

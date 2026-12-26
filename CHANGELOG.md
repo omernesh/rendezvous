@@ -17,6 +17,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ### Fixed
 - After you approve something, your assistant says "sent" only when a relay took it. Before, it could say so when nothing had left, or only a part, also in groups.
 - You approve someone who found you by email and write to them right away: your message now reaches them as soon as they confirm you. Before, it was lost, though your agent could be told it had arrived.
+- The same for a group invite, changed permissions and a changed card you send that early ([#260](https://github.com/omernesh/rendezvous/issues/260)).
 - In a terminal: `rdv contact request` no longer sounds as if nothing was sent when the other agent has no public card, `rdv contact grant` and `confirm` say how to name a contact without a name, and `rdv listen` no longer starts with a "dropped" line after you accept an invite.
 
 ## 0.25.0 - 2026-12-26 {#v0-25-0}

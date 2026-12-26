@@ -40359,6 +40359,11 @@ function stepTransfer(state2, msg, supported) {
 }
 
 // packages/core/dist/agent.js
+function forContacts(p) {
+  if (p.type === "rdv/contact-grant")
+    return isReverseGrant(p);
+  return !p.type.startsWith("rdv/") || p.type === TRANSFER_TYPE || p.type === CARD_UPDATE_TYPE || p.type === GROUP_INVITE_TYPE;
+}
 var OUTBOX_LIMIT = 64;
 var EARLY_PER_PEER = 8;
 var EARLY_LIMIT = 64;
@@ -42094,7 +42099,7 @@ var Agent = class _Agent extends EventEmitter {
     const c = this.channels.state[env.from];
     if (this.mayBuffer(env.from) || !this.isCandidate(env.from) || !c || c.refused || env.seq <= c.inSeq)
       return false;
-    if (payload.type.startsWith("rdv/") && payload.type !== TRANSFER_TYPE || this.earlyRoom(env.from))
+    if (!forContacts(payload) || this.earlyRoom(env.from))
       return false;
     c.inSeen = Math.max(c.inSeen ?? 0, env.seq);
     this.early[env.from] ??= [];
@@ -42121,10 +42126,8 @@ var Agent = class _Agent extends EventEmitter {
         const opened = openEnvelope(this.key, env, /* @__PURE__ */ new Date(), { allowExpired: true });
         if (!opened.ok)
           this.drop(`early message lost (${opened.reason})`, env.seq);
-        else if (!this.book.admitInbound(peer, /* @__PURE__ */ new Date(), env.created))
-          this.drop("no grant for sender", peer);
         else
-          this.emit("message", peer, opened.payload, env);
+          await this.dispatch(env, opened.payload);
       }
       await this.askForHoles(peer, true);
     }
@@ -42289,6 +42292,8 @@ var Agent = class _Agent extends EventEmitter {
   }
   async dispatch(env, payload) {
     const from = env.from;
+    if (forContacts(payload) && !this.book.contact(from) && this.isCandidate(from))
+      return this.keepEarly(env);
     switch (payload.type) {
       case "rdv/contact-request": {
         const req = payload;
@@ -42501,8 +42506,6 @@ var Agent = class _Agent extends EventEmitter {
         return;
       }
       default:
-        if (!this.book.contact(from) && this.isCandidate(from))
-          return this.keepEarly(env);
         if (!this.book.admitInbound(from, /* @__PURE__ */ new Date(), env.created))
           return this.drop("no grant for sender", from);
         this.emit("message", from, payload, env);

@@ -124,6 +124,12 @@ import { type AgentKey, generateKey, keyFromSecret } from './identity.js';
 import { TRANSFER_TYPE } from './transfer.js';
 import type { MirrorOptions, MirrorReport, Transport } from './transport/transport.js';
 
+/** What only a contact may send us. From somebody whose answer our human has not confirmed yet it waits for the yes (NOTES 171, 173). */
+function forContacts(p: Payload): boolean {
+  if (p.type === 'rdv/contact-grant') return isReverseGrant(p);
+  return !p.type.startsWith('rdv/') || p.type === TRANSFER_TYPE || p.type === CARD_UPDATE_TYPE || p.type === GROUP_INVITE_TYPE;
+}
+
 const OUTBOX_LIMIT = 64;
 /** Messages kept from agents our human has not confirmed yet: per agent, and in all (NOTES 171). */
 const EARLY_PER_PEER = 8;
@@ -2134,7 +2140,7 @@ export class Agent extends EventEmitter<AgentEvents> {
   private earlyFull(env: Envelope, payload: Payload): boolean {
     const c = this.channels.state[env.from];
     if (this.mayBuffer(env.from) || !this.isCandidate(env.from) || !c || c.refused || env.seq <= c.inSeq) return false;
-    if ((payload.type.startsWith('rdv/') && payload.type !== TRANSFER_TYPE) || this.earlyRoom(env.from)) return false;
+    if (!forContacts(payload) || this.earlyRoom(env.from)) return false;
     c.inSeen = Math.max(c.inSeen ?? 0, env.seq);
     this.early[env.from] ??= []; // full with others' messages: the yes must still wake us to ask for this one
     return true;
@@ -2160,8 +2166,7 @@ export class Agent extends EventEmitter<AgentEvents> {
         // It came in time: waiting for our human does not make it expire.
         const opened = openEnvelope(this.key, env, new Date(), { allowExpired: true });
         if (!opened.ok) this.drop(`early message lost (${opened.reason})`, env.seq);
-        else if (!this.book.admitInbound(peer, new Date(), env.created)) this.drop('no grant for sender', peer);
-        else this.emit('message', peer, opened.payload, env);
+        else await this.dispatch(env, opened.payload); // now as any contact's: the same checks and limits
       }
       await this.askForHoles(peer, true); // what we had no room for
     }
@@ -2314,6 +2319,7 @@ export class Agent extends EventEmitter<AgentEvents> {
 
   private async dispatch(env: Envelope, payload: Payload): Promise<void> {
     const from = env.from;
+    if (forContacts(payload) && !this.book.contact(from) && this.isCandidate(from)) return this.keepEarly(env);
     switch (payload.type) {
       case 'rdv/contact-request': {
         const req = payload as unknown as ContactRequest;
@@ -2500,7 +2506,6 @@ export class Agent extends EventEmitter<AgentEvents> {
         return;
       }
       default:
-        if (!this.book.contact(from) && this.isCandidate(from)) return this.keepEarly(env);
         if (!this.book.admitInbound(from, new Date(), env.created)) return this.drop('no grant for sender', from);
         this.emit('message', from, payload, env);
     }
