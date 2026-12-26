@@ -55,10 +55,10 @@ function forms(onTask?: (p: ElicitRequest['params']) => ElicitResult | Promise<E
 }
 
 /** Alex and John, contacts, each granting the other request/v1. Alex's agent may fetch from the local store (`alexFetch`). */
-async function connected(opts: { alexFetch?: boolean } = {}) {
+async function connected(opts: { alexFetch?: boolean; alexTask?: Parameters<typeof forms>[0] } = {}) {
   root = mkdtempSync(join(tmpdir(), 'rdv-files-'));
   const johnForms = forms();
-  const alexForms = forms();
+  const alexForms = forms(opts.alexTask);
   const fetchOpts = opts.alexFetch === false ? undefined : { ca: store.ca, unsafeAllowAddresses: ['127.0.0.1'] };
   const alex = await makeSide('alex', join(root, 'alex'), { elicit: alexForms.handler, fileFetch: fetchOpts });
   const john = await makeSide('john', join(root, 'john'), { elicit: johnForms.handler, fileFetch: { ca: store.ca, unsafeAllowAddresses: ['127.0.0.1'] } });
@@ -184,17 +184,6 @@ describe('a doc review with a file: release gate, then fetch, verify, decrypt (S
     }
     expect(john.home.readTasks().releases[id]).toBeUndefined();
     expect(existsSync(join(john.home.dir, 'files.json'))).toBe(false);
-    // A request made here carries no files: refused, not sent without them (NOTES 167).
-    const tasks = JSON.stringify(john.home.readTasks());
-    const small = join(root, 'small.txt');
-    writeFileSync(small, 'small');
-    for (const extra of [{ inline_files: [small] }, { files: [{ sha256: 'a'.repeat(64), url: 'https://files.example.com/x' }] }]) {
-      const r = await john.call('rdv_task', { action: 'request', to: 'alex', text: 'The notes', ...extra });
-      expect(r.isError).toBe(true);
-      expect(r.text).toContain('Nothing was sent');
-      expect(r.text).toMatch(/rdv task request .* --home "/);
-    }
-    expect(JSON.stringify(john.home.readTasks())).toBe(tasks);
     const { sha256, url, cipher } = await prepareAndUpload(john);
     await ok(john, 'rdv_task', { action: 'submit', task_id: id, files: [{ sha256, url }] });
     await ok(john, 'rdv_task', { action: 'approve-release', task_id: id });
@@ -211,6 +200,59 @@ describe('a doc review with a file: release gate, then fetch, verify, decrypt (S
     expect((await alex.call('rdv_file', { action: 'fetch', task_id: id })).text).toMatch(/size|length|mismatch/);
     store.put(new URL(url).pathname, cipher);
     expect((await ok(alex, 'rdv_file', { action: 'fetch', task_id: id })).verified).toBe(true);
+  });
+});
+
+describe('a request from a chat with files (NOTES 168)', () => {
+  const requested = (s: Side) => s.home.readTasks();
+  it('sends only after the form that shows recipient, text, name, size and path; a no sends nothing', async () => {
+    let answer: ElicitResult = { action: 'decline' };
+    const { alex, john, johnId, alexForms } = await connected({ alexTask: (p) => (p.message.includes('with your files') ? answer : { action: 'accept', content: { approve: true } }) });
+    const path = join(root, 'notes.txt');
+    writeFileSync(path, 'all good');
+    const ask = { action: 'request', agent_id: johnId, text: 'The notes', inline_files: [path] };
+    const before = JSON.stringify(requested(alex));
+    expect(await ok(alex, 'rdv_task', ask)).toMatchObject({ approved: false, answer: 'declined' });
+    answer = { action: 'accept', content: { approve: false } };
+    expect(await ok(alex, 'rdv_task', ask)).toMatchObject({ approved: false, answer: 'left unticked' });
+    expect(JSON.stringify(requested(alex))).toBe(before);
+    expect((await ok(john, 'rdv_task', { action: 'list' })).tasks).toEqual([]);
+
+    answer = { action: 'accept', content: { approve: true } };
+    const r = await ok(alex, 'rdv_task', ask);
+    const form = alexForms.asked.at(-1)!;
+    for (const x of ['To: ', johnId, '"The notes"', '"notes.txt"', '8 bytes', `read from ${path}`]) expect(form).toContain(x);
+    expect(r).toMatchObject({ state: 'submitted' });
+    expect(requested(alex).requests).toBeUndefined();
+    expect(alex.home.readAudit().at(-1)).toMatchObject({ gate: 'release', by: 'human', peer: johnId });
+    const got = await waitEvent(john, taskEvent(r.task_id, 'received'), 'the request', T);
+    expect(got.files[0]).toMatchObject({ name: 'notes.txt', size: 8 });
+
+    // The agent's own files never, and no form for them.
+    const n = alexForms.asked.length;
+    const secret = await alex.call('rdv_task', { ...ask, inline_files: [join(alex.home.dir, 'agent.json')] });
+    expect(secret.isError).toBe(true);
+    expect(secret.text).toContain('Rendezvous home');
+    // Nor files with any other action.
+    expect((await alex.call('rdv_task', { action: 'input', task_id: r.task_id, text: 'x', inline_files: [path] })).isError).toBe(true);
+    expect(alexForms.asked).toHaveLength(n);
+  });
+
+  it('a file that changes while the form is open is not sent', async () => {
+    let path = '';
+    const { alex, john, johnId } = await connected({
+      alexTask: (p) => {
+        if (p.message.includes('with your files')) writeFileSync(path, 'something else');
+        return { action: 'accept', content: { approve: true } };
+      },
+    });
+    path = join(root, 'notes.txt');
+    writeFileSync(path, 'all good');
+    const r = await alex.call('rdv_task', { action: 'request', agent_id: johnId, text: 'The notes', inline_files: [path] });
+    expect(r.isError).toBe(true);
+    await new Promise((x) => setTimeout(x, 300));
+    expect((await ok(john, 'rdv_task', { action: 'list' })).tasks).toEqual([]);
+    expect(requested(alex).requests).toBeUndefined();
   });
 });
 

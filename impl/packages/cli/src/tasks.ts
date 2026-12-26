@@ -934,14 +934,32 @@ export async function requestPeer(
  * releases exactly what they were shown (`rdv task release <hold-id> --code`,
  * or rdv_task "approve-release" with a form or a confirm phrase).
  */
-export async function holdRequest(
-  home: Home,
-  agent: Agent,
-  registry: CapabilityRegistry,
-  peer: string,
-  capability: string,
-  opts: { text?: string[]; input?: unknown; expires?: string; files: TaskPart[]; notes: FileNote[] },
-): Promise<{ held: HeldRequest; digest: string }> {
+export async function holdRequest(home: Home, agent: Agent, registry: CapabilityRegistry, peer: string, capability: string, opts: FileRequest): Promise<{ held: HeldRequest; digest: string }> {
+  const held = checkRequest(home, agent, registry, peer, capability, opts);
+  const s = home.readTasks();
+  s.requests = { ...(s.requests ?? {}), [held.id]: held };
+  pruneReleases(s, new Date());
+  if (!s.requests || !Object.hasOwn(s.requests, held.id)) throw new CliError('that request could not be held (its deadline has passed)');
+  home.writeTasks(s);
+  return { held, digest: heldRequestDigest(held) };
+}
+
+export interface FileRequest {
+  text?: string[];
+  input?: unknown;
+  expires?: string;
+  files: TaskPart[];
+  notes: FileNote[];
+}
+
+/**
+ * Everything of a request with files except its ID and time: what the form of a request made in a chat is bound to
+ * (NOTES 168). The step runs again with the human's answer, and must then come out the same.
+ */
+export const requestContentDigest = (h: HeldRequest): string => heldRequestDigest({ ...h, id: '', created: '' });
+
+/** A request with the owner's files, checked as it would be sent. Nothing is kept or sent. */
+export function checkRequest(home: Home, agent: Agent, registry: CapabilityRegistry, peer: string, capability: string, opts: FileRequest): HeldRequest {
   const contact = agent.book.contact(peer);
   if (!contact) throw new CliError(`no active contact ${peer}`);
   needsFilesExtension(agent, peer);
@@ -960,11 +978,22 @@ export async function holdRequest(
   };
   // Refused now, not at release, if it could not be sent as it stands (a dry run on a copy; nothing is kept of it).
   askable(contact, capability, 'you', () => requestTask(structuredClone(s.engine), peer, capability, taskCtx(registry, contact, 'outbound', now), requestOptions(held, contact)));
-  s.requests = { ...(s.requests ?? {}), [held.id]: held };
-  pruneReleases(s, now);
-  if (!s.requests || !Object.hasOwn(s.requests, held.id)) throw new CliError('that request could not be held (its deadline has passed)');
-  home.writeTasks(s);
-  return { held, digest: heldRequestDigest(held) };
+  return held;
+}
+
+/**
+ * The human approved exactly this content in a form (`digest`, requestContentDigest): held and released in one step,
+ * so it is checked, audited and sent like any other release, and nothing stays behind if it can't be sent.
+ */
+export async function sendApprovedRequest(home: Home, agent: Agent, registry: CapabilityRegistry, peer: string, capability: string, opts: FileRequest, digest: string): Promise<TaskRun & { taskId: string }> {
+  const r = await holdRequest(home, agent, registry, peer, capability, opts);
+  try {
+    if (requestContentDigest(r.held) !== digest) throw new TaskChangedError('the request or one of its files changed since your user reviewed it. Nothing was sent.');
+    return await approveHeldRequest(home, agent, registry, r.held.id, r.digest);
+  } catch (err) {
+    discardHeldRequest(home, r.held.id);
+    throw err;
+  }
 }
 
 const requestOptions = (h: HeldRequest, contact: Contact) => ({

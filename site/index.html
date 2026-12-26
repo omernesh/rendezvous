@@ -1053,7 +1053,7 @@ rdv address remove +15555550100</code></pre>
 rdv task submit &lt;task-id&gt; --file &lt;sha256&gt;=https://files.example.com/q4
 rdv task release &lt;task-id&gt; --code &lt;code&gt;  # you see the file's name, size, hash, URL and recipient first
 rdv file fetch &lt;task-id&gt; --file 1          # the receiver: verified, decrypted, saved in quarantine</code></pre>
-          <p>A file you send leaves only when you release the result it is in. To send one with a request of yours, prepare and upload it, then <code>rdv task request John --text "…" --file &lt;sha256&gt;=&lt;url&gt;</code>. Direct transfer is your setting, off by default (<code>rdv file direct-transfer on</code>): with it off, a contact's request for one is declined; with it on, the request is shown to you. Nothing ever connects on its own, and this version implements no direct-transfer protocol yet, so files move by URL.</p>
+          <p>A file you send leaves only when you release the result it is in. To send a small one from a chat, tell your assistant <q>Send John notes.txt</q>: a form shows you the file and who gets it, and nothing leaves before your yes. In a terminal, prepare and upload a larger one, then <code>rdv task request John --text "…" --file &lt;sha256&gt;=&lt;url&gt;</code>. Direct transfer is your setting, off by default (<code>rdv file direct-transfer on</code>): with it off, a contact's request for one is declined; with it on, the request is shown to you. Nothing ever connects on its own, and this version implements no direct-transfer protocol yet, so files move by URL.</p>
         </details>
         <details>
           <summary><span class="tag">shipped (0.4)</span> Can I have group chats?</summary>

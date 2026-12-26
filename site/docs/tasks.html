@@ -152,7 +152,10 @@ can go inline.</p>
     --file &lt;sha256&gt;=&lt;https-url&gt;</code> (or <code>rdv_task</code> "submit" with <code>files</code>). It leaves
     only when you release the result, and the release view shows each file's
     name, size, full sha256, URL, the path it was read from and the recipient.
-    Files inside a Rendezvous home and the secret files are refused.</li>
+    Files inside a Rendezvous home and the secret files are refused.
+    With a request of your own, tell your assistant "Send John notes.txt": a
+    form shows the same, and nothing is sent before your yes. In a terminal:
+    <code>rdv task request</code>, then the release line it prints.</li>
 <li><strong>Receiving.</strong> A file a peer sends is listed and never fetched on arrival.
     <code>rdv file fetch &lt;task-id&gt;</code> (or <code>rdv_file</code> "fetch") works only for a task
     whose start gate you passed, or for results of a task you requested. It uses

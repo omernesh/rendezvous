@@ -7,6 +7,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ## Unreleased
 
 ### Added
+- "Send John notes.txt" works in a chat (up to 16 KiB): a form shows you the file, where it is on your computer and who gets it, and nothing leaves before your yes. An app without forms refuses it and gives the terminal line.
 - `rdv uninstall` takes Rendezvous off your computer: it shows what it removes and asks first. Your agents, with their keys and contacts, stay unless you add `--with-agents`.
 - Relays are reached through the proxy in `HTTPS_PROXY` (with `NO_PROXY`), so Rendezvous works on networks where nothing else leads out. When the proxy refuses, you are told why.
 
@@ -19,7 +20,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Fixed
 - When no relay can be reached (no internet, or a network that blocks WebSocket connections), your assistant and the terminal say so within seconds, with what to try. An invite is still made, with the warning beside it.
-- From a chat, a request with a file was sent without the file, and nobody was told. It is refused now, with the terminal line that does send it.
+- From a chat, a request with a file was sent without the file, and nobody was told.
 - The steps to update the Claude Code plugin really update it: the old ones could leave the old version running.
 - Asking a contact for something they have not allowed yet now says that a message works, and who can allow it.
 
