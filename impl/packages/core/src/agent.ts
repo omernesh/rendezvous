@@ -2136,6 +2136,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     if (this.mayBuffer(env.from) || !this.isCandidate(env.from) || !c || c.refused || env.seq <= c.inSeq) return false;
     if ((payload.type.startsWith('rdv/') && payload.type !== TRANSFER_TYPE) || this.earlyRoom(env.from)) return false;
     c.inSeen = Math.max(c.inSeen ?? 0, env.seq);
+    this.early[env.from] ??= []; // full with others' messages: the yes must still wake us to ask for this one
     return true;
   }
 

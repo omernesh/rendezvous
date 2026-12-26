@@ -137,6 +137,19 @@ describe('two agents over a Nostr relay', () => {
     alex.confirmCandidate(fourth);
     for (let i = 0; i < 40 && got.length < 12; i++) await new Promise((r) => setTimeout(r, 50));
     expect(got).toEqual(Array.from({ length: 12 }, (_, i) => `Hi ${i + 1}`));
+    // Full with what others wrote: not even the first one fits, and it is asked for after the yes too.
+    got.length = 0;
+    const gwen = make('gwen@example.com');
+    const hugo = make('hugo@example.com');
+    await new Promise((r) => setTimeout(r, 200));
+    await ask(gwen, 'gwen@example.com', 1);
+    const store = (alex as unknown as { early: Record<string, Envelope[]> }).early;
+    store[gwen.id] = Array.from({ length: 64 }, () => store[gwen.id][0]);
+    const fifth = await ask(hugo, 'hugo@example.com', 1);
+    expect(store[hugo.id]).toEqual([]);
+    alex.confirmCandidate(fifth);
+    for (let i = 0; i < 40 && got.length < 1; i++) await new Promise((r) => setTimeout(r, 50));
+    expect(got).toEqual(['Hi 1']);
   });
 
   it('discovers by email (listen mode), asks consent, then exchanges encrypted messages', async () => {

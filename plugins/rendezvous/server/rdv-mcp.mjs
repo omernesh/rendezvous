@@ -42097,6 +42097,7 @@ var Agent = class _Agent extends EventEmitter {
     if (payload.type.startsWith("rdv/") && payload.type !== TRANSFER_TYPE || this.earlyRoom(env.from))
       return false;
     c.inSeen = Math.max(c.inSeen ?? 0, env.seq);
+    this.early[env.from] ??= [];
     return true;
   }
   /**
