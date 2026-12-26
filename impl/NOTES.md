@@ -6297,6 +6297,15 @@ A walk with the published 0.28.0 as new people: in an app, one sentence and one 
   No separator joins two commands in cmd, Windows PowerShell and bash alike.
   The first command leaves the second alone when both are pasted.
 
+## 179. The invite page on a phone
+
+Most invites are opened on a phone, from a chat, by people who don't have Rendezvous. The big Connect button copied a sentence that their assistant there can't use, and "send the link to myself" came after it as a small button.
+
+- **On a phone or tablet** (the test the front page uses) the big button is "Connect on my computer". It opens the share sheet with the whole link, or copies it where there is none, as in some apps' own browsers. The steps for a computer are left out: they are on the same page when it is opened there.
+- **Who already has Rendezvous** (a gateway) gets "Share to my assistant" and "Copy the sentence" below.
+- **Nothing else changes on a computer.** The link stays in the browser: the page sends it nowhere, the person picks where it goes.
+- **Preview in chats:** `/i` and `/to` have a title, a line and the site's picture. They are the same for every link. A chat app that builds the preview asks for the page without the part after `#`, as a browser does.
+
 ## Not implemented yet
 
 

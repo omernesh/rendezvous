@@ -94,34 +94,74 @@ describe('invite landing page decoder', () => {
   });
 });
 
-describe('the lines the page shows for a real link', () => {
-  it('fills in the link, and the terminal lines make the agent that the next step finds (NOTES 167)', async () => {
-    const site = join(import.meta.dirname, '..', '..', '..', '..', 'site');
-    const html = readFileSync(join(site, 'i.html'), 'utf8');
-    // Just enough of a page: every element takes anything, and keeps its text.
+describe('what the page shows for a real link', () => {
+  const site = join(import.meta.dirname, '..', '..', '..', '..', 'site');
+  const COMPUTER = { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', platform: 'Linux x86_64', maxTouchPoints: 0 };
+  const PHONE = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', platform: 'iPhone', maxTouchPoints: 5 };
+
+  /** Runs the page's script with just enough of a page: every element takes anything, and keeps its text and handlers. */
+  async function open(file: string, pathname: string, hash: string, navigator: object) {
+    const html = readFileSync(join(site, file), 'utf8');
     const els = new Map<string, Record<string, unknown>>();
     const element = () => {
       const own: Record<string, unknown> = { options: [{ text: '' }], selectedIndex: 0 };
-      for (const m of ['setAttribute', 'getAttribute', 'removeAttribute', 'appendChild', 'addEventListener', 'querySelector']) own[m] = () => undefined;
+      for (const m of ['setAttribute', 'getAttribute', 'removeAttribute', 'appendChild', 'querySelector', 'scrollIntoView']) own[m] = () => undefined;
+      own.addEventListener = (type: string, f: unknown) => void (own[type] = f);
       return own;
     };
     const byId = (id: string) => {
-      if (!html.includes(`id="${id}"`)) return null;
-      if (!els.has(id)) els.set(id, element());
-      return els.get(id);
+      const tag = new RegExp(`<[^>]* id="${id}"[^>]*>`).exec(html)?.[0];
+      if (!tag) return null;
+      if (!els.has(id)) els.set(id, Object.assign(element(), { hidden: / hidden[ >]/.test(tag) }));
+      return els.get(id)!;
     };
-    const i = { agentId: generateKey().id, relays: ['wss://nos.lol'], secret: newInviteSecret(), expires: '2999-01-01T12:00:00.000Z' };
-    const url = inviteUrl(i);
-    const location = { origin: new URL(url).origin, hash: new URL(url).hash, pathname: '/i' };
-    const window = { location, matchMedia: () => ({ matches: true }), addEventListener: () => undefined };
+    const location = { origin: 'https://rendezvous.nesher.co', hash, pathname };
+    const window = { location, matchMedia: () => ({ matches: navigator === COMPUTER }), addEventListener: () => undefined };
     const document = { getElementById: byId, querySelector: () => null, querySelectorAll: () => [], createElementNS: element, createElement: element, addEventListener: () => undefined, body: element(), documentElement: element() };
     new Script(readFileSync(join(site, 'invite.js'), 'utf8')).runInContext(
-      createContext({ window, document, location, navigator: { userAgent: '', platform: '', maxTouchPoints: 0 }, crypto, TextEncoder, TextDecoder, URL, atob, btoa, setTimeout, console }),
+      createContext({ window, document, location, navigator, crypto, TextEncoder, TextDecoder, URL, atob, btoa, setTimeout, console }),
     );
-    for (let n = 0; n < 50 && els.get('invite-terminal-line')?.textContent === undefined; n++) await new Promise((r) => setTimeout(r, 20));
-    expect(els.get('invite-terminal-line')?.textContent).toBe(`rdv init --invite "${url}"`);
-    expect(els.get('invite-accept-line')?.textContent).toBe(`rdv invite accept "${url}"`);
-    expect(els.get('invite-claude-line')?.textContent).toContain(url);
+    for (let n = 0; n < 50 && els.get('invite-claude-line')?.textContent === undefined; n++) await new Promise((r) => setTimeout(r, 20));
+    return (id: string) => byId(id) as { hidden: boolean; textContent: string; click: () => void };
+  }
+  const invite = () => inviteUrl({ agentId: generateKey().id, relays: ['wss://nos.lol'], secret: newInviteSecret(), expires: '2999-01-01T12:00:00.000Z' });
+
+  it('fills in the link, and the terminal lines make the agent that the next step finds (NOTES 167)', async () => {
+    const url = invite();
+    const el = await open('i.html', '/i', new URL(url).hash, COMPUTER);
+    expect(el('invite-terminal-line').textContent).toBe(`rdv init --invite "${url}"`);
+    expect(el('invite-accept-line').textContent).toBe(`rdv invite accept "${url}"`);
+    expect(el('invite-claude-line').textContent).toContain(url);
+    // On a computer: the sentence and the steps, and nothing about another computer.
+    expect(['invite-button', 'setup-steps', 'open-claude', 'invite-phone', 'open-copy'].map((id) => !!el(id).hidden)).toEqual([false, false, false, true, true]);
+  });
+
+  it.each(['i.html', 'to.html'])('on a phone the big button sends the whole link on, and no step for a computer is shown: %s (NOTES 179)', async (file) => {
+    const url = file === 'i.html' ? invite() : 'https://rendezvous.nesher.co/to#alex@example.com';
+    const shared: Array<Record<string, string>> = [];
+    const share = (d: Record<string, string>) => (shared.push(d), Promise.resolve());
+    const el = await open(file, `/${file.slice(0, -5)}`, new URL(url).hash, { ...PHONE, share });
+    expect(['invite-phone', 'invite-open', 'open-share', 'open-copy'].map((id) => !!el(id).hidden)).toEqual([false, false, false, false]);
+    expect(['invite-button', 'invite-hint', 'setup-steps', 'open-claude', 'open-claude-code'].map((id) => !!el(id).hidden)).toEqual([true, true, true, true, true]);
+    el('phone-send').click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(shared).toEqual([{ url }]);
+    expect(el('phone-hint').textContent).toMatch(/open the link on your computer/);
+    el('open-share').click();
+    expect(shared[1]!.text).toContain(url);
+  });
+
+  it('on a phone without a share sheet it copies the link, and says how when that fails too', async () => {
+    const url = invite();
+    const copied: string[] = [];
+    const el = await open('i.html', '/i', new URL(url).hash, { ...PHONE, clipboard: { writeText: (t: string) => (copied.push(t), Promise.resolve()) } });
+    expect(el('phone-send').textContent).toBe('Copy the link for my computer');
+    el('phone-send').click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect([copied, el('phone-send').textContent]).toEqual([[url], 'Copied']);
+    const none = await open('i.html', '/i', new URL(url).hash, PHONE);
+    none('phone-send').click();
+    expect(none('phone-hint').textContent).toMatch(/from the address bar/);
   });
 });
 
