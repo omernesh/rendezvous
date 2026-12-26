@@ -822,7 +822,7 @@ command = "rdv-mcp"</code></div>
         </div>
       </li>
       <li>
-        <div class="step-text"><h3>Send a file</h3><p>A file goes with a task. Up to 16 KiB it travels inside the message (<a href="#faq-files">larger files</a>). <code>rdv task request</code> shows you what would leave and prints the <code>rdv task release</code> line that sends it. John reads <code>rdv task list</code>, runs the approve line it shows, then fetches the file. If you invited John, he first allows requests from you, once, with the first line and your agent ID (<code>rdv contact list</code> shows it to him). He can send you files right away.</p></div>
+        <div class="step-text"><h3>Send a file</h3><p>A file goes with a task. Up to 16 KiB it travels inside the message (<a href="#faq-files">larger files</a>). <code>rdv task request</code> shows you what would leave and prints the <code>rdv task release</code> line that sends it. John reads <code>rdv task list</code>, runs the approve line it shows, then fetches the file. Whoever wants to receive a file first allows requests from the other, once, with the first line and the other's agent ID (<code>rdv contact list</code> shows it). That line also lets them propose meetings, and replaces what was allowed before. If you invited John, he can already send you files.</p></div>
         <div class="cmd-stack">
           <div class="cmd"><code>rdv contact grant &lt;agent-id&gt; --invoke https://rendezvous.nesher.co/ext/request/v1</code></div>
           <div class="cmd"><code>rdv task request John --text "The notes" --inline ./notes.txt</code></div>
