@@ -102,6 +102,47 @@ async function remake(home: Home, peer: string): Promise<() => Promise<void>> {
     });
 }
 
+describe('confirming a probe answer: "They may ask my assistant for things" (NOTES 176)', () => {
+  it('is not offered for somebody our human granted something before, and what they hold stays', async () => {
+    root = mkdtempSync(join(tmpdir(), 'rdv-inbound-'));
+    const fields: Array<Record<string, unknown>> = [];
+    const answers: ElicitResult[] = [{ action: 'decline' }, { action: 'accept', content: { approve: true, may_send_requests: true } }];
+    const alex = await makeSide('alex', join(root, 'alex'), {
+      elicit: (p) => (fields.push((p as { requestedSchema: { properties: Record<string, unknown> } }).requestedSchema.properties), answers.shift()!),
+    });
+    const john = await makeSide('john', join(root, 'john'), { elicit: () => ({ action: 'accept', content: { approve: true } }) });
+    sides.push(alex, john);
+    const johnAt = `john+${randomBytes(3).toString('hex')}@doe.com`;
+    await ok(alex, 'rdv_init', { profile: 'alex', relays: [relay.url] });
+    const j = await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: johnAt, relays: [relay.url] });
+    await new Promise((r) => setTimeout(r, 300));
+    await ok(alex, 'rdv_request_contact', { target: johnAt });
+    const req = await waitEvent(john, (e) => e.type === 'contact_request', 'the request', 10_000);
+    await ok(john, 'rdv_grant', { request_id: req.request_id });
+    const cand = await waitEvent(alex, (e) => e.type === 'contact_candidate', 'the probe answer', 10_000);
+    // Nobody Alex granted anything: the line is there.
+    await ok(alex, 'rdv_grant', { grant_id: cand.grant_id });
+    expect(fields[0]).toHaveProperty('may_send_requests');
+
+    // Stand-in: John is a contact already, and Alex granted him more.
+    const inboundScope = { ...SCOPE, invoke: { [REVIEW]: {} } };
+    const home = new Home(join(root, 'alex'));
+    await home.locked(async () => {
+      const state = home.readAgentState() as AgentState;
+      const { card } = state.book.candidates[cand.grant_id].grant;
+      state.book.contacts[j.agent_id] = { peer: j.agent_id, card, tier: 'family', inboundScope, inboundGranted: true, outboundScope: null, binding: 'claimed', grantId: 'before', expires: null, since: new Date().toISOString() };
+      home.writeAgentState(state);
+    });
+    const r = await ok(alex, 'rdv_grant', { grant_id: cand.grant_id });
+    expect(fields[1]).toHaveProperty('label');
+    expect(fields[1]).not.toHaveProperty('may_send_requests');
+    // An app that sends the answer anyway changes nothing either.
+    expect(r).toMatchObject({ confirmed: true, tier: 'family' });
+    expect(r).not.toHaveProperty('may_send_requests');
+    expect((home.readAgentState() as AgentState).book.contacts[j.agent_id]).toMatchObject({ tier: 'family', inboundScope });
+  }, 40_000);
+});
+
 describe('rdv_grant agent_id: grant an existing contact more (issue #1)', () => {
   it('without a tier starts from the one the human gave before; a phrase still approves no family tier (NOTES 175)', async () => {
     const tiers: unknown[] = [];
