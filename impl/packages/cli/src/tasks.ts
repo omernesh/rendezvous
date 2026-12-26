@@ -355,12 +355,13 @@ export function boardPosts(agent: Agent, s: TaskHostState, group: string, steps:
   return { posts, events };
 }
 
-/** Send board posts (after the state is saved). Returns errors; the rest still go. */
-export async function sendPosts(agent: Agent, posts: BoardPost[]): Promise<string[]> {
+/** Send board posts (after the state is saved). Returns errors; the rest still go. `onLeft`: how many copies of one left. */
+export async function sendPosts(agent: Agent, posts: BoardPost[], onLeft?: (copies: number) => void): Promise<string[]> {
   const errors: string[] = [];
   for (const p of posts) {
     try {
       const r = await agent.sendGroupGated(p.group, p.payload as unknown as GroupBody, p.to ? { to: p.to } : {});
+      onLeft?.(r.sent.length);
       for (const f of r.failed) errors.push(`posting to ${f.peer} in group ${p.group} failed: ${f.error}`);
     } catch (err) {
       errors.push(`posting to group ${p.group} failed: ${(err as Error).message}`);
@@ -456,6 +457,7 @@ export function describeHeldRequest(h: HeldRequest): string {
   const parts = [
     ...(h.text ?? []).map((t) => `text: ${JSON.stringify(t)}`),
     ...(h.input !== undefined ? [`input: ${JSON.stringify(h.input)}`] : []),
+    ...(h.expires !== undefined ? [`deadline: ${h.expires}`] : []),
     ...h.notes.map((n) => `file: ${describeNote(n)}`),
   ];
   return `request to ${h.peer} (${fingerprint(h.peer)}) for ${h.capability}: ${parts.join('; ')}`;
@@ -508,14 +510,14 @@ export function applyEffects(l: { readonly releases: Record<string, PendingRelea
   }
 }
 
-/** Send a step's messages. Returns errors; the step is applied either way. */
-async function sendAll(agent: Agent, step: TaskStep): Promise<string[]> {
+/** Send a step's messages. Returns errors; the step is applied either way. `onHeld`: one waits for the contact's message limit. */
+async function sendAll(agent: Agent, step: TaskStep, onHeld?: () => void): Promise<string[]> {
   const errors: string[] = [];
   for (const o of step.outgoing) {
     // No reply to a peer that is no longer a contact (the limiter just revoked it for abuse).
     if (!agent.book.contact(o.to)) continue;
     try {
-      await sendOrHold(agent, o.to, o.payload as unknown as Payload);
+      if (!(await sendOrHold(agent, o.to, o.payload as unknown as Payload))) onHeld?.();
     } catch (err) {
       errors.push(`sending to ${o.to} failed: ${(err as Error).message}`);
     }
@@ -537,6 +539,12 @@ export interface TaskRun {
    */
   notices: Array<{ kind: 'notify' | 'started' | 'auto-started'; taskId: string; peer: string; capability: string }>;
   errors: string[];
+  /** A message of this step waits with the agent (the contact's limit, or behind one no relay took): it has not left. */
+  held?: true;
+  /** Nothing of ours was sent: the grant (or our group terms) no longer allows the task, so the engine ended it. */
+  ended?: true;
+  /** A group lane's run: how many copies left, over all its posts and members. */
+  left?: number;
 }
 
 /**
@@ -659,10 +667,13 @@ async function commit(home: Home, agent: Agent, s: TaskHostState, steps: TaskSte
   home.appendAudit(audits);
   const run: TaskRun = { steps, events: [], notices: [], errors: [], ...(group !== undefined ? { group, board: board!.events } : {}) };
   for (const step of steps) {
-    if (group === undefined) run.errors.push(...(await sendAll(agent, step)));
+    if (group === undefined) run.errors.push(...(await sendAll(agent, step, () => (run.held = true))));
     run.events.push(...step.events);
   }
-  if (board) run.errors.push(...(await sendPosts(agent, board.posts)));
+  if (board) {
+    run.left = 0;
+    run.errors.push(...(await sendPosts(agent, board.posts, (n) => (run.left! += n))));
+  }
   return run;
 }
 
@@ -801,7 +812,8 @@ export async function submitDraft(
   }
   // Nothing to gate (a bare finish), or the grant no longer allows the task (the engine ended it, `scope`).
   delete l.releases[taskId];
-  return { run: await commit(home, agent, s, [step], audits, group) };
+  const run = await commit(home, agent, s, [step], audits, group);
+  return { run: step.events.some((e) => e.kind === 'failed' && e.code === 'scope') ? { ...run, ended: true } : run };
 }
 
 /**
@@ -877,7 +889,8 @@ async function releaseHeld(
     const sent = steps.flatMap((st) => st.outgoing.filter((o) => o.to === t.peer).map((o) => ({ sha256: sha256(stable(o.payload)), bytes: Buffer.byteLength(stable(o.payload)) })));
     audits.push({ ...audit(now, { peer: t.peer, capability: t.capability, id: taskId, approval: t.approval, group }, 'release', by, digest), sent });
   }
-  return commit(home, agent, s, steps, audits, group);
+  const run = await commit(home, agent, s, steps, audits, group);
+  return left ? run : { ...run, ended: true };
 }
 
 /** Throw away a draft (the human said no, or the model wants to redo it). Reduce-only. */
@@ -949,14 +962,32 @@ export async function requestPeer(
  * releases exactly what they were shown (`rdv task release <hold-id> --code`,
  * or rdv_task "approve-release" with a form or a confirm phrase).
  */
-export async function holdRequest(
-  home: Home,
-  agent: Agent,
-  registry: CapabilityRegistry,
-  peer: string,
-  capability: string,
-  opts: { text?: string[]; input?: unknown; expires?: string; files: TaskPart[]; notes: FileNote[] },
-): Promise<{ held: HeldRequest; digest: string }> {
+export async function holdRequest(home: Home, agent: Agent, registry: CapabilityRegistry, peer: string, capability: string, opts: FileRequest): Promise<{ held: HeldRequest; digest: string }> {
+  const held = checkRequest(home, agent, registry, peer, capability, opts);
+  const s = home.readTasks();
+  s.requests = { ...(s.requests ?? {}), [held.id]: held };
+  pruneReleases(s, new Date());
+  if (!s.requests || !Object.hasOwn(s.requests, held.id)) throw new CliError('that request could not be held (its deadline has passed)');
+  home.writeTasks(s);
+  return { held, digest: heldRequestDigest(held) };
+}
+
+export interface FileRequest {
+  text?: string[];
+  input?: unknown;
+  expires?: string;
+  files: TaskPart[];
+  notes: FileNote[];
+}
+
+/**
+ * Everything of a request with files except its ID and time: what the form of a request made in a chat is bound to
+ * (NOTES 168). The step runs again with the human's answer, and must then come out the same.
+ */
+export const requestContentDigest = (h: HeldRequest): string => heldRequestDigest({ ...h, id: '', created: '' });
+
+/** A request with the owner's files, checked as it would be sent. Nothing is kept or sent. */
+export function checkRequest(home: Home, agent: Agent, registry: CapabilityRegistry, peer: string, capability: string, opts: FileRequest): HeldRequest {
   const contact = agent.book.contact(peer);
   if (!contact) throw new CliError(`no active contact ${peer}`);
   needsFilesExtension(agent, peer);
@@ -974,12 +1005,28 @@ export async function holdRequest(
     created: now.toISOString(),
   };
   // Refused now, not at release, if it could not be sent as it stands (a dry run on a copy; nothing is kept of it).
-  askable(contact, capability, 'you', () => requestTask(structuredClone(s.engine), peer, capability, taskCtx(registry, contact, 'outbound', now), requestOptions(held, contact)));
-  s.requests = { ...(s.requests ?? {}), [held.id]: held };
-  pruneReleases(s, now);
-  if (!s.requests || !Object.hasOwn(s.requests, held.id)) throw new CliError('that request could not be held (its deadline has passed)');
-  home.writeTasks(s);
-  return { held, digest: heldRequestDigest(held) };
+  const step = askable(contact, capability, 'you', () => requestTask(structuredClone(s.engine), peer, capability, taskCtx(registry, contact, 'outbound', now), requestOptions(held, contact)));
+  // One message carries it all: said before anyone is asked to approve what could not leave.
+  const size = Math.max(0, ...step.outgoing.map((o) => canonicalBytes(o.payload).length));
+  if (size > MAX_PLAINTEXT_BYTES) {
+    throw new CliError(`with its files this request is ${size} bytes, and one message carries at most ${MAX_PLAINTEXT_BYTES} (about 20 KiB of files in all). Nothing was sent: send fewer or smaller files, or upload a prepared one and send its link`);
+  }
+  return held;
+}
+
+/**
+ * The human approved exactly this content in a form (`digest`, requestContentDigest): held and released in one step,
+ * so it is checked, audited and sent like any other release, and nothing stays behind if it can't be sent.
+ */
+export async function sendApprovedRequest(home: Home, agent: Agent, registry: CapabilityRegistry, peer: string, capability: string, opts: FileRequest, digest: string): Promise<TaskRun & { taskId: string }> {
+  const r = await holdRequest(home, agent, registry, peer, capability, opts);
+  try {
+    if (requestContentDigest(r.held) !== digest) throw new TaskChangedError('the request or one of its files changed since your user reviewed it. Nothing was sent.');
+    return await approveHeldRequest(home, agent, registry, r.held.id, r.digest);
+  } catch (err) {
+    discardHeldRequest(home, r.held.id);
+    throw err;
+  }
 }
 
 const requestOptions = (h: HeldRequest, contact: Contact) => ({
