@@ -37249,10 +37249,16 @@ var ContactBook = class {
    * went to a specific card; omit it for a topic probe (anyone may answer, and
    * the binding is then always `claimed`).
    */
-  trackOutstanding(req, binding = "claimed", to, label, inviteRef2, relays) {
+  trackOutstanding(req, binding = "claimed", to, label, inviteRef2, relays, inbound) {
+    if (to) {
+      for (const o of Object.values(this.state.outstanding))
+        if (o.to === to)
+          delete o.inbound;
+    }
+    const allowed = inbound && grantScope(inbound);
     const l = label !== void 0 ? this.freeLabel(label, to) : to ? void 0 : req.to_hint;
     const card = typeof req.card?.created === "string" ? { card_created: req.card.created } : {};
-    this.state.outstanding[req.id] = to ? { to_hint: req.to_hint, sent: req.ts, binding, to, ...l ? { label: l } : {}, ...card, ...inviteRef2 ? { invite_ref: inviteRef2 } : {}, ...relays?.length ? { relays } : {} } : { to_hint: req.to_hint, sent: req.ts, binding: "claimed", ...l ? { label: l } : {}, ...card };
+    this.state.outstanding[req.id] = to ? { to_hint: req.to_hint, sent: req.ts, binding, to, ...l ? { label: l } : {}, ...card, ...inviteRef2 ? { invite_ref: inviteRef2 } : {}, ...relays?.length ? { relays } : {}, ...allowed ? { inbound: allowed } : {} } : { to_hint: req.to_hint, sent: req.ts, binding: "claimed", ...l ? { label: l } : {}, ...card };
   }
   /**
    * The contacts our human named `name`: by label or alias (labelKey), and
@@ -37591,8 +37597,16 @@ var ContactBook = class {
         return null;
       if (this.isBlocked(g.from) || !this.markSeen(g.id))
         return null;
+      let inbound;
+      for (const o of Object.values(this.state.outstanding)) {
+        if (o.to !== g.from)
+          continue;
+        inbound ??= o.inbound;
+        delete o.inbound;
+      }
       delete this.state.outstanding[g.request_ref];
-      return { contact: this.addReceivedGrant(g, outstanding.binding ?? "claimed", now, outstanding.label, typeof outstanding.invite_ref === "string" ? { ref: outstanding.invite_ref, accepted: outstanding.sent } : void 0) };
+      const contact = this.addReceivedGrant(g, outstanding.binding ?? "claimed", now, outstanding.label, typeof outstanding.invite_ref === "string" ? { ref: outstanding.invite_ref, accepted: outstanding.sent } : void 0);
+      return { contact, ...inbound && contact.inboundGranted !== true ? { inbound } : {} };
     }
     const probed = topicForHint(outstanding.to_hint);
     if (!probed || !(g.card.discovery?.addresses ?? []).some((a) => topicForHint(a.value) === probed))
@@ -40969,7 +40983,7 @@ var Agent = class _Agent extends EventEmitter {
     if (!isolated)
       throw new Error("this transport cannot send to an invite link's relays");
     const req = createContactRequest(this.key, this.card, { toHint: invite.agentId, greeting, invite: invite.secret, now });
-    this.book.trackOutstanding(req, "claimed", invite.agentId, opts.label, inviteRef(invite.secret));
+    this.book.trackOutstanding(req, "claimed", invite.agentId, opts.label, inviteRef(invite.secret), void 0, opts.inbound);
     const lookup = opts.lookup ?? guardedLookup({ resolve: opts.resolve });
     await this.deliver(invite.agentId, req, invite.relays, (env) => isolated(env, invite.relays, { lookup }));
     return req;
@@ -42334,6 +42348,8 @@ var Agent = class _Agent extends EventEmitter {
         if (sentCard)
           this.cardSent[got.contact.peer] = sentCard;
         this.newContactPeriod(got.contact.peer, env.created);
+        if (got.inbound)
+          await this.allowInbound(got.contact.peer, { scope: got.inbound }).catch(() => void 0);
         this.emit("contact", got.contact);
         return;
       }
@@ -55447,7 +55463,7 @@ function readInvite(text2, agent, opts = {}) {
 async function acceptInviteIn(agent, inv, greeting, opts = {}) {
   let req;
   try {
-    req = await agent.acceptInvite(inv, greeting, /* @__PURE__ */ new Date(), { unsafeAllowRelays: unsafeInviteRelays(opts.unsafeAllowRelays), label: opts.label });
+    req = await agent.acceptInvite(inv, greeting, /* @__PURE__ */ new Date(), { unsafeAllowRelays: unsafeInviteRelays(opts.unsafeAllowRelays), label: opts.label, inbound: opts.inbound });
   } catch (err) {
     if (err instanceof CliError)
       throw err;
@@ -67942,6 +67958,10 @@ function refusal(check3, what, outcome) {
       return `that is not the confirm phrase for ${what}. ${outcome} ` + (check3.rotated ? "Too many wrong tries: a new phrase was issued to the human." : `${check3.left} tries left. Only use a phrase your user typed to you.`);
   }
 }
+var REQUESTS_FIELD = {
+  may_send_requests: { type: "boolean", title: "They may ask my assistant for things", description: "You approve each one before it starts, and each answer before it leaves. Questions, files, forms, tasks.", default: false }
+};
+var requestsScope = () => scopeFor(false, [REQUEST_URI]);
 function scopeFor(mayProposeMeetings, invoke = [], limits = {}) {
   const uris = [...mayProposeMeetings ? MEETING_CAPABILITIES : [], ...invoke];
   return grantScope({
@@ -71853,11 +71873,11 @@ Anyone who gets the link first can use it, so send it only to the person you mea
   }
   /** rdv_accept_invite, and rdv_init with invite: an ordinary contact request to the inviter, carrying the invite's secret. */
   async acceptInvite(text2, greeting, suggested) {
-    const label = await this.nameInviter(text2, checkLabel(suggested));
+    const { label, requests } = await this.askInviter(text2, checkLabel(suggested));
     const base = this.events.cursor;
     const { r, alike } = await this.withAgent(async (agent) => {
       const inv = readInvite(text2, agent, { unsafeAllowRelays: this.unsafeInviteRelays });
-      const r2 = await acceptInviteIn(agent, inv, greeting ?? ACCEPT_GREETING, { unsafeAllowRelays: this.unsafeInviteRelays, label });
+      const r2 = await acceptInviteIn(agent, inv, greeting ?? ACCEPT_GREETING, { unsafeAllowRelays: this.unsafeInviteRelays, label, ...requests ? { inbound: requestsScope() } : {} });
       return { r: r2, alike: label !== void 0 && agent.book.byLabel(label).some((c) => c.peer !== inv.agentId) };
     });
     const connected = await this.connectedBy(r.to, base);
@@ -71872,6 +71892,7 @@ Anyone who gets the link first can use it, so send it only to the person you mea
       invite_expires: safe4(r.expires),
       invite_ref: safe4(r.invite_ref),
       local_label: label !== void 0 ? safe4(label) : null,
+      ...requests ? { may_send_requests: true } : {},
       ...alike ? { label_conflict: 'another contact has the same local_label, so rdv_send "to" refuses it: ask your user which fingerprint they mean and use agent_id, or rename one' } : {},
       next_step: connected ? `Tell your user they are connected, with the fingerprint, and ask what they would like to say: rdv_send with agent_id = "to" above. ${named2}` : 'Tell your user the request went to the inviter (fingerprint). Their agent connects you at once if the invite is still open: a "contact" event in rdv_inbox. If it was used, revoked or expired, it waits for the inviter like any request. Do not make your user wait for it: they can write already, with rdv_send and agent_id = "to" above. The message is kept and leaves once they are connected. ' + named2
     };
@@ -71882,10 +71903,10 @@ Anyone who gets the link first can use it, so send it only to the person you mea
    * else the one in the link; only what the human leaves applies. The client that can show neither a form nor a page
    * asks nothing, as before: the human's word to the assistant is the yes, and nobody is named.
    */
-  async nameInviter(text2, suggested) {
+  async askInviter(text2, suggested) {
     const call = this.calls.getStore();
     if (!this.remote && !call?.approval && (call?.nobodyToAsk || !this.asksItself()))
-      return void 0;
+      return {};
     const seen = await this.withAgent(async (agent) => {
       const inv = readInvite(text2, agent, { unsafeAllowRelays: this.unsafeInviteRelays });
       if (inv.agentId === agent.id)
@@ -71906,7 +71927,8 @@ Anyone who gets the link first can use it, so send it only to the person you mea
 ` + (!this.remote && suggested !== void 0 ? `  Name below:   ${JSON.stringify(clean4(suggested))} (suggested by your assistant)
 ` : "") + "\nThe person who sent you the link becomes your contact.", {
         approve: { type: "boolean", title: "Connect", default: false },
-        label: { type: "string", title: "What do you call them?", description: 'So your assistant finds them when you say "tell Alex hi". Only you see it. Empty for no name', maxLength: LABEL_MAX, default: shown ?? "" }
+        label: { type: "string", title: "What do you call them?", description: 'So your assistant finds them when you say "tell Alex hi". Only you see it. Empty for no name', maxLength: LABEL_MAX, default: shown ?? "" },
+        ...REQUESTS_FIELD
       }, ["approve"], bindOf({ accept_invite: seen.peer }));
     } catch (err) {
       if (this.remote && err instanceof AwaitingHuman && suggested !== void 0)
@@ -71930,7 +71952,7 @@ Anyone who gets the link first can use it, so send it only to the person you mea
           }
         });
       }
-      return label;
+      return { label, requests: form.content.may_send_requests === true };
     } catch (err) {
       throw err instanceof FormValueError ? new FormValueError(err.message.replace("Nothing was done yet.", "The invite was not accepted yet.") + again) : err;
     }
@@ -71978,16 +72000,17 @@ Anyone who gets the link first can use it, so send it only to the person you mea
    */
   async confirmCandidate(grantId, phrase, asked) {
     const home = this.home;
-    const { cand, byDefault, inbound } = await this.withAgent(async (agent) => {
+    const { cand, byDefault, inbound, granted } = await this.withAgent(async (agent) => {
       const c = Object.hasOwn(agent.book.state.candidates, grantId) ? agent.book.state.candidates[grantId] : void 0;
       if (!c)
         throw new ToolError(`no probe answer ${grantId}`);
       const prev = Object.hasOwn(agent.book.state.contacts, c.grant.from) ? agent.book.state.contacts[c.grant.from] : void 0;
-      return { cand: c, byDefault: candidateLabel(c, agent.book.state.outstanding), inbound: prev?.inboundGranted === true ? prev.inboundScope : null };
+      return { cand: c, byDefault: candidateLabel(c, agent.book.state.outstanding), inbound: prev?.inboundGranted === true ? prev.inboundScope : null, granted: agent.book.contact(c.grant.from)?.inboundGranted === true };
     });
     await this.refreshPhrases();
     let label = asked ?? byDefault;
     let ticked = false;
+    let requests = false;
     const box = await this.contactBox(inbound, { peer: cand.grant.from });
     const target = candidateTarget(cand, label);
     if (phrase !== void 0) {
@@ -72012,6 +72035,8 @@ ${describeCandidate(cand)}
 If confirmed it becomes a contact with ${describeLabel(label)}${label !== byDefault ? ", as your assistant suggests" : ""}; change or clear the label below if that is not how you want to find them. It may write to you but not propose meetings until you grant more.`, {
         approve: { type: "boolean", title: "Yes, this is them", default: false },
         label: labelField(label),
+        // Somebody our human granted something already keeps exactly that.
+        ...granted ? {} : REQUESTS_FIELD,
         ...box.fields
       }, void 0, bindOf(cand));
       if (form?.kind === "no")
@@ -72019,6 +72044,7 @@ If confirmed it becomes a contact with ${describeLabel(label)}${label !== byDefa
       if (form?.kind === "accept") {
         label = formLabel(form.content, label);
         ticked = form.content[ALWAYS_ALLOW_FIELD] === true && box.offered.length > 0;
+        requests = !granted && form.content.may_send_requests === true;
       } else {
         if (label !== byDefault) {
           const issued = await home.locked(async () => {
@@ -72043,6 +72069,8 @@ If confirmed it becomes a contact with ${describeLabel(label)}${label !== byDefa
         delete c.label;
       dropPhrase(home, { action: "candidate", id: grantId });
       await agent.sendCardUpdates();
+      if (requests && c.inboundGranted !== true)
+        await agent.allowInbound(c.peer, { scope: requestsScope() }).catch(() => void 0);
       return c;
     });
     await this.refreshPhrases();
@@ -72050,7 +72078,7 @@ If confirmed it becomes a contact with ${describeLabel(label)}${label !== byDefa
     const view = { agent_id: safe4(v.peer), fingerprint: safe4(v.fingerprint), local_label: v.label ? safe4(v.label) : null, tier: v.tier, binding: v.binding };
     await this.publish([{ type: "contact", ...view }]);
     const autoApprove = ticked ? await this.alwaysAllow(contact.peer, box.offered, null) : void 0;
-    return { confirmed: true, ...view, ...autoApprove ? { auto_approve: autoApprove } : {} };
+    return { confirmed: true, ...view, ...requests ? { may_send_requests: true } : {}, ...autoApprove ? { auto_approve: autoApprove } : {} };
   }
   async grantRequest(a) {
     const home = this.home;
@@ -72098,7 +72126,7 @@ If approved: tier "${tier}", ${meetingWords(mayMeet, limits)}${invokeWords(invok
         approve: { type: "boolean", title: "Approve this contact", default: false },
         tier: { type: "string", title: "Tier", enum: TIERS2, default: tier },
         label: labelField(label),
-        ...offerRequests ? { may_send_requests: { type: "boolean", title: "They may ask my assistant for things", description: "You approve each one before it starts, and each answer before it leaves. Questions, files, forms, tasks.", default: false } } : {},
+        ...offerRequests ? REQUESTS_FIELD : {},
         ...invokeField(invoke),
         ...limitFields(limitCaps(mayMeet, invoke), limits),
         ...box.fields

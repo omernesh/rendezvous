@@ -6249,6 +6249,16 @@ Two empty homes, 0.26.0, only what the site says: install, first contact by emai
 - A pending request (`<request-id>`) starts from the default, also from somebody who was a contact.
 - The printed lines keep `--tier`, because older versions need it. No wire change.
 
+## 176. Requests allowed while connecting, on the other two forms
+
+The form for a contact request got "They may ask my assistant for things" in NOTES 172. Whoever accepted an invite, or confirmed "is this the agent you were looking for?", still needed a second round: the first request was refused, somebody had to ask in a message, and the human approved another form. The owner decided to put the same line, off until ticked, on both.
+
+- **What it grants:** `request/v1` and nothing else: no meetings, the usual message limit, no tier change. Each request keeps its own gates, before it starts and before its answer leaves.
+- **Confirming a probe answer:** the right is granted (`allowInbound`, a reverse grant) right after the contact is made. The line is not shown for a contact that already holds a grant of ours, which would be replaced.
+- **Accepting an invite:** there is no contact yet, so the choice waits in our own open request (`OutstandingRequest.inbound`), is saved with it, and is applied when that agent's grant arrives, by `rdv-mcp` or `rdv listen`. It is bound to the agent ID in the link, is never sent before that, is used once, and ends with the request. A later request to the same agent replaces the choice, also with none. An existing grant of ours is never replaced.
+- **Not a grant by the library:** only a human's answer in the form sets it. A client with neither form nor page, the confirm phrase and the terminal are as before.
+- No wire change: the reverse grant is the one of NOTES 60.
+
 ## Not implemented yet
 
 

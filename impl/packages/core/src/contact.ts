@@ -554,6 +554,11 @@ export interface OutstandingRequest {
   card_created?: string;
   /** Set only by `acceptInvite` on this agent: a local reference to the invite link this request redeems (`inviteRef`). Never sent. */
   invite_ref?: string;
+  /**
+   * What our human already allows this one agent once it is a contact, chosen when they accepted its invite.
+   * Local only, never sent; the agent applies it when the grant arrives, and it ends with the request.
+   */
+  inbound?: GrantScope;
   /** The relays of the card our human picked, to resend there what the target misses (NOTES 148). Never an invite link's. */
   relays?: string[];
 }
@@ -872,12 +877,15 @@ export class ContactBook {
    * went to a specific card; omit it for a topic probe (anyone may answer, and
    * the binding is then always `claimed`).
    */
-  trackOutstanding(req: ContactRequestBody, binding: Binding = 'claimed', to?: string, label?: string, inviteRef?: string, relays?: string[]): void {
+  trackOutstanding(req: ContactRequestBody, binding: Binding = 'claimed', to?: string, label?: string, inviteRef?: string, relays?: string[], inbound?: GrantScope): void {
+    // Only the latest request's answer counts, whichever of them the peer grants.
+    if (to) for (const o of Object.values(this.state.outstanding)) if (o.to === to) delete o.inbound;
+    const allowed = inbound && grantScope(inbound); // throws on a malformed one
     // A probe is labeled with the address our human probed, unless they named the peer otherwise.
     const l = label !== undefined ? this.freeLabel(label, to) : to ? undefined : req.to_hint;
     const card = typeof req.card?.created === 'string' ? { card_created: req.card.created } : {};
     this.state.outstanding[req.id] = to
-      ? { to_hint: req.to_hint, sent: req.ts, binding, to, ...(l ? { label: l } : {}), ...card, ...(inviteRef ? { invite_ref: inviteRef } : {}), ...(relays?.length ? { relays } : {}) }
+      ? { to_hint: req.to_hint, sent: req.ts, binding, to, ...(l ? { label: l } : {}), ...card, ...(inviteRef ? { invite_ref: inviteRef } : {}), ...(relays?.length ? { relays } : {}), ...(allowed ? { inbound: allowed } : {}) }
       : { to_hint: req.to_hint, sent: req.ts, binding: 'claimed', ...(l ? { label: l } : {}), ...card };
   }
 
@@ -1203,7 +1211,7 @@ export class ContactBook {
     input: unknown,
     me: string,
     now = new Date(),
-  ): { contact: Contact } | { candidate: GrantCandidate } | { overflow: ProbeOverflow } | null {
+  ): { contact: Contact; /** What our human chose for it when they accepted its invite: the agent applies it. */ inbound?: GrantScope } | { candidate: GrantCandidate } | { overflow: ProbeOverflow } | null {
     if (!verifyGrant(input, now)) return null;
     const g = input;
     const outstanding = this.state.outstanding[g.request_ref];
@@ -1212,8 +1220,16 @@ export class ContactBook {
       // A request sent to a specific agent can only be granted by that agent.
       if (g.from !== outstanding.to) return null;
       if (this.isBlocked(g.from) || !this.markSeen(g.id)) return null;
+      let inbound: GrantScope | undefined;
+      for (const o of Object.values(this.state.outstanding)) {
+        if (o.to !== g.from) continue;
+        inbound ??= o.inbound;
+        delete o.inbound; // used once
+      }
       delete this.state.outstanding[g.request_ref];
-      return { contact: this.addReceivedGrant(g, outstanding.binding ?? 'claimed', now, outstanding.label, typeof outstanding.invite_ref === 'string' ? { ref: outstanding.invite_ref, accepted: outstanding.sent } : undefined) };
+      const contact = this.addReceivedGrant(g, outstanding.binding ?? 'claimed', now, outstanding.label, typeof outstanding.invite_ref === 'string' ? { ref: outstanding.invite_ref, accepted: outstanding.sent } : undefined);
+      // What our human granted this agent before, and still holds, is not replaced.
+      return { contact, ...(inbound && contact.inboundGranted !== true ? { inbound } : {}) };
     }
     // Topic probe: the grantor's card must at least claim the address we probed (NOTES 18).
     const probed = topicForHint(outstanding.to_hint);

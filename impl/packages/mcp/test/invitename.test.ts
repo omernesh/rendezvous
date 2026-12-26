@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ElicitRequest, ElicitResult } from '@modelcontextprotocol/sdk/types.js';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
+import { REQUEST_URI } from '@rendezvous/a2a';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { TICK_NOTE, trueNote } from '../src/index.js';
 import { makeSide, ok, type Side, waitEvent } from './flow.js';
@@ -71,6 +72,34 @@ describe('the name asked when an invite is accepted', () => {
     // A link that can't be used is refused without a question.
     expect((await j.s.call('rdv_accept_invite', { invite: url })).text).toContain('already a contact');
     expect(j.asked).toHaveLength(1);
+  }, 60_000);
+
+  it('"They may ask my assistant for things": off until ticked, then the inviter asks at once, also when they connect later (NOTES 176)', async () => {
+    const { alex, url } = await inviter();
+    const ask = (id: string) => alex.call('rdv_task', { action: 'request', agent_id: id, text: 'The notes, please' });
+    const plain = await john();
+    const p = await ok(plain.s, 'rdv_init', { profile: 'john', relays: [relay.url], invite: url });
+    expect(plain.field().may_send_requests).toMatchObject({ title: 'They may ask my assistant for things', default: false });
+    expect(p.invite).not.toHaveProperty('may_send_requests');
+    expect((await ask(p.agent_id)).isError).toBe(true);
+
+    const url2 = (await ok(alex, 'rdv_invite', { action: 'create' })).url;
+    await alex.close();
+    // Alex is offline: the tick waits with the request, also over a restart of John's app.
+    const dir = join(root, 'dana');
+    const make = () => makeSide('dana', dir, { unsafeInviteRelays: [relay.url], inviteWaitMs: 200, elicit: () => yes({ label: 'Alex', may_send_requests: true }) });
+    let dana = await make();
+    const d = await ok(dana, 'rdv_init', { profile: 'dana', relays: [relay.url], invite: url2 });
+    expect(d.invite).toMatchObject({ connected: false, may_send_requests: true });
+    await dana.close();
+    dana = await make();
+    sides.push(dana);
+    const again = await add('alex', { elicit: () => yes() });
+    await waitEvent(again, (e) => e.type === 'reverse_grant' && e.peer === d.agent_id, 'the rights', 20_000);
+    const t = await ok(again, 'rdv_task', { action: 'request', agent_id: d.agent_id, text: 'The notes, please', capability: REQUEST_URI });
+    // Each request still waits for Dana's own yes.
+    const ev = await waitEvent(dana, (e) => e.type === 'task' && e.task_id === t.task_id, 'the request', 10_000);
+    expect(ev).toMatchObject({ kind: 'received', state: 'submitted', capability: REQUEST_URI });
   }, 60_000);
 
   it('a no: nothing is sent, the agent just made stays, and the link still works', async () => {
