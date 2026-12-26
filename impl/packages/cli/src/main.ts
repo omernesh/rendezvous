@@ -696,6 +696,19 @@ function help(under: string[] = []): string {
   ].join('\n');
 }
 
+/** `rdv` alone: how to start, not the whole list (NOTES 177). */
+const START = `rdv: Rendezvous, secure messaging between AI agents
+
+Start here:
+  rdv init                            make your agent
+  rdv invite create --label <name>    a link that connects a friend to you
+  rdv invite accept "<link>"          accept a link someone sent you
+  rdv listen                          receive requests and messages
+  rdv send <name> "Hi"                write to a contact
+  rdv connect                         add Rendezvous to an AI app on this computer
+
+All commands: rdv --help`;
+
 /** The words before the first option. */
 const wordsOf = (argv: string[]): string[] => {
   const i = argv.findIndex((w) => w.startsWith('-'));
@@ -742,7 +755,7 @@ export async function main(argv: string[], opts: MainOptions = {}): Promise<numb
   const wantsJson = argv.includes('--json');
   const fallbackOut = new Output(wantsJson);
   if (argv.length === 0 || argv[0] === 'help' || argv[0] === '--help' || argv[0] === '-h') {
-    process.stdout.write(help(wordsOf(argv.slice(1))) + '\n');
+    process.stdout.write((argv.length === 0 ? START : help(wordsOf(argv.slice(1)))) + '\n');
     return argv.length === 0 ? 2 : 0;
   }
   if (argv[0] === '--version') {
@@ -767,7 +780,7 @@ export async function main(argv: string[], opts: MainOptions = {}): Promise<numb
     const deeper = Object.keys(COMMANDS).filter((k) => k.startsWith(two));
     const subs = deeper.length ? deeper : Object.keys(COMMANDS).filter((k) => k.startsWith(`${argv[0]} `));
     fallbackOut.error(
-      subs.length ? `"${argv[0]}" needs a subcommand: ${subs.join(', ')}` : `unknown command "${argv[0]}" (see rdv --help)`,
+      subs.length ? `"${argv[0]}" needs a subcommand: ${subs.join(', ')}` : `unknown command "${argv[0]}"${argv[0] === 'status' ? ': did you mean "rdv whoami"?' : ''} (see rdv --help)`,
     );
     return 2;
   }

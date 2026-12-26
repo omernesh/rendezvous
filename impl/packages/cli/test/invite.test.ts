@@ -8,6 +8,11 @@ import { parseInvite } from '@rendezvous/core';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { unsafeInviteRelays } from '../src/invites.js';
+import type { Ctx, Tty } from '../src/commands.js';
+import { init as initCmd } from '../src/commands.js';
+import { Home } from '../src/home.js';
+import { inviteAccept } from '../src/invites.js';
+import { Output } from '../src/output.js';
 import { Listener, rdv } from '../scenarios/harness.js';
 
 describe('rdv invite', () => {
@@ -49,6 +54,61 @@ describe('rdv invite', () => {
     expect((await rdv(['contact', 'request', l.link], alex)).lines[0]).toMatchObject({ event: 'request-sent', via: 'card' });
     expect((await rdv(['contact', 'request', l.readable_link], alex)).lines[0]).toMatchObject({ event: 'request-sent', via: 'topic', to: 'john.card@doe.com' });
   });
+
+  it('asks in the human\'s own terminal what they call the inviter, and only there (NOTES 177)', async () => {
+    const alexHome = join(root, 'named-alex');
+    await rdv(['init', '--profile', 'alex', '--relay', relay.url], alexHome);
+    const link = async () => (await rdv(['invite', 'create'], alexHome)).lines[0].url as string;
+    const names = (h: Home) => Object.values((h.readAgentState() as { book: { outstanding: Record<string, { label?: string }> } }).book.outstanding).map((o) => o.label);
+    const term = (answers: string[], interactive = true) => {
+      const said: string[] = [];
+      const tty: Tty = { interactive, say: (t) => void said.push(t), ask: async () => answers.shift()!, secret: async () => '' };
+      return { tty, said, answers };
+    };
+    const text: string[] = [];
+    class Capture extends Output {
+      override emit(_obj: object, human?: string): void {
+        if (human !== undefined) text.push(human);
+      }
+    }
+    const ctx = (home: Home, values: Ctx['values'], positionals: string[], tty: Tty): Ctx => ({ home, out: new Capture(values.json === true), values, positionals, tty });
+
+    // A new person: a name that can't be one is asked again, and the steps printed are those of the invite.
+    const john = new Home(join(root, 'named-john'));
+    const t = term(['x'.repeat(500), ' Alex ']);
+    await initCmd(ctx(john, { relay: [relay.url], invite: await link() }, [], t.tty));
+    expect(t.said).toHaveLength(1);
+    expect(names(john)).toEqual(['Alex']);
+    expect(text.join('\n')).toContain('rdv send Alex "Hi"');
+    expect(text.join('\n')).not.toContain('Next steps');
+
+    // The same command with an agent here keeps it; with anything else to set, it refuses, and asks nothing.
+    const before = (john.readAgentState() as { secretKey: string }).secretKey;
+    expect(before).toBeTruthy();
+    await initCmd(ctx(john, { invite: await link() }, [], term(['Lex']).tty));
+    expect((john.readAgentState() as { secretKey: string }).secretKey).toBe(before);
+    expect(names(john)).toContain('Lex');
+    const unasked = term(['Mallory']);
+    await expect(initCmd(ctx(john, { invite: await link(), email: ['john@doe.com'] }, [], unasked.tty))).rejects.toThrow(/already exists/);
+    expect(unasked.answers).toEqual(['Mallory']);
+
+    // An agent that exists: asked too; Enter for no name.
+    for (const [who, answers, want] of [['named-dana', ['Alex'], 'Alex'], ['named-kim', [''], undefined]] as const) {
+      const home = new Home(join(root, who));
+      await rdv(['init', '--relay', relay.url], home.dir);
+      await inviteAccept(ctx(home, {}, [await link()], term([...answers]).tty));
+      expect(names(home)).toEqual([want]);
+    }
+    // Not asked: with --json, and without a terminal (an assistant's shell).
+    for (const [who, values, interactive] of [['named-json', { json: true }, true], ['named-pipe', {}, false]] as const) {
+      const home = new Home(join(root, who));
+      await rdv(['init', '--relay', relay.url], home.dir);
+      const never = term(['Mallory'], interactive);
+      await inviteAccept(ctx(home, values, [await link()], never.tty));
+      expect(never.answers).toEqual(['Mallory']);
+      expect(names(home)).toEqual([undefined]);
+    }
+  }, 40_000);
 
   it('create -> init --invite -> contacts at once; reuse waits for the human; list and revoke', async () => {
     const alexHome = join(root, 'alex');

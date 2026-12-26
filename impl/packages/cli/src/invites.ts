@@ -3,6 +3,7 @@
 // --invite`) for the invitee. Shared with the MCP server.
 import {
   type Agent,
+  cleanLabel,
   type CreatedInvite,
   fingerprint,
   type GrantScope,
@@ -18,7 +19,7 @@ import {
   type Tier,
 } from '@rendezvous/core';
 import { REQUEST_URI } from '@rendezvous/a2a';
-import { ACCEPT_GREETING, type Ctx, invokeScope, tierOf, withAgent } from './commands.js';
+import { ACCEPT_GREETING, type Ctx, invokeScope, processTty, tierOf, type Tty, withAgent } from './commands.js';
 import { CliError, type Home } from './home.js';
 import { clean } from './output.js';
 
@@ -231,24 +232,52 @@ export const profileArg = (profile: string): string => (profile === 'default' ? 
 export const noNameText = (c: { peer: string; label?: string }, profile: string): string =>
   c.label === undefined ? `\n  no name for them yet: rdv contact label ${clean(c.peer)} <name>${profileArg(profile)}, then "rdv send <name> …" reaches them` : '';
 
+/**
+ * What our human calls the inviter, asked while they accept (NOTES 177), so that `rdv send Alex "…"` works at once. Only in
+ * their own terminal, and never an option: a name picks the recipient of "tell Alex", so an assistant's shell can't set one.
+ */
+export async function askInviterName(values: Ctx['values'], tty?: Tty): Promise<string | undefined> {
+  if (values.json) return undefined;
+  const term = tty ?? processTty();
+  if (!term.interactive) return undefined;
+  for (;;) {
+    const given = (await term.ask('What do you call the person who invited you? (only you see it; Enter for no name) ')).trim();
+    if (!given) return undefined;
+    try {
+      return cleanLabel(given);
+    } catch (err) {
+      term.say((err as Error).message);
+    }
+  }
+}
+
 /** The text `rdv invite accept` and `rdv init --invite` print after sending. */
-export function acceptText(r: AcceptResult, profileArg: string): string {
+export function acceptText(r: AcceptResult, profileArg: string, label?: string): string {
   return (
     `request ${r.request_id} sent to ${r.to} (fingerprint ${r.fingerprint})` +
     (r.name_in_link ? `, who the link says is "${clean(r.name_in_link)}" (unverified)` : '') +
-    `.\nTheir agent connects you as soon as it is online. Run "rdv listen${profileArg}" to receive the answer and their messages.`
+    `.\nTheir agent connects you as soon as it is online. Run "rdv listen${profileArg}" to receive the answer and their messages.` +
+    (label !== undefined ? `\nThen write to them: rdv send ${/^[\p{L}\p{N}_.-]+$/u.test(label) ? label : '<name>'} "Hi"${profileArg}` : '')
   );
 }
 
-export async function inviteAccept({ home, out, values, positionals }: Ctx): Promise<void> {
+export async function inviteAccept({ home, out, values, positionals, tty }: Ctx): Promise<void> {
+  // Checked before the question, and again with the agent. The question waits for a person, so it is asked without the lock.
+  await withAgent(home, async (agent) => void readInvite(positionals[0], agent), { save: false });
+  const label = await askInviterName(values, tty);
   const { r, profile } = await withAgent(home, async (agent, config) => {
     const inv = readInvite(positionals[0], agent);
-    return { r: await acceptInviteIn(agent, inv, str(values.greeting) ?? ACCEPT_GREETING), profile: config.profile };
+    try {
+      if (label !== undefined) agent.book.freeLabel(label, inv.agentId);
+    } catch (err) {
+      throw new CliError((err as Error).message);
+    }
+    return { r: await acceptInviteIn(agent, inv, str(values.greeting) ?? ACCEPT_GREETING, { label }), profile: config.profile };
   });
-  out.emit({ event: 'request-sent', via: 'invite', ...r }, acceptText(r, profileArg(profile)));
+  out.emit({ event: 'request-sent', via: 'invite', ...r }, acceptText(r, profileArg(profile), label));
 }
 
 /** `rdv init --invite <link>`: the link is checked before the agent is made, and redeemed right after. */
-export async function acceptAfterInit(home: Home, link: Invite): Promise<AcceptResult> {
-  return withAgent(home, async (agent) => acceptInviteIn(agent, link, ACCEPT_GREETING));
+export async function acceptAfterInit(home: Home, link: Invite, label?: string): Promise<AcceptResult> {
+  return withAgent(home, async (agent) => acceptInviteIn(agent, link, ACCEPT_GREETING, { label }));
 }

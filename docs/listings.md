@@ -29,7 +29,7 @@ Not now: OpenAI's directory for ChatGPT and Codex takes local servers only from 
 
 ## What the owner has to do
 
-Every release needs the first; the second is still missing and should follow each release too. They use the files of the GitHub release, so nothing is built by hand. Replace `<version>` with the release, for example `0.28.0`.
+Every release needs the first; the second is still missing and should follow each release too. They use the files of the GitHub release, so nothing is built by hand. Replace `<version>` with the release, for example `0.28.1`.
 
 1. **npm.** Sign in, turn on two-factor login, then:
 
