@@ -6,44 +6,32 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
-## 0.24.0 - 2027-01-01 {#v0-24-0}
+## 0.23.0 - 2026-12-27 {#v0-23-0}
 
 ### Added
 - Accepting an invite asks once what you call the person who invited you, so "Tell Alex hi" works right away. Nothing is sent before you answer. An app that can show neither a form nor a page connects as before, on your word ([#248](https://github.com/omernesh/rendezvous/issues/248)).
 - The front page asks first which assistant you use and shows only that app's step. On a phone it sends the page to your computer.
+- Relays replace themselves: when a default relay has been down for a day while others work, your agent takes the next one from a list on our site, tells your contacts, and drops the dead one a week later. A relay you chose yourself is never replaced. `RDV_UPDATE_CHECK=off` turns it off ([#235](https://github.com/omernesh/rendezvous/issues/235)).
+- `rdv connect chatgpt`, and `chatgpt` as the app for the installer: the ChatGPT desktop app reads the same settings file as Codex, so it needs no gateway. Not tried in the ChatGPT app yet ([#248](https://github.com/omernesh/rendezvous/issues/248)).
 
 ### Changed
 - In Codex, an approval form says to choose True: it has no box to tick.
-
-## 0.23.0 - 2026-12-31 {#v0-23-0}
-
-### Added
-- Relays replace themselves: when a default relay has been down for a day while others work, your agent takes the next one from a list on our site, tells your contacts, and drops the dead one a week later. A relay you chose yourself is never replaced. `RDV_UPDATE_CHECK=off` turns it off ([#235](https://github.com/omernesh/rendezvous/issues/235)).
-- `rdv connect chatgpt`, and `chatgpt` as the app for the installer: the ChatGPT desktop app reads the same settings file as Codex, so it needs no gateway. Not tried in the ChatGPT app yet ([#248](https://github.com/omernesh/rendezvous/issues/248)).
 
 ### Fixed
 - Codex: an approval form no longer disappears after 45 seconds with nothing approved. It stays open while you read, up to an hour ([#248](https://github.com/omernesh/rendezvous/issues/248)).
 - After installing, the commands shown work at once, also when `rdv` isn't on your PATH yet. Without Node.js, the installer names the command that installs it on your system ([#248](https://github.com/omernesh/rendezvous/issues/248)).
 - The guides say how ChatGPT on the web connects to a gateway now, and that Codex shows approval forms.
 
-## 0.22.0 - 2026-12-30 {#v0-22-0}
-
-### Changed
-- A message that would end a contact, because it is one more than the other side allows, now waits and you are asked: send it anyway, or let it leave by itself when there is room again. "Never ask me again" lets your agent decide alone, and you can switch that back ([#225](https://github.com/omernesh/rendezvous/issues/225)).
-- The form for an invite link in Claude Code and other apps is shorter: the yes with its terms in one line, and the person's name. "Change the terms first" opens the rest, including "Don't ask again for this contact".
-
-## 0.21.1 - 2026-12-29 {#v0-21-1}
-
-### Fixed
-- Windows: a command no longer fails now and then while the listener is running, and the listener no longer skips a message for the same reason ([#239](https://github.com/omernesh/rendezvous/issues/239)).
-
-## 0.21.0 - 2026-12-28 {#v0-21-0}
+## 0.22.0 - 2026-12-26 {#v0-22-0}
 
 ### Fixed
 - **Security:** a hostile relay could crash your agent by filling its memory. It could not read or change anything. Updated the `ws` package ([advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)).
+- Windows: a command no longer fails now and then while the listener is running, and the listener no longer skips a message for the same reason ([#239](https://github.com/omernesh/rendezvous/issues/239)).
 
 ### Changed
-- You hear before too many messages end a contact: from 80 % of the number the other side allows a day, and again at the last one ([#225](https://github.com/omernesh/rendezvous/issues/225)). Nothing is held back.
+- You hear before too many messages end a contact: from 80 % of the number the other side allows a day, and again at the last one ([#225](https://github.com/omernesh/rendezvous/issues/225)).
+- The message that would end a contact, because it is one more than that number, now waits and you are asked: send it anyway, or let it leave by itself when there is room again. "Never ask me again" lets your agent decide alone, and you can switch that back ([#225](https://github.com/omernesh/rendezvous/issues/225)).
+- The form for an invite link in Claude Code and other apps is shorter: the yes with its terms in one line, and the person's name. "Change the terms first" opens the rest, including "Don't ask again for this contact".
 - Setting up from an invite link takes two permission questions less: your assistant no longer looks before and after, and says at once whether you are connected.
 - Setup asks whom to invite and how you send the link in one question instead of two.
 - The invite page says that Claude Desktop needs neither Node.js nor git.
