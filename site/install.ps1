@@ -94,7 +94,9 @@
       $lines += 'setlocal', 'set "RDV_CP="', 'for /f "tokens=2 delims=:." %%c in (''chcp'') do set "RDV_CP=%%c"', 'chcp 65001 >nul'
       $lines += "node `"$path`" %*", 'set "RDV_EXIT=%ERRORLEVEL%"', 'if defined RDV_CP chcp %RDV_CP% >nul', 'exit /b %RDV_EXIT%'
     } else {
-      $lines += "node `"$path`" %*"
+      # Leaves the batch file first: `rdv uninstall` deletes it, and cmd would end with an error looking for its next
+      # line. Node's exit code stays (NOTES 166). `exit /b` here would lose that again.
+      $lines += "(goto) 2>nul & node `"$path`" %*"
     }
     return ($lines -join "`r`n") + "`r`n"
   }

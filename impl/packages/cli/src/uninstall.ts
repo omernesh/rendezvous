@@ -5,12 +5,12 @@ import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Ctx, processTty } from './commands.js';
-import { CLIENTS, type Client, type Places, removeEntry, writeWithBackup } from './connect.js';
+import { CLIENTS, type Client, type Places, removeEntry, startsOurs, writeWithBackup } from './connect.js';
 import { CliError, Home, PROFILE_RE } from './home.js';
 import { NPM_PACKAGE, npmCopy } from './npmcopy.js';
 import { clean } from './output.js';
 import { tryLongLock } from './fsutil.js';
-import { defaultServiceEnv, homeService, removeService, serviceStatus } from './service.js';
+import { defaultServiceEnv, homeService, registeredListeners, removeService, type ServiceRunner, serviceStatus, spawnRunner } from './service.js';
 
 const SHIM_MARKER = 'rendezvous-installer-shim';
 const READY = 'rendezvous-release.txt';
@@ -33,13 +33,31 @@ interface Plan {
   /** The installer's ready-made files. */
   program?: string;
   agents: Home[];
+  /** Agents in folders of their own: never deleted here. */
+  elsewhere: Home[];
   /** What this command leaves to the owner, each with how. */
   byHand: string[];
 }
 
-function lookAround(p: Places): Plan {
+/** Entries that Claude Code and OpenClaw keep themselves: their own commands take them out. */
+function ownCommands(p: Places): string[] {
+  const out: string[] = [];
+  const ours = (servers: unknown): boolean => !!servers && typeof servers === 'object' && Object.hasOwn(servers, 'rendezvous') && startsOurs(JSON.stringify((servers as Record<string, unknown>).rendezvous));
+  try {
+    const c = JSON.parse(readFileSync(join(p.env.CLAUDE_CONFIG_DIR || p.home, '.claude.json'), 'utf8')) as { mcpServers?: unknown; projects?: Record<string, { mcpServers?: unknown }> };
+    if (ours(c.mcpServers)) out.push('Claude Code: claude mcp remove rendezvous --scope user');
+    for (const [dir, project] of Object.entries(c.projects ?? {})) if (ours(project?.mcpServers)) out.push(`Claude Code, in the folder ${dir}: claude mcp remove rendezvous --scope local`);
+  } catch {
+    // no such file, or not one we can read
+  }
+  const claw = read(join(p.home, '.openclaw', 'openclaw.json'));
+  if (claw && /["']?rendezvous["']?\s*:/.test(claw) && startsOurs(claw)) out.push('OpenClaw: openclaw mcp unset rendezvous');
+  return out;
+}
+
+function lookAround(p: Places, run: ServiceRunner): Plan {
   const root = join(p.home, '.rendezvous');
-  const byHand: string[] = [];
+  const byHand: string[] = ownCommands(p);
 
   let names: string[] = [];
   try {
@@ -48,14 +66,34 @@ function lookAround(p: Places): Plan {
     // never used
   }
   const agents = names.map((n) => new Home(join(root, n))).filter((h) => h.initialized());
-  const services = agents.filter((h) => {
-    try {
-      const s = serviceStatus(h, h.readConfig().profile, defaultServiceEnv());
-      return s.installed && s.ours;
-    } catch {
-      return false; // no service manager here, or a home that can't be read
+  const inside = new Set(agents.map((h) => h.dir));
+  const elsewhere: Home[] = [];
+  const note = (dir: string) => {
+    const h = new Home(resolve(dir));
+    if (h.initialized() && !inside.has(h.dir) && !elsewhere.some((e) => e.dir === h.dir)) elsewhere.push(h);
+  };
+  if (p.env.RDV_HOME) note(p.env.RDV_HOME);
+  let services: Home[] = [];
+  try {
+    const env = defaultServiceEnv();
+    const listeners = registeredListeners(env, run);
+    for (const l of listeners) note(l.home);
+    services = [...agents, ...elsewhere].filter((h) => {
+      try {
+        const s = serviceStatus(h, h.readConfig().profile, env, run);
+        return s.installed && s.ours;
+      } catch {
+        return false; // a home that can't be read: named below if it has a listener
+      }
+    });
+    for (const l of listeners) {
+      if (services.some((h) => h.dir === resolve(l.home))) continue;
+      const how = env.platform === 'win32' ? `schtasks /Delete /TN ${l.name} /F` : env.platform === 'darwin' ? `launchctl bootout gui/${env.uid}/${l.name}; rm ~/Library/LaunchAgents/${l.name}.plist` : `systemctl --user disable --now ${l.name}; rm ~/.config/systemd/user/${l.name}.service`;
+      byHand.push(`The background listener ${l.name}, whose agent in ${l.home} can't be read: ${how}`);
     }
-  });
+  } catch {
+    // no service manager here
+  }
 
   // Where the installer put the program: its default, the folder it was told, or the one this copy runs from.
   const own = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..');
@@ -84,25 +122,26 @@ function lookAround(p: Places): Plan {
     byHand.push('The Claude Code plugin: claude plugin uninstall rendezvous@rendezvous; claude plugin marketplace remove rendezvous');
   }
   if (npmCopy() === 'npm') byHand.push(`This copy came with npm: npm uninstall -g ${NPM_PACKAGE}`);
-  return { services, apps, shims, program, agents, byHand };
+  return { services, apps, shims, program, agents, elsewhere, byHand };
 }
 
-export async function uninstallCmd({ out, values, tty }: Ctx): Promise<void> {
+export async function uninstallCmd({ out, values, tty }: Ctx, run: ServiceRunner = spawnRunner): Promise<void> {
+  if (values.home !== undefined || values.profile !== undefined) throw new CliError('rdv uninstall takes the whole program off this computer, so it takes no --home or --profile. To keep the program and only stop one agent: rdv service remove', 2);
   const p: Places = { platform: process.platform, home: homedir(), env: process.env };
-  const plan = lookAround(p);
+  const plan = lookAround(p, run);
   const withAgents = values['with-agents'] === true;
   const remove = [
     ...plan.services.map((h) => `the background listener of ${h.dir}`),
     ...plan.apps.map((a) => `the entry "rendezvous" in ${a.file} (${a.client.title}); a copy of the file is kept`),
     ...plan.shims.map((f) => `the command ${f}`),
     ...(plan.program ? [`the program in ${plan.program}`] : []),
-    ...(withAgents ? plan.agents.map((h) => `YOUR AGENT in ${h.dir}: its key, contacts and messages`) : []),
+    ...(withAgents ? plan.agents.map((h) => `YOUR AGENT in ${h.dir}: its key, contacts, messages and the files people sent you`) : []),
   ];
-  const keep = withAgents ? [] : plan.agents.map((h) => h.dir);
+  const keep = [...(withAgents ? [] : plan.agents), ...plan.elsewhere].map((h) => h.dir);
   const lines = (title: string, items: string[]) => (items.length ? [title, ...items.map((i) => `  - ${clean(i)}`), ''] : []);
   const shown = [
     ...(remove.length ? lines('This will be removed:', remove) : ['Nothing that the installer or "rdv connect" made was found.', '']),
-    ...lines('This stays (your agents: keys and contacts, for when you come back):', keep),
+    ...lines('This stays (your agents: keys and contacts, for when you come back):', [...keep, 'any other agent that you keep in a folder of your own']),
     ...lines('This is left to you:', [...plan.byHand, 'Claude Desktop, if you added the extension there: Settings, Extensions, Rendezvous, Remove.']),
   ].join('\n').trimEnd();
   const view = { remove, keep, by_hand: plan.byHand };
@@ -116,7 +155,7 @@ export async function uninstallCmd({ out, values, tty }: Ctx): Promise<void> {
   term.say(`${shown}\n`);
   const nothing = () => out.emit({ event: 'uninstall', changed: false, ...view }, 'Nothing was changed.');
   if (withAgents && plan.agents.length) {
-    term.say('A deleted agent cannot come back: nobody has a copy of its key, and your contacts are not told. "rdv backup" makes a copy, "rdv contact revoke" says goodbye.');
+    term.say('A deleted agent cannot come back: nobody has a copy of its key, and your contacts are not told. "rdv backup" makes a copy of its key and contacts, "rdv contact revoke" says goodbye.');
     if ((await term.ask('Type "delete my agent" to remove everything above: ')).trim().toLowerCase() !== 'delete my agent') return nothing();
   } else if (!/^y(es)?$/i.test((await term.ask('Remove these? [y/N] ')).trim())) return nothing();
 
@@ -129,7 +168,7 @@ export async function uninstallCmd({ out, values, tty }: Ctx): Promise<void> {
       failed.push(`${what}: ${(err as Error).message}`);
     }
   };
-  for (const h of plan.services) attempt(h.dir, () => void removeService(h, homeService(h)));
+  for (const h of plan.services) attempt(h.dir, () => void removeService(h, homeService(h), run));
   for (const { client, file } of plan.apps) {
     attempt(file, () => {
       const r = removeEntry(client, readFileSync(file, 'utf8')); // read again: the owner had time to change it

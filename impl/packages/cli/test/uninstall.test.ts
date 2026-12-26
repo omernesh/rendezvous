@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Tty } from '../src/commands.js';
 import { addEntry, CLIENTS, removeEntry } from '../src/connect.js';
 import { Output } from '../src/output.js';
+import type { ServiceRunner } from '../src/service.js';
+import { markedHome, registeredListeners } from '../src/service.js';
 import { uninstallCmd } from '../src/uninstall.js';
 
 const client = (name: string) => CLIENTS.find((c) => c.name === name)!;
@@ -39,14 +41,23 @@ describe('taking the entry out again', () => {
   });
 });
 
-describe.skipIf(process.platform === 'win32')('rdv uninstall', () => {
+describe('rdv uninstall', () => {
   let root: string;
+  /** Stands in for the OS's service manager: a test must never see, let alone remove, this computer's own listeners. */
+  let registered: string[];
+  const os: ServiceRunner = (argv) => {
+    registered.push(argv.join(' '));
+    return { code: 1, stdout: '', stderr: '' };
+  };
   const saved = { ...process.env };
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'rdv-uninstall-'));
-    for (const k of ['RDV_DIR', 'RDV_BIN_DIR', 'XDG_CONFIG_HOME', 'CODEX_HOME']) delete process.env[k];
+    for (const k of ['RDV_DIR', 'RDV_BIN_DIR', 'RDV_HOME', 'XDG_CONFIG_HOME', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR']) delete process.env[k];
     process.env.HOME = root;
-    process.env.PATH = '/usr/bin:/bin';
+    process.env.USERPROFILE = root;
+    process.env.APPDATA = join(root, 'AppData', 'Roaming');
+    process.env.PATH = join(root, 'nowhere');
+    registered = [];
     expect(homedir()).toBe(root); // nothing below may touch the real one
     const put = (path: string, text: string) => {
       mkdirSync(join(root, path, '..'), { recursive: true });
@@ -59,7 +70,7 @@ describe.skipIf(process.platform === 'win32')('rdv uninstall', () => {
     put('.rendezvous/alex/agent.json', '{}');
   });
   afterEach(() => {
-    for (const k of ['HOME', 'PATH', 'RDV_DIR', 'RDV_BIN_DIR', 'XDG_CONFIG_HOME', 'CODEX_HOME']) {
+    for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'PATH', 'RDV_DIR', 'RDV_BIN_DIR', 'RDV_HOME', 'XDG_CONFIG_HOME', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR']) {
       if (saved[k] === undefined) delete process.env[k];
       else process.env[k] = saved[k];
     }
@@ -72,15 +83,15 @@ describe.skipIf(process.platform === 'win32')('rdv uninstall', () => {
     const lines: string[] = [];
     const out = new Output(false);
     out.emit = (_o: unknown, text: string) => void lines.push(text);
-    await uninstallCmd({ out, values, positionals: [], tty } as never);
+    await uninstallCmd({ out, values, positionals: [], tty } as never, os);
     return { said: said.join('\n'), text: lines.join('\n') };
   };
   const there = (path: string) => existsSync(join(root, path));
 
   it('shows first; without a yes, or without a terminal, nothing changes', async () => {
     const dry = await run({ 'dry-run': true });
-    for (const s of ['.cursor/mcp.json (Cursor)', '.local/bin/rdv', '.rendezvous/src']) expect(dry.text).toContain(s);
-    expect(dry.text).toMatch(/This stays[^]*\.rendezvous\/alex/);
+    for (const s of [`${join(root, '.cursor', 'mcp.json')} (Cursor)`, join(root, '.local', 'bin', 'rdv'), join(root, '.rendezvous', 'src')]) expect(dry.text).toContain(s);
+    expect(dry.text.split('This stays')[1]).toContain(join(root, '.rendezvous', 'alex'));
     expect((await run({}, '')).text).toBe('Nothing was changed.');
     expect((await run({ 'with-agents': true }, 'y')).text).toBe('Nothing was changed.');
     await expect(run({})).rejects.toThrow('interactive terminal');
@@ -107,8 +118,41 @@ describe.skipIf(process.platform === 'win32')('rdv uninstall', () => {
     expect(there('.local/bin/rdv')).toBe(true); // still there, to run it again
     held.release!();
     const r = await run({ 'with-agents': true }, 'delete my agent');
-    expect(r.said).toContain('YOUR AGENT');
+    expect(r.said).toMatch(/YOUR AGENT .* its key, contacts, messages and the files people sent you/);
     expect(there('.rendezvous/alex')).toBe(false);
     expect(there('.local/bin/rdv')).toBe(false);
+  });
+
+  it('names what other programs keep, and agents in folders of their own', async () => {
+    const rdvMcp = { command: 'node', args: [join('x', 'packages', 'mcp', 'dist', 'src', 'bin.js')] };
+    writeFileSync(join(root, '.claude.json'), JSON.stringify({ mcpServers: { rendezvous: rdvMcp }, projects: { '/work': { mcpServers: { rendezvous: rdvMcp } }, '/other': { mcpServers: { rendezvous: { command: 'x' } } } } }));
+    mkdirSync(join(root, '.openclaw'));
+    writeFileSync(join(root, '.openclaw', 'openclaw.json'), JSON.stringify({ mcp: { servers: { rendezvous: rdvMcp } } }));
+    mkdirSync(join(root, 'mine'));
+    writeFileSync(join(root, 'mine', 'agent.json'), '{}');
+    process.env.RDV_HOME = join(root, 'mine');
+    const { text } = await run({ 'dry-run': true, 'with-agents': true });
+    expect(text).toContain('claude mcp remove rendezvous --scope user');
+    expect(text).toContain('in the folder /work: claude mcp remove rendezvous --scope local');
+    expect(text).not.toContain('/other');
+    expect(text).toContain('OpenClaw: openclaw mcp unset rendezvous');
+    const [removed, stays] = text.split('This stays');
+    expect(removed).not.toContain(join(root, 'mine'));
+    expect(stays).toContain(join(root, 'mine'));
+    for (const bad of ['home', 'profile']) await expect(run({ [bad]: true, 'dry-run': true })).rejects.toThrow(`no --home or --profile`);
+  });
+
+  it('finds listeners by what the OS has registered, whatever folder their agent is in', () => {
+    const unit = (home: string) => `# rdv-home: ${JSON.stringify(home)}\n[Unit]\n`;
+    expect(markedHome(unit('/a b'))).toBe('/a b');
+    const dir = join(root, '.config', 'systemd', 'user');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'rdv-listen-far.service'), unit('/far'));
+    writeFileSync(join(dir, 'rdv-listen-odd.service'), '[Unit]\n');
+    writeFileSync(join(dir, 'other.service'), unit('/x'));
+    const base = { node: '/n', bin: '/b', userHome: root };
+    expect(registeredListeners({ ...base, platform: 'linux' }, os)).toEqual([{ name: 'rdv-listen-far', home: '/far' }]);
+    const win: ServiceRunner = (argv) => ({ code: 0, stderr: '', stdout: argv.includes('/XML') ? `<Task><Description>rdv-home: &quot;C:\\\\far&quot;</Description></Task>` : '"\\rdv-listen-far","N/A","Ready"\r\n"\\Other","N/A","Ready"\r\n' });
+    expect(registeredListeners({ ...base, platform: 'win32' }, win)).toEqual([{ name: 'rdv-listen-far', home: 'C:\\far' }]);
   });
 });

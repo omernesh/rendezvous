@@ -21,7 +21,7 @@
 // profile (serviceDefinition), so it is tested for every OS on any OS; the
 // side effects (files, the OS's own commands) go through an injected runner.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { dirname, join, posix, resolve, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -880,6 +880,30 @@ export function describeService(d: ServiceDefinition, opts: { removeHint: string
 /** The service's name and definition for this home (its profile from config.json). */
 export function homeService(home: Home, env: ServiceEnv = defaultServiceEnv()): ServiceDefinition {
   return serviceDefinition(home.dir, home.readConfig().profile, env);
+}
+
+/**
+ * Every listener of ours the OS has registered, whichever home it runs for (`rdv uninstall`): an agent kept in another
+ * folder is found only this way. `home`: what its marker says.
+ */
+export function registeredListeners(env: ServiceEnv, run: ServiceRunner = spawnRunner): Array<{ name: string; home: string }> {
+  const found: Array<{ name: string; home: string }> = [];
+  const add = (name: string, text: string) => {
+    const home = SERVICE_NAME_RE.test(name) ? markedHome(text) : null;
+    if (home !== null) found.push({ name, home });
+  };
+  if (env.platform === 'win32') {
+    const all = run(['schtasks', '/Query', '/FO', 'CSV', '/NH']).stdout;
+    for (const name of new Set([...all.matchAll(/^"\\(rdv-listen-[A-Za-z0-9_.-]+)"/gm)].map((m) => m[1]))) add(name, run(['schtasks', '/Query', '/TN', name, '/XML']).stdout);
+    return found;
+  }
+  const [dir, end] = env.platform === 'darwin' ? [posix.join(env.userHome, 'Library', 'LaunchAgents'), '.plist'] : [posix.join(env.userHome, '.config', 'systemd', 'user'), '.service'];
+  try {
+    for (const f of readdirSync(dir)) if (f.endsWith(end)) add(f.slice(0, -end.length), readFileSync(join(dir, f), 'utf8'));
+  } catch {
+    // no such folder: none
+  }
+  return found;
 }
 
 /** The README line for Linux: a user unit runs only while the user is logged in, unless lingering is on. */

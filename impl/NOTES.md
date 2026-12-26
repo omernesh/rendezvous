@@ -6061,7 +6061,9 @@ Three places left them without a next step; none of the changes touches consent 
 - **`rdv uninstall`** removes what the installers, `rdv connect` and `rdv service install` made, and only that: files by
   name, commands by their marker, a config entry only if it starts our server and the file can be read for certain (a copy
   is kept). A git clone stays. Agents stay; `--with-agents` deletes them after a typed sentence, and not while something
-  holds their `listener.lock`. If a step before fails, `rdv` itself is still there to run again. Human-only, `--dry-run` open.
+  holds their `listener.lock`. Listeners are found by what the OS has registered, so one for an agent in a folder of its own
+  goes too; that agent stays always. `--home` and `--profile` are refused: the program is one for all of them. `rdv.cmd`
+  runs node as `(goto) 2>nul & node …`, which leaves the batch file before it is deleted and keeps node's exit code. If a step before fails, `rdv` itself is still there to run again. Human-only, `--dry-run` open.
 
 ## Not implemented yet
 

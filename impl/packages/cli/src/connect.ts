@@ -174,7 +174,7 @@ export function addEntry(client: Client, text: string, entry: ServerEntry): Adde
 export type Removed = { text: string } | { none: true } | { unsure: string };
 
 /** Does this entry start our server: the installed file, or the npm package? */
-const startsOurs = (entry: string): boolean => /\bpackages[\\/]+mcp[\\/]+dist[\\/]+src[\\/]+bin\.js|\brdv-mcp\b/.test(entry);
+export const startsOurs = (entry: string): boolean => /\bpackages[\\/]+mcp[\\/]+dist[\\/]+src[\\/]+bin\.js|\brdv-mcp\b/.test(entry);
 const NOT_OURS = 'it starts another program';
 
 /** `text` without our entry (`rdv uninstall`): the rest stays as it is, and what can't be read for certain is left alone. */

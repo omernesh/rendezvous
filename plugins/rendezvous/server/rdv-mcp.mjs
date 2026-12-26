@@ -56121,7 +56121,7 @@ function hasExpiring(home, opts = {}) {
 
 // packages/cli/dist/src/service.js
 import { spawnSync } from "node:child_process";
-import { existsSync as existsSync9, mkdirSync as mkdirSync3, readFileSync as readFileSync11, rmSync as rmSync8, writeFileSync as writeFileSync4 } from "node:fs";
+import { existsSync as existsSync9, mkdirSync as mkdirSync3, readdirSync as readdirSync3, readFileSync as readFileSync11, rmSync as rmSync8, writeFileSync as writeFileSync4 } from "node:fs";
 import { homedir as homedir3, userInfo } from "node:os";
 import { dirname as dirname5, join as join7, posix, resolve as resolve4, win32 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
