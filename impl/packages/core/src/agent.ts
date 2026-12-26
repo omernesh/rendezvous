@@ -364,7 +364,10 @@ export function nextHeldDue(state: Pick<AgentState, 'book' | 'sent' | 'held'>, n
 
 /** When a host that builds an agent per item must start one, since what a new contact wrote early waits for it (NOTES 171), or null. */
 export function nextEarlyDue(state: Pick<AgentState, 'book' | 'early'>, now = new Date()): number | null {
-  return Object.keys(state.early ?? {}).some((peer) => Object.hasOwn(state.book.contacts, peer)) ? now.getTime() : null;
+  const peers = Object.keys(state.early ?? {});
+  if (!peers.length) return null;
+  const book = new ContactBook(state.book);
+  return peers.some((peer) => book.contact(peer, now)) ? now.getTime() : null;
 }
 
 /** A failed send in a group fan-out (the others still went). */
@@ -634,7 +637,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     }
     this.subscribeTopics();
     this.started = true;
-    if (Object.keys(this.early).length) this.enqueue(async () => this.releaseEarly());
+    if (Object.keys(this.early).length) this.enqueue(() => this.releaseEarly());
   }
 
   stop(): void {
@@ -1043,12 +1046,14 @@ export class Agent extends EventEmitter<AgentEvents> {
     if (sentCard) this.cardSent[contact.peer] = sentCard;
     this.emit('contact', contact);
     // An agent that only runs one command has nobody to hand them to: the listener's next one does.
-    if (this.started && Object.keys(this.early).length) this.enqueue(async () => this.releaseEarly());
+    if (this.started && Object.keys(this.early).length) this.enqueue(() => this.releaseEarly());
     return contact;
   }
 
   rejectCandidate(grantId: string, opts: { block?: boolean } = {}): GrantCandidate | undefined {
-    return this.book.rejectCandidate(grantId, opts.block);
+    const c = this.book.rejectCandidate(grantId, opts.block);
+    this.early = this.earlyToPersist().early ?? {};
+    return c;
   }
 
   /**
@@ -1979,7 +1984,9 @@ export class Agent extends EventEmitter<AgentEvents> {
     if (payload.type === RESTORED_TYPE && (await this.handleRestored(env, payload))) return;
     // What waited for the gap the ack closed is in order now: before the ack itself, which comes after it.
     if (payload.type === RESTORED_ACK_TYPE && this.handleRestoredAck(env, payload)) await this.drainBuffer(env.from);
-    const order = this.channels.acceptInbound(env, { adopt: !this.keepsChannel(env.from) });
+    if (this.earlyFull(env, payload)) return this.drop('too many messages before our yes', env.from);
+    let order = this.channels.acceptInbound(env, { adopt: !this.keepsChannel(env.from) });
+    if (order.kind === 'gap' && this.passesEarlyGap(env, payload)) order = this.channels.acceptInbound(env);
     if (order.kind === 'duplicate') return this.oweAck(env, payload, true);
     if (order.kind === 'fork' || order.kind === 'rollback' || order.kind === 'refused') return this.dropForked(env, order);
     if (order.kind === 'gap') {
@@ -2115,13 +2122,35 @@ export class Agent extends EventEmitter<AgentEvents> {
    * so it could never come again: kept sealed until the yes (NOTES 171).
    */
   private keepEarly(env: Envelope): void {
-    const list = this.early[env.from] ?? [];
-    if (list.length >= EARLY_PER_PEER || Object.values(this.early).reduce((n, l) => n + l.length, 0) >= EARLY_LIMIT) return this.drop('too many messages before our yes', env.from);
-    this.early[env.from] = [...list, env];
+    if (!this.earlyRoom(env.from)) return this.drop('too many messages before our yes', env.from);
+    this.early[env.from] = [...(this.early[env.from] ?? []), env];
+  }
+
+  private earlyRoom(peer: string): boolean {
+    return (this.early[peer]?.length ?? 0) < EARLY_PER_PEER && Object.values(this.early).reduce((n, l) => n + l.length, 0) < EARLY_LIMIT;
+  }
+
+  /** No room for this one: its place in the chain stays free, so it is not receipted, and we ask for it after the yes (`inSeen`). */
+  private earlyFull(env: Envelope, payload: Payload): boolean {
+    const c = this.channels.state[env.from];
+    if (this.mayBuffer(env.from) || !this.isCandidate(env.from) || !c || c.refused || env.seq <= c.inSeq) return false;
+    if ((payload.type.startsWith('rdv/') && payload.type !== TRANSFER_TYPE) || this.earlyRoom(env.from)) return false;
+    c.inSeen = Math.max(c.inSeen ?? 0, env.seq);
+    return true;
+  }
+
+  /**
+   * Behind messages we had no room for. The peer's revoke counts at once, and
+   * after a no or a revoke nobody waits for them: the chain goes on here.
+   */
+  private passesEarlyGap(env: Envelope, payload: Payload): boolean {
+    const c = this.channels.state[env.from];
+    if (this.mayBuffer(env.from) || c?.inSeen === undefined || (this.isCandidate(env.from) && payload.type !== 'rdv/revoke')) return false;
+    return this.channels.skipGap(env.from, env, Date.now() + MAX_CLOCK_SKEW_MS);
   }
 
   /** Our human said yes: what the new contact wrote before is handed over now. What a no left is gone (`earlyToPersist`). */
-  private releaseEarly(): void {
+  private async releaseEarly(): Promise<void> {
     this.early = this.earlyToPersist().early ?? {};
     for (const [peer, list] of Object.entries(this.early)) {
       if (!this.book.contact(peer)) continue;
@@ -2133,11 +2162,12 @@ export class Agent extends EventEmitter<AgentEvents> {
         else if (!this.book.admitInbound(peer, new Date(), env.created)) this.drop('no grant for sender', peer);
         else this.emit('message', peer, opened.payload, env);
       }
+      await this.askForHoles(peer, true); // what we had no room for
     }
   }
 
   private earlyToPersist(): { early?: Record<string, Envelope[]> } {
-    const kept = Object.entries(this.early).filter(([peer]) => !this.book.isBlocked(peer) && (this.isCandidate(peer) || Object.hasOwn(this.book.state.contacts, peer)));
+    const kept = Object.entries(this.early).filter(([peer]) => !this.book.isBlocked(peer) && (this.isCandidate(peer) || !!this.book.contact(peer)));
     return kept.length ? { early: Object.fromEntries(kept) } : {};
   }
 
@@ -2324,6 +2354,7 @@ export class Agent extends EventEmitter<AgentEvents> {
           delete this.delivery[from];
           delete this.sent[from];
           this.dropHeld(from);
+          this.early = this.earlyToPersist().early ?? {};
           this.emit('revoked', from, label);
         }
         return;

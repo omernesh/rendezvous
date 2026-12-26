@@ -6149,7 +6149,13 @@ was taken, and the first receipt after Alex's yes covered it: John read
   after the yes, in order. A no, a block or the peer's revoke deletes it.
   Nothing of it is shown or told before: the owner is asked about the answer
   alone, as before.
-- At most 8 per agent and 64 in all; the rest is dropped as before.
+- At most 8 per agent and 64 in all. One there is no room for is refused
+  before it takes its place in the chain: it is not receipted, and we ask for
+  it (`rdv/resend`) after the yes. After a no the chain goes on without it.
+- The peer's revoke also ends its answer to our probe: a yes to that would
+  make a contact only we have.
+- Only messages. A group invite, a card update or changed permissions sent
+  before the yes are still dropped.
 - The yes is often given in an agent that runs one command and has nobody to
   hand messages to. `start()` does it, and `nextEarlyDue` wakes the listener.
 - Not in a backup. No wire change: the sender needs no update.

@@ -70,7 +70,7 @@ describe('two agents over a Nostr relay', () => {
     return a;
   };
 
-  it('keeps what somebody we asked by email writes before our human confirms them, until the yes (NOTES 171)', async () => {
+  it('keeps what somebody we asked by email writes before our human confirms them, until the yes (NOTES 171)', { timeout: 15_000 }, async () => {
     const alex = make('alex@example.com');
     const john = make('john@doe.com');
     const dana = make('dana@example.com');
@@ -95,8 +95,23 @@ describe('two agents over a Nostr relay', () => {
     // A no: gone.
     alex.rejectCandidate(first);
     expect(early()).toBe(0);
+    // Taken back before the yes, behind messages there was no room for: nothing is left to say yes to.
+    const evan = make('evan@example.com');
+    await new Promise((r) => setTimeout(r, 200));
+    const third = await ask(evan, 'evan@example.com', 10);
+    expect(early()).toBe(8);
+    const revoked = waitFor(alex, 'revoked');
+    await evan.revoke(alex.id);
+    await revoked;
+    expect(early()).toBe(0);
+    expect(() => alex.confirmCandidate(third)).toThrow(/no grant candidate/);
     const second = await ask(john, 'john@doe.com', 2);
     expect([got, early()]).toEqual([[], 2]);
+    // The contact ran out before they were handed over: they go, and nothing wakes the listener for them.
+    const old = Agent.fromJSON(JSON.parse(JSON.stringify(alex.toJSON())), () => alex.transport);
+    old.confirmCandidate(second).expires = '2020-01-01T00:00:00.000Z';
+    expect(nextEarlyDue({ book: old.book.state, early: alex.toJSON().early })).toBeNull();
+    expect(old.toJSON().early).toBeUndefined();
     // The yes in a one-command agent that does not listen: the next one that listens hands them over, once.
     const once = Agent.fromJSON(JSON.parse(JSON.stringify(alex.toJSON())), () => alex.transport);
     once.confirmCandidate(second);
@@ -114,6 +129,14 @@ describe('two agents over a Nostr relay', () => {
     alex.confirmCandidate(second);
     await alex.idle();
     expect(got).toEqual(['Hi 1', 'Hi 2']);
+    // More than there was room for: not receipted, and asked for after the yes.
+    got.length = 0;
+    const finn = make('finn@example.com');
+    await new Promise((r) => setTimeout(r, 200));
+    const fourth = await ask(finn, 'finn@example.com', 12);
+    alex.confirmCandidate(fourth);
+    for (let i = 0; i < 40 && got.length < 12; i++) await new Promise((r) => setTimeout(r, 50));
+    expect(got).toEqual(Array.from({ length: 12 }, (_, i) => `Hi ${i + 1}`));
   });
 
   it('discovers by email (listen mode), asks consent, then exchanges encrypted messages', async () => {
