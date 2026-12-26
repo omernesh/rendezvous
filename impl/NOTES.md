@@ -6062,7 +6062,8 @@ Three places left them without a next step; none of the changes touches consent 
   name, commands by their marker, a config entry only if it starts our server and the file can be read for certain (a copy
   is kept). A git clone stays. Agents stay; `--with-agents` deletes them after a typed sentence, and not while something
   holds their `listener.lock`. Listeners are found by what the OS has registered, so one for an agent in a folder of its own
-  goes too; that agent stays always. `--home` and `--profile` are refused: the program is one for all of them. `rdv.cmd`
+  goes too, but only if it starts the program being removed: one of a clone, an npm copy or a second folder stays, and is
+  named. On Windows, only this user's tasks. An agent in a folder of its own always stays. `--home` and `--profile` are refused: the program is one for all of them. `rdv.cmd`
   runs node as `(goto) 2>nul & node …`, which leaves the batch file before it is deleted and keeps node's exit code. If a step before fails, `rdv` itself is still there to run again. Human-only, `--dry-run` open.
 
 ## Not implemented yet

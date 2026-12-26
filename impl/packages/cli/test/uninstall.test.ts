@@ -7,7 +7,7 @@ import type { Tty } from '../src/commands.js';
 import { addEntry, CLIENTS, removeEntry } from '../src/connect.js';
 import { Output } from '../src/output.js';
 import type { ServiceRunner } from '../src/service.js';
-import { markedHome, registeredListeners } from '../src/service.js';
+import { listenerProgram, markedHome, registeredListeners, serviceDefinition } from '../src/service.js';
 import { uninstallCmd } from '../src/uninstall.js';
 
 const client = (name: string) => CLIENTS.find((c) => c.name === name)!;
@@ -56,6 +56,7 @@ describe('rdv uninstall', () => {
     process.env.HOME = root;
     process.env.USERPROFILE = root;
     process.env.APPDATA = join(root, 'AppData', 'Roaming');
+    process.env.LOCALAPPDATA = join(root, 'AppData', 'Local');
     process.env.PATH = join(root, 'nowhere');
     registered = [];
     expect(homedir()).toBe(root); // nothing below may touch the real one
@@ -70,7 +71,7 @@ describe('rdv uninstall', () => {
     put('.rendezvous/alex/agent.json', '{}');
   });
   afterEach(() => {
-    for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'PATH', 'RDV_DIR', 'RDV_BIN_DIR', 'RDV_HOME', 'XDG_CONFIG_HOME', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR']) {
+    for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'PATH', 'RDV_DIR', 'RDV_BIN_DIR', 'RDV_HOME', 'XDG_CONFIG_HOME', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR']) {
       if (saved[k] === undefined) delete process.env[k];
       else process.env[k] = saved[k];
     }
@@ -151,8 +152,53 @@ describe('rdv uninstall', () => {
     writeFileSync(join(dir, 'rdv-listen-odd.service'), '[Unit]\n');
     writeFileSync(join(dir, 'other.service'), unit('/x'));
     const base = { node: '/n', bin: '/b', userHome: root };
-    expect(registeredListeners({ ...base, platform: 'linux' }, os)).toEqual([{ name: 'rdv-listen-far', home: '/far' }]);
-    const win: ServiceRunner = (argv) => ({ code: 0, stderr: '', stdout: argv.includes('/XML') ? `<Task><Description>rdv-home: &quot;C:\\\\far&quot;</Description></Task>` : '"\\rdv-listen-far","N/A","Ready"\r\n"\\Other","N/A","Ready"\r\n' });
-    expect(registeredListeners({ ...base, platform: 'win32' }, win)).toEqual([{ name: 'rdv-listen-far', home: 'C:\\far' }]);
+    expect(registeredListeners({ ...base, platform: 'linux' }, os)).toEqual([{ name: 'rdv-listen-far', home: '/far', program: null }]);
+  });
+
+  it('reads which rdv a listener starts, from what install writes on each system', () => {
+    const posixEnv = { node: '/opt/n ode', bin: `/x/50% $a "q"\\b/bin.js`, userHome: '/u', uid: 501 };
+    for (const platform of ['linux', 'darwin'] as const) {
+      expect(listenerProgram(serviceDefinition('/far', 'alex', { ...posixEnv, platform }).files[0].content, platform), platform).toBe(posixEnv.bin);
+    }
+    const bin = 'C:\\Users\\Zoë A\\src\\bin.js';
+    const d = serviceDefinition('C:\\far', 'alex', { platform: 'win32', node: 'C:\\n\\node.exe', bin, userHome: 'C:\\Users\\Zoë A', user: 'PC\\zoe' });
+    expect(listenerProgram(d.files[0].content, 'win32')).toBe(bin);
+    expect(listenerProgram('[Service]\nExecStart=/bin/true\n', 'linux')).toBeNull();
+  });
+
+  it('on Windows takes only this user\'s tasks, by name or SID', () => {
+    const ids = (user: string) => {
+      const win: ServiceRunner = (argv) => ({
+        code: 0,
+        stderr: '',
+        stdout: argv[0].endsWith('whoami.exe') ? '"pc\\zoe","S-1-5-21-7"\r\n' : argv.includes('/XML') ? `<Task><Description>rdv-home: &quot;C:\\\\far&quot;</Description><UserId>${user}</UserId></Task>` : '"\\rdv-listen-far","N/A","Ready"\r\n"\\Other","N/A","Ready"\r\n',
+      });
+      return registeredListeners({ platform: 'win32', node: 'n', bin: 'b', userHome: root, user: 'PC\\zoe' }, win);
+    };
+    for (const me of ['PC\\Zoe', 'S-1-5-21-7']) expect(ids(me), me).toEqual([{ name: 'rdv-listen-far', home: 'C:\\far', program: null }]);
+    for (const other of ['PC\\john', 'S-1-5-21-77', 'zoe']) expect(ids(other), other).toEqual([]);
+  });
+
+  // The definitions are files only here; what differs elsewhere is covered above.
+  it.runIf(process.platform === 'linux')('removes a listener only with the program it starts', async () => {
+    const dir = join(root, '.config', 'systemd', 'user');
+    mkdirSync(dir, { recursive: true });
+    const unit = (profile: string, bin: string) => {
+      const home = join(root, 'far', profile);
+      mkdirSync(home, { recursive: true });
+      writeFileSync(join(home, 'agent.json'), '{}');
+      writeFileSync(join(home, 'config.json'), JSON.stringify({ profile, relays: [] }));
+      const f = serviceDefinition(home, profile, { platform: 'linux', node: '/n', bin, userHome: root }).files[0];
+      writeFileSync(f.path, f.content);
+      return f.path;
+    };
+    const mine = unit('one', join(root, '.rendezvous/src/impl/packages/cli/dist/src/bin.js'));
+    const clone = join(root, 'clone/impl/packages/cli/dist/src/bin.js');
+    const theirs = unit('two', clone);
+    const r = await run({}, 'y');
+    expect(r.said).toContain(`the background listener of ${join(root, 'far', 'one')}`);
+    expect(r.said.split('This stays too')[1]).toContain(`rdv-listen-two: it starts another copy of Rendezvous (${clone})`);
+    expect([existsSync(mine), existsSync(theirs)]).toEqual([false, true]);
+    expect(registered.some((c) => c.includes('disable') && c.includes('two'))).toBe(false);
   });
 });
