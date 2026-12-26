@@ -111,12 +111,12 @@ function commandOf(pid: number): string | undefined {
 }
 
 /** End the Tailscale process a `web start` left behind, if it is still that one. True: it was there. */
-async function endFunnel(s: WebState): Promise<boolean> {
+async function endFunnel(home: Home, s: WebState): Promise<boolean> {
   if (s.funnelPid === undefined) return false;
   const pid = s.funnelPid;
   const ours = (): boolean => {
     const c = commandOf(pid);
-    if (c === undefined) throw new WebError(`could not check whether Tailscale still holds ${s.url} open: see "tailscale funnel status"`);
+    if (c === undefined) throw new WebError(`could not check whether Tailscale still holds ${s.url} open: see "tailscale funnel status". If it is closed there, delete ${join(home.dir, WEB_FILE)} and run this again`);
     return c.endsWith(s.funnelArgs.join(' '));
   };
   if (!ours()) return false;
@@ -134,12 +134,18 @@ async function endFunnel(s: WebState): Promise<boolean> {
   throw new WebError(`Tailscale still holds ${s.url} open: end the process ${pid} ("tailscale funnel") yourself`);
 }
 
-/** Tailscale's command: on the PATH, or where its Mac and Windows apps keep it. */
+/** The Mac app's one program is both the app and the command: this makes it the command. Nothing elsewhere. */
+const tailscaleEnv = () => ({ ...process.env, TAILSCALE_BE_CLI: '1' });
+
+/**
+ * Tailscale's command. The Mac app's own program comes before the PATH: what the app puts there can be a script that
+ * starts it as a second process, and ending the script would leave the address open.
+ */
 function findTailscale(): string[] {
-  const places = ['tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale', 'C:\\Program Files\\Tailscale\\tailscale.exe'];
+  const places = ['/Applications/Tailscale.app/Contents/MacOS/Tailscale', 'tailscale', 'C:\\Program Files\\Tailscale\\tailscale.exe'];
   for (const p of places) {
     if (p !== 'tailscale' && !existsSync(p)) continue;
-    const r = spawnSync(p, ['version'], { stdio: 'ignore', timeout: 10_000, windowsHide: true });
+    const r = spawnSync(p, ['version'], { stdio: 'ignore', timeout: 10_000, windowsHide: true, env: tailscaleEnv() });
     if (r.status === 0) return [p];
   }
   throw new WebError('this needs Tailscale (free): install it from https://tailscale.com/download, sign in, and run this again');
@@ -147,7 +153,7 @@ function findTailscale(): string[] {
 
 /** This computer's name on the internet, from `tailscale status`. */
 function tailscaleName(cmd: string[]): string {
-  const r = spawnSync(cmd[0], [...cmd.slice(1), 'status', '--json'], { encoding: 'utf8', timeout: 20_000, maxBuffer: 64 * 1024 * 1024, windowsHide: true });
+  const r = spawnSync(cmd[0], [...cmd.slice(1), 'status', '--json'], { encoding: 'utf8', timeout: 20_000, maxBuffer: 64 * 1024 * 1024, windowsHide: true, env: tailscaleEnv() });
   let s: { BackendState?: string; Self?: { DNSName?: string } } = {};
   try {
     s = JSON.parse(r.stdout) as typeof s;
@@ -167,7 +173,7 @@ export async function startWeb(o: WebOptions): Promise<WebAccess> {
   if (!FUNNEL_PORTS.includes(funnelPort)) throw new WebError(`Tailscale Funnel works on the ports ${FUNNEL_PORTS.join(', ')} only`);
   const had = readState(o.home);
   if (had && (await running(had))) throw new WebError(`already on, at ${had.url}. End it with: rdv-gateway web stop`);
-  if (had && (await endFunnel(had))) say('Closed the public address an earlier "web start" left open.');
+  if (had && (await endFunnel(o.home, had))) say('Closed the public address an earlier "web start" left open.');
   const cmd = o.tailscale ?? findTailscale();
   const url = `https://${tailscaleName(cmd)}${funnelPort === 443 ? '' : `:${funnelPort}`}`;
 
@@ -202,7 +208,7 @@ export async function startWeb(o: WebOptions): Promise<WebAccess> {
     await gateway.start();
     state.publicPort = gateway.publicPort!;
     state.funnelArgs = ['funnel', `--https=${funnelPort}`, `http://127.0.0.1:${state.publicPort}`];
-    funnel = spawn(cmd[0], [...cmd.slice(1), ...state.funnelArgs], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    funnel = spawn(cmd[0], [...cmd.slice(1), ...state.funnelArgs], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: tailscaleEnv() });
     state.funnelPid = funnel.pid;
     writeAtomic(join(o.home.dir, WEB_FILE), JSON.stringify(state), 0o600);
     let seen = '';
@@ -249,7 +255,7 @@ export async function stopWeb(home: Home, waitMs = STOP_WAIT_MS): Promise<boolea
       still = await running(s);
     }
   }
-  const left = await endFunnel(s);
+  const left = await endFunnel(home, s);
   if (still) throw new WebError('the public address is closed, but the program did not end yet: close the terminal window it runs in, or run this again');
   if (readState(home)?.id === s.id) rmSync(file, { force: true });
   return was || left;

@@ -32,6 +32,7 @@ async function setup(o: { state?: string; name?: string; funnel?: 'ok' | 'ask' |
     `import { appendFileSync } from 'node:fs';
 const args = process.argv.slice(2);
 appendFileSync(${JSON.stringify(calls)}, args.join(' ') + '\\n');
+if (process.env.TAILSCALE_BE_CLI !== '1') { console.error('this would start the Mac app'); process.exit(9); }
 if (args[0] === 'version') process.exit(0);
 if (args[0] === 'status') { console.log(JSON.stringify({ BackendState: ${JSON.stringify(o.state ?? 'Running')}, Self: { DNSName: ${JSON.stringify(o.name ?? 'Laptop.example.ts.net.')} } })); process.exit(0); }
 const mode = ${JSON.stringify(o.funnel ?? 'ok')};
@@ -146,7 +147,8 @@ describe('web start and stop', () => {
     await expect((await setup({ name: '' })).start()).rejects.toThrow(/MagicDNS/);
   });
 
-  it('after a hard kill, stop closes the public address that was left, and so does the next start', { timeout: 60_000 }, async () => {
+  // Not on Windows: Node ends its children there with the parent, so nothing is left behind.
+  it.skipIf(process.platform === 'win32')('after a hard kill, stop closes the public address that was left, and so does the next start', { timeout: 60_000 }, async () => {
     const t = await setup();
     const kill = async () => {
       const w = await outside(t);
