@@ -6,6 +6,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.27.0 - 2026-12-26 {#v0-27-0}
+
 ### Added
 - In a terminal, `rdv group post <group-id> "text"` writes to a group without JSON, and `rdv help group` shows only the group commands.
 - The site's terminal steps show how to make a group.
