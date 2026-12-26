@@ -231,4 +231,7 @@ Later, each on its own: the email header, Telegram, then groups if wanted. The e
 
 - **Characters:** waits for the tests in WhatsApp. Telegram keeps all five sets.
 - **Does Gmail keep the header** when a mail is sent through its API?
-- **For the owner to decide:** is it acceptable that a person who has only the phone number can reach the public card, and with it an email address on it? Proposal: yes, with the text in section 5 that names them.
+
+## 12. Decided
+
+- **The public card (27 December, by the owner):** a person who has only the phone number may reach the public card through the mark, and with it an email address on it. **Condition:** the warning in section 5 is shown where the mark is turned on, and lists what the card really shows at that moment. A connector that can't show it doesn't offer the mark.
