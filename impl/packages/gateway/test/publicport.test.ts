@@ -183,6 +183,21 @@ describe("the owner's listener beside a public one", () => {
   });
 });
 
+describe('several agents beside a public port', () => {
+  it('names their addresses where they answer: on this computer', async () => {
+    root = mkdtempSync(join(tmpdir(), 'rdv-gw-pub-'));
+    for (const name of ['kids', 'work']) await initHome(new Home(join(root, 'gw', 'agents', name)), { profile: name, relays: [relay.url], emails: [`${name}@example.com`] });
+    const g = await startGateway(join(root, 'gw'), { init: false, publicUrl: PUBLIC, publicPort: 0, clientIpHeader: 'x-forwarded-for' });
+    gws.push(g);
+    const lines = g.log.filter((l) => l.startsWith('agent '));
+    expect(lines).toHaveLength(2);
+    for (const l of lines) {
+      expect(l).toContain(`http://127.0.0.1:${portOf(g.gw, 'http')}/a/`);
+      expect(l).not.toContain(HOST);
+    }
+  });
+});
+
 describe('connecting and asking through it', () => {
   it('an assistant connects by the public name, the owner decides on this computer, and an ask links there', async () => {
     const g = await start();

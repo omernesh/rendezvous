@@ -123,6 +123,11 @@ export interface GatewayOptions {
    * answers this computer only. Without it, one listener serves everything.
    */
   publicPort?: number;
+  /**
+   * Strict-Transport-Security behind https (default on). Off for a name this computer uses for other things too: it
+   * holds for every port of the name, so a browser would refuse the owner's other http services there for a year.
+   */
+  hsts?: boolean;
   now?: () => number;
   /** Outbound notifications' timing and resolver (tests); the settings themselves are the owner's (`rdv-gateway notify set`). */
   notify?: Partial<Omit<NotifierOptions, 'store' | 'agents' | 'log'>>;
@@ -483,7 +488,7 @@ export class Gateway {
     }
     this.log(`serving on ${local} (MCP at /mcp, REST at /api/v1, approvals at ${this.pageBase}/approve${this.split ? ', on this computer only' : ''})`);
     if (this.agents.length > 1) {
-      for (const a of this.agents) this.log(`agent ${a.name} (${a.fingerprint}): ${this.base}/a/${a.name}/mcp, REST ${this.base}/a/${a.name}/api/v1`);
+      for (const a of this.agents) this.log(`agent ${a.name} (${a.fingerprint}): ${this.pageBase}/a/${a.name}/mcp, REST ${this.pageBase}/a/${a.name}/api/v1`);
     }
     // A token or grant revoked from a terminal is refused at the next request; this also ends its open streams.
     this.sweeper = setInterval(() => this.sweepSessions(), SESSION_SWEEP_MS);
@@ -673,7 +678,7 @@ export class Gateway {
 
   private async handle(req: IncomingMessage, res: ServerResponse, door: Door): Promise<void> {
     try {
-      securityHeaders(res, this.secure || door === 'public');
+      securityHeaders(res, (this.secure || door === 'public') && this.opts.hsts !== false);
       const host = String(req.headers.host ?? '').toLowerCase();
       if (door === 'public') {
         if (host !== this.publicHost) throw new HttpError(421, 'unknown host', 'misdirected');
@@ -728,7 +733,7 @@ export class Gateway {
       }
       if (path === '/openapi.json' && req.method === 'GET') {
         const rt = route === undefined ? this.primary : this.byName.get(route)!;
-        rt.openapi ??= JSON.stringify(openApi(rt.server.tools, route === undefined ? this.base : `${this.base}/a/${route}`));
+        rt.openapi ??= JSON.stringify(openApi(rt.server.tools, route === undefined ? this.pageBase : `${this.pageBase}/a/${route}`));
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(rt.openapi) });
         return void res.end(rt.openapi);
       }

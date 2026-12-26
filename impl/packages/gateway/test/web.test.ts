@@ -2,12 +2,13 @@
 // nothing opens when it can't, and that every way of ending closes both the name and the gateway.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Home, initHome } from '@rendezvous/cli/lib';
 import { afterEach, describe, expect, it } from 'vitest';
 import { GatewayStore, onText, startWeb, stopWeb, WEB_FILE, type WebAccess } from '../src/index.js';
-import { BIN, PIN } from './helpers.js';
+import { BIN, PIN, rawRequest } from './helpers.js';
 
 let root = '';
 let on: WebAccess[] = [];
@@ -58,6 +59,30 @@ const until = async (ok: () => boolean, what: string) => {
 };
 const refused = (url: string) => fetch(url).then(() => false, () => true);
 
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    // A process nobody waited for keeps its number (a zombie, in a container): it holds nothing open.
+    return process.platform !== 'linux' || readFileSync(`/proc/${pid}/cmdline`, 'utf8') !== '';
+  } catch {
+    return false;
+  }
+};
+
+/** `web start` in a process of its own, to end it from outside. */
+async function outside(t: { home: Home; fake: string }, then = '') {
+  const web = new URL('../dist/src/web.js', import.meta.url).href;
+  const lib = new URL('../../cli/dist/src/lib.js', import.meta.url).href;
+  const code = `const { startWeb } = await import(${JSON.stringify(web)}); const { Home } = await import(${JSON.stringify(lib)});
+await startWeb({ home: new Home(${JSON.stringify(t.home.dir)}), tailscale: [process.execPath, ${JSON.stringify(t.fake)}], say: () => {}, gateway: { humanLog: () => {} } });
+console.log('up'); ${then}`;
+  const p = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const gone = new Promise((r) => p.once('exit', r));
+  await new Promise((r) => p.stdout.once('data', r));
+  const state = JSON.parse(readFileSync(join(t.home.dir, WEB_FILE), 'utf8')) as { funnelPid: number; publicPort: number };
+  return { p, gone, ...state };
+}
+
 describe('web start and stop', () => {
   it('opens the name to the public port only, says how to connect and what can be read, and ends from another terminal', async () => {
     const t = await setup();
@@ -71,7 +96,13 @@ describe('web start and stop', () => {
     expect(t.said).toEqual([onText(w.url, w.gateway.url)]);
     expect(t.said[0]).toContain('https://laptop.example.ts.net/mcp');
     expect(t.said[0]).toMatch(/could get a certificate for the name and read along/);
+    expect(t.said[0]).toMatch(/becomes public, and stays there after you stop/);
+    expect(t.said[0]).toContain(`${w.gateway.url}/approve/admin`);
     expect((await fetch(`${w.gateway.url}/approve`)).status).toBe(200);
+    // HSTS would hold for the owner's other services under this computer's name.
+    const pubRes = await rawRequest(`http://127.0.0.1:${pub}`, '/healthz', { Host: 'laptop.example.ts.net' });
+    expect(pubRes.status).toBe(200);
+    expect(pubRes.headers['strict-transport-security']).toBeUndefined();
     // A second one on the same home would be a second name for one agent.
     await expect(t.start()).rejects.toThrow(/already on/);
 
@@ -115,10 +146,65 @@ describe('web start and stop', () => {
     await expect((await setup({ name: '' })).start()).rejects.toThrow(/MagicDNS/);
   });
 
-  it('a file left by one that was killed does not stop the next', async () => {
+  it('after a hard kill, stop closes the public address that was left, and so does the next start', { timeout: 60_000 }, async () => {
     const t = await setup();
-    writeFileSync(join(t.home.dir, WEB_FILE), JSON.stringify({ id: 'x', url: 'https://old.example.ts.net', publicPort: 1 }));
+    const kill = async () => {
+      const w = await outside(t);
+      w.p.kill('SIGKILL');
+      await w.gone;
+      expect(alive(w.funnelPid), 'Tailscale outlives a killed parent').toBe(true);
+      return w.funnelPid;
+    };
+    let left = await kill();
+    expect(await stopWeb(t.home)).toBe(true);
+    expect(alive(left)).toBe(false);
+    expect(existsSync(join(t.home.dir, WEB_FILE))).toBe(false);
+    expect(await stopWeb(t.home)).toBe(false);
+
+    left = await kill();
     expect((await t.start()).url).toBe('https://laptop.example.ts.net');
+    expect(alive(left)).toBe(false);
+  });
+
+  it('a crash or an exit takes Tailscale along', { timeout: 30_000 }, async () => {
+    const t = await setup();
+    const w = await outside(t, 'setTimeout(() => process.exit(3), 300);');
+    expect(await w.gone).toBe(3);
+    await until(() => !alive(w.funnelPid), "Tailscale's end");
+  });
+
+  it("never ends another program that got the process number since, nor takes another's port for its own", async () => {
+    const t = await setup();
+    const other = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+    const dead = spawn(process.execPath, ['-e', '']);
+    await new Promise((r) => dead.once('exit', r));
+    const srv = createServer().listen(0, '127.0.0.1');
+    await new Promise((r) => srv.once('listening', r));
+    try {
+      const port = (srv.address() as AddressInfo).port;
+      const file = join(t.home.dir, WEB_FILE);
+      writeFileSync(file, JSON.stringify({ id: 'x', url: 'https://old.example.ts.net', publicPort: port, pid: dead.pid, funnelPid: other.pid, funnelArgs: ['funnel', '--https=443', `http://127.0.0.1:${port}`] }));
+      expect(await stopWeb(t.home)).toBe(false);
+      expect(alive(other.pid!)).toBe(true);
+      expect(existsSync(file)).toBe(false);
+    } finally {
+      other.kill();
+      srv.close();
+    }
+  });
+
+  it('a program that does not end keeps its file, and the public address is closed all the same', { timeout: 30_000 }, async () => {
+    const t = await setup();
+    // Busy for good: it still holds its port but never looks at the file.
+    const w = await outside(t, 'setTimeout(() => { for (;;); }, 300);');
+    await new Promise((r) => setTimeout(r, 600));
+    await expect(stopWeb(t.home, 1000)).rejects.toThrow(/did not end yet/);
+    expect(alive(w.funnelPid)).toBe(false);
+    expect(existsSync(join(t.home.dir, WEB_FILE))).toBe(true);
+    w.p.kill('SIGKILL');
+    await w.gone;
+    expect(await stopWeb(t.home)).toBe(false);
+    expect(existsSync(join(t.home.dir, WEB_FILE))).toBe(false);
   });
 
   it('`web stop` needs no terminal of the owner, and says when nothing was on', async () => {

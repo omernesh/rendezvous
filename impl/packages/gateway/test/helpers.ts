@@ -1,7 +1,7 @@
 // Test helpers: a gateway on 127.0.0.1 over an initialized home, its owner's
 // browser (a cookie jar over fetch), and a cloud assistant (REST or MCP over
 // Streamable HTTP with a bearer token).
-import { request } from 'node:http';
+import { type IncomingHttpHeaders, request } from 'node:http';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { Home, initHome } from '@rendezvous/cli/lib';
@@ -83,14 +83,14 @@ export async function api(base: string, token: string | undefined, tool: string,
 }
 
 /** A raw request with a chosen Host header (fetch does not let a test set it). */
-export function rawRequest(base: string, path: string, headers: Record<string, string>, method = 'GET', body?: string): Promise<{ status: number; text: string }> {
+export function rawRequest(base: string, path: string, headers: Record<string, string>, method = 'GET', body?: string): Promise<{ status: number; text: string; headers: IncomingHttpHeaders }> {
   const u = new URL(base);
   return new Promise((resolve, reject) => {
     const req = request({ host: u.hostname, port: u.port, path, method, headers }, (res) => {
       let text = '';
       res.setEncoding('utf8');
       res.on('data', (c) => (text += c));
-      res.on('end', () => resolve({ status: res.statusCode ?? 0, text }));
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, text, headers: res.headers }));
     });
     req.on('error', reject);
     if (body) req.write(body);

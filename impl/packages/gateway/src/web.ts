@@ -1,7 +1,8 @@
 // `rdv-gateway web start | stop` (NOTES 164): reach the agent on this computer from an assistant on the web (ChatGPT,
 // claude.ai), through Tailscale Funnel. Everything runs in the terminal that started it and ends with it: the gateway,
 // and `tailscale funnel` in the foreground, whose public name Tailscale drops when that process ends. Nothing is
-// installed, and nothing starts again on its own.
+// installed, and nothing starts again on its own. A hard kill can leave Tailscale's process behind, and with it the
+// name: its process id is kept, so `web stop` or the next `web start` ends it.
 //
 // Funnel sends the public name to the public listener only (gateway.ts, PUBLIC_PATHS). Approvals and the PIN stay on
 // this computer's own address.
@@ -21,11 +22,18 @@ const STOP_WAIT_MS = 15_000;
 
 export class WebError extends Error {}
 
-/** What a running `web start` leaves in the home: `web stop` removes it, and the running one ends when it is gone. */
+/** What a running `web start` keeps in the home. */
 interface WebState {
   id: string;
   url: string;
   publicPort: number;
+  /** The process that serves. */
+  pid: number;
+  /** Tailscale's process, and its last arguments: how it is told from another program that got the number since. */
+  funnelPid?: number;
+  funnelArgs: string[];
+  /** `web stop` asks the running one to end. */
+  stop?: boolean;
 }
 
 export interface WebOptions {
@@ -49,7 +57,8 @@ export interface WebAccess {
 function readState(home: Home): WebState | undefined {
   try {
     const s = JSON.parse(readFileSync(join(home.dir, WEB_FILE), 'utf8')) as WebState;
-    return typeof s.id === 'string' && Number.isInteger(s.publicPort) ? s : undefined;
+    const pid = (n: unknown) => Number.isInteger(n) && (n as number) > 0;
+    return typeof s.id === 'string' && pid(s.publicPort) && pid(s.pid) && (s.funnelPid === undefined || pid(s.funnelPid)) && Array.isArray(s.funnelArgs) && s.funnelArgs.length === 3 ? s : undefined;
   } catch {
     return undefined;
   }
@@ -67,6 +76,63 @@ const listening = (port: number): Promise<boolean> =>
     s.once('error', () => done(false));
     s.setTimeout(2000, () => done(false));
   });
+
+/** Is that `web start` still serving? The port alone could be another program's by now. */
+async function running(s: WebState): Promise<boolean> {
+  try {
+    process.kill(s.pid, 0);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EPERM') return false;
+  }
+  return listening(s.publicPort);
+}
+
+/** A process's command line, '' when there is no such process, undefined when this computer does not say. */
+function commandOf(pid: number): string | undefined {
+  try {
+    process.kill(pid, 0);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ESRCH') return '';
+  }
+  if (process.platform === 'linux') {
+    try {
+      return readFileSync(`/proc/${pid}/cmdline`, 'utf8').replace(/\0/g, ' ').trim();
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return '';
+    }
+  }
+  const [cmd, args] =
+    process.platform === 'win32'
+      ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine`]]
+      : ['ps', ['-ww', '-o', 'command=', '-p', String(pid)]];
+  const r = spawnSync(cmd as string, args as string[], { encoding: 'utf8', timeout: 20_000, windowsHide: true });
+  if (r.error) return undefined;
+  return r.stdout.trim() || (r.status === 0 || process.platform !== 'win32' ? '' : undefined);
+}
+
+/** End the Tailscale process a `web start` left behind, if it is still that one. True: it was there. */
+async function endFunnel(s: WebState): Promise<boolean> {
+  if (s.funnelPid === undefined) return false;
+  const pid = s.funnelPid;
+  const ours = (): boolean => {
+    const c = commandOf(pid);
+    if (c === undefined) throw new WebError(`could not check whether Tailscale still holds ${s.url} open: see "tailscale funnel status"`);
+    return c.endsWith(s.funnelArgs.join(' '));
+  };
+  if (!ours()) return false;
+  for (const signal of ['SIGTERM', 'SIGKILL'] as const) {
+    try {
+      process.kill(pid, signal);
+    } catch {
+      // gone, or not ours to end: looked at next
+    }
+    for (let i = 0; i < 15; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      if (!ours()) return true;
+    }
+  }
+  throw new WebError(`Tailscale still holds ${s.url} open: end the process ${pid} ("tailscale funnel") yourself`);
+}
 
 /** Tailscale's command: on the PATH, or where its Mac and Windows apps keep it. */
 function findTailscale(): string[] {
@@ -100,17 +166,21 @@ export async function startWeb(o: WebOptions): Promise<WebAccess> {
   const funnelPort = o.funnelPort ?? 443;
   if (!FUNNEL_PORTS.includes(funnelPort)) throw new WebError(`Tailscale Funnel works on the ports ${FUNNEL_PORTS.join(', ')} only`);
   const had = readState(o.home);
-  if (had && (await listening(had.publicPort))) throw new WebError(`already on, at ${had.url}. End it with: rdv-gateway web stop`);
+  if (had && (await running(had))) throw new WebError(`already on, at ${had.url}. End it with: rdv-gateway web stop`);
+  if (had && (await endFunnel(had))) say('Closed the public address an earlier "web start" left open.');
   const cmd = o.tailscale ?? findTailscale();
   const url = `https://${tailscaleName(cmd)}${funnelPort === 443 ? '' : `:${funnelPort}`}`;
 
-  const gateway = new Gateway({ port: 0, ...o.gateway, home: o.home, publicUrl: url, publicPort: 0, clientIpHeader: 'x-forwarded-for' });
+  const gateway = new Gateway({ port: 0, ...o.gateway, home: o.home, publicUrl: url, publicPort: 0, clientIpHeader: 'x-forwarded-for', hsts: false });
   let funnel: ChildProcess | undefined;
   let over: Promise<void> | undefined;
   let watch: NodeJS.Timeout | undefined;
   let tell!: (why: string) => void;
   const ended = new Promise<string>((r) => (tell = r));
-  const state: WebState = { id: randomUUID(), url, publicPort: 0 };
+  const state: WebState = { id: randomUUID(), url, publicPort: 0, pid: process.pid, funnelArgs: [] };
+  // However this process ends, short of a hard kill.
+  const onExit = () => void funnel?.kill();
+  process.once('exit', onExit);
   const stop = (why = 'stopped'): Promise<void> =>
     (over ??= (async () => {
       clearInterval(watch);
@@ -122,6 +192,7 @@ export async function startWeb(o: WebOptions): Promise<WebAccess> {
         await gone;
         clearTimeout(hard);
       }
+      process.off('exit', onExit);
       await gateway.close().catch(() => {});
       if (readState(o.home)?.id === state.id) rmSync(join(o.home.dir, WEB_FILE), { force: true });
       tell(why);
@@ -130,8 +201,10 @@ export async function startWeb(o: WebOptions): Promise<WebAccess> {
   try {
     await gateway.start();
     state.publicPort = gateway.publicPort!;
+    state.funnelArgs = ['funnel', `--https=${funnelPort}`, `http://127.0.0.1:${state.publicPort}`];
+    funnel = spawn(cmd[0], [...cmd.slice(1), ...state.funnelArgs], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    state.funnelPid = funnel.pid;
     writeAtomic(join(o.home.dir, WEB_FILE), JSON.stringify(state), 0o600);
-    funnel = spawn(cmd[0], [...cmd.slice(1), 'funnel', `--https=${funnelPort}`, `http://127.0.0.1:${state.publicPort}`], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     let seen = '';
     let told = false;
     const heard = (chunk: string) => {
@@ -153,22 +226,33 @@ export async function startWeb(o: WebOptions): Promise<WebAccess> {
     throw err;
   }
   watch = setInterval(() => {
-    if (readState(o.home)?.id !== state.id) void stop('ended by "rdv-gateway web stop"');
+    const now = readState(o.home);
+    if (now?.id !== state.id || now.stop) void stop('ended by "rdv-gateway web stop"');
   }, WATCH_MS);
   return { url, gateway, ended, stop };
 }
 
-/** End a running `web start` on this home, from any terminal. False: none was running. */
-export async function stopWeb(home: Home): Promise<boolean> {
+/**
+ * End a `web start` on this home, from any terminal: the running one, or what a killed one left behind. False: nothing
+ * was open. The file goes only once all of it ended, so a stop that failed can be tried again.
+ */
+export async function stopWeb(home: Home, waitMs = STOP_WAIT_MS): Promise<boolean> {
   const s = readState(home);
   if (!s) return false;
-  rmSync(join(home.dir, WEB_FILE), { force: true });
-  if (!(await listening(s.publicPort))) return false;
-  for (const until = Date.now() + STOP_WAIT_MS; Date.now() < until; ) {
-    await new Promise((r) => setTimeout(r, 200));
-    if (!(await listening(s.publicPort))) return true;
+  const file = join(home.dir, WEB_FILE);
+  const was = await running(s);
+  let still = was;
+  if (was) {
+    writeAtomic(file, JSON.stringify({ ...s, stop: true }), 0o600);
+    for (const until = Date.now() + waitMs; still && Date.now() < until; ) {
+      await new Promise((r) => setTimeout(r, 200));
+      still = await running(s);
+    }
   }
-  throw new WebError('it did not end yet: close the terminal window it runs in');
+  const left = await endFunnel(s);
+  if (still) throw new WebError('the public address is closed, but the program did not end yet: close the terminal window it runs in, or run this again');
+  if (readState(home)?.id === s.id) rmSync(file, { force: true });
+  return was || left;
 }
 
 /** What the owner reads once it is on. For Omer: these words go to people. */
@@ -188,9 +272,13 @@ may do. The address is new: if it is not found, wait up to 10 minutes.
   Approvals:  ${local}/approve  (this computer only, never at the public address)
   End it:     press Ctrl+C here, close this window, or run: rdv-gateway web stop
 
+An assistant you connected works again the next time you start this, until you
+remove it: ${local}/approve/admin
+
 Good to know: the connection is encrypted up to this computer, and Tailscale
 passes it on without the key. But the name ends in Tailscale's domain (ts.net).
 Whoever runs that domain could get a certificate for the name and read along;
-that would leave a trace in the public certificate logs. The web assistant's
+that would leave a trace in the public certificate logs. This computer's name
+is in those logs too: it becomes public, and stays there after you stop. The web assistant's
 company also sees what you and your agent write there, as in any chat with it.
 `;

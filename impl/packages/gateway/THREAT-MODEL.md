@@ -514,10 +514,10 @@ an assistant that can run commands on this machine can read it (the page says so
   that token they could do what the assistant may (never approve). The
   certificate would show in the public certificate logs. The text says so when
   it starts; never write that nobody can read this part.
-- `web start` killed hard (`kill -9`, a crash) can leave Tailscale's process
-  running: the name then leads to a port nobody serves, until that process ends
-  or another program on this computer takes the port. `tailscale funnel status`
-  shows it.
+- `web start` killed hard (`kill -9`) can leave Tailscale's process running:
+  the name then leads to a port nobody serves, or to another program on this
+  computer that takes the port, until `web stop` or the next `web start` ends
+  that process.
 - With a public port, the approval page needs a browser on the same computer:
   an assistant used on a phone can ask, but the owner decides at the computer.
 
