@@ -143,7 +143,7 @@ function lookAround(p: Places, run: ServiceRunner): Plan {
     else if ('unsure' in r) byHand.push(`${client.title}: take the entry "rendezvous" out of ${file} (${r.unsure}).`);
   }
   if (read(join(p.home, '.claude', 'plugins', 'installed_plugins.json'))?.includes('rendezvous@rendezvous')) {
-    byHand.push('The Claude Code plugin: claude plugin uninstall rendezvous@rendezvous; claude plugin marketplace remove rendezvous');
+    byHand.push('The Claude Code plugin: first "claude plugin uninstall rendezvous@rendezvous", then "claude plugin marketplace remove rendezvous"');
   }
   if (npmCopy() === 'npm') byHand.push(`This copy came with npm: npm uninstall -g ${NPM_PACKAGE}`);
   return { services, others, apps, shims, program, agents, elsewhere, byHand };

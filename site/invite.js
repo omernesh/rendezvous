@@ -166,7 +166,8 @@
     byId('invite-sentence').textContent = sentence;
     byId('invite-claude-line').textContent =
       'claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "' + sentence + '"';
-    byId('invite-terminal-line').textContent = 'rdv init --profile yourname --invite "' + link + '"';
+    byId('invite-terminal-line').textContent = 'rdv init --invite "' + link + '"';
+    byId('invite-accept-line').textContent = 'rdv invite accept "' + link + '"';
     byId('invite-qr').href = '/qr#' + hash;
     if (!expired) {
       connectButton();

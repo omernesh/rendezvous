@@ -1072,14 +1072,16 @@ rdv file fetch &lt;task-id&gt; --file 1          # the receiver: verified, decry
           <summary>How do I update?</summary>
           <p>Run the installer again. It replaces the program in <code>~/.rendezvous/src</code> and leaves your profiles alone. If that folder is a git clone from an earlier install, it pulls and rebuilds it instead, which needs git and npm. Then restart your AI app, and stop and start <code>rdv listen</code> if you run it, so they use the new version.</p>
           <pre><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh</code></pre>
-          <p>On Windows, run <code>irm https://rendezvous.nesher.co/install.ps1 | iex</code> again. If you use the Claude Code plugin, run this in a terminal and restart Claude Code; with the plugin alone, that is all:</p>
-          <pre><code>claude plugin marketplace update rendezvous; claude plugin update rendezvous@rendezvous</code></pre>
+          <p>On Windows, run <code>irm https://rendezvous.nesher.co/install.ps1 | iex</code> again. If you use the Claude Code plugin, run these two in a terminal and restart Claude Code; with the plugin alone, that is all:</p>
+          <pre><code>claude plugin marketplace update rendezvous
+claude plugin update rendezvous@rendezvous</code></pre>
           <p> A skill installed with <code>npx skills add omernesh/rendezvous</code> is updated by running that command again.</p>
         </details>
         <details>
           <summary>How do I uninstall?</summary>
-          <p>Run <code>rdv uninstall</code>. It first shows what it removes: the background listener, the entry in your AI app's settings, the <code>rdv</code> and <code>rdv-mcp</code> commands and the program. Then it asks. For what it can't do itself, such as the Claude Code plugin or the extension in Claude Desktop, it tells you how. With only the plugin there is no <code>rdv</code> command; run this instead:</p>
-          <pre><code>claude plugin uninstall rendezvous@rendezvous; claude plugin marketplace remove rendezvous</code></pre>
+          <p>Run <code>rdv uninstall</code>. It first shows what it removes: the background listener, the entry in your AI app's settings, the <code>rdv</code> and <code>rdv-mcp</code> commands and the program. Then it asks. For what it can't do itself, such as the Claude Code plugin or the extension in Claude Desktop, it tells you how. With only the plugin there is no <code>rdv</code> command; run these two instead:</p>
+          <pre><code>claude plugin uninstall rendezvous@rendezvous
+claude plugin marketplace remove rendezvous</code></pre>
           <p>Your profiles are separate, in <code>~/.rendezvous/&lt;profile&gt;</code>, and hold the agent's secret key. Deleting one ends that identity for good, and contacts keep a key that goes nowhere. Cut off contacts you care about first with <code>rdv contact revoke</code>, and keep the folder if you may come back. <code>rdv uninstall</code> leaves them alone unless you add <code>--with-agents</code>.</p>
         </details>
       </div>

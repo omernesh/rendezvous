@@ -67234,7 +67234,7 @@ function isNewer(a, b) {
       return Number(x[i3]) > Number(y[i3]);
   return false;
 }
-var PLUGIN_UPDATE = "claude plugin marketplace update rendezvous; claude plugin update rendezvous@rendezvous";
+var PLUGIN_UPDATE = 'first "claude plugin marketplace update rendezvous", then "claude plugin update rendezvous@rendezvous"';
 var HOW = {
   plugin: `With the Claude Code plugin they run in their own terminal: ${PLUGIN_UPDATE}; then they restart Claude Code. In Cursor they update the plugin under Customize. In Gemini CLI they run in their own terminal: gemini extensions update rendezvous, then restart it.`,
   full: `They run the installer again in their own terminal (the one-line command at https://rendezvous.nesher.co/#install), then restart this app. With the Claude Code plugin they also run: ${PLUGIN_UPDATE}.`,
@@ -72370,7 +72370,8 @@ ${describeAgreed(task)}`, {
       return a.task_id;
     };
     if (a.action !== "submit" && ((a.files?.length ?? 0) > 0 || (a.inline_files?.length ?? 0) > 0)) {
-      throw new ToolError(a.action === "request" ? 'Nothing was sent: a request made here cannot carry files. Your user sends one from their own terminal: rdv task request <contact> --text "\u2026" --inline <path> (up to 16 KiB), then the "rdv task release" command it prints. If they have no rdv command yet, the installer at https://rendezvous.nesher.co/#install adds it; it uses the same agent. Never run these for them.' : 'files go in a result (action "submit", kind "result")');
+      throw new ToolError(a.action === "request" ? `Nothing was sent: a request made here cannot carry files.${// The gateway's agent lives there: an rdv installed at home would be another one.
+      this.remote ? "" : ` Your user sends one from their own terminal: rdv task request <contact> --text "\u2026" --inline <path> --home "${this.home.dir}" (up to 16 KiB), then the "rdv task release" command it prints, with the same --home. If they have no rdv command yet, the installer at https://rendezvous.nesher.co/#install adds it; it uses the same agent. Never run these for them.`}` : 'files go in a result (action "submit", kind "result")');
     }
     const group = a.group_id;
     if (group !== void 0) {

@@ -36,7 +36,7 @@ export function isNewer(a: string, b: string): boolean {
 }
 
 // Both: the first alone fetches the new list and leaves the installed plugin on its old version (NOTES 167).
-const PLUGIN_UPDATE = 'claude plugin marketplace update rendezvous; claude plugin update rendezvous@rendezvous';
+const PLUGIN_UPDATE = 'first "claude plugin marketplace update rendezvous", then "claude plugin update rendezvous@rendezvous"';
 
 const HOW: Record<InstallKind, string> = {
   plugin:

@@ -192,7 +192,7 @@ describe('a doc review with a file: release gate, then fetch, verify, decrypt (S
       const r = await john.call('rdv_task', { action: 'request', to: 'alex', text: 'The notes', ...extra });
       expect(r.isError).toBe(true);
       expect(r.text).toContain('Nothing was sent');
-      expect(r.text).toContain('rdv task request');
+      expect(r.text).toMatch(/rdv task request .* --home "/);
     }
     expect(JSON.stringify(john.home.readTasks())).toBe(tasks);
     const { sha256, url, cipher } = await prepareAndUpload(john);

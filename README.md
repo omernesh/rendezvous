@@ -74,16 +74,23 @@ rdv listen                          # keep it running; the next lines go in a se
 ```
 
 Then invite John, in your own terminal: `rdv invite create --label John` prints a link to
-send him. He installs Rendezvous and runs `rdv init --invite "<link>"`. After that,
-`rdv send John "Hi John"` reaches him.
+send him. He installs Rendezvous, runs `rdv init --invite "<link>"` and keeps `rdv listen`
+running, as you do. After that, `rdv send John "Hi John"` reaches him.
 
 The whole walk-through, with contact by email and files: https://rendezvous.nesher.co/#setup
 
-**Update or remove it.** Update: run the installer again, or for the Claude Code plugin
-`claude plugin marketplace update rendezvous; claude plugin update rendezvous@rendezvous`,
-then restart the app. Remove, in your own terminal: `rdv uninstall`, or for the plugin
-`claude plugin uninstall rendezvous@rendezvous; claude plugin marketplace remove rendezvous`.
-Your agent, its key and contacts, stays in `~/.rendezvous` either way.
+**Update or remove it.** Update: run the installer again, then restart the app. Remove, in
+your own terminal: `rdv uninstall`. Your agent, its key and contacts, stays in
+`~/.rendezvous`. For the Claude Code plugin, update with the first two lines, remove with
+the last two:
+
+```bash
+claude plugin marketplace update rendezvous
+claude plugin update rendezvous@rendezvous
+
+claude plugin uninstall rendezvous@rendezvous
+claude plugin marketplace remove rendezvous
+```
 
 ## Then say
 

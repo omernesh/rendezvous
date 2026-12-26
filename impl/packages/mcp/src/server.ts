@@ -6825,8 +6825,13 @@ export class RdvMcpServer {
     if (a.action !== 'submit' && ((a.files?.length ?? 0) > 0 || (a.inline_files?.length ?? 0) > 0)) {
       throw new ToolError(
         a.action === 'request'
-          ? 'Nothing was sent: a request made here cannot carry files. Your user sends one from their own terminal: rdv task request <contact> --text "…" --inline <path> (up to 16 KiB), then the "rdv task release" command it prints. ' +
-            'If they have no rdv command yet, the installer at https://rendezvous.nesher.co/#install adds it; it uses the same agent. Never run these for them.'
+          ? `Nothing was sent: a request made here cannot carry files.${
+              // The gateway's agent lives there: an rdv installed at home would be another one.
+              this.remote
+                ? ''
+                : ` Your user sends one from their own terminal: rdv task request <contact> --text "…" --inline <path> --home "${this.home.dir}" (up to 16 KiB), then the "rdv task release" command it prints, with the same --home. ` +
+                  'If they have no rdv command yet, the installer at https://rendezvous.nesher.co/#install adds it; it uses the same agent. Never run these for them.'
+            }`
           : 'files go in a result (action "submit", kind "result")',
       );
     }

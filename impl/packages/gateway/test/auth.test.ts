@@ -108,6 +108,11 @@ describe('REST', () => {
     expect((await api(g.base, all, 'rdv_auto_approve', { action: 'on', agent_id: 'rdv1:x' })).status).toBe(400);
     expect((await api(g.base, all, 'rdv_file', { action: 'prepare', path: '/etc/passwd' })).status).toBe(400);
     expect((await api(g.base, all, 'rdv_task', { action: 'submit', task_id: 't', inline_files: ['/etc/passwd'] })).status).toBe(400);
+    // A request with a file: refused, and nobody is sent to install a second agent at home.
+    const file = await api(g.base, all, 'rdv_task', { action: 'request', agent_id: 'rdv1:x', text: 'x', files: [{ sha256: 'a'.repeat(64), url: 'https://files.example.com/x' }] });
+    expect(file.status).toBe(422);
+    expect(file.body.error).toContain('Nothing was sent');
+    expect(file.body.error).not.toMatch(/install|terminal/);
     expect((await api(g.base, all, 'rdv_negotiate', { action: 'propose', agent_id: 'rdv1:x', calendar: '/tmp/x.json' })).status).toBe(400);
     expect((await api(g.base, all, 'rdv_relays', { action: 'add', url: 'wss://evil.example' })).status).toBe(400);
     const relays = await api(g.base, all, 'rdv_relays', {});
