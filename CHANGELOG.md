@@ -6,6 +6,22 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Added
+- In a terminal, `rdv group post <group-id> "text"` writes to a group without JSON, and `rdv help group` shows only the group commands.
+- The site's terminal steps show how to make a group.
+
+### Changed
+- Running the installer again tells you that your agent is still there and what to restart, instead of the first steps.
+- Your assistant tells you who asks for a task or invites you to a group by the name you gave them.
+
+### Fixed
+- In a terminal, `rdv listen` and the lists print the next command for a contact request, a file, a task and a group, each on a line you can copy whole. If somebody hasn't allowed your requests yet, you see the line they can run.
+- The site's line that lets a contact send you files no longer lowers them from friend to stranger, and `rdv inbox` shows contacts by name.
+- After an update, `rdv service install` restarts the background listener with the new version. Before, it said "installed already" and the old one ran on.
+- Right after the install on Windows, `rdv` works in the same window, so the commands that `rdv init` prints do too. On a Mac and Linux, the installer says which line to paste for that.
+- The setup lines work when you copy them into zsh, the shell on a Mac.
+- `rdv uninstall` says when `rdv listen` still runs in a terminal.
+
 ## 0.26.0 - 2026-12-26 {#v0-26-0}
 
 ### Added

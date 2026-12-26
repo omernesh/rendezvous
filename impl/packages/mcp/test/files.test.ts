@@ -175,7 +175,8 @@ describe('a doc review with a file: release gate, then fetch, verify, decrypt (S
     for (const [takes, says] of [
       [0, /^Not all of it was sent.*no relay took it/],
       [1, /^Not all of it was sent.*no relay took it/],
-      [2, /^Sent: /],
+      // Not 2: the count is of every send in this process, and a receipt or a resend in between would use one up.
+      [Infinity, /^Sent: /],
     ] as const) {
       const id = (await ok(alex, 'rdv_task', { action: 'request', agent_id: johnId, text: 'The notes?' })).task_id as string;
       await waitEvent(john, taskEvent(id, 'start-needed'), 'the start gate', T);

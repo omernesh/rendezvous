@@ -325,9 +325,10 @@ const COMMANDS: Record<string, Command> = {
     run: grp.groupResync,
   },
   'group post': {
-    usage: 'rdv group post <group-id> --json \'{"type":"note","text":"…"}\' [--to <agent-id>]...',
+    usage: 'rdv group post <group-id> "text" [--to <agent-id>]...   (or --json \'{"type":"note","text":"…"}\')',
     summary: 'Say something to a group: to every member you send to, or with --to privately to those members (--json carries the body and also selects JSON output)',
-    args: 1,
+    args: 2,
+    optional: true,
     options: { json: { type: 'string' }, payload: { type: 'string' }, to: { type: 'string', multiple: true } },
     run: grp.groupPost,
   },
@@ -672,7 +673,11 @@ const COMMANDS: Record<string, Command> = {
   'chat on': { usage: 'rdv chat on', summary: 'Keep a chat history on this machine from now on, unencrypted', args: 0, run: cmd.chatOnCmd },
 };
 
-function help(): string {
+/** `under`: only the commands that start with these words, as in `rdv help group`. */
+function help(under: string[] = []): string {
+  const prefix = under.join(' ');
+  const only = Object.entries(COMMANDS).filter(([name]) => prefix && (name === prefix || name.startsWith(`${prefix} `)));
+  if (only.length) return only.map(([, c]) => `${c.usage}\n  ${c.summary}`).join('\n');
   const width = Math.max(...Object.keys(COMMANDS).map((k) => k.length));
   return [
     'rdv: Rendezvous agent CLI',
@@ -690,6 +695,12 @@ function help(): string {
     'Exit codes: 0 ok, 1 error, 2 usage error.',
   ].join('\n');
 }
+
+/** The words before the first option. */
+const wordsOf = (argv: string[]): string[] => {
+  const i = argv.findIndex((w) => w.startsWith('-'));
+  return i < 0 ? argv : argv.slice(0, i);
+};
 
 /** The command `argv` names (its key in COMMANDS, when there is one) and the arguments after it. */
 function resolveCommand(argv: string[]): { name: string; rest: string[] } {
@@ -731,7 +742,7 @@ export async function main(argv: string[], opts: MainOptions = {}): Promise<numb
   const wantsJson = argv.includes('--json');
   const fallbackOut = new Output(wantsJson);
   if (argv.length === 0 || argv[0] === 'help' || argv[0] === '--help' || argv[0] === '-h') {
-    process.stdout.write(help() + '\n');
+    process.stdout.write(help(wordsOf(argv.slice(1))) + '\n');
     return argv.length === 0 ? 2 : 0;
   }
   if (argv[0] === '--version') {
@@ -747,6 +758,11 @@ export async function main(argv: string[], opts: MainOptions = {}): Promise<numb
   // Own keys only (re-review L5): `rdv constructor` or `rdv __proto__` is an unknown command, not Object's.
   const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (!command) {
+    // `rdv group --help`: the commands under that word.
+    if (rest.includes('--help') || rest.includes('-h')) {
+      process.stdout.write(help(wordsOf(argv)) + '\n');
+      return 0;
+    }
     const two = `${argv[0]} ${argv[1]} `;
     const deeper = Object.keys(COMMANDS).filter((k) => k.startsWith(two));
     const subs = deeper.length ? deeper : Object.keys(COMMANDS).filter((k) => k.startsWith(`${argv[0]} `));
@@ -792,6 +808,12 @@ export async function main(argv: string[], opts: MainOptions = {}): Promise<numb
 
   try {
     const home = Home.resolve({ home: values.home as string | undefined, profile: values.profile as string | undefined });
+    try {
+      const profile: unknown = home.initialized() ? home.readConfig().profile : undefined;
+      if (typeof profile === 'string') out.profileArg = inv.profileArg(profile);
+    } catch {
+      // config.json is damaged or gone: the lines name no profile, and `rdv init --force` and `rdv uninstall` still run.
+    }
     await command.run({ home, out, values, positionals });
     return 0;
   } catch (err) {

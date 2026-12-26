@@ -9,7 +9,7 @@ import { CLIENTS, type Client, type Places, removeEntry, startsOurs, writeWithBa
 import { CliError, Home, PROFILE_RE } from './home.js';
 import { NPM_PACKAGE, npmCopy } from './npmcopy.js';
 import { clean } from './output.js';
-import { tryLongLock } from './fsutil.js';
+import { longLockHolder, tryLongLock } from './fsutil.js';
 import { defaultServiceEnv, homeService, registeredListeners, removeService, type ServiceRunner, serviceStatus, spawnRunner } from './service.js';
 
 const SHIM_MARKER = 'rendezvous-installer-shim';
@@ -226,9 +226,11 @@ export async function uninstallCmd({ out, values, tty }: Ctx, run: ServiceRunner
       });
     }
   }
+  // A listener in a terminal runs on from memory: nothing here stops it, and it can't be started again.
+  const running = keep.map((dir) => longLockHolder(new Home(dir).listenerLockPath)).find((h) => h?.here && h.role?.startsWith('rdv listen'));
   if (failed.length) throw new CliError(`not everything was removed:\n${failed.map((f) => `  - ${clean(f)}`).join('\n')}\nRun "rdv uninstall" again after fixing it.`);
   out.emit(
     { event: 'uninstall', changed: true, ...view },
-    `Rendezvous was removed from this computer.${plan.apps.length ? ' Restart the apps named above.' : ''}${keep.length ? '\nYour agents stay where they were; install again and they are back.' : ''}`,
+    `Rendezvous was removed from this computer.${plan.apps.length ? ' Restart the apps named above.' : ''}${running ? '\n"rdv listen" still runs in a terminal: stop it there with Ctrl-C.' : ''}${keep.length ? '\nYour agents stay where they were; install again and they are back.' : ''}`,
   );
 }

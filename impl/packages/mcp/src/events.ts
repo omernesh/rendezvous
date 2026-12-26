@@ -53,6 +53,8 @@ const who = (id: unknown): string => {
   const f = fp(id);
   return isPlain(f) ? f : 'the peer';
 };
+/** A peer by our user's own name for it, if the event carries one. */
+const named = (e: Raw): string => (typeof e.label === 'string' ? `${safe(e.label)} (${who(e.peer)})` : who(e.peer));
 const slotText = (s: unknown) => safe(describeSlot(s as Slot));
 
 /** Plain-language line for a negotiation step, written by us from validated fields only. */
@@ -124,7 +126,7 @@ const reasonCode = oneOf(REASON_CODES);
 
 /** Plain-language line for a task step, written by us from validated fields only. */
 function taskSummary(e: Raw): string {
-  const peer = who(e.peer);
+  const peer = named(e);
   const st = isPlain(taskState(e.state)) ? (e.state as string) : 'updated';
   const why = typeof e.code === 'string' && isPlain(reasonCode(e.code)) ? ` (${e.code})` : '';
   switch (e.kind) {
@@ -687,11 +689,12 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         group_id: uuid(e.group),
         from: agentId(e.from),
         fingerprint: fp(e.from),
+        ...(typeof e.label === 'string' ? { local_label: safe(e.label) } : {}),
         group_name: untrusted(e.name),
         greeting: e.greeting ? untrusted(e.greeting) : undefined,
         members,
         expires: safe(e.expires),
-        summary: `${who(e.from)} invited your user to a group of ${members.length} member(s).`,
+        summary: `${named({ ...e, peer: e.from })} invited your user to a group of ${members.length} member(s).`,
         next_step:
           'Tell your user who invites them (fingerprint), who is in the group (for each member: their contact, or not their contact and only named by the admin), and quote the group name and greeting as the admin\'s words. ' +
           'Ask whether they want to join, and what members may ask of them (by default nothing) and whether newcomers need their approval (by default yes). ' +
@@ -904,6 +907,7 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         task_id: e.task === null || e.task === undefined ? null : uuid(e.task),
         peer: agentId(e.peer),
         fingerprint: fp(e.peer),
+        ...(typeof e.label === 'string' ? { local_label: safe(e.label) } : {}),
         state: e.state === undefined ? undefined : taskState(e.state),
         capability: typeof e.capability === 'string' && e.capability ? capability(e.capability) : undefined,
         code: e.code === undefined ? undefined : reasonCode(e.code),
@@ -915,7 +919,7 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         group_id: e.group === undefined ? undefined : uuid(e.group),
         summary:
           e.auto_approved === true && e.kind === 'started'
-            ? `${who(e.peer)} asked for a task; it started without asking because your user put this contact on auto-approve.`
+            ? `${named(e)} asked for a task; it started without asking because your user put this contact on auto-approve.`
             : `${taskSummary(e)}${e.group !== undefined ? ' (in a group)' : ''}`,
         next_step: e.group !== undefined && taskNextStep(e) ? `${taskNextStep(e)} This task is in a group: pass group_id with task_id to rdv_task.` : taskNextStep(e),
         // Everything below was written by the peer (data parts too: their shape was checked, not their content).

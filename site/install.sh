@@ -287,6 +287,12 @@ main() {
   write_shim rdv-mcp "$MCP_JS"
   step "Wrote rdv and rdv-mcp shims to $BIN_DIR"
 
+  # An agent made before this run: this is an update.
+  UPDATED=
+  for f in "${RDV_HOME:-$HOME/.rendezvous/default}/agent.json" "$HOME"/.rendezvous/*/agent.json; do
+    if [ -f "$f" ]; then UPDATED=1; fi
+  done
+
   # Smoke test through the shim, not the build output.
   "$BIN_DIR/rdv" --help >/dev/null || die "rdv --help failed after install"
 
@@ -302,7 +308,7 @@ main() {
       else
         printf '\nWARNING: %s is not on your PATH, so `rdv` will not be found yet.\n' "$BIN_DIR" >&2
       fi
-      printf 'Add this line to your shell profile (~/.profile, ~/.bashrc or ~/.zshrc), then open a new terminal:\n' >&2
+      printf 'Paste this line here to use it in this window, and add it to your shell profile (~/.profile, ~/.bashrc or ~/.zshrc) for new ones:\n' >&2
       printf '  export PATH="%s:$PATH"\n' "$BIN_DIR" >&2
       ;;
   esac
@@ -321,10 +327,23 @@ Guide: $GUIDE"
     OTHERS="Other agents (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf,
 Grok Build, OpenClaw, Hermes, Muse Code): $GUIDE"
   fi
-  cat <<EOF
+  if [ -n "$UPDATED" ]; then
+    cat <<EOF
 
-Next steps:
-  $RDV init --email alex@example.com --public-pointer   # with your email; --public-pointer makes it findable; --relay wss://… for your own
+You already have an agent here. It and its contacts are as they were: nothing to set up again.
+Restart your AI app, and stop and start "rdv listen" if it runs: until then they use the version from before.
+If you installed the background listener, this restarts it with the new version:
+  $RDV service install
+
+$OTHERS
+
+Docs: https://rendezvous.nesher.co
+EOF
+  else
+    cat <<EOF
+
+Next steps, with your own email (--public-pointer makes it findable; add --relay wss://… for a relay of your own):
+  $RDV init --email alex@example.com --public-pointer
   $RDV whoami
   $RDV listen
 
@@ -339,6 +358,7 @@ $OTHERS
 
 Update later by running the installer again. Docs: https://rendezvous.nesher.co
 EOF
+  fi
   if [ -n "$RELEASE" ] && [ -n "$HAS_CLONE" ] && [ -z "$ASKED_SOURCE" ]; then
     printf '\nThis install builds from source. For the ready-made files, which need only Node.js, delete %s and run the installer again. Your agent is kept elsewhere.\n' "$DIR"
   fi

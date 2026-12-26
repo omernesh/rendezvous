@@ -20,11 +20,14 @@ import type { InboxEntry } from './home.js';
 export class Output {
   constructor(readonly json: boolean) {}
 
+  /** ` --profile <name>` for a named profile: added to every "  to …: rdv …" line, so a copied line acts for the same agent. */
+  profileArg = '';
+
   /** One result or event: `obj` in JSON mode, `human` otherwise (omit to print nothing). */
   emit(obj: object, human?: string): void {
     if (this.json) process.stdout.write(jsonLine(obj) + '\n');
     // Backstop: the views clean each peer field; this catches anything they missed.
-    else if (human !== undefined) process.stdout.write(clean(human, true) + '\n');
+    else if (human !== undefined) process.stdout.write(clean(this.profileArg ? human.replace(/^( +to [^:\n]*: rdv .*)$/gm, (l) => l + this.profileArg) : human, true) + '\n');
   }
 
   error(message: string): void {
@@ -80,7 +83,10 @@ export function requestText(p: PendingRequest): string {
   return (
     `${safe(v.id)}  from ${safe(v.from)}  to ${safe(v.to_hint)}\n` +
     `  fingerprint ${safe(v.fingerprint)}  binding ${safe(v.binding)}  received ${safe(v.received)}\n` +
-    `  greeting (untrusted): ${safe(JSON.stringify(v.greeting))}`
+    `  greeting (untrusted): ${safe(JSON.stringify(v.greeting))}\n` +
+    `  to approve: rdv contact grant ${safe(v.id)}\n` +
+    `    (add --label <name> to name them; then "rdv send <name> …" reaches them)\n` +
+    `  to say no: rdv contact decline ${safe(v.id)}`
   );
 }
 

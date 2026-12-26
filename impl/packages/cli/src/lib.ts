@@ -313,6 +313,7 @@ export {
   type ServiceRunner,
   serviceStatus,
   type ServiceStatus,
+  restartDue,
   spawnRunner,
   waitForService,
   checkServiceArgv,

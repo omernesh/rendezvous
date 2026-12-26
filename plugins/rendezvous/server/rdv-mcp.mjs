@@ -51192,7 +51192,10 @@ function requestText(p) {
   const v = requestView(p);
   return `${safe(v.id)}  from ${safe(v.from)}  to ${safe(v.to_hint)}
   fingerprint ${safe(v.fingerprint)}  binding ${safe(v.binding)}  received ${safe(v.received)}
-  greeting (untrusted): ${safe(JSON.stringify(v.greeting))}`;
+  greeting (untrusted): ${safe(JSON.stringify(v.greeting))}
+  to approve: rdv contact grant ${safe(v.id)}
+    (add --label <name> to name them; then "rdv send <name> \u2026" reaches them)
+  to say no: rdv contact decline ${safe(v.id)}`;
 }
 function contactView(c) {
   return {
@@ -54076,7 +54079,7 @@ function discardDraft(home, taskId, group) {
   home.writeTasks(s2);
   return true;
 }
-function askable(contact, capability2, owner, fn) {
+function askable(me, contact, capability2, owner, fn) {
   try {
     return engine(fn);
   } catch (err) {
@@ -54086,7 +54089,8 @@ function askable(contact, capability2, owner, fn) {
     const theirs = contact.label !== void 0 ? clean4(contact.label) : fingerprint(contact.peer);
     if (contact.card && (!caps.includes(TASKS_URI) || !caps.includes(capability2)))
       throw new CliError(`${owner === "you" ? "" : `${err.message}: `}the agent of ${theirs} does not take this kind of task (${capability2}). A plain message works`);
-    throw new CliError(owner === "you" ? `${theirs} has not allowed you to ask for this yet (${capability2}). A plain message works now: ask them in one to allow it (they tell their own assistant)` : `${err.message}: ${theirs} has not allowed your user to ask for this yet. A plain message works now: your user can ask them in one to allow it (they tell their own assistant)`);
+    throw new CliError(owner === "you" ? `${theirs} has not allowed you to ask for this yet (${capability2}). A plain message works now: ask them in one to allow it. They tell their own assistant, or run this once in their terminal (it also lets you propose meetings, and replaces what they allowed you before):
+  rdv contact grant ${me}${contact.grantedTier ? ` --tier ${contact.grantedTier}` : ""} --invoke ${capability2}` : `${err.message}: ${theirs} has not allowed your user to ask for this yet. A plain message works now: your user can ask them in one to allow it (they tell their own assistant)`);
   }
 }
 async function requestPeer(home, agent, registry2, peer, capability2, opts, owner = "you") {
@@ -54096,7 +54100,7 @@ async function requestPeer(home, agent, registry2, peer, capability2, opts, owne
   if (opts.files?.length)
     needsFilesExtension(agent, peer);
   const s2 = home.readTasks();
-  const step = askable(contact, capability2, owner, () => requestTask(s2.engine, peer, capability2, taskCtx(registry2, contact, "outbound"), {
+  const step = askable(agent.id, contact, capability2, owner, () => requestTask(s2.engine, peer, capability2, taskCtx(registry2, contact, "outbound"), {
     ...opts.text?.length ? { text: opts.text } : {},
     ...opts.input !== void 0 ? { input: opts.input } : {},
     ...opts.expires !== void 0 ? { expires: opts.expires } : {},
@@ -54117,7 +54121,7 @@ async function holdRequest(home, agent, registry2, peer, capability2, opts) {
   return { held, digest: heldRequestDigest(held) };
 }
 var requestContentDigest = (h) => heldRequestDigest({ ...h, id: "", created: "" });
-function checkRequest(home, agent, registry2, peer, capability2, opts) {
+function checkRequest(home, agent, registry2, peer, capability2, opts, owner = "you") {
   const contact = agent.book.contact(peer);
   if (!contact)
     throw new CliError(`no active contact ${peer}`);
@@ -54135,7 +54139,7 @@ function checkRequest(home, agent, registry2, peer, capability2, opts) {
     notes: opts.notes,
     created: now.toISOString()
   };
-  const step = askable(contact, capability2, "you", () => requestTask(structuredClone(s2.engine), peer, capability2, taskCtx(registry2, contact, "outbound", now), requestOptions(held, contact)));
+  const step = askable(agent.id, contact, capability2, owner, () => requestTask(structuredClone(s2.engine), peer, capability2, taskCtx(registry2, contact, "outbound", now), requestOptions(held, contact)));
   const size2 = Math.max(0, ...step.outgoing.map((o) => canonicalBytes(o.payload).length));
   if (size2 > MAX_PLAINTEXT_BYTES) {
     throw new CliError(`with its files this request is ${size2} bytes, and one message carries at most ${MAX_PLAINTEXT_BYTES} (about 20 KiB of files in all). Nothing was sent: send fewer or smaller files, or upload a prepared one and send its link`);
@@ -54219,12 +54223,13 @@ async function cancelPeer(home, agent, registry2, taskId, reason) {
   s2.engine = step.state;
   return commit(home, agent, s2, [step], []);
 }
-function taskEventView(e) {
+function taskEventView(e, label) {
   return {
     event: "task",
     kind: e.kind,
     task: e.taskId,
     peer: e.peer,
+    ...label !== void 0 ? { label } : {},
     state: e.state,
     capability: e.capability,
     code: e.code,
@@ -54238,10 +54243,10 @@ function taskEventView(e) {
   };
 }
 var safe2 = (v) => clean4(v);
-function taskEventText(e) {
+function taskEventText(e, label) {
   if (e.kind === "duplicate")
     return void 0;
-  const lines = [`task ${safe2(e.kind)} ${safe2(e.taskId ?? "-")} with ${safe2(e.peer)}${e.state ? `  state ${safe2(e.state)}` : ""}${e.capability ? `  ${safe2(e.capability)}` : ""}`];
+  const lines = [`task ${safe2(e.kind)} ${safe2(e.taskId ?? "-")} with ${label !== void 0 ? `${safe2(JSON.stringify(label))} (${safe2(e.peer)})` : safe2(e.peer)}${e.state ? `  state ${safe2(e.state)}` : ""}${e.capability ? `  ${safe2(e.capability)}` : ""}`];
   if (e.code)
     lines.push(`  reason code: ${safe2(e.code)}`);
   if (e.reason)
@@ -54253,7 +54258,8 @@ function taskEventText(e) {
   for (const f of fileSummaries(e.files) ?? [])
     lines.push(`  peer file (untrusted, not fetched): ${safe2(describeFile(f))}`);
   if (e.kind === "start-needed")
-    lines.push(`  waiting for YOUR approval: rdv task list, then rdv task approve ${safe2(e.taskId)} --code <code> (or rdv task decline ${safe2(e.taskId)})`);
+    lines.push(`  waiting for YOUR approval: rdv task list shows the line that starts it
+  to say no: rdv task decline ${safe2(e.taskId)}`);
   return lines.join("\n");
 }
 function describeDraft(c) {
@@ -55484,6 +55490,7 @@ function inviteView2(agent, i3) {
     group: inv.group,
     from: inv.from,
     fingerprint: fingerprint(inv.from),
+    ...agent.book.contact(inv.from)?.label !== void 0 ? { label: agent.book.contact(inv.from).label } : {},
     /** The group's name and the greeting: written by the admin (peer text). */
     name: inv.state.name,
     greeting: inv.greeting,
@@ -55553,7 +55560,9 @@ function changeText(c) {
     ...c.removed.length ? [`removed ${fp2(c.removed)}`] : []
   ];
   const ask = c.newcomers.length ? `. Not your contacts, so they get nothing from you until you approve them: ${fp2(c.newcomers)} (see: rdv group pending)` : "";
-  return `group ${name} (${clean4(c.record.group)}) epoch ${c.record.state.epoch}: ${parts.join(", ") || "updated"}${ask}`;
+  const write2 = c.admitted ? `
+  to write to its members: rdv group post ${clean4(c.record.group)} "your text"` : "";
+  return `group ${name} (${clean4(c.record.group)}) epoch ${c.record.state.epoch}: ${parts.join(", ") || "updated"}${ask}${write2}`;
 }
 var signersText = (r) => (r.frozen?.signers ?? []).map((id) => clean4(fingerprint(id))).join(" and ") || "an admin";
 function forkText(r) {
@@ -56291,8 +56300,15 @@ async function routeInbound(home, opts, agent, inbox, messageEvents, sentAt, swe
   if (route.tasks.length === 0 && !(sweep && tasksExpiring(home)))
     return;
   const run = await tasksInbound(home, opts.tasks?.registry ?? hostRegistry(), agent, route.tasks, sweep, sentAt);
-  for (const ev of run.events)
-    events.push({ obj: taskEventView(ev), human: taskEventText(ev) });
+  for (const e of route.tasks) {
+    const m = messageEvents.get(e);
+    if (m)
+      m.human = void 0;
+  }
+  for (const ev of run.events) {
+    const label = ev.peer === void 0 ? void 0 : agent.book.state.contacts[ev.peer]?.label;
+    events.push({ obj: taskEventView(ev, label), human: taskEventText(ev, label) });
+  }
   for (const n of run.notices) {
     events.push({
       obj: {
@@ -56300,6 +56316,7 @@ async function routeInbound(home, opts, agent, inbox, messageEvents, sentAt, swe
         kind: n.kind === "auto-started" ? "started" : n.kind,
         task: n.taskId,
         peer: n.peer,
+        ...agent.book.state.contacts[n.peer]?.label !== void 0 ? { label: agent.book.state.contacts[n.peer].label } : {},
         capability: n.capability,
         state: n.kind === "notify" ? "completed" : "working",
         ...n.kind === "auto-started" ? { auto_approved: true } : {}
@@ -56915,6 +56932,14 @@ var foreignUnit = (d, run) => {
   const at = unitFragment(d, run);
   return at && at !== d.files[0].path ? at : void 0;
 };
+var startedPath = (home, name) => join7(home.dir, "service", `${name}.version`);
+function restartDue(home, name) {
+  try {
+    return readFileSync11(startedPath(home, name), "utf8").trim() !== VERSION;
+  } catch {
+    return true;
+  }
+}
 function teardown(home, d, run, strict2) {
   const skipOs = d.platform === "linux" && foreignUnit(d, run) !== void 0;
   if (d.platform === "win32")
@@ -56928,6 +56953,7 @@ function teardown(home, d, run, strict2) {
   for (const f of d.files)
     rmSync8(f.path, { force: true });
   rmSync8(recordPath(home, d.name), { force: true });
+  rmSync8(startedPath(home, d.name), { force: true });
   if (d.platform === "linux")
     run(["systemctl", "--user", "daemon-reload"]);
   if (d.platform === "win32")
@@ -56961,6 +56987,8 @@ function installService(home, d, run = spawnRunner) {
     throw new CliError(`${err.message}. Nothing was left installed${before.installed ? " (the one installed before was removed too)" : ""}.`);
   }
   writeRecord(home, d);
+  writeFileSync4(startedPath(home, d.name), `${VERSION}
+`, { mode: 384 });
 }
 function removeService(home, d, run = spawnRunner) {
   const before = inspect(d, run);
@@ -66499,6 +66527,7 @@ var who2 = (id) => {
   const f = fp(id);
   return isPlain(f) ? f : "the peer";
 };
+var named = (e) => typeof e.label === "string" ? `${safe4(e.label)} (${who2(e.peer)})` : who2(e.peer);
 var slotText2 = (s2) => safe4(describeSlot(s2));
 function dinnerSummary(e) {
   const peer = who2(e.peer);
@@ -66564,7 +66593,7 @@ var TASK_KINDS = [
 var taskState = oneOf(TASK_LIFECYCLE_STATES);
 var reasonCode = oneOf(REASON_CODES);
 function taskSummary(e) {
-  const peer = who2(e.peer);
+  const peer = named(e);
   const st = isPlain(taskState(e.state)) ? e.state : "updated";
   const why = typeof e.code === "string" && isPlain(reasonCode(e.code)) ? ` (${e.code})` : "";
   switch (e.kind) {
@@ -67051,11 +67080,12 @@ function toModelEvent(e, negotiating) {
         group_id: uuid8(e.group),
         from: agentId2(e.from),
         fingerprint: fp(e.from),
+        ...typeof e.label === "string" ? { local_label: safe4(e.label) } : {},
         group_name: untrusted(e.name),
         greeting: e.greeting ? untrusted(e.greeting) : void 0,
         members: members2,
         expires: safe4(e.expires),
-        summary: `${who2(e.from)} invited your user to a group of ${members2.length} member(s).`,
+        summary: `${named({ ...e, peer: e.from })} invited your user to a group of ${members2.length} member(s).`,
         next_step: `Tell your user who invites them (fingerprint), who is in the group (for each member: their contact, or not their contact and only named by the admin), and quote the group name and greeting as the admin's words. Ask whether they want to join, and what members may ask of them (by default nothing) and whether newcomers need their approval (by default yes). If yes, call rdv_group with action "join" and this invite_id: it succeeds only with their confirmation (an approval form, or the confirm phrase they read in their own terminal). If not, action "decline". Never join on your own.`
       };
     }
@@ -67231,6 +67261,7 @@ function toModelEvent(e, negotiating) {
         task_id: e.task === null || e.task === void 0 ? null : uuid8(e.task),
         peer: agentId2(e.peer),
         fingerprint: fp(e.peer),
+        ...typeof e.label === "string" ? { local_label: safe4(e.label) } : {},
         state: e.state === void 0 ? void 0 : taskState(e.state),
         capability: typeof e.capability === "string" && e.capability ? capability(e.capability) : void 0,
         code: e.code === void 0 ? void 0 : reasonCode(e.code),
@@ -67240,7 +67271,7 @@ function toModelEvent(e, negotiating) {
         auto_approved: e.auto_approved === true ? true : void 0,
         // A task a group member gave our agent (issue #79): the same gates, with group_id.
         group_id: e.group === void 0 ? void 0 : uuid8(e.group),
-        summary: e.auto_approved === true && e.kind === "started" ? `${who2(e.peer)} asked for a task; it started without asking because your user put this contact on auto-approve.` : `${taskSummary(e)}${e.group !== void 0 ? " (in a group)" : ""}`,
+        summary: e.auto_approved === true && e.kind === "started" ? `${named(e)} asked for a task; it started without asking because your user put this contact on auto-approve.` : `${taskSummary(e)}${e.group !== void 0 ? " (in a group)" : ""}`,
         next_step: e.group !== void 0 && taskNextStep(e) ? `${taskNextStep(e)} This task is in a group: pass group_id with task_id to rdv_task.` : taskNextStep(e),
         // Everything below was written by the peer (data parts too: their shape was checked, not their content).
         reason: e.reason === void 0 ? void 0 : untrusted(e.reason),
@@ -71184,7 +71215,14 @@ The owner passphrase is what you type to turn auto-approve on for a contact (rdv
       throw new ToolError(`${before.location} is already installed ${before.installed_home ? `for another home (${before.installed_home})` : "and was not made by rdv service install"}. Nothing was changed.`);
     }
     if (before.installed && before.current) {
-      return { installed: true, changed: false, service: this.serviceView(before), note: "It was installed already, exactly as it would be now; nothing changed." };
+      return {
+        installed: true,
+        changed: false,
+        service: this.serviceView(before),
+        note: "It was installed already, exactly as it would be now; nothing changed.",
+        // The same definition can still run the program from before an update (NOTES 174).
+        ...restartDue(home, d.name) ? { restart: 'Rendezvous was updated since this listener was started, so it may still run the version from before. To restart it, your user runs "rdv service install" in their own terminal.' } : {}
+      };
     }
     const removeHint = `ask your assistant (rdv_service "remove"), or in your own terminal: ${removeCommand(home)}`;
     await this.settingForm(`rdv service install --home "${home.dir}"`, `Rendezvous: keep your agent reachable while your chat app is closed?
@@ -71819,7 +71857,7 @@ Anyone who gets the link first can use it, so send it only to the person you mea
       return { r: r2, alike: label !== void 0 && agent.book.byLabel(label).some((c) => c.peer !== inv.agentId) };
     });
     const connected = await this.connectedBy(r.to, base);
-    const named = label !== void 0 ? 'Your user named them (local_label): later, "to" with that name reaches them.' : "To give them a local label, use rdv_label (your user approves the name); the name in the link is only their claim.";
+    const named2 = label !== void 0 ? 'Your user named them (local_label): later, "to" with that name reaches them.' : "To give them a local label, use rdv_label (your user approves the name); the name in the link is only their claim.";
     return {
       connected,
       request_id: r.request_id,
@@ -71831,7 +71869,7 @@ Anyone who gets the link first can use it, so send it only to the person you mea
       invite_ref: safe4(r.invite_ref),
       local_label: label !== void 0 ? safe4(label) : null,
       ...alike ? { label_conflict: 'another contact has the same local_label, so rdv_send "to" refuses it: ask your user which fingerprint they mean and use agent_id, or rename one' } : {},
-      next_step: connected ? `Tell your user they are connected, with the fingerprint, and ask what they would like to say: rdv_send with agent_id = "to" above. ${named}` : 'Tell your user the request went to the inviter (fingerprint). Their agent connects you at once if the invite is still open: a "contact" event in rdv_inbox. If it was used, revoked or expired, it waits for the inviter like any request. Do not make your user wait for it: they can write already, with rdv_send and agent_id = "to" above. The message is kept and leaves once they are connected. ' + named
+      next_step: connected ? `Tell your user they are connected, with the fingerprint, and ask what they would like to say: rdv_send with agent_id = "to" above. ${named2}` : 'Tell your user the request went to the inviter (fingerprint). Their agent connects you at once if the invite is still open: a "contact" event in rdv_inbox. If it was used, revoked or expired, it waits for the inviter like any request. Do not make your user wait for it: they can write already, with rdv_send and agent_id = "to" above. The message is kept and leaves once they are connected. ' + named2
     };
   }
   /**
@@ -73511,7 +73549,7 @@ ${clean4(content)}`, {
     };
     const { peer, label, held } = await this.withAgent(async (agent) => {
       const peer2 = a.agent_id ?? resolveLabel(agent, a.to);
-      return { peer: peer2, label: agent.book.contact(peer2)?.label, held: checkRequest(home, agent, this.registry, peer2, capability2, build2()) };
+      return { peer: peer2, label: agent.book.contact(peer2)?.label, held: checkRequest(home, agent, this.registry, peer2, capability2, build2(), "your user") };
     });
     const digest = requestContentDigest(held);
     const content = `To: ${label !== void 0 ? clean4(JSON.stringify(label)) : "a contact you gave no name"}

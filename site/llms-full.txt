@@ -68,11 +68,17 @@ section). Where a setup could not be run here, the section says so.
    $env:RDV_CONNECT='cursor'; irm https://rendezvous.nesher.co/install.ps1 | iex
    ```
 
-2. **Connect your agent.** Skip this if you named the app above. From version 0.17.0, one command does it:
+2. **Connect your agent.** Skip this if you named the app above. From version 0.17.0, one command does it.
+   Without a name it lists the apps found on this computer:
 
    ```bash
-   rdv connect            # lists the apps found on this computer
-   rdv connect cursor     # adds Rendezvous to one, and says what to restart
+   rdv connect
+   ```
+
+   With one it adds Rendezvous to that app, and says what to restart:
+
+   ```bash
+   rdv connect cursor
    ```
 
    It adds one entry to the app's config, with the full paths that apps started
@@ -842,10 +848,10 @@ you trust your own agent, you can switch on **auto-approve**:
 
 Ask your assistant to set an owner passphrase once (`rdv_owner_passphrase`,
 an approval form), then to turn auto-approve on for the contact. Or in your
-terminal:
+terminal (the first line once):
 
 ```bash
-rdv owner-secret set                                 # once
+rdv owner-secret set
 rdv contact auto-approve john@doe.com all --until 7d
 rdv contact auto-approve john@doe.com off
 ```
@@ -1634,7 +1640,7 @@ Ask a contact's agent to do something, and send files. Each step that acts or re
 | `rdv group join <invite-id> --code <code> [--invoke <uri>]… [--max-frequency f] [--newcomers ask\|trust-admin]` / `rdv group decline <invite-id>` | Join a group on these terms (what members may ask of you; by default nothing, and you are asked about each newcomer who is not your contact), or say no. `--code` is refused if the invite changed since you read it. `join` is yours to run |
 | `rdv group approve <group-id> <agent-id> --code <code>` | Let a newcomer who is not your contact receive your group traffic. Yours to run |
 | `rdv group resync <group-id> [--member <agent-id>]` | Thaw a group whose admin signed two member lists for one step, after checking with them; with `--member`, take the group messages of a member that equivocated or was muted again, after checking with them. Yours to run; from chat: `rdv_resync` with `group_id` (approval form) |
-| `rdv group post <group-id> --json '<body>' [--to <agent-id>]…` | Say something to the group: to every member you send to (board-visible), or privately to those named (SPEC §7.8.3). The body is a free message (`{"type":"note",…}`); group tasks go through `rdv group request`, `claim`, `assign` … and their gates (NOTES 108) |
+| `rdv group post <group-id> "text" [--to <agent-id>]…` | Say something to the group: to every member you send to (board-visible), or privately to those named (SPEC §7.8.3). Or give the body with `--json`, a free message (`{"type":"note",…}`); group tasks go through `rdv group request`, `claim`, `assign` … and their gates (NOTES 108) |
 | `rdv group leave <group-id>` / `rdv group remove <group-id> <agent-id\|label>` | Leave a group (every member is told), or as admin remove a member (the new member list goes to everyone, them included). Yours to run |
 | `rdv group board <group-id>` | The group's tasks as your agent holds them: open ones, claims, who does what, their state and results (SPEC §7.8.4) |
 | `rdv group request <group-id> --text "…" [--capability <uri>] [--assignee <agent-id>] [--private] [--ref <task-id>]…` | Put a task on the board: open for members to claim, or for one member whose group terms allow it (`--private`: only to them). `--ref` names earlier tasks it builds on |
@@ -1717,9 +1723,9 @@ rdv task release <task-id> --code <code>          # release gate: only now does 
 # Alex: fetch it (only for a task he requested, or one he started)
 rdv file fetch <task-id> --file 1
 
-# Later: what passed without asking, and a trusted contact on auto-approve
+# Later: what passed without asking, and a trusted contact on auto-approve (the passphrase once, in your own terminal)
 rdv audit --since 7d
-rdv owner-secret set                              # once, in your own terminal
+rdv owner-secret set
 rdv contact auto-approve john@doe.com all --until 7d
 rdv contact auto-approve john@doe.com off
 ```
@@ -5426,6 +5432,22 @@ What changed in Rendezvous, newest first. Versions are those of the Claude Code 
 The format follows Keep a Changelog. One line per change a user can see; PR numbers link to GitHub.
 
 ## Unreleased
+
+### Added
+- In a terminal, `rdv group post <group-id> "text"` writes to a group without JSON, and `rdv help group` shows only the group commands.
+- The site's terminal steps show how to make a group.
+
+### Changed
+- Running the installer again tells you that your agent is still there and what to restart, instead of the first steps.
+- Your assistant tells you who asks for a task or invites you to a group by the name you gave them.
+
+### Fixed
+- In a terminal, `rdv listen` and the lists print the next command for a contact request, a file, a task and a group, each on a line you can copy whole. If somebody hasn't allowed your requests yet, you see the line they can run.
+- The site's line that lets a contact send you files no longer lowers them from friend to stranger, and `rdv inbox` shows contacts by name.
+- After an update, `rdv service install` restarts the background listener with the new version. Before, it said "installed already" and the old one ran on.
+- Right after the install on Windows, `rdv` works in the same window, so the commands that `rdv init` prints do too. On a Mac and Linux, the installer says which line to paste for that.
+- The setup lines work when you copy them into zsh, the shell on a Mac.
+- `rdv uninstall` says when `rdv listen` still runs in a terminal.
 
 ## 0.26.0 - 2026-12-26 {#v0-26-0}
 

@@ -84,6 +84,8 @@ describe('rdv contact alias and rdv agent-name', () => {
       const task = await rdv(['task', 'request', 'Ran', '--text', 'your notes?'], alexHome, { check: false });
       expect(task.code).not.toBe(0);
       expect(task.stderr).toMatch(/has not allowed you to ask for this yet .*A plain message works now/);
+      // And the line the other person runs in a terminal, whole: with the tier they gave us, which it would otherwise lower.
+      expect(JSON.parse(task.stderr.trim()).error).toMatch(/\n {2}rdv contact grant rdv1:[a-z2-7]+ --tier [a-z-]+ --invoke https:\S+$/);
 
       expect((await rdv(['contact', 'alias', 'remove', johnId, 'RAN'], alexHome)).lines[0].aliases).toBeUndefined();
       expect((await rdv(['audit', '--contact', 'Ran'], alexHome, { check: false })).code).not.toBe(0);

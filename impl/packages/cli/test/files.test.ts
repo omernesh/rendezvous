@@ -356,6 +356,10 @@ describe('outgoing files: prepared, attached, shown at the release gate', () => 
     expect(JSON.stringify(taskListView(t, s))).not.toContain(f.enc!.key);
     expect(taskListText(t, s)).toContain(`sha256 ${f.sha256}`);
     expect(taskListText(t, s)).not.toContain(f.enc!.key);
+    // Once started: how to open the file and how to end the task (NOTES 174).
+    const started = taskListText({ ...t, role: 'executor', state: 'working', gate: undefined, files: parts } as typeof t, { ...s, releases: {} });
+    expect(started).toContain(`to open file 1: rdv file fetch ${t.id} --file 1`);
+    expect(started).toContain(`to tell them it is done: rdv task finish ${t.id}`);
 
     // Refused: an unknown or ambiguous prepared file, a non-https URL, an inline file over 16 KiB, a directory.
     expect(() => attachFiles(home, [{ sha256: 'ffffffffffff', uri: 'https://x.example/' }], [])).toThrow(/no prepared file/);

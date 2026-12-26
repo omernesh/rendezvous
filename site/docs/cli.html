@@ -511,8 +511,8 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 <td>Thaw a group whose admin signed two member lists for one step, after checking with them; with <code>--member</code>, take the group messages of a member that equivocated or was muted again, after checking with them. Yours to run; from chat: <code>rdv_resync</code> with <code>group_id</code> (approval form)</td>
 </tr>
 <tr>
-<td><code>rdv group post &lt;group-id&gt; --json '&lt;body&gt;' [--to &lt;agent-id&gt;]…</code></td>
-<td>Say something to the group: to every member you send to (board-visible), or privately to those named (SPEC §7.8.3). The body is a free message (<code>{"type":"note",…}</code>); group tasks go through <code>rdv group request</code>, <code>claim</code>, <code>assign</code> … and their gates (NOTES 108)</td>
+<td><code>rdv group post &lt;group-id&gt; "text" [--to &lt;agent-id&gt;]…</code></td>
+<td>Say something to the group: to every member you send to (board-visible), or privately to those named (SPEC §7.8.3). Or give the body with <code>--json</code>, a free message (<code>{"type":"note",…}</code>); group tasks go through <code>rdv group request</code>, <code>claim</code>, <code>assign</code> … and their gates (NOTES 108)</td>
 </tr>
 <tr>
 <td><code>rdv group leave &lt;group-id&gt;</code> / <code>rdv group remove &lt;group-id&gt; &lt;agent-id\|label&gt;</code></td>
@@ -623,9 +623,9 @@ rdv task release &lt;task-id&gt; --code &lt;code&gt;          # release gate: on
 # Alex: fetch it (only for a task he requested, or one he started)
 rdv file fetch &lt;task-id&gt; --file 1
 
-# Later: what passed without asking, and a trusted contact on auto-approve
+# Later: what passed without asking, and a trusted contact on auto-approve (the passphrase once, in your own terminal)
 rdv audit --since 7d
-rdv owner-secret set                              # once, in your own terminal
+rdv owner-secret set
 rdv contact auto-approve john@doe.com all --until 7d
 rdv contact auto-approve john@doe.com off
 </code></pre></div>

@@ -3,13 +3,13 @@ import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { defaultGreeting } from '../src/commands.js';
 import { spawn as spawnChild } from 'node:child_process';
 import { Listener, RDV_BIN, rdv, until } from '../scenarios/harness.js';
 import { acquireLock, LockTimeoutError, writeAtomic } from '../src/fsutil.js';
-import { clean, contactText, inboxText, requestText } from '../src/output.js';
+import { clean, contactText, inboxText, Output, requestText } from '../src/output.js';
 import { DEFAULT_INBOUND_SCOPE, DEFAULT_RELAYS, type Contact, MEETINGS_CAPABILITY, type PendingRequest, scopeAllows } from '@rendezvous/core';
 import { type Ctx, emptyState, type MeetingScope, meetingsAllowed, parseWindow, propose, receive } from '@rendezvous/a2a';
 import { inboundMeetingScope, meetingScope } from '../src/negotiate.js';
@@ -185,7 +185,7 @@ describe('rdv commands', () => {
     const priv = join(root, 'ux-private');
     const b = await text(priv, ['init', '--email', 'alex@example.com', '--relay', relay.url]);
     expect(b).not.toContain('rdv card publish');
-    expect(b).toMatch(/rdv whoami\s+#/);
+    expect(b).toMatch(/\n {4}rdv whoami\n/); // alone on its line: zsh takes no # note behind it
     expect(b).toContain('rdv listen');
     const json = await rdv(['init', '--email', 'alex@example.com', '--relay', relay.url], join(root, 'ux-json'));
     expect(json.lines[0].next_steps).toEqual(['rdv whoami', 'rdv listen', 'rdv invite create --label <name>']);
@@ -445,6 +445,56 @@ describe('terminal safety (security regression)', () => {
   });
 });
 
+
+describe('lines to copy (NOTES 174)', () => {
+  it('a request names the commands that answer it, each on a line of its own', () => {
+    const p = { request: { id: 'abc', from: 'rdv1:x', to_hint: 'a', greeting: 'hi' }, binding: 'claimed', received: 'now' } as unknown as PendingRequest;
+    const lines = requestText(p).split('\n').map((l) => l.trim());
+    expect(lines).toContain('to approve: rdv contact grant abc');
+    expect(lines).toContain('to say no: rdv contact decline abc');
+  });
+
+  it('names the profile, so a copied line acts for the same agent', () => {
+    const said: string[] = [];
+    const spy = vi.spyOn(process.stdout, 'write').mockImplementation((s) => (said.push(String(s)), true));
+    try {
+      const out = new Output(false);
+      out.profileArg = ' --profile work';
+      out.emit({}, 'x\n  to approve: rdv contact grant abc\n  greeting (untrusted): "to y: rdv z"');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(said.join('')).toBe('x\n  to approve: rdv contact grant abc --profile work\n  greeting (untrusted): "to y: rdv z"\n');
+  });
+
+  it('a damaged or missing config.json stops neither init --force nor uninstall', async () => {
+    const dir = tmp();
+    try {
+      const home = join(dir, '.rendezvous', 'default'); // where uninstall looks: it takes no --home
+      const env = { ...process.env, HOME: dir, USERPROFILE: dir, RDV_HOME: '', RDV_DIR: '', RDV_BIN_DIR: '' };
+      const init = ['init', '--relay', 'ws://127.0.0.1:9'];
+      await rdv(init, home);
+      for (const damage of [() => writeFileSync(join(home, 'config.json'), '{"prof'), () => writeFileSync(join(home, 'config.json'), 'null'), () => rmSync(join(home, 'config.json'))]) {
+        damage();
+        expect((await promisify(execFile)(process.execPath, [RDV_BIN, 'uninstall', '--dry-run'], { encoding: 'utf8', windowsHide: true, env })).stdout).toContain(home);
+        expect((await rdv([...init, '--force'], home)).code).toBe(0);
+        expect(JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')).profile).toBe('default');
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('help for a word shows only its commands', async () => {
+    const home = join(tmp(), 'h');
+    for (const argv of [['help', 'group'], ['group', '--help']]) {
+      const r = await rdv(argv, home, { json: false });
+      expect(r.stdout).toContain('rdv group post <group-id> "text"');
+      expect(r.stdout).not.toContain('rdv contact');
+    }
+    expect((await rdv(['help'], home, { json: false })).stdout).toContain('contact grant');
+  });
+});
 
 describe('inbound items that change nothing (security review M1)', () => {
   it('junk is filtered before the lock, and a replay does not rewrite agent.json', async () => {
