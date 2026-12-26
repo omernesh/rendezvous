@@ -84,16 +84,22 @@ export function addLinks(version) {
   };
 }
 
-/** The site's page with the Add buttons for `version`, or without them while the package is not on npm. */
-export function pinButtons(page, version, live = NPM_LIVE) {
+/** The pages with Add buttons, and what a page tells the person to do once the app has it. */
+const SETUP = 'ask it: “Set up Rendezvous”';
+const SENTENCE = 'give it <a href="#say">the sentence above</a>';
+export const BUTTON_PAGES = { 'index.html': SETUP, 'i.html': SENTENCE, 'to.html': SENTENCE };
+
+/** A page of the site with the Add buttons for `version` in all their places, or without them while the package is not on npm. */
+export function pinButtons(page, version, live = NPM_LIVE, then = SETUP) {
   const links = addLinks(version);
   return Object.entries({ cursor: 'Cursor', vscode: 'VS Code' }).reduce((text, [key, title]) => {
-    const place = new RegExp(`(<!-- add-${key} -->)[^]*?(<!-- /add-${key} -->)`);
-    if (!place.test(text)) throw new Error(`site/index.html has no place for the ${title} button`);
+    const places = new RegExp(`(<!-- add-${key} -->)[^]*?(<!-- /add-${key} -->)`, 'g');
+    if (text.search(places) < 0) throw new Error(`the page has no place for the ${title} button`);
+    const where = key === 'vscode' ? ', in Copilot chat in Agent mode,' : '';
     const button =
       `<p><a class="invite-button" href="${links[key]}">Add to ${title}</a></p>` +
-      `<p class="fine">${title} shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p>`;
-    return text.replace(place, (_, a, b) => a + (live ? button : '') + b);
+      `<p class="fine">${title} shows what it adds and asks first. Needs Node.js 20 or newer. Then${where} ${then}.</p>`;
+    return text.replace(places, (_, a, b) => a + (live ? button : '') + b);
   }, page);
 }
 

@@ -6021,6 +6021,14 @@ Tried with Codex CLI 0.180.0 on Linux and a stand-in for its model.
 - **Codex** shows a yes or no question as a list of True and False. For `codex-mcp-client` the sentence under a form names the question and says to choose True (`trueNote`). Other clients keep `TICK_NOTE`.
 - **After an expiry** the contact starts from the default again: what our human allowed ends with the contact, as the form says. A new grant before the expiry keeps it. A label stays.
 
+## 163. The Add buttons where people start (issue #173)
+
+- **Before:** the buttons of NOTES 136 stood only in the setup section, far down the front page. The app picker at the top and the invite and contact pages sent Cursor and VS Code users to a terminal and a restart.
+- **Now** the button comes first in all of those places, and the terminal line stays right below it. It has to: Cursor's install links did nothing in some versions of August 2026 (reported in its forum, fixed since), and they have not been tried on Windows.
+- **Not on a phone:** the invite and contact pages hide the buttons there, as the front page does; the app is on a computer.
+- **One source:** `npm run release` writes the buttons into the three pages (`BUTTON_PAGES`), with the exact version. A test fails when a page is behind.
+- **No link that opens Cursor with the invite filled in,** although Cursor documents prompt links. Its forum has a report that text after an encoded `&` is lost, so the text is decoded twice. An invite sits after a `#`, which would be lost the same way, and the person would hand over a cut link. To be tried in the real app first. Its web form (`cursor.com/link/…`) would also send the invite to a server.
+
 ## Not implemented yet
 
 
