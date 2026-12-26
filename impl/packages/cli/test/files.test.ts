@@ -2,7 +2,7 @@
 // hostile names, the quarantine, the start gate on fetching, prepared files
 // and the release view, and the `rdv file` commands.
 import { spawnSync } from 'node:child_process';
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { emptyTaskState, type FilePart, FILES_URI, REQUEST_URI, TASKS_URI, type TaskRecord } from '@rendezvous/a2a';
@@ -48,7 +48,7 @@ afterEach(() => {
   dirs = [];
 });
 const tmp = () => {
-  const d = mkdtempSync(join(tmpdir(), 'rdv-files-cli-'));
+  const d = realpathSync(mkdtempSync(join(tmpdir(), 'rdv-files-cli-')));
   dirs.push(d);
   return d;
 };

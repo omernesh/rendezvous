@@ -813,6 +813,9 @@ can go inline.
   only when you release the result, and the release view shows each file's
   name, size, full sha256, URL, the path it was read from and the recipient.
   Files inside a Rendezvous home and the secret files are refused.
+  With a request of your own, tell your assistant "Send John notes.txt": a
+  form shows the same, and nothing is sent before your yes. In a terminal:
+  `rdv task request`, then the release line it prints.
 - **Receiving.** A file a peer sends is listed and never fetched on arrival.
   `rdv file fetch <task-id>` (or `rdv_file` "fetch") works only for a task
   whose start gate you passed, or for results of a task you requested. It uses
@@ -5422,6 +5425,12 @@ What changed in Rendezvous, newest first. Versions are those of the Claude Code 
 The format follows Keep a Changelog. One line per change a user can see; PR numbers link to GitHub.
 
 ## Unreleased
+
+### Added
+- "Send John notes.txt" works in a chat (up to 16 KiB): a form shows you the file, where it is on your computer and who gets it, and nothing leaves before your yes. An app that can show neither a form nor the approval page in your browser refuses it and gives the terminal line.
+
+### Fixed
+- From a chat, a request with a file was sent without the file, and nobody was told.
 
 ## 0.25.0 - 2026-12-26 {#v0-25-0}
 

@@ -341,8 +341,9 @@ export function inAnyHome(home: Home, p: string): boolean {
  * anything inside a Rendezvous home (the secret key, consent state, other
  * peers' files): both the given path and the real one (symlinks and
  * junctions followed) are checked, so a link or a `..` cannot reach them.
+ * `real` is what was read: that is what the human is shown (NOTES 168).
  */
-function readOwnerFile(home: Home, path: string, max: number, what: string): { abs: string; bytes: Uint8Array } {
+function readOwnerFile(home: Home, path: string, max: number, what: string): { abs: string; real: string; bytes: Uint8Array } {
   const abs = resolve(path);
   const refused = () => new CliError(`refused: ${abs} is a Rendezvous file or inside a Rendezvous home (secret key, consent state, peers' files); nothing there is sent`);
   let real: string;
@@ -375,7 +376,7 @@ function readOwnerFile(home: Home, path: string, max: number, what: string): { a
       off += n;
     }
     if (off !== bytes.length) throw new CliError(`${abs} changed while it was read; nothing was sent`);
-    return { abs, bytes };
+    return { abs, real, bytes };
   } finally {
     closeSync(fd);
   }
@@ -393,7 +394,7 @@ export function outgoingView(f: OutgoingFile) {
  * in a draft the human releases, and the key only inside that envelope.
  */
 export function prepareFile(home: Home, path: string, opts: { name?: string; mimeType?: string; plain?: boolean } = {}): OutgoingFile {
-  const { abs, bytes } = readOwnerFile(home, path, DEFAULT_MAX_FILE_BYTES, 'a file sent by reference is');
+  const { abs, real, bytes } = readOwnerFile(home, path, DEFAULT_MAX_FILE_BYTES, 'a file sent by reference is');
   const mimeType = checkMime(opts.mimeType);
   const name = sanitizeFileName(opts.name ?? basename(abs));
   const { upload, meta } = opts.plain ? { upload: bytes, meta: plainFileRef(bytes) } : (({ ciphertext, ref }) => ({ upload: ciphertext, meta: ref }))(encryptFile(bytes));
@@ -405,7 +406,7 @@ export function prepareFile(home: Home, path: string, opts: { name?: string; mim
     size: meta.size,
     ...(name ? { name } : {}),
     ...(mimeType ? { mimeType } : {}),
-    source: abs,
+    source: real,
     upload: uploadPath,
     ...(meta.enc ? { enc: meta.enc } : {}),
     plain_sha256: sha256Hex(bytes),
@@ -454,10 +455,10 @@ export function attachFiles(home: Home, refs: readonly Attachment[], inline: rea
     notes.push({ sha256: f.sha256, size: f.size, ...(f.name ? { name: f.name } : {}), ...(f.mimeType ? { mimeType: f.mimeType } : {}), source: f.source, uri: a.uri, encrypted: f.enc !== undefined });
   }
   for (const path of inline) {
-    const { abs, bytes } = readOwnerFile(home, path, MAX_INLINE_FILE_BYTES, 'an inline file is');
+    const { abs, real, bytes } = readOwnerFile(home, path, MAX_INLINE_FILE_BYTES, 'an inline file is');
     const name = sanitizeFileName(basename(abs));
     parts.push(inlineFilePart(bytes, name ? { name } : {}) as FilePart);
-    notes.push({ sha256: sha256Hex(bytes), size: bytes.length, ...(name ? { name } : {}), source: abs, encrypted: false, inline: true });
+    notes.push({ sha256: sha256Hex(bytes), size: bytes.length, ...(name ? { name } : {}), source: real, encrypted: false, inline: true });
   }
   return { parts, notes };
 }

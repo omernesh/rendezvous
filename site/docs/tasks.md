@@ -110,6 +110,9 @@ can go inline.
   only when you release the result, and the release view shows each file's
   name, size, full sha256, URL, the path it was read from and the recipient.
   Files inside a Rendezvous home and the secret files are refused.
+  With a request of your own, tell your assistant "Send John notes.txt": a
+  form shows the same, and nothing is sent before your yes. In a terminal:
+  `rdv task request`, then the release line it prints.
 - **Receiving.** A file a peer sends is listed and never fetched on arrival.
   `rdv file fetch <task-id>` (or `rdv_file` "fetch") works only for a task
   whose start gate you passed, or for results of a task you requested. It uses

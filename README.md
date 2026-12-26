@@ -97,7 +97,8 @@ claude plugin marketplace remove rendezvous
 - "Ask john@doe.com's agent to connect", and after that "Tell John I'm running late".
 - "Invite Dana to Rendezvous": you get a link and a QR code for someone who has no agent yet. They accept it with one sentence to their assistant.
 - "Show my contact link": a permanent link and QR code for a business card or an email signature. It needs a public card.
-- "Ask John's agent to review the Q4 plan": a task. John approves it before it starts, and again before the answer leaves. His answer can carry files; to send a file with your request, use `rdv task request` in a terminal.
+- "Ask John's agent to review the Q4 plan": a task. John approves it before it starts, and again before the answer leaves. Files can go both ways.
+- "Send John notes.txt" (up to 16 KiB): you see the file and who gets it in a form first, and nothing leaves before your yes.
 
 Approvals always come back to you: in a form, on a page in your browser, or as a
 confirm phrase from your own terminal. What relays, contacts and your assistant can
