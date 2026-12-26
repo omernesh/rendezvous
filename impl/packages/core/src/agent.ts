@@ -124,7 +124,10 @@ import { type AgentKey, generateKey, keyFromSecret } from './identity.js';
 import { TRANSFER_TYPE } from './transfer.js';
 import type { MirrorOptions, MirrorReport, Transport } from './transport/transport.js';
 
-/** What only a contact may send us. From somebody whose answer our human has not confirmed yet it waits for the yes (NOTES 171, 173). */
+/**
+ * What only a contact may send us. From somebody whose answer our human has not confirmed yet it waits for the yes
+ * (NOTES 171, 173). A new `rdv/…` type for contacts must be added here: otherwise it is lost when it comes before the yes.
+ */
 function forContacts(p: Payload): boolean {
   if (p.type === 'rdv/contact-grant') return isReverseGrant(p);
   return !p.type.startsWith('rdv/') || p.type === TRANSFER_TYPE || p.type === CARD_UPDATE_TYPE || p.type === GROUP_INVITE_TYPE;
