@@ -80,7 +80,10 @@ export function requestText(p: PendingRequest): string {
   return (
     `${safe(v.id)}  from ${safe(v.from)}  to ${safe(v.to_hint)}\n` +
     `  fingerprint ${safe(v.fingerprint)}  binding ${safe(v.binding)}  received ${safe(v.received)}\n` +
-    `  greeting (untrusted): ${safe(JSON.stringify(v.greeting))}`
+    `  greeting (untrusted): ${safe(JSON.stringify(v.greeting))}\n` +
+    `  to approve: rdv contact grant ${safe(v.id)}\n` +
+    `    (add --label <name> to name them; then "rdv send <name> …" reaches them)\n` +
+    `  to say no: rdv contact decline ${safe(v.id)}`
   );
 }
 

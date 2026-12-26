@@ -907,7 +907,7 @@ export function discardDraft(home: Home, taskId: string, group?: string): boolea
  * The first thing an inviter tries is often a task, and an accepted invite allows only messages (NOTES 165). So the
  * refusal says what works and who can change it, unless their agent doesn't do such tasks at all: then no yes helps.
  */
-function askable<T>(contact: Contact, capability: string, owner: 'you' | 'your user', fn: () => T): T {
+function askable<T>(me: string, contact: Contact, capability: string, owner: 'you' | 'your user', fn: () => T): T {
   try {
     return engine(fn);
   } catch (err) {
@@ -917,7 +917,7 @@ function askable<T>(contact: Contact, capability: string, owner: 'you' | 'your u
     if (contact.card && (!caps.includes(TASKS_URI) || !caps.includes(capability))) throw new CliError(`${owner === 'you' ? '' : `${err.message}: `}the agent of ${theirs} does not take this kind of task (${capability}). A plain message works`);
     throw new CliError(
       owner === 'you'
-        ? `${theirs} has not allowed you to ask for this yet (${capability}). A plain message works now: ask them in one to allow it (they tell their own assistant)`
+        ? `${theirs} has not allowed you to ask for this yet (${capability}). A plain message works now: ask them in one to allow it. They tell their own assistant, or run this once in their terminal (it also lets you propose meetings, and replaces what they allowed you before):\n  rdv contact grant ${me}${contact.grantedTier ? ` --tier ${contact.grantedTier}` : ''} --invoke ${capability}`
         : `${err.message}: ${theirs} has not allowed your user to ask for this yet. A plain message works now: your user can ask them in one to allow it (they tell their own assistant)`,
     );
   }
@@ -942,7 +942,7 @@ export async function requestPeer(
   if (!contact) throw new CliError(`no active contact ${peer}`);
   if (opts.files?.length) needsFilesExtension(agent, peer);
   const s = home.readTasks();
-  const step = askable(contact, capability, owner, () =>
+  const step = askable(agent.id, contact, capability, owner, () =>
     requestTask(s.engine, peer, capability, taskCtx(registry, contact, 'outbound'), {
       ...(opts.text?.length ? { text: opts.text } : {}),
       ...(opts.input !== undefined ? { input: opts.input } : {}),
@@ -987,7 +987,7 @@ export interface FileRequest {
 export const requestContentDigest = (h: HeldRequest): string => heldRequestDigest({ ...h, id: '', created: '' });
 
 /** A request with the owner's files, checked as it would be sent. Nothing is kept or sent. */
-export function checkRequest(home: Home, agent: Agent, registry: CapabilityRegistry, peer: string, capability: string, opts: FileRequest): HeldRequest {
+export function checkRequest(home: Home, agent: Agent, registry: CapabilityRegistry, peer: string, capability: string, opts: FileRequest, owner: 'you' | 'your user' = 'you'): HeldRequest {
   const contact = agent.book.contact(peer);
   if (!contact) throw new CliError(`no active contact ${peer}`);
   needsFilesExtension(agent, peer);
@@ -1005,7 +1005,7 @@ export function checkRequest(home: Home, agent: Agent, registry: CapabilityRegis
     created: now.toISOString(),
   };
   // Refused now, not at release, if it could not be sent as it stands (a dry run on a copy; nothing is kept of it).
-  const step = askable(contact, capability, 'you', () => requestTask(structuredClone(s.engine), peer, capability, taskCtx(registry, contact, 'outbound', now), requestOptions(held, contact)));
+  const step = askable(agent.id, contact, capability, owner, () => requestTask(structuredClone(s.engine), peer, capability, taskCtx(registry, contact, 'outbound', now), requestOptions(held, contact)));
   // One message carries it all: said before anyone is asked to approve what could not leave.
   const size = Math.max(0, ...step.outgoing.map((o) => canonicalBytes(o.payload).length));
   if (size > MAX_PLAINTEXT_BYTES) {
@@ -1111,12 +1111,13 @@ export async function cancelPeer(home: Home, agent: Agent, registry: CapabilityR
 
 // --- views ---------------------------------------------------------------------------
 
-export function taskEventView(e: TaskEvent) {
+export function taskEventView(e: TaskEvent, label?: string) {
   return {
     event: 'task',
     kind: e.kind,
     task: e.taskId,
     peer: e.peer,
+    ...(label !== undefined ? { label } : {}),
     state: e.state,
     capability: e.capability,
     code: e.code,
@@ -1133,15 +1134,15 @@ export function taskEventView(e: TaskEvent) {
 const safe = (v: unknown) => clean(v);
 
 /** Text form for the terminal. Peer-written fields are marked untrusted and cleaned. */
-export function taskEventText(e: TaskEvent): string | undefined {
+export function taskEventText(e: TaskEvent, label?: string): string | undefined {
   if (e.kind === 'duplicate') return undefined; // relays replay on every restart
-  const lines = [`task ${safe(e.kind)} ${safe(e.taskId ?? '-')} with ${safe(e.peer)}${e.state ? `  state ${safe(e.state)}` : ''}${e.capability ? `  ${safe(e.capability)}` : ''}`];
+  const lines = [`task ${safe(e.kind)} ${safe(e.taskId ?? '-')} with ${label !== undefined ? `${safe(JSON.stringify(label))} (${safe(e.peer)})` : safe(e.peer)}${e.state ? `  state ${safe(e.state)}` : ''}${e.capability ? `  ${safe(e.capability)}` : ''}`];
   if (e.code) lines.push(`  reason code: ${safe(e.code)}`);
   if (e.reason) lines.push(`  reason (untrusted if from peer): ${safe(JSON.stringify(e.reason))}`);
   for (const t of e.peerText ?? []) lines.push(`  peer says (untrusted): ${safe(JSON.stringify(t))}`);
   for (const d of e.data ?? []) lines.push(`  peer data (untrusted): ${safe(JSON.stringify(d))}`);
   for (const f of fileSummaries(e.files) ?? []) lines.push(`  peer file (untrusted, not fetched): ${safe(describeFile(f))}`);
-  if (e.kind === 'start-needed') lines.push(`  waiting for YOUR approval: rdv task list, then rdv task approve ${safe(e.taskId)} --code <code> (or rdv task decline ${safe(e.taskId)})`);
+  if (e.kind === 'start-needed') lines.push(`  waiting for YOUR approval: rdv task list shows the line that starts it\n  to say no: rdv task decline ${safe(e.taskId)}`);
   return lines.join('\n');
 }
 
@@ -1197,7 +1198,12 @@ export function taskListText(t: TaskRecord, s: TaskHostState, g?: GroupView): st
   const got = s.received && Object.hasOwn(s.received, t.id) ? s.received[t.id].files : undefined;
   for (const f of fileSummaries(got) ?? []) lines.push(`  result file (untrusted, not fetched; rdv file fetch ${safe(t.id)} --file ${f.index}): ${safe(describeFile(f))}`);
   if (t.reason) lines.push(`  reason: ${safe(JSON.stringify(t.reason))}${t.code ? ` (${safe(t.code)})` : ''}`);
-  if (v.start_code) lines.push(`  waiting for YOUR approval to start: rdv task approve ${safe(t.id)}${flag} --code ${v.start_code}  (or rdv task decline ${safe(t.id)}${flag})`);
+  if (v.start_code) lines.push(`  waiting for YOUR approval to start: rdv task approve ${safe(t.id)}${flag} --code ${v.start_code}\n  to say no: rdv task decline ${safe(t.id)}${flag}`);
+  // Started and nothing drafted: without this the person who opened a file has no next line.
+  if (t.role === 'executor' && t.state === 'working' && !v.release_code) {
+    if (!g) for (const f of fileSummaries(t.files) ?? []) lines.push(`  to open file ${f.index}: rdv file fetch ${safe(t.id)} --file ${f.index}`);
+    lines.push(`  to tell them it is done: rdv task finish ${safe(t.id)}${flag}`);
+  }
   if (v.release_code && v.draft) {
     lines.push(`  waiting for YOUR release: ${safe(describeDraft(releases[t.id].content))}`);
     if (g) lines.push(`  ${describeGroupRelease(g, t)}`);

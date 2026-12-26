@@ -1909,7 +1909,9 @@ export async function listenCmd({ home, out, values }: Ctx): Promise<void> {
 
 export async function inbox({ home, out, values }: Ctx): Promise<void> {
   home.requireInit();
-  const show = (e: InboxEntry) => out.emit(e, inboxText(e));
+  // Who wrote it, by our human's name for them, as `rdv listen` shows it.
+  const contacts = out.json ? {} : (home.readAgentState()?.book.contacts ?? {});
+  const show = (e: InboxEntry) => out.emit(e, inboxText(e, Object.hasOwn(contacts, e.from) ? contacts[e.from].label : undefined));
   const entries = home.readInbox();
   if (entries.length === 0 && !out.json && values.follow !== true) out.emit({}, 'inbox is empty');
   for (const e of entries) show(e);
@@ -2176,7 +2178,7 @@ export async function taskRequest({ home, out, values, positionals }: Ctx): Prom
     });
     out.emit(
       { event: 'task-request-held', hold: held.id, peer: held.peer, fingerprint: fingerprint(held.peer), capability: held.capability, files: held.notes, release_code: gateCode(digest) },
-      `held for your release, nothing sent: ${clean(describeHeldRequest(held))}\n  to send it: rdv task release ${held.id} --code ${gateCode(digest)}  (to drop it: rdv task cancel ${held.id})`,
+      `held for your release, nothing sent: ${clean(describeHeldRequest(held))}\n  to send it: rdv task release ${held.id} --code ${gateCode(digest)}\n  to drop it: rdv task cancel ${held.id}`,
     );
     return;
   }
@@ -2215,7 +2217,7 @@ export async function taskList({ home, out }: Ctx): Promise<void> {
     const rel = shown.get(consentKey('task-release', h.id));
     out.emit(
       { event: 'task-request-held', hold: h.id, peer: h.peer, fingerprint: fingerprint(h.peer), capability: h.capability, files: h.notes, created: h.created, release_code: code },
-      `${clean(h.id)}  request held for YOUR release (nothing sent): ${clean(describeHeldRequest(h))}\n  to send it: rdv task release ${clean(h.id)} --code ${code}  (to drop it: rdv task cancel ${clean(h.id)})` +
+      `${clean(h.id)}  request held for YOUR release (nothing sent): ${clean(describeHeldRequest(h))}\n  to send it: rdv task release ${clean(h.id)} --code ${code}\n  to drop it: rdv task cancel ${clean(h.id)}` +
         (rel ? `\n  confirm phrase (tell it to your MCP client to send this request): ${clean(rel.phrase)}  (replaces any phrase shown before)` : ''),
     );
   }

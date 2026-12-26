@@ -103,6 +103,7 @@ describe('rdv uninstall', () => {
     writeFileSync(join(root, '.rendezvous/src/mine.txt'), 'x');
     const r = await run({}, 'y');
     expect(r.text).toContain('Rendezvous was removed');
+    expect(r.text).not.toContain('still runs');
     expect(readdirSync(join(root, '.local/bin'))).toEqual(['other']);
     expect(readdirSync(join(root, '.rendezvous/src'))).toEqual(['mine.txt']);
     expect(JSON.parse(readFileSync(join(root, '.cursor/mcp.json'), 'utf8'))).toEqual({ mcpServers: {} });
@@ -125,6 +126,13 @@ describe('rdv uninstall', () => {
     expect(r.said).toMatch(/YOUR AGENT .* its key, contacts, messages and the files people sent you/);
     expect(there('.rendezvous/alex')).toBe(false);
     expect(there('.local/bin/rdv')).toBe(false);
+  });
+
+  it('says that a listener in a terminal runs on when the agent stays', async () => {
+    const { tryLongLock } = await import('../src/fsutil.js');
+    const own = tryLongLock(join(root, '.rendezvous/alex/listener.lock'), 'rdv listen');
+    expect((await run({}, 'y')).text).toContain('"rdv listen" still runs in a terminal: stop it there with Ctrl-C.');
+    own.release!();
   });
 
   it('names what other programs keep, and agents in folders of their own', async () => {

@@ -555,7 +555,15 @@ async function routeInbound(
   if (opts.negotiate) await negotiateInbound(home, opts.negotiate, agent, route.rest.filter((e) => isA2APayload(e.payload)), sentAt, sweep, events);
   if (route.tasks.length === 0 && !(sweep && tasksExpiring(home))) return;
   const run = await tasksInbound(home, opts.tasks?.registry ?? hostRegistry(), agent, route.tasks, sweep, sentAt);
-  for (const ev of run.events) events.push({ obj: taskEventView(ev), human: taskEventText(ev) });
+  // The task lines below say it in words: its raw payload is only for --json.
+  for (const e of route.tasks) {
+    const m = messageEvents.get(e);
+    if (m) m.human = undefined;
+  }
+  for (const ev of run.events) {
+    const label = ev.peer === undefined ? undefined : agent.book.state.contacts[ev.peer]?.label;
+    events.push({ obj: taskEventView(ev, label), human: taskEventText(ev, label) });
+  }
   for (const n of run.notices) {
     events.push({
       obj: {
@@ -563,6 +571,7 @@ async function routeInbound(
         kind: n.kind === 'auto-started' ? 'started' : n.kind,
         task: n.taskId,
         peer: n.peer,
+        ...(agent.book.state.contacts[n.peer]?.label !== undefined ? { label: agent.book.state.contacts[n.peer].label } : {}),
         capability: n.capability,
         state: n.kind === 'notify' ? 'completed' : 'working',
         ...(n.kind === 'auto-started' ? { auto_approved: true } : {}),

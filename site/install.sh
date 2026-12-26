@@ -287,6 +287,12 @@ main() {
   write_shim rdv-mcp "$MCP_JS"
   step "Wrote rdv and rdv-mcp shims to $BIN_DIR"
 
+  # An agent made before this run: this is an update.
+  UPDATED=
+  for f in "${RDV_HOME:-$HOME/.rendezvous/default}/agent.json" "$HOME"/.rendezvous/*/agent.json; do
+    if [ -f "$f" ]; then UPDATED=1; fi
+  done
+
   # Smoke test through the shim, not the build output.
   "$BIN_DIR/rdv" --help >/dev/null || die "rdv --help failed after install"
 
@@ -321,7 +327,19 @@ Guide: $GUIDE"
     OTHERS="Other agents (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf,
 Grok Build, OpenClaw, Hermes, Muse Code): $GUIDE"
   fi
-  cat <<EOF
+  if [ -n "$UPDATED" ]; then
+    cat <<EOF
+
+You already have an agent here. It and its contacts are as they were: nothing to set up again.
+Restart your AI app, and stop and start "rdv listen" if it runs: until then they use the version from before.
+With the background listener: $RDV service install restarts it.
+
+$OTHERS
+
+Docs: https://rendezvous.nesher.co
+EOF
+  else
+    cat <<EOF
 
 Next steps:
   $RDV init --email alex@example.com --public-pointer   # with your email; --public-pointer makes it findable; --relay wss://… for your own
@@ -339,6 +357,7 @@ $OTHERS
 
 Update later by running the installer again. Docs: https://rendezvous.nesher.co
 EOF
+  fi
   if [ -n "$RELEASE" ] && [ -n "$HAS_CLONE" ] && [ -z "$ASKED_SOURCE" ]; then
     printf '\nThis install builds from source. For the ready-made files, which need only Node.js, delete %s and run the installer again. Your agent is kept elsewhere.\n' "$DIR"
   fi

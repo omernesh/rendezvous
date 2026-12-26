@@ -103,6 +103,7 @@ export function inviteView(agent: Agent, i: ReceivedInvite) {
     group: inv.group,
     from: inv.from,
     fingerprint: fingerprint(inv.from),
+    ...(agent.book.contact(inv.from)?.label !== undefined ? { label: agent.book.contact(inv.from)!.label } : {}),
     /** The group's name and the greeting: written by the admin (peer text). */
     name: inv.state.name,
     greeting: inv.greeting,
@@ -210,7 +211,8 @@ export function changeText(c: GroupChange): string {
   const ask = c.newcomers.length
     ? `. Not your contacts, so they get nothing from you until you approve them: ${fp(c.newcomers)} (see: rdv group pending)`
     : '';
-  return `group ${name} (${clean(c.record.group)}) epoch ${c.record.state.epoch}: ${parts.join(', ') || 'updated'}${ask}`;
+  const write = c.admitted ? `\n  to write to its members: rdv group post ${clean(c.record.group)} "your text"` : '';
+  return `group ${name} (${clean(c.record.group)}) epoch ${c.record.state.epoch}: ${parts.join(', ') || 'updated'}${ask}${write}`;
 }
 
 const signersText = (r: GroupRecord): string => (r.frozen?.signers ?? []).map((id) => clean(fingerprint(id))).join(' and ') || 'an admin';
@@ -319,7 +321,7 @@ export async function groupCreate({ home, out, positionals }: Ctx): Promise<void
       throw new CliError((err as Error).message, 2);
     }
   });
-  out.emit({ ...r.view, event: 'group-created' }, `created group ${clean(r.view.group)} ${JSON.stringify(clean(r.view.name))}; invite contacts with: rdv group invite ${clean(r.view.group)} <agent-id|label>`);
+  out.emit({ ...r.view, event: 'group-created' }, `created group ${clean(r.view.group)} ${JSON.stringify(clean(r.view.name))}\n  to invite a contact: rdv group invite ${clean(r.view.group)} <name>\n  to write to its members: rdv group post ${clean(r.view.group)} "your text"`);
 }
 
 /**
@@ -437,8 +439,8 @@ export async function groupPending({ home, out }: Ctx): Promise<void> {
       : '';
     out.emit(
       { ...i.view, code: i.code },
-      `INVITE ${i.text}\n  to join: rdv group join ${clean(i.view.invite)} --code ${i.code} [--invoke <capability-uri>]... [--newcomers ask|trust-admin]` +
-        `\n  (by default members may invoke nothing on you, and you are asked about each newcomer who is not your contact)` +
+      `INVITE ${i.text}\n  to join: rdv group join ${clean(i.view.invite)} --code ${i.code}` +
+        `\n    (members may then invoke nothing on you, and you are asked about each newcomer who is not your contact; --invoke and --newcomers change that, see rdv group join --help)` +
         `\n  to say no: rdv group decline ${clean(i.view.invite)}${phrase}`,
     );
   }
@@ -528,7 +530,7 @@ export async function groupResync({ home, out, values, positionals }: Ctx): Prom
 }
 
 /**
- * `rdv group post <group-id> --json '<payload>' [--to <agent-id>]...`: say
+ * `rdv group post <group-id> "text" | --json '<payload>' [--to <agent-id>]...`: say
  * something to the group, signed once and sealed to each member you send to
  * (board-visible; with --to, privately to those members). A minimal send for
  * issue #78; the board, tasks, claim and assign come with #79.
@@ -536,10 +538,12 @@ export async function groupResync({ home, out, values, positionals }: Ctx): Prom
 export async function groupPost({ home, out, values, positionals }: Ctx): Promise<void> {
   const group = positionals[0];
   const raw = str(values.json) ?? str(values.payload);
-  if (raw === undefined) throw new CliError('give the body with --json \'{"type":"…"}\' (or --payload)', 2);
+  const text = positionals[1];
+  if (raw === undefined && !text?.trim()) throw new CliError('give the text, as in rdv group post <group-id> "hello" (or a payload with --json \'{"type":"…"}\')', 2);
+  if (raw !== undefined && text !== undefined) throw new CliError('give the text or a payload, not both', 2);
   let body: GroupBody;
   try {
-    body = JSON.parse(raw) as GroupBody;
+    body = raw === undefined ? { type: 'note', text } : (JSON.parse(raw) as GroupBody);
   } catch (err) {
     throw new CliError(`body is not JSON: ${(err as Error).message}`, 2);
   }

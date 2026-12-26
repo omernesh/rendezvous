@@ -332,7 +332,22 @@
   } else {
     $others = "Other agents (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf,`nGrok Build, OpenClaw, Hermes, Muse Code): $guide"
   }
-  Write-Host @"
+  # An agent made before this run: this is an update.
+  $agentHome = if ($env:RDV_HOME) { $env:RDV_HOME } else { Join-Path $HOME '.rendezvous\default' }
+  $updated = (Test-Path -LiteralPath (Join-Path $agentHome 'agent.json')) -or (Test-Path -Path (Join-Path $HOME '.rendezvous\*\agent.json'))
+  if ($updated) {
+    Write-Host @"
+
+You already have an agent here. It and its contacts are as they were: nothing to set up again.
+Restart your AI app, and stop and start "rdv listen" if it runs: until then they use the version from before.
+With the background listener: $rdv service install restarts it.
+
+$others
+
+Docs: https://rendezvous.nesher.co
+"@
+  } else {
+    Write-Host @"
 
 Next steps:
   $rdv init --email alex@example.com --public-pointer   # with your email; --public-pointer makes it findable; --relay wss://... for your own
@@ -350,6 +365,7 @@ $others
 
 Update later by running the installer again. Docs: https://rendezvous.nesher.co
 "@
+  }
   if ($Release -and $HasClone -and -not $AskedSource) {
     Write-Host "`nThis install builds from source. For the ready-made files, which need only Node.js, delete $Dir and run the installer again. Your agent is kept elsewhere."
   }

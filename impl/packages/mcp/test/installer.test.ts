@@ -93,6 +93,12 @@ describe('the installer with a release', () => {
     const made = spawnSync(process.execPath, [CLI(), 'init', '--email', 'alex@example.com', '--relay', 'wss://relay.example.com'], { env: env(), encoding: 'utf8' });
     expect(made.stderr).toBe('');
     expect(made.status).toBe(0);
+    // Run again, it is an update: no first steps for somebody who has an agent (NOTES 174).
+    expect(r.out).toContain('Next steps:');
+    const again = await run(pinned());
+    expect(again.code).toBe(0);
+    expect(again.out).toContain('You already have an agent here');
+    expect(again.out).not.toContain('Next steps:');
 
     // The plugin's launcher finds these files as it finds a build, and the server sees the same agent.
     const launcher = join(REPO, 'plugins', 'rendezvous', 'server', 'start.mjs');

@@ -6223,6 +6223,18 @@ chain taken, and later covered by a receipt.
   asks its own question, and what the peer allows us counts only from then.
 - No wire change.
 
+## 174. A second walk as two new people: what made them stop (issue #176)
+
+Two empty homes, 0.26.0, only what the site says: install, first contact by email, a message, a file, a group, update, uninstall. Everything worked; these made a person stop or look something up.
+
+- **A line to copy stands alone.** The release, approve and group join lines had a second command or options in brackets after them, so copying the whole line failed in the shell. A contact request named no command at all.
+- **The refusal of a task names the other person's command**, with `--tier` as they gave it to us: without it, a grant to an existing contact falls back to stranger. That rule itself is unchanged, since it is about consent; the site's line now carries `--tier friend` for the same reason.
+- **`rdv group post <group-id> "text"`**, like `rdv send`. `--json` works as before.
+- **Names.** `event: task` and `event: group-invite` carry `label`, our human's own name for the peer, and the MCP events `local_label`, as messages did. It never comes from the peer.
+- **A task's raw payload** is no longer printed in the text output of `rdv listen`, because the readable line follows it. `--json` is unchanged.
+- **An installer run that finds an agent** says that nothing has to be set up again and what to restart, instead of the first steps.
+- **`rdv uninstall` leaves a running `rdv listen` alone** and says so. Stopping somebody's terminal program is not its job.
+
 ## Not implemented yet
 
 

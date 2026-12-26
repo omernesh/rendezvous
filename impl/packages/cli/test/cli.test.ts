@@ -446,6 +446,25 @@ describe('terminal safety (security regression)', () => {
 });
 
 
+describe('lines to copy (NOTES 174)', () => {
+  it('a request names the commands that answer it, each on a line of its own', () => {
+    const p = { request: { id: 'abc', from: 'rdv1:x', to_hint: 'a', greeting: 'hi' }, binding: 'claimed', received: 'now' } as unknown as PendingRequest;
+    const lines = requestText(p).split('\n').map((l) => l.trim());
+    expect(lines).toContain('to approve: rdv contact grant abc');
+    expect(lines).toContain('to say no: rdv contact decline abc');
+  });
+
+  it('help for a word shows only its commands', async () => {
+    const home = join(tmp(), 'h');
+    for (const argv of [['help', 'group'], ['group', '--help']]) {
+      const r = await rdv(argv, home, { json: false });
+      expect(r.stdout).toContain('rdv group post <group-id> "text"');
+      expect(r.stdout).not.toContain('rdv contact');
+    }
+    expect((await rdv(['help'], home, { json: false })).stdout).toContain('contact grant');
+  });
+});
+
 describe('inbound items that change nothing (security review M1)', () => {
   it('junk is filtered before the lock, and a replay does not rewrite agent.json', async () => {
     const { utimesSync } = await import('node:fs');

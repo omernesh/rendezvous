@@ -7912,7 +7912,7 @@ export class RdvMcpServer {
     };
     const { peer, label, held } = await this.withAgent(async (agent) => {
       const peer = a.agent_id ?? resolveLabel(agent, a.to!);
-      return { peer, label: agent.book.contact(peer)?.label, held: checkRequest(home, agent, this.registry, peer, capability, build()) };
+      return { peer, label: agent.book.contact(peer)?.label, held: checkRequest(home, agent, this.registry, peer, capability, build(), 'your user') };
     });
     const digest = requestContentDigest(held);
     const content = `To: ${label !== undefined ? clean(JSON.stringify(label)) : 'a contact you gave no name'}\n${clean(describeHeldRequest(held))}`;
