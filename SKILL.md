@@ -535,9 +535,10 @@ Files move by reference (an https URL and a hash), never on arrival.
 
 1. **Sending one.** Only a file the user named. "Send John notes.txt" is
    `rdv_task` `action: "request"` with `to`, a short `text` and
-   `inline_files: ["<full path>"]` (up to 16 KiB each): a form shows the user
+   `inline_files: ["<full path>"]` (up to 16 KiB each, about 20 KiB in all): a form shows the user
    the recipient and the file's name, size and path, and nothing is sent before
-   their yes. An app without forms refuses it and says what the user can run in
+   their yes. An app that can show neither a form nor the
+   approval page refuses it and says what the user can run in
    their own terminal. A larger file: `rdv_file` with
    `action: "prepare"` and `path` encrypts a copy and writes it for the
    user to upload (nothing is sent). Ask the user to upload it and give you
