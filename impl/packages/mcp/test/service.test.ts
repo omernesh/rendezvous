@@ -187,6 +187,13 @@ describe('rdv_service', () => {
 
     // Installed already, as it would be now: no second form.
     expect(await ok(s, 'rdv_service', { action: 'install' })).toMatchObject({ installed: true, changed: false });
+    // Updated since it was started: the assistant names the command that restarts it (NOTES 174).
+    const started = join(s.home.dir, 'service', `${NAME}.version`);
+    const now = readFileSync(started, 'utf8');
+    writeFileSync(started, '0.23.0\n');
+    expect((await ok(s, 'rdv_service', { action: 'install' })).restart).toContain('rdv service install');
+    writeFileSync(started, now);
+    expect(await ok(s, 'rdv_service', { action: 'install' })).not.toHaveProperty('restart');
     expect(h.asked).toHaveLength(2);
 
     // Remove needs no form: it only narrows. This server receives again once the service has stopped.

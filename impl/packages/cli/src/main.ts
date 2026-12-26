@@ -808,6 +808,7 @@ export async function main(argv: string[], opts: MainOptions = {}): Promise<numb
 
   try {
     const home = Home.resolve({ home: values.home as string | undefined, profile: values.profile as string | undefined });
+    if (home.initialized()) out.profileArg = inv.profileArg(home.readConfig().profile);
     await command.run({ home, out, values, positionals });
     return 0;
   } catch (err) {

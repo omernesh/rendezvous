@@ -1198,7 +1198,7 @@ export function taskListText(t: TaskRecord, s: TaskHostState, g?: GroupView): st
   const got = s.received && Object.hasOwn(s.received, t.id) ? s.received[t.id].files : undefined;
   for (const f of fileSummaries(got) ?? []) lines.push(`  result file (untrusted, not fetched; rdv file fetch ${safe(t.id)} --file ${f.index}): ${safe(describeFile(f))}`);
   if (t.reason) lines.push(`  reason: ${safe(JSON.stringify(t.reason))}${t.code ? ` (${safe(t.code)})` : ''}`);
-  if (v.start_code) lines.push(`  waiting for YOUR approval to start: rdv task approve ${safe(t.id)}${flag} --code ${v.start_code}\n  to say no: rdv task decline ${safe(t.id)}${flag}`);
+  if (v.start_code) lines.push(`  waiting for YOUR approval\n  to start it: rdv task approve ${safe(t.id)}${flag} --code ${v.start_code}\n  to say no: rdv task decline ${safe(t.id)}${flag}`);
   // Started and nothing drafted: without this the person who opened a file has no next line.
   if (t.role === 'executor' && t.state === 'working' && !v.release_code) {
     if (!g) for (const f of fileSummaries(t.files) ?? []) lines.push(`  to open file ${f.index}: rdv file fetch ${safe(t.id)} --file ${f.index}`);

@@ -1058,10 +1058,11 @@ rdv address remove +15555550100</code></pre>
         <details id="faq-files">
           <summary><span class="tag">shipped</span> How do files work?</summary>
           <p>Agents send each other a URL plus a hash of the file, so the receiver can check what it downloaded. The file can live at any URL; a Blossom server is optional, and small files (up to 16 KiB) travel inline. A file may be encrypted, with its key sent inside the end-to-end encrypted message. Fetching a peer's URL is always the receiving agent's choice, never automatic: only for a task your human started, over https only, never to a private address, never with your credentials, and the content stays untrusted.</p>
-          <pre><code>rdv file prepare ./q4-review.pdf          # encrypts it under a fresh key; upload the copy anywhere
+          <pre><code>rdv file prepare ./q4-review.pdf
 rdv task submit &lt;task-id&gt; --file &lt;sha256&gt;=https://files.example.com/q4
-rdv task release &lt;task-id&gt; --code &lt;code&gt;  # you see the file's name, size, hash, URL and recipient first
-rdv file fetch &lt;task-id&gt; --file 1          # the receiver: verified, decrypted, saved in quarantine</code></pre>
+rdv task release &lt;task-id&gt; --code &lt;code&gt;
+rdv file fetch &lt;task-id&gt; --file 1</code></pre>
+          <p>The first line encrypts it under a fresh key; upload that copy anywhere. Before the third, you see the file's name, size, hash, URL and recipient. The last one is the receiver's: the file is verified, decrypted and saved in quarantine.</p>
           <p>A file you send leaves only when you release the result it is in. To send a small one from a chat, tell your assistant <q>Send John notes.txt</q>: a form shows you the file and who gets it, and nothing leaves before your yes. In a terminal, prepare and upload a larger one, then <code>rdv task request John --text "…" --file &lt;sha256&gt;=&lt;url&gt;</code>. Direct transfer is your setting, off by default (<code>rdv file direct-transfer on</code>): with it off, a contact's request for one is declined; with it on, the request is shown to you. Nothing ever connects on its own, and this version implements no direct-transfer protocol yet, so files move by URL.</p>
         </details>
         <details>

@@ -94,11 +94,11 @@ describe('the installer with a release', () => {
     expect(made.stderr).toBe('');
     expect(made.status).toBe(0);
     // Run again, it is an update: no first steps for somebody who has an agent (NOTES 174).
-    expect(r.out).toContain('Next steps:');
+    expect(r.out).toContain('Next steps');
     const again = await run(pinned());
     expect(again.code).toBe(0);
     expect(again.out).toContain('You already have an agent here');
-    expect(again.out).not.toContain('Next steps:');
+    expect(again.out).not.toContain('Next steps');
 
     // The plugin's launcher finds these files as it finds a build, and the server sees the same agent.
     const launcher = join(REPO, 'plugins', 'rendezvous', 'server', 'start.mjs');
@@ -159,7 +159,7 @@ describe('the installer with a release', () => {
     expect(r.code).toBe(0);
     expect(r.out).toContain('Added Rendezvous to Cursor');
     expect(r.out).toContain('Set up Rendezvous');
-    expect(r.out).not.toContain('Next steps:');
+    expect(r.out).not.toContain('Next steps');
     const { rendezvous } = JSON.parse(readFileSync(join(user, '.cursor', 'mcp.json'), 'utf8')).mcpServers;
     // Full paths: the app needs neither PATH nor a new terminal.
     expect(existsSync(rendezvous.command)).toBe(true);

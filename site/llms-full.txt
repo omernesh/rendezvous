@@ -68,11 +68,17 @@ section). Where a setup could not be run here, the section says so.
    $env:RDV_CONNECT='cursor'; irm https://rendezvous.nesher.co/install.ps1 | iex
    ```
 
-2. **Connect your agent.** Skip this if you named the app above. From version 0.17.0, one command does it:
+2. **Connect your agent.** Skip this if you named the app above. From version 0.17.0, one command does it.
+   Without a name it lists the apps found on this computer:
 
    ```bash
-   rdv connect            # lists the apps found on this computer
-   rdv connect cursor     # adds Rendezvous to one, and says what to restart
+   rdv connect
+   ```
+
+   With one it adds Rendezvous to that app, and says what to restart:
+
+   ```bash
+   rdv connect cursor
    ```
 
    It adds one entry to the app's config, with the full paths that apps started
@@ -842,10 +848,10 @@ you trust your own agent, you can switch on **auto-approve**:
 
 Ask your assistant to set an owner passphrase once (`rdv_owner_passphrase`,
 an approval form), then to turn auto-approve on for the contact. Or in your
-terminal:
+terminal (the first line once):
 
 ```bash
-rdv owner-secret set                                 # once
+rdv owner-secret set
 rdv contact auto-approve john@doe.com all --until 7d
 rdv contact auto-approve john@doe.com off
 ```
@@ -1717,9 +1723,9 @@ rdv task release <task-id> --code <code>          # release gate: only now does 
 # Alex: fetch it (only for a task he requested, or one he started)
 rdv file fetch <task-id> --file 1
 
-# Later: what passed without asking, and a trusted contact on auto-approve
+# Later: what passed without asking, and a trusted contact on auto-approve (the passphrase once, in your own terminal)
 rdv audit --since 7d
-rdv owner-secret set                              # once, in your own terminal
+rdv owner-secret set
 rdv contact auto-approve john@doe.com all --until 7d
 rdv contact auto-approve john@doe.com off
 ```
@@ -5438,6 +5444,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ### Fixed
 - In a terminal, `rdv listen` and the lists print the next command for a contact request, a file, a task and a group, each on a line you can copy whole. If somebody hasn't allowed your requests yet, you see the line they can run.
 - The site's line that lets a contact send you files no longer lowers them from friend to stranger, and `rdv inbox` shows contacts by name.
+- After an update, `rdv service install` restarts the background listener with the new version. Before, it said "installed already" and the old one ran on.
+- The setup lines work when you copy them into zsh, the shell on a Mac.
 - `rdv uninstall` says when `rdv listen` still runs in a terminal.
 
 ## 0.26.0 - 2026-12-26 {#v0-26-0}

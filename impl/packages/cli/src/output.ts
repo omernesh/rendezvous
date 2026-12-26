@@ -20,11 +20,14 @@ import type { InboxEntry } from './home.js';
 export class Output {
   constructor(readonly json: boolean) {}
 
+  /** ` --profile <name>` for a named profile: added to every "  to …: rdv …" line, so a copied line acts for the same agent. */
+  profileArg = '';
+
   /** One result or event: `obj` in JSON mode, `human` otherwise (omit to print nothing). */
   emit(obj: object, human?: string): void {
     if (this.json) process.stdout.write(jsonLine(obj) + '\n');
     // Backstop: the views clean each peer field; this catches anything they missed.
-    else if (human !== undefined) process.stdout.write(clean(human, true) + '\n');
+    else if (human !== undefined) process.stdout.write(clean(this.profileArg ? human.replace(/^( +to [^:\n]*: rdv .*)$/gm, (l) => l + this.profileArg) : human, true) + '\n');
   }
 
   error(message: string): void {

@@ -27,7 +27,7 @@ import { dirname, join, posix, resolve, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Ctx } from './commands.js';
 import { longLockHolder } from './fsutil.js';
-import { b64decode } from '@rendezvous/core';
+import { b64decode, VERSION } from '@rendezvous/core';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { CliError, type Home, PROFILE_RE } from './home.js';
 import { NPM_PACKAGE, npmCopy } from './npmcopy.js';
@@ -741,6 +741,18 @@ const foreignUnit = (d: ServiceDefinition, run: ServiceRunner): string | undefin
   return at && at !== d.files[0].path ? at : undefined;
 };
 
+/** The version whose program the service was last started with by `rdv service install`. Not in the signed record: an older rdv-mcp still running would call that changed. */
+const startedPath = (home: Home, name: string): string => join(home.dir, 'service', `${name}.version`);
+
+/** Another version than this one started it (or one from before this file was kept), so it may still run the old program: restart it. */
+export function restartDue(home: Home, name: string): boolean {
+  try {
+    return readFileSync(startedPath(home, name), 'utf8').trim() !== VERSION;
+  } catch {
+    return true;
+  }
+}
+
 /** Stop and unregister, delete the files and the record (each step may find it gone already). */
 function teardown(home: Home, d: ServiceDefinition, run: ServiceRunner, strict: boolean): void {
   // A unit of this name that systemd loads from elsewhere is someone else's: leave it alone.
@@ -754,6 +766,7 @@ function teardown(home: Home, d: ServiceDefinition, run: ServiceRunner, strict: 
   }
   for (const f of d.files) rmSync(f.path, { force: true });
   rmSync(recordPath(home, d.name), { force: true });
+  rmSync(startedPath(home, d.name), { force: true });
   if (d.platform === 'linux') run(['systemctl', '--user', 'daemon-reload']);
   if (d.platform === 'win32') stopWindowsListener(home, d, run);
 }
@@ -791,6 +804,7 @@ export function installService(home: Home, d: ServiceDefinition, run: ServiceRun
     throw new CliError(`${err.message}. Nothing was left installed${before.installed ? ' (the one installed before was removed too)' : ''}.`);
   }
   writeRecord(home, d);
+  writeFileSync(startedPath(home, d.name), `${VERSION}\n`, { mode: 0o600 });
 }
 
 /**
@@ -997,7 +1011,7 @@ export async function serviceInstallCmd({ home, out, values }: Ctx): Promise<voi
   }
   const before = serviceStatus(home, d.profile, env);
   if (before.tampered) out.error(`the installed service was modified outside Rendezvous (${before.tamper_reasons.join('; ')}); installing it again as it should be`);
-  if (before.installed && before.ours && before.current) {
+  if (before.installed && before.ours && before.current && !restartDue(home, d.name)) {
     out.emit({ ...before, changed: false }, `${d.name} is installed already, as this version would install it.\n${statusText(before)}`);
     return;
   }
@@ -1007,7 +1021,7 @@ export async function serviceInstallCmd({ home, out, values }: Ctx): Promise<voi
   const holder = after.listener && !after.holds_listener_lock ? after.listener.holder : undefined;
   out.emit(
     { ...after, changed: true },
-    `Installed ${d.name}:\n${text}\n\n` +
+    `${before.current ? 'Restarted' : 'Installed'} ${d.name}:\n${text}\n\n` +
       (holds
         ? 'It is running and receives for this agent now.'
         : holder

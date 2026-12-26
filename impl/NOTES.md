@@ -6233,6 +6233,9 @@ Two empty homes, 0.26.0, only what the site says: install, first contact by emai
 - **Names.** `event: task` and `event: group-invite` carry `label`, our human's own name for the peer, and the MCP events `local_label`, as messages did. It never comes from the peer.
 - **A task's raw payload** is no longer printed in the text output of `rdv listen`, because the readable line follows it. `--json` is unchanged.
 - **An installer run that finds an agent** says that nothing has to be set up again and what to restart, instead of the first steps.
+- **`rdv service install` after an update restarts the listener.** The definition is the same in both versions, so it used to answer "installed already" while the old program ran on. The version that started it is in `service/<name>.version`, outside the signed record: a program from before, still running, would report a new field there as changed.
+- **No `#` notes behind a command.** An interactive zsh doesn't take `#` as a comment, so such a line fails when copied. Notes stand before the command.
+- **A named profile** is added to every printed `to …: rdv …` line, in one place (`Output.emit`).
 - **`rdv uninstall` leaves a running `rdv listen` alone** and says so. Stopping somebody's terminal program is not its job.
 
 ## Not implemented yet

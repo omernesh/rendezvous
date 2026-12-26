@@ -46,11 +46,17 @@ section). Where a setup could not be run here, the section says so.
    $env:RDV_CONNECT='cursor'; irm https://rendezvous.nesher.co/install.ps1 | iex
    ```
 
-2. **Connect your agent.** Skip this if you named the app above. From version 0.17.0, one command does it:
+2. **Connect your agent.** Skip this if you named the app above. From version 0.17.0, one command does it.
+   Without a name it lists the apps found on this computer:
 
    ```bash
-   rdv connect            # lists the apps found on this computer
-   rdv connect cursor     # adds Rendezvous to one, and says what to restart
+   rdv connect
+   ```
+
+   With one it adds Rendezvous to that app, and says what to restart:
+
+   ```bash
+   rdv connect cursor
    ```
 
    It adds one entry to the app's config, with the full paths that apps started

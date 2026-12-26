@@ -21,6 +21,7 @@ import {
   quoteSystemd,
   quoteWin,
   removeService,
+  restartDue,
   type RunResult,
   serviceDefinition,
   type ServiceEnv,
@@ -310,6 +311,28 @@ describe('install, status and remove', () => {
     for (const f of d.files) expect(existsSync(f.path)).toBe(false);
     expect(serviceStatus(m.home, 'alex', m.env, m.run).installed).toBe(false);
     expect(removeService(m.home, d, m.run)).toBe(false);
+  });
+
+  // After an update the definition is the same, and the old program still runs (NOTES 174).
+  it.each(platforms)('%s: another version than the one that started it makes install restart it', async (platform) => {
+    const m = await machine(platform);
+    const d = serviceDefinition(m.home.dir, 'alex', m.env);
+    installService(m.home, d, m.run);
+    expect(restartDue(m.home, d.name)).toBe(false);
+    const started = join(m.home.dir, 'service', `${d.name}.version`);
+    writeFileSync(started, '0.23.0\n');
+    expect(restartDue(m.home, d.name)).toBe(true);
+    // To an older version still running, the service is as it was: not older, not changed.
+    expect(serviceStatus(m.home, 'alex', m.env, m.run)).toMatchObject({ current: true, tampered: false });
+    rmSync(started); // installed before this file was kept
+    expect(restartDue(m.home, d.name)).toBe(true);
+    m.calls.length = 0;
+    installService(m.home, d, m.run);
+    const again = { linux: ['systemctl', '--user', 'restart', `${d.name}.service`], darwin: d.install[0], win32: ['schtasks', '/End', '/TN', d.name] }[platform];
+    expect(m.calls).toContainEqual(again);
+    expect(restartDue(m.home, d.name)).toBe(false);
+    removeService(m.home, d, m.run);
+    expect(existsSync(started)).toBe(false);
   });
 
   it('a unit that is not ours (no marker) is never replaced', async () => {

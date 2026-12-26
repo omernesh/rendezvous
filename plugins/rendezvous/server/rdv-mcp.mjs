@@ -56932,6 +56932,14 @@ var foreignUnit = (d, run) => {
   const at = unitFragment(d, run);
   return at && at !== d.files[0].path ? at : void 0;
 };
+var startedPath = (home, name) => join7(home.dir, "service", `${name}.version`);
+function restartDue(home, name) {
+  try {
+    return readFileSync11(startedPath(home, name), "utf8").trim() !== VERSION;
+  } catch {
+    return true;
+  }
+}
 function teardown(home, d, run, strict2) {
   const skipOs = d.platform === "linux" && foreignUnit(d, run) !== void 0;
   if (d.platform === "win32")
@@ -56945,6 +56953,7 @@ function teardown(home, d, run, strict2) {
   for (const f of d.files)
     rmSync8(f.path, { force: true });
   rmSync8(recordPath(home, d.name), { force: true });
+  rmSync8(startedPath(home, d.name), { force: true });
   if (d.platform === "linux")
     run(["systemctl", "--user", "daemon-reload"]);
   if (d.platform === "win32")
@@ -56978,6 +56987,8 @@ function installService(home, d, run = spawnRunner) {
     throw new CliError(`${err.message}. Nothing was left installed${before.installed ? " (the one installed before was removed too)" : ""}.`);
   }
   writeRecord(home, d);
+  writeFileSync4(startedPath(home, d.name), `${VERSION}
+`, { mode: 384 });
 }
 function removeService(home, d, run = spawnRunner) {
   const before = inspect(d, run);
@@ -71204,7 +71215,14 @@ The owner passphrase is what you type to turn auto-approve on for a contact (rdv
       throw new ToolError(`${before.location} is already installed ${before.installed_home ? `for another home (${before.installed_home})` : "and was not made by rdv service install"}. Nothing was changed.`);
     }
     if (before.installed && before.current) {
-      return { installed: true, changed: false, service: this.serviceView(before), note: "It was installed already, exactly as it would be now; nothing changed." };
+      return {
+        installed: true,
+        changed: false,
+        service: this.serviceView(before),
+        note: "It was installed already, exactly as it would be now; nothing changed.",
+        // The same definition can still run the program from before an update (NOTES 174).
+        ...restartDue(home, d.name) ? { restart: 'Rendezvous was updated since this listener was started, so it may still run the version from before. To restart it, your user runs "rdv service install" in their own terminal.' } : {}
+      };
     }
     const removeHint = `ask your assistant (rdv_service "remove"), or in your own terminal: ${removeCommand(home)}`;
     await this.settingForm(`rdv service install --home "${home.dir}"`, `Rendezvous: keep your agent reachable while your chat app is closed?

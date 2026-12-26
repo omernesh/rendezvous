@@ -138,10 +138,10 @@ you trust your own agent, you can switch on **auto-approve**:
 
 Ask your assistant to set an owner passphrase once (`rdv_owner_passphrase`,
 an approval form), then to turn auto-approve on for the contact. Or in your
-terminal:
+terminal (the first line once):
 
 ```bash
-rdv owner-secret set                                 # once
+rdv owner-secret set
 rdv contact auto-approve john@doe.com all --until 7d
 rdv contact auto-approve john@doe.com off
 ```

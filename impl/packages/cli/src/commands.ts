@@ -376,7 +376,7 @@ export async function init({ home, out, values }: Ctx): Promise<void> {
   const next = initNextSteps(profile, publishable);
   out.emit(
     { event: 'init', id: r.id, fingerprint: r.fingerprint, profile, home: home.dir, next_steps: next.map((n) => n.cmd) },
-    `initialized profile "${profile}" at ${home.dir}\nid:          ${r.id}\nfingerprint: ${r.fingerprint}\n\nNext steps:\n${next.map((n) => `  ${n.cmd.padEnd(Math.max(34, ...next.map((x) => x.cmd.length)))} # ${n.why}`).join('\n')}`,
+    `initialized profile "${profile}" at ${home.dir}\nid:          ${r.id}\nfingerprint: ${r.fingerprint}\n\nNext steps:\n${next.map((n) => `  ${n.why}:\n    ${n.cmd}`).join('\n')}`,
   );
   if (publishable) {
     try {

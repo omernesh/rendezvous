@@ -243,9 +243,9 @@ rdv task release <task-id> --code <code>          # release gate: only now does 
 # Alex: fetch it (only for a task he requested, or one he started)
 rdv file fetch <task-id> --file 1
 
-# Later: what passed without asking, and a trusted contact on auto-approve
+# Later: what passed without asking, and a trusted contact on auto-approve (the passphrase once, in your own terminal)
 rdv audit --since 7d
-rdv owner-secret set                              # once, in your own terminal
+rdv owner-secret set
 rdv contact auto-approve john@doe.com all --until 7d
 rdv contact auto-approve john@doe.com off
 ```

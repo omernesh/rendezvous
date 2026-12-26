@@ -17,6 +17,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ### Fixed
 - In a terminal, `rdv listen` and the lists print the next command for a contact request, a file, a task and a group, each on a line you can copy whole. If somebody hasn't allowed your requests yet, you see the line they can run.
 - The site's line that lets a contact send you files no longer lowers them from friend to stranger, and `rdv inbox` shows contacts by name.
+- After an update, `rdv service install` restarts the background listener with the new version. Before, it said "installed already" and the old one ran on.
+- The setup lines work when you copy them into zsh, the shell on a Mac.
 - `rdv uninstall` says when `rdv listen` still runs in a terminal.
 
 ## 0.26.0 - 2026-12-26 {#v0-26-0}

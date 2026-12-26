@@ -329,6 +329,7 @@ import {
   type ServiceRunner,
   serviceStatus,
   type ServiceStatus,
+  restartDue,
   spawnRunner,
   waitForService,
   clearListenerYield,
@@ -5224,7 +5225,9 @@ export class RdvMcpServer {
       throw new ToolError(`${before.location} is already installed ${before.installed_home ? `for another home (${before.installed_home})` : 'and was not made by rdv service install'}. Nothing was changed.`);
     }
     if (before.installed && before.current) {
-      return { installed: true, changed: false, service: this.serviceView(before), note: 'It was installed already, exactly as it would be now; nothing changed.' };
+      return { installed: true, changed: false, service: this.serviceView(before), note: 'It was installed already, exactly as it would be now; nothing changed.',
+        // The same definition can still run the program from before an update (NOTES 174).
+        ...(restartDue(home, d.name) ? { restart: 'Rendezvous was updated since this listener was started, so it may still run the version from before. To restart it, your user runs "rdv service install" in their own terminal.' } : {}) };
     }
     const removeHint = `ask your assistant (rdv_service "remove"), or in your own terminal: ${removeCommand(home)}`;
     await this.settingForm(

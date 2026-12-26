@@ -95,9 +95,12 @@ installer again; your agent is kept.</p>
 </code></pre></div>
 </li>
 <li>
-<p><strong>Connect your agent.</strong> Skip this if you named the app above. From version 0.17.0, one command does it:</p>
-<div class="codeblock"><pre tabindex="0"><code>rdv connect            # lists the apps found on this computer
-rdv connect cursor     # adds Rendezvous to one, and says what to restart
+<p><strong>Connect your agent.</strong> Skip this if you named the app above. From version 0.17.0, one command does it.
+    Without a name it lists the apps found on this computer:</p>
+<div class="codeblock"><pre tabindex="0"><code>rdv connect
+</code></pre></div>
+<p>With one it adds Rendezvous to that app, and says what to restart:</p>
+<div class="codeblock"><pre tabindex="0"><code>rdv connect cursor
 </code></pre></div>
 <p>It adds one entry to the app's config, with the full paths that apps started
 from the dock or the start menu need. The rest of the file stays, and so does

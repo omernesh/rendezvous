@@ -332,7 +332,8 @@ Grok Build, OpenClaw, Hermes, Muse Code): $GUIDE"
 
 You already have an agent here. It and its contacts are as they were: nothing to set up again.
 Restart your AI app, and stop and start "rdv listen" if it runs: until then they use the version from before.
-With the background listener: $RDV service install restarts it.
+If you installed the background listener, this restarts it with the new version:
+  $RDV service install
 
 $OTHERS
 
@@ -341,8 +342,8 @@ EOF
   else
     cat <<EOF
 
-Next steps:
-  $RDV init --email alex@example.com --public-pointer   # with your email; --public-pointer makes it findable; --relay wss://… for your own
+Next steps, with your own email (--public-pointer makes it findable; add --relay wss://… for a relay of your own):
+  $RDV init --email alex@example.com --public-pointer
   $RDV whoami
   $RDV listen
 
