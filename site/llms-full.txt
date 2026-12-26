@@ -543,7 +543,7 @@ What leaves your computer: encrypted messages, and your address card if you
 publish one, go to Nostr relays (used only to carry them; nothing here
 involves coins or payments). Once a day the server asks rendezvous.nesher.co
 for the newest version number. The whole list is in
-[Privacy](https://rendezvous.nesher.co/docs/privacy.md).
+[Privacy](https://rendezvous.nesher.co/docs/privacy.html).
 
 What it contains:
 
@@ -632,7 +632,7 @@ What it contains:
   interpreter). The boundary is the MCP consent gate: `rdv_grant` and
   `rdv_negotiate` need your approval form or a confirm phrase only you see,
   and the phrase is stored only as a hash. See "Threat model" in
-  [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md).
+  [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.html).
 
 Backups (issue #88): ask "back up my agent". Claude asks where to keep the
 file (your password manager or a cloud drive is best: somewhere that
@@ -696,7 +696,7 @@ for a task you started and saved in quarantine. Auto-approve for one trusted
 contact exists (it also confirms dinners that contact proposes), but only you
 can turn it on, with the owner passphrase: in your own terminal, or in the
 form Claude opens when you ask it to; Claude never suggests it. The user guide is
-[`docs/tasks.md`](https://rendezvous.nesher.co/docs/tasks.md).
+[`docs/tasks.md`](https://rendezvous.nesher.co/docs/tasks.html).
 
 ---
 

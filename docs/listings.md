@@ -1,6 +1,6 @@
 # Listings
 
-Where people look for something like Rendezvous, what each place asks for, and what is ready. Publishing and accounts are the owner's. Checked on 2026-12-24.
+Where people look for something like Rendezvous, what each place asks for, and what is ready. Publishing and accounts are the owner's. Checked on 2026-12-26: npm has the package, the MCP registry has no entry for us yet, and the GitHub topic for Gemini CLI is not set. Whether Glama lists us can't be seen without an account.
 
 ## Ready in the repo
 
@@ -15,12 +15,12 @@ It also writes the "Add to Cursor" and "Add to VS Code" buttons into the site. T
 
 | Where | Why | What it asks for | State |
 |---|---|---|---|
-| [npm](https://www.npmjs.com) | One command on every system, the Add buttons, and most other lists point at it | An account with two-factor login | Package ready |
-| [MCP registry](https://registry.modelcontextprotocol.io) | Other catalogues copy from it | A GitHub login as `omernesh`, and the npm package published first | `server.json` ready |
-| [Claude directory](https://claude.ai/directory/manage) | Shown inside Claude | A paid Claude plan, GitHub connected, a contact email, answers on data handling. A person reviews it | Plugin ready; see the notes |
+| [npm](https://www.npmjs.com) | One command on every system, the Add buttons, and most other lists point at it | An account with two-factor login | Live. Each release needs its own `npm publish` |
+| [MCP registry](https://registry.modelcontextprotocol.io) | Other catalogues copy from it | A GitHub login as `omernesh`, and the npm package published first | **Not published.** `server.json` ready in each release |
+| [Claude directory](https://claude.ai/directory/manage) | Shown inside Claude | A paid Claude plan, GitHub connected, a contact email, answers on data handling. A person reviews it | Plugin ready, `claude plugin validate` finds nothing to report; see the notes |
 | [Cursor marketplace](https://cursor.com/marketplace/publish) | Shown inside Cursor | A Cursor account. A person reviews it | Plugin ready, not tried in Cursor yet |
-| [Gemini CLI extensions](https://geminicli.com/extensions) | Found by a daily crawl, no form | `gemini-extension.json` at the top of the repo and the GitHub topic `gemini-cli-extension` | Extension ready, tried in Gemini CLI 0.74.1. Set the topic once a release contains it |
-| [Glama](https://glama.ai/mcp/servers) | Large list, and the next one requires it | "Add server" with the GitHub address, signed in | Text ready |
+| [Gemini CLI extensions](https://geminicli.com/extensions) | Found by a daily crawl, no form | `gemini-extension.json` at the top of the repo and the GitHub topic `gemini-cli-extension` | Extension ready, tried in Gemini CLI 0.74.1, and the releases contain it. Only the topic is missing |
+| [Glama](https://glama.ai/mcp/servers) | Large list, and the next one requires it | "Add server" with the GitHub address, signed in | Text ready. `glama.json` in the repo names `omernesh` as the maintainer, so the page can be claimed |
 | [awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers) | Much read on GitHub | A pull request with one line, and a link to our Glama page in our README | Line ready, after Glama |
 | [mcpservers.org](https://mcpservers.org/submit) | Free form | Name, address, description, email | Text ready |
 | [Grok marketplace](https://x.ai/bot/marketplace/submit-a-plugin) | Shown inside Grok | A form and an icon. The same entry can show in Cursor | Text ready |
@@ -29,7 +29,7 @@ Not now: OpenAI's directory for ChatGPT and Codex takes local servers only from 
 
 ## What the owner has to do
 
-The first two are needed for the release. They use the files of the GitHub release, so nothing is built by hand. Replace `<version>` with the release, for example `0.18.0`.
+Every release needs the first; the second is still missing and should follow each release too. They use the files of the GitHub release, so nothing is built by hand. Replace `<version>` with the release, for example `0.26.0`.
 
 1. **npm.** Sign in, turn on two-factor login, then:
 
@@ -56,8 +56,9 @@ The first two are needed for the release. They use the files of the GitHub relea
    ```
 
 3. **Say so in the work log.** Then the site goes out with its Add buttons.
-4. **Claude directory, Glama, mcpservers.org, Grok:** sign in and copy the fields below. These can come any day after the release.
-5. **Send the address of the Glama page.** The README link and the pull request for awesome-mcp-servers follow from it.
+4. **Gemini CLI topic.** Add `gemini-cli-extension` in the repository's "About" settings. It takes a minute and needs no form.
+5. **Claude directory, Glama, mcpservers.org, Grok:** sign in and copy the fields below. These can come any day after the release.
+6. **Send the address of the Glama page.** The README link and the pull request for awesome-mcp-servers follow from it.
 
 Each form also asks for a contact email. Choose one that may be public.
 
@@ -81,6 +82,9 @@ npm and the MCP registry show the text in the package and in `server.json`.
 | New versions | "Scheduled check only" is enough |
 
 - Expect "held for a reviewer": the hook and the server are Node.js programs, which their check cannot follow. That is not a refusal.
+- The directory no longer takes the Claude Desktop file (`.mcpb`), only plugins. The file stays a download from our site and still opens in Claude Desktop.
+- A plugin's own server runs in Claude Code, and in Cowork when the session runs on the user's computer. Ordinary chats in claude.ai and Claude Desktop skip it, so the listing does not replace that download.
+- A reviewer may ask why the plugin starts `~/.rendezvous/src` when it exists: that is the user's own build from our installer, so that both use one version. The plugin's README says so.
 - They may ask about Nostr. It is used only to carry encrypted messages. There are no coins, wallets or payments.
 - Later versions are picked up from `main`, so a merge there reaches users once their scan passes.
 
@@ -117,7 +121,7 @@ One line under "Communication", in alphabetical order. The Glama badge goes afte
 
 ### Gemini CLI
 
-No form. In the repository's "About" settings on GitHub, add the topic `gemini-cli-extension`. Do it once a release contains `gemini-extension.json`: Gemini CLI installs the latest release. The gallery picks it up within a day or two. Google moved the free users of Gemini CLI to Antigravity in June 2026, so expect fewer people here.
+No form. In the repository's "About" settings on GitHub, add the topic `gemini-cli-extension`. Gemini CLI installs the latest release, which already contains `gemini-extension.json`. The gallery picks it up within a day or two. Google moved the free users of Gemini CLI to Antigravity in June 2026, so expect fewer people here.
 
 ### Grok
 
