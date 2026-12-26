@@ -62,6 +62,8 @@ export interface GroupTaskRun {
   board: BoardEvent[];
   tasks: Array<TaskEvent & { group: string }>;
   errors: string[];
+  /** Our own post: how many members' copies left. */
+  left?: number;
 }
 
 const empty = (): GroupTaskRun => ({ board: [], tasks: [], errors: [] });
@@ -206,8 +208,9 @@ async function postOwn(home: Home, agent: Agent, group: string, payload: TaskPay
   mutate?.(s);
   pruneReleases(s);
   home.writeTasks(s);
-  const errors = await sendPosts(agent, [{ group, payload, ...(to ? { to } : {}) }]);
-  return { board: step.events, tasks: [], errors };
+  let left = 0;
+  const errors = await sendPosts(agent, [{ group, payload, ...(to ? { to } : {}) }], (n) => (left += n));
+  return { board: step.events, tasks: [], errors, left };
 }
 
 export interface GroupRequestOptions {

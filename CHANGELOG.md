@@ -6,6 +6,9 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Fixed
+- After you approve something, your assistant says "sent" only when a relay took it. Before, it could say so when nothing had left, or only a part, also in groups.
+
 ## 0.25.0 - 2026-12-26 {#v0-25-0}
 
 ### Added

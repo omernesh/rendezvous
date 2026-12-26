@@ -6114,6 +6114,25 @@ completed, and "completed" went out alone.
 - `rdv task request` with files has the same limit and no check yet: that
   comes with the files from a chat.
 
+## 170. "Sent" only when it left (issue #176)
+
+A step is saved before its messages go out, and a failed send was only
+written to the log: the model read "Sent: the peer has …" either way.
+
+- `unsent()` in `server.ts` gives the text for every release (a contact, a
+  group, auto-approve), a bare finish, and a group's own posts. Nothing left:
+  "NOT sent". A part left (an answer is two messages, a group has several
+  members): "Not all of it was sent". Both with the reason.
+- `TaskRun.held`: a message waits for the contact's limit. `left`: how many
+  copies of a group's post went out; 0 without an error means that no member
+  gets messages from us.
+- It may still leave later, since a contact that confirms delivery is sent to
+  again (NOTES 158), so the text says to look before sending again.
+- An answer to one contact is always two messages, so there it says "Not all"
+  even when neither left.
+- Requests, answers to a question, cancel and decline to one contact say what
+  they said before.
+
 ## Not implemented yet
 
 

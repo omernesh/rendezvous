@@ -355,12 +355,13 @@ export function boardPosts(agent: Agent, s: TaskHostState, group: string, steps:
   return { posts, events };
 }
 
-/** Send board posts (after the state is saved). Returns errors; the rest still go. */
-export async function sendPosts(agent: Agent, posts: BoardPost[]): Promise<string[]> {
+/** Send board posts (after the state is saved). Returns errors; the rest still go. `onLeft`: how many copies of one left. */
+export async function sendPosts(agent: Agent, posts: BoardPost[], onLeft?: (copies: number) => void): Promise<string[]> {
   const errors: string[] = [];
   for (const p of posts) {
     try {
       const r = await agent.sendGroupGated(p.group, p.payload as unknown as GroupBody, p.to ? { to: p.to } : {});
+      onLeft?.(r.sent.length);
       for (const f of r.failed) errors.push(`posting to ${f.peer} in group ${p.group} failed: ${f.error}`);
     } catch (err) {
       errors.push(`posting to group ${p.group} failed: ${(err as Error).message}`);
@@ -508,14 +509,14 @@ export function applyEffects(l: { readonly releases: Record<string, PendingRelea
   }
 }
 
-/** Send a step's messages. Returns errors; the step is applied either way. */
-async function sendAll(agent: Agent, step: TaskStep): Promise<string[]> {
+/** Send a step's messages. Returns errors; the step is applied either way. `onHeld`: one waits for the contact's message limit. */
+async function sendAll(agent: Agent, step: TaskStep, onHeld?: () => void): Promise<string[]> {
   const errors: string[] = [];
   for (const o of step.outgoing) {
     // No reply to a peer that is no longer a contact (the limiter just revoked it for abuse).
     if (!agent.book.contact(o.to)) continue;
     try {
-      await sendOrHold(agent, o.to, o.payload as unknown as Payload);
+      if (!(await sendOrHold(agent, o.to, o.payload as unknown as Payload))) onHeld?.();
     } catch (err) {
       errors.push(`sending to ${o.to} failed: ${(err as Error).message}`);
     }
@@ -537,6 +538,10 @@ export interface TaskRun {
    */
   notices: Array<{ kind: 'notify' | 'started' | 'auto-started'; taskId: string; peer: string; capability: string }>;
   errors: string[];
+  /** A message of this step waits with the agent (the contact's limit, or behind one no relay took): it has not left. */
+  held?: true;
+  /** A group lane's run: how many copies left, over all its posts and members. */
+  left?: number;
 }
 
 /**
@@ -659,10 +664,13 @@ async function commit(home: Home, agent: Agent, s: TaskHostState, steps: TaskSte
   home.appendAudit(audits);
   const run: TaskRun = { steps, events: [], notices: [], errors: [], ...(group !== undefined ? { group, board: board!.events } : {}) };
   for (const step of steps) {
-    if (group === undefined) run.errors.push(...(await sendAll(agent, step)));
+    if (group === undefined) run.errors.push(...(await sendAll(agent, step, () => (run.held = true))));
     run.events.push(...step.events);
   }
-  if (board) run.errors.push(...(await sendPosts(agent, board.posts)));
+  if (board) {
+    run.left = 0;
+    run.errors.push(...(await sendPosts(agent, board.posts, (n) => (run.left! += n))));
+  }
   return run;
 }
 

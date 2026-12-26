@@ -15,9 +15,9 @@ import { basename, dirname, join } from 'node:path';
 import type { ElicitRequest, ElicitResult } from '@modelcontextprotocol/sdk/types.js';
 import { FILES_URI, REQUEST_URI } from '@rendezvous/a2a';
 import { withAgent } from '@rendezvous/cli/lib';
-import { encryptFile, fileRefPart, newTransferId, type Payload, transferMessage } from '@rendezvous/core';
+import { encryptFile, fileRefPart, newTransferId, NostrTransport, type Payload, transferMessage } from '@rendezvous/core';
 import { startTestFileServer, startTestRelay, type TestFileServer, type TestRelay } from '@rendezvous/core/testing';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { rdvArgv } from '../../cli/scenarios/harness.js';
 import { type ElicitHandler, INJECTION, makeSide, ok, phraseFromHumanLog, type Side, waitEvent } from './flow.js';
 
@@ -168,6 +168,30 @@ describe('a doc review with a file: release gate, then fetch, verify, decrypt (S
     const listed = execFileSync(process.execPath, rdvArgv(['task', 'list', '--json', '--home', alex.home.dir]), { encoding: 'utf8' });
     expect(listed).toContain(sha256);
     expect(listed).not.toContain(key);
+  });
+
+  it('a release says "sent" only of what a relay took (NOTES 170)', async () => {
+    const { alex, john, johnId } = await connected();
+    for (const [takes, says] of [
+      [0, /^Not all of it was sent.*no relay took it/],
+      [1, /^Not all of it was sent.*no relay took it/],
+      [2, /^Sent: /],
+    ] as const) {
+      const id = (await ok(alex, 'rdv_task', { action: 'request', agent_id: johnId, text: 'The notes?' })).task_id as string;
+      await waitEvent(john, taskEvent(id, 'start-needed'), 'the start gate', T);
+      await ok(john, 'rdv_task', { action: 'approve-start', task_id: id });
+      await ok(john, 'rdv_task', { action: 'submit', task_id: id, text: 'All good' });
+      const real = NostrTransport.prototype.sendEnvelope;
+      let n = 0;
+      const send = vi.spyOn(NostrTransport.prototype, 'sendEnvelope').mockImplementation(function (this: NostrTransport, ...x) {
+        return n++ < takes ? real.apply(this, x) : Promise.reject(new Error('no relay took it'));
+      });
+      try {
+        expect((await ok(john, 'rdv_task', { action: 'approve-release', task_id: id })).next).toMatch(says);
+      } finally {
+        send.mockRestore();
+      }
+    }
   });
 
   it('a tampered file is refused: nothing saved', async () => {

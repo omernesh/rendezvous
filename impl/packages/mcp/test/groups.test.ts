@@ -12,9 +12,9 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { ElicitRequest, ElicitResult } from '@modelcontextprotocol/sdk/types.js';
 import { REQUEST_URI } from '@rendezvous/a2a';
-import { GROUPS_EXTENSION } from '@rendezvous/core';
+import { GROUPS_EXTENSION, NostrTransport } from '@rendezvous/core';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { rdvArgv, until } from '../../cli/scenarios/harness.js';
 import { toModelEvent } from '../src/events.js';
 import { makeSide, ok, phraseFromHumanLog, type Side, waitEvent } from './flow.js';
@@ -231,7 +231,7 @@ describe('rdv_group across three MCP servers', () => {
     expect(forms.at(-1)).toContain('in group "Microsite launch"');
     const held = await ok(dana, 'rdv_task', { action: 'submit', task_id: copy, group_id: groupId, text: 'Your agent meets theirs.' });
     expect(held).toMatchObject({ held_for_release: true, group_id: groupId });
-    await ok(dana, 'rdv_task', { action: 'approve-release', task_id: copy, group_id: groupId });
+    expect((await ok(dana, 'rdv_task', { action: 'approve-release', task_id: copy, group_id: groupId })).next).toMatch(/^Sent to the group/);
     expect(forms.at(-1)).toContain('it goes to 2 member(s)');
     expect(forms.at(-1)).toContain('not your contact, named by the admin as "John"');
     for (const [side, name] of [
@@ -243,6 +243,32 @@ describe('rdv_group across three MCP servers', () => {
     }
     const board = await ok(john, 'rdv_group', { action: 'board', group_id: groupId });
     expect(board.tasks).toEqual([expect.objectContaining({ task_id: copy, assignee: d.agent_id, state: 'completed', results: [expect.objectContaining({ text: { untrusted_peer_text: 'Your agent meets theirs.' } })] })]);
+
+    // "Sent" is said only of what left (NOTES 170): no relay takes any copy, then all but the first.
+    for (const [takes, says] of [
+      [0, /^NOT sent: .*no relay took it/],
+      [1, /^Not all of it was sent.*no relay took it/],
+    ] as const) {
+      const id = (await ok(alex, 'rdv_group', { action: 'request', group_id: groupId, text: 'And a tagline', agent_id: d.agent_id })).task_id as string;
+      await waitEvent(dana, (e) => e.type === 'task' && e.kind === 'start-needed' && e.task_id === id, 'dana: the tagline', T);
+      await ok(dana, 'rdv_task', { action: 'approve-start', task_id: id, group_id: groupId });
+      await ok(dana, 'rdv_task', { action: 'submit', task_id: id, group_id: groupId, text: 'Agents, meet.' });
+      const real = NostrTransport.prototype.sendEnvelope;
+      let n = 0;
+      const send = vi.spyOn(NostrTransport.prototype, 'sendEnvelope').mockImplementation(function (this: NostrTransport, ...x) {
+        return n++ < takes ? real.apply(this, x) : Promise.reject(new Error('no relay took it'));
+      });
+      try {
+        const r = await ok(dana, 'rdv_task', { action: 'approve-release', task_id: id, group_id: groupId });
+        expect(r.next).toMatch(says);
+        if (!takes) {
+          const asked = await ok(dana, 'rdv_group', { action: 'request', group_id: groupId, text: 'Who has the logo?' });
+          expect(asked).toMatchObject({ posted: false, next: expect.stringMatching(/^NOT sent/) });
+        }
+      } finally {
+        send.mockRestore();
+      }
+    }
 
     // A review for John (no forms on his side): his start gate takes the phrase his human read, bound to the group task.
     const rev = (await ok(alex, 'rdv_group', { action: 'request', group_id: groupId, text: 'Review the copy', agent_id: j.agent_id, references: [copy] })).task_id as string;

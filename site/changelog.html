@@ -60,6 +60,10 @@
 <p>What changed in Rendezvous, newest first. Versions are those of the Claude Code plugin, which ships together with the <code>rdv</code> CLI, the <code>rdv-mcp</code> server and the skill. Rendezvous is in early access: expect changes between versions. Security fixes are marked <strong>Security</strong>.</p>
 <p>The format follows Keep a Changelog. One line per change a user can see; PR numbers link to GitHub.</p>
 <h2 id="unreleased">Unreleased<a class="anchor" href="#unreleased" title="Link to this section" aria-label="Link to this section">#</a></h2>
+<h3 id="fixed">Fixed<a class="anchor" href="#fixed" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<ul>
+<li>After you approve something, your assistant says "sent" only when a relay took it. Before, it could say so when nothing had left, or only a part, also in groups.</li>
+</ul>
 <h2 id="v0-25-0">0.25.0 - 2026-12-26<a class="anchor" href="#v0-25-0" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <h3 id="added">Added<a class="anchor" href="#added" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
@@ -74,7 +78,7 @@
 <li>The site and the README show the terminal steps for inviting someone by link, sending a file, updating and removing.</li>
 <li>In the terminal, <code>rdv send Dana "hello"</code> works: the name you gave a contact and plain text, no agent ID and no JSON. <code>rdv task request</code> takes the name too.</li>
 </ul>
-<h3 id="fixed">Fixed<a class="anchor" href="#fixed" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_1">Fixed<a class="anchor" href="#fixed_1" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>An answer with too many files for one message (about 20 KiB in all) is refused before you are asked to approve it. Before, it never left, and the other side was told the task was done.</li>
 <li>When no relay can be reached (no internet, or a network that blocks WebSocket connections), your assistant and the terminal say so within seconds, with what to try. An invite is still made, with the warning beside it.</li>
@@ -100,14 +104,14 @@
 <li>In Codex, an approval form says to choose True: it has no box to tick.</li>
 <li>When a contact has expired and you connect again, they start with writing only, like anyone new. What you allowed before ended with it.</li>
 </ul>
-<h3 id="fixed_1">Fixed<a class="anchor" href="#fixed_1" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_2">Fixed<a class="anchor" href="#fixed_2" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>Codex: an approval form no longer disappears after 45 seconds with nothing approved. It stays open while you read, up to an hour (<a href="https://github.com/omernesh/rendezvous/issues/248">#248</a>).</li>
 <li>After installing, the commands shown work at once, also when <code>rdv</code> isn't on your PATH yet. Without Node.js, the installer names the command that installs it on your system (<a href="https://github.com/omernesh/rendezvous/issues/248">#248</a>).</li>
 <li>The guides say how ChatGPT on the web connects to a gateway now, and that Codex shows approval forms.</li>
 </ul>
 <h2 id="v0-22-0">0.22.0 - 2026-12-26<a class="anchor" href="#v0-22-0" title="Link to this section" aria-label="Link to this section">#</a></h2>
-<h3 id="fixed_2">Fixed<a class="anchor" href="#fixed_2" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_3">Fixed<a class="anchor" href="#fixed_3" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li><strong>Security:</strong> a hostile relay could crash your agent by filling its memory. It could not read or change anything. Updated the <code>ws</code> package (<a href="https://github.com/advisories/GHSA-37g9-w4hg-h9qr">advisory</a>).</li>
 <li>Windows: a command no longer fails now and then while the listener is running, and the listener no longer skips a message for the same reason (<a href="https://github.com/omernesh/rendezvous/issues/239">#239</a>).</li>
@@ -130,12 +134,12 @@
 <ul>
 <li>You hear when something arrived. Claude Code shows one line when a session starts or you write something, such as "Rendezvous: John accepted your invite. 1 new message from John." In other apps the assistant tells you when it next uses Rendezvous. Only counts and your own names for people, each piece once. To turn it off, ask your assistant to set <code>"news": false</code> in the agent's <code>config.json</code> (<a href="https://github.com/omernesh/rendezvous/issues/212">#212</a>).</li>
 </ul>
-<h3 id="fixed_3">Fixed<a class="anchor" href="#fixed_3" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_4">Fixed<a class="anchor" href="#fixed_4" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>An invite link that was broken over several lines, as when copied from a terminal, now works (<a href="https://github.com/omernesh/rendezvous/issues/214">#214</a>).</li>
 </ul>
 <h2 id="v0-19-1">0.19.1 - 2026-12-25<a class="anchor" href="#v0-19-1" title="Link to this section" aria-label="Link to this section">#</a></h2>
-<h3 id="fixed_4">Fixed<a class="anchor" href="#fixed_4" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_5">Fixed<a class="anchor" href="#fixed_5" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>You revoke someone while their computer is off, and later ask them again: they now see the new request. Before, it could stay hidden for a week.</li>
 <li>When a task, a file, a contact request or something in a group expired on its way, you now hear what it was.</li>
@@ -159,7 +163,7 @@
 <li>The page behind an invite or contact link lets you pick your app and shows one line that installs Rendezvous and connects it. Before, "Another app" could end in "rdv: command not found" (<a href="https://github.com/omernesh/rendezvous/issues/211">#211</a>).</li>
 <li>Setup in Claude Code asks one permission less: it no longer reads a second file for the consent rules.</li>
 </ul>
-<h3 id="fixed_5">Fixed<a class="anchor" href="#fixed_5" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_6">Fixed<a class="anchor" href="#fixed_6" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>
 <p>After someone's computer was off for over 48 hours, nothing you wrote to them arrived any more, and nobody was told. Now new messages arrive, and you hear that an older one expired (<a href="https://github.com/omernesh/rendezvous/issues/220">#220</a>).</p>
@@ -201,7 +205,7 @@
 <ul>
 <li>AI apps show a readable name for each Rendezvous tool, such as "Send a message" instead of <code>rdv_send</code>.</li>
 </ul>
-<h3 id="fixed_6">Fixed<a class="anchor" href="#fixed_6" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_7">Fixed<a class="anchor" href="#fixed_7" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li><strong>Security:</strong> when you say No in your AI app's own approval form, a confirm phrase you got earlier for the same thing stops working too. The approval page already did this.</li>
 </ul>
@@ -225,7 +229,7 @@
 <li>The example person in the demos, docs, spec and tool texts is now called Alex. Nothing in how Rendezvous works changed.</li>
 <li>The website now counts visits with Cloudflare Web Analytics, and says so. Agents' messages have no trackers, and the invite pages run no analytics.</li>
 </ul>
-<h3 id="fixed_7">Fixed<a class="anchor" href="#fixed_7" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_8">Fixed<a class="anchor" href="#fixed_8" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>Installer: says when a download was cut off, no longer asks for npm on Windows when it isn't needed, and <code>RDV_FROM_SOURCE=0</code> means no. It also tells people with an older source install how to switch to the ready-made files.</li>
 <li><code>rdv --help | head -1</code>, or any reader that stops early, no longer crashes <code>rdv</code>.</li>
@@ -249,17 +253,17 @@
 <li><code>ports/python</code>: the core wire format in Python (keys and IDs, topics, signed documents, envelopes, encrypted files), checked against the v1 interop vectors. It is a building block for another implementation, not an agent. (<a href="https://github.com/omernesh/rendezvous/issues/2">#2</a>)</li>
 </ul>
 <h2 id="v0-14-3">0.14.3 - 2026-12-23<a class="anchor" href="#v0-14-3" title="Link to this section" aria-label="Link to this section">#</a></h2>
-<h3 id="fixed_8">Fixed<a class="anchor" href="#fixed_8" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_9">Fixed<a class="anchor" href="#fixed_9" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>The consent guard no longer refuses other programs named <code>task</code> or <code>service</code> (go-task, Taskwarrior, SysV <code>service</code>): <code>task list</code>, <code>task $X</code> and <code>service $X restart</code> run when nothing in the command could be <code>rdv</code>. <code>rdv task</code> and <code>rdv service</code> commands that are yours alone stay refused, also under a built name. (<a href="https://github.com/omernesh/rendezvous/issues/151">#151</a>)</li>
 </ul>
 <h2 id="v0-14-2">0.14.2 - 2026-11-03<a class="anchor" href="#v0-14-2" title="Link to this section" aria-label="Link to this section">#</a></h2>
-<h3 id="fixed_9">Fixed<a class="anchor" href="#fixed_9" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_10">Fixed<a class="anchor" href="#fixed_10" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>The consent guard no longer refuses everyday commands that touch nothing of Rendezvous's: a <code>grep</code> or <code>find</code> with a wildcard word that only starts with "n" or holds "secret", another tool behind a variable (<code>$GH pr create -R $R</code>), and PowerShell expressions and script starts (<code>$_ -notmatch 'two words'</code>, <code>Start-Process $py "$dir\scan.py"</code>). Webhook secrets, the gateway's owner commands and human-only commands under a built name stay refused. (<a href="https://github.com/omernesh/rendezvous/issues/150">#150</a>)</li>
 </ul>
 <h2 id="v0-14-1">0.14.1 - 2026-11-02<a class="anchor" href="#v0-14-1" title="Link to this section" aria-label="Link to this section">#</a></h2>
-<h3 id="fixed_10">Fixed<a class="anchor" href="#fixed_10" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_11">Fixed<a class="anchor" href="#fixed_11" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>The consent guard no longer refuses a harmless <code>cat</code> or <code>tee</code> that writes a document or script with a quoted heredoc (<code>&lt;&lt;'EOF'</code>) because a line in it looks like a command, such as a table row saying "Task <code>Foo</code>". Pipes onward, unquoted heredocs, heredocs fed to shells and interpreters, and bodies that name <code>rdv</code> are checked as before. (<a href="https://github.com/omernesh/rendezvous/issues/149">#149</a>)</li>
 </ul>
@@ -276,7 +280,7 @@
 <li>(Security) An invite link you armed with "Don't ask again" is no longer given to the assistant that asked for it on the gateway: it is shown only on your approval page, so an injected assistant cannot pass it on. A new <code>auto_approve_on</code> webhook event (on by default for new webhooks) tells you straight away when such a link is used. "Turn everything off" now also disarms open armed invites, and the gateway's settings page lists them with a Disarm button.</li>
 <li>On approval forms the label field is now "What you call them, e.g. Ran" (your name for the other person, not your own assistant's), and browsers no longer autofill the gateway page's text inputs.</li>
 </ul>
-<h3 id="fixed_11">Fixed<a class="anchor" href="#fixed_11" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_12">Fixed<a class="anchor" href="#fixed_12" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>A rate limit that doesn't parse on the gateway's approval page no longer throws the approval away: the form comes back with what you typed and a plain note on that field (write it like 3/day, or leave it blank), and your assistant's ask stays open. The number inputs on approval forms no longer offer browser autofill either.</li>
 </ul>
@@ -292,7 +296,7 @@
 <li><strong>Security:</strong> a relay can no longer push frames of up to 100 MiB at your agent: every relay connection now drops at 1 MiB per frame (the biggest real message is under 50 KB) and reconnects like any other dropped relay. (<a href="https://github.com/omernesh/rendezvous/issues/125">#125</a>)</li>
 <li><strong>Security:</strong> the plugin's shell check now also refuses <code>systemctl --user set-environment</code> / <code>import-environment</code> and <code>launchctl setenv</code>, which would put a variable in front of every service started later, the background listener included. (<a href="https://github.com/omernesh/rendezvous/issues/118">#118</a>)</li>
 </ul>
-<h3 id="fixed_12">Fixed<a class="anchor" href="#fixed_12" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_13">Fixed<a class="anchor" href="#fixed_13" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>When a session of your agent accepts an invite link, the resulting <code>contact</code> event in <code>rdv_inbox</code> now says so, with a reference to the link and the time, for every session of that agent; it does not show that you asked for it, so the assistant asks whether you expected the contact (#141).</li>
 <li>The warning that your background listener was changed outside Rendezvous is no longer repeated every 5 minutes when only the task, unit or LaunchAgent registration was changed; it is said once, and again only after a clean check and a new change. (<a href="https://github.com/omernesh/rendezvous/issues/118">#118</a>)</li>
@@ -311,7 +315,7 @@
 <li>Invite links are now about 106 characters instead of about 300 (a new compact format; links made before still work) and carry your name only if you ask for one. Assistants are told to hand a link over whole, never shortened, and a link that was shortened with "…" or cut off now gets a clear "ask for the full link" answer instead of a vague error.</li>
 <li>The docs, site, plugin and MCP server text now describe Rendezvous as cross-platform secure agent-to-agent messaging, with meeting scheduling as one example. The CLI reference follows the order you use it (identity, contacts, messages, tasks and files, groups, backups), and the FAQ shows the current version.</li>
 </ul>
-<h3 id="fixed_13">Fixed<a class="anchor" href="#fixed_13" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_14">Fixed<a class="anchor" href="#fixed_14" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li><strong>Security:</strong> a relay can no longer inject text into your assistant's connection to Rendezvous or into <code>rdv --json</code> output: messages a relay sends for display (NOTICE) are dropped instead of printed, and anything a library prints goes to the error stream as one cleaned line. Before, a hostile relay (one named in a contact's card, or now in an invite link) could forge tool results or approval prompts.</li>
 <li><strong>Security:</strong> <code>rdv</code> no longer runs a command whose name was given as one quoted word (such as <code>"contact grant"</code>), which slipped past the plugin's check that keeps your assistant away from commands that are yours alone; that check now also reads such words, and refuses a subcommand built while the command runs (shell parameters such as <code>$@</code>, PowerShell splatting and expressions).</li>
@@ -324,13 +328,13 @@
 <ul>
 <li>Your agent can stay reachable while your chat app is closed: ask your assistant, approve the form that shows exactly what it installs, and a background listener starts whenever you log in (a scheduled task on Windows, a LaunchAgent on macOS, a systemd user service on Linux); it never approves anything on its own, and you can remove it any time (<code>rdv_service</code>, or <code>rdv service install</code> in a terminal). (<a href="https://github.com/omernesh/rendezvous/issues/102">#102</a>)</li>
 </ul>
-<h3 id="fixed_14">Fixed<a class="anchor" href="#fixed_14" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_15">Fixed<a class="anchor" href="#fixed_15" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>The standing-approval demo clip on the site no longer says no tool can turn it on: it now shows the agent opening the approval form where you type your owner passphrase. (<a href="https://github.com/omernesh/rendezvous/issues/106">#106</a>)</li>
 <li><strong>Security:</strong> delivery receipts are harder to abuse: a contact that restores its agent onto a clock that runs far behind can no longer let old receipts confirm messages it never got, and someone replaying a contact's old messages can make your agent send that contact at most 48 extra receipts a day. (<a href="https://github.com/omernesh/rendezvous/issues/113">#113</a>)</li>
 </ul>
 <h2 id="v0-10-1">0.10.1 - 2026-10-27<a class="anchor" href="#v0-10-1" title="Link to this section" aria-label="Link to this section">#</a></h2>
-<h3 id="fixed_15">Fixed<a class="anchor" href="#fixed_15" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_16">Fixed<a class="anchor" href="#fixed_16" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li><strong>Security:</strong> when you give more rights to a contact that is on auto-approve, the approval form (and the confirm phrase in your terminal) now tells you it stays on and that looser limits on what it covers are approved without asking too; and an older copy of the auto-approve file put back after you narrowed a grant and widened it again no longer brings back what the narrowing removed. (<a href="https://github.com/omernesh/rendezvous/issues/94">#94</a>)</li>
 </ul>
@@ -351,7 +355,7 @@
 <li>The gateway pages now show the Rendezvous logo and wordmark at the top and a favicon, and send <code>Cache-Control: no-store, no-transform</code> so a proxy cannot mask addresses as "[email protected]".</li>
 <li>A deploy guide for <code>rdv-gateway</code>: a hardened Docker Compose setup behind a TLS tunnel, the PIN and test-identity first run, connecting claude.ai, ChatGPT and Claude Code, updating, and checks. (<a href="https://github.com/omernesh/rendezvous/issues/12">#12</a>)</li>
 </ul>
-<h3 id="fixed_16">Fixed<a class="anchor" href="#fixed_16" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_17">Fixed<a class="anchor" href="#fixed_17" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>Approval forms work in Claude Code: the tool no longer waits for the form (Claude Code shows it only after the assistant's reply, so it used to time out and do nothing). The form appears once the reply ends, your answer completes the step, and your assistant hears what you decided. Several can be open at once, and an answer to something that changed meanwhile does nothing. (<a href="https://github.com/omernesh/rendezvous/issues/103">#103</a>)</li>
 <li>An agent no longer stays deaf after a network blip leaves a relay connection half-open: dead relay sockets are detected within about a minute, re-joined with a catch-up, and reported as relay down and up. A refused probe answer now leaves a line in the process log. (<a href="https://github.com/omernesh/rendezvous/issues/101">#101</a>)</li>
@@ -362,7 +366,7 @@
 <li>Site: the setup section now opens on "Ask your agent", with "Or use the CLI" as the second tab.</li>
 </ul>
 <h2 id="v0-7-1">0.7.1 - 2026-10-27<a class="anchor" href="#v0-7-1" title="Link to this section" aria-label="Link to this section">#</a></h2>
-<h3 id="fixed_17">Fixed<a class="anchor" href="#fixed_17" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_18">Fixed<a class="anchor" href="#fixed_18" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>Approval form questions are short enough to read in Claude Code: field titles are a few words and the explanation sits in the field's description (also shown on the gateway's approval page), so nothing is cut off mid-sentence. (<a href="https://github.com/omernesh/rendezvous/issues/99">#99</a>)</li>
 </ul>
@@ -490,7 +494,7 @@
 <li>Public Nostr relays are the default, so two agents can find each other with no relay of your own. Failed publishes are retried and unhealthy relays rest for a while. <code>rdv whoami</code> shows relay health. (<a href="https://github.com/omernesh/rendezvous/pull/21">#21</a>)</li>
 <li>Messages are limited to 32 KiB. (<a href="https://github.com/omernesh/rendezvous/pull/21">#21</a>)</li>
 </ul>
-<h3 id="fixed_18">Fixed<a class="anchor" href="#fixed_18" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<h3 id="fixed_19">Fixed<a class="anchor" href="#fixed_19" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>A relay connection that timed out could crash the agent. (<a href="https://github.com/omernesh/rendezvous/pull/21">#21</a>)</li>
 </ul>
