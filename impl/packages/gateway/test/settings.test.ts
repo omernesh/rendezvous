@@ -102,6 +102,36 @@ describe('owner settings through the gateway', () => {
     expect((await callJson(client, 'rdv_file', { action: 'direct-transfer', direct_transfer: 'off' })).json).toMatchObject({ direct_transfer: 'off', changed: true });
     expect(directOn(g)).toBe(false);
 
+    // One message more than John allows: it waits, and the page asks, with "Never ask me again" (NOTES 158).
+    await g.home.locked(async () => {
+      const s = g.home.readAgentState() as AgentState;
+      g.home.writeAgentState({ ...s, sent: { [j.agent_id]: { at: Array.from({ length: 50 }, () => Date.now() - 1000) } } });
+    });
+    const settings = async () => {
+      const o = new Browser(g.base);
+      await o.unlock('/approve/admin');
+      return { o, text: (await o.get('/approve/admin')).text };
+    };
+    const over = await callJson(client, 'rdv_send', { agent_id: j.agent_id, payload: { type: 'note', text: 'one too many' } });
+    expect(over.json).toMatchObject({ status: 'awaiting_human' });
+    const waits = () => (g.home.readAgentState() as AgentState).held?.[j.agent_id]?.length ?? 0;
+    expect(waits()).toBe(1);
+    // Asked twice: the same question, and nothing is written twice.
+    expect((await callJson(client, 'rdv_send', { agent_id: j.agent_id, send_held: true })).json.status).toBe('awaiting_human');
+    expect(waits()).toBe(1);
+    expect((await settings()).text).toContain('Your agent asks you first');
+    const { page: ask, done: sent } = await decide(g, over.json.approve_url, { f_never_ask: '1' });
+    expect(ask).toContain('Never ask me again');
+    expect(ask).toContain('even if it ends the contact');
+    expect(ask).not.toMatch(/name="f_never_ask"[^>]*checked/);
+    expect(sent.status).toBe(200);
+    expect(waits()).toBe(0);
+    const { o, text: after } = await settings();
+    expect(after).toContain('Your agent does not ask');
+    expect((await o.post('/approve/admin/over-limit/ask', { csrf: 'forged', agent: 'alex' })).status).toBe(403);
+    expect((await o.post('/approve/admin/over-limit/ask', { csrf: hidden(after, 'csrf'), agent: 'alex' })).text).toContain('asks you again');
+    expect((await settings()).text).toContain('Your agent asks you first');
+
     // Nothing to resync: refused before any page.
     const rs = await callJson(client, 'rdv_resync', { agent_id: j.agent_id });
     expect([rs.isError, rs.text]).toEqual([true, expect.stringContaining('not refusing')]);

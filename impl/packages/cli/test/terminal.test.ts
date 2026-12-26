@@ -62,6 +62,8 @@ const HUMAN_ONLY = (file: string): string[][] => [
   ['task', 'request', 'rdv1:x', '--text', 'hi', '--inline', file],
   ['file', 'direct-transfer', 'on'],
   ['file', 'direct-transfer', 'off'],
+  ['kept', 'send', 'rdv1:x'],
+  ['kept', 'ask', 'off'],
   ['owner-secret', 'set'],
   ['owner-secret', 'reset'],
   ['relays', 'list'],

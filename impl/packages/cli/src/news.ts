@@ -12,6 +12,7 @@
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isA2APayload } from '@rendezvous/a2a';
+import { sendLimitWords } from './delivery.js';
 import { acquireLock, writeAtomic } from './fsutil.js';
 import type { Home } from './home.js';
 import { clean } from './output.js';
@@ -25,7 +26,7 @@ const NAME_CHARS = 40;
 /** A claim older than this was left behind: telling a line takes no time. */
 const CLAIM_MS = 60_000;
 
-const KINDS = ['accepted', 'contact', 'request', 'message', 'group'] as const;
+const KINDS = ['accepted', 'contact', 'request', 'message', 'group', 'limit', 'held'] as const;
 type Kind = (typeof KINDS)[number];
 export interface NewsItem {
   n: number;
@@ -33,6 +34,8 @@ export interface NewsItem {
   peer?: string;
   /** The owner's name for the peer; absent when they gave none. */
   name?: string;
+  /** `limit` only: "80 of 100 messages a day, 20 left; going over ends the contact". */
+  used?: string;
 }
 interface NewsFile {
   v: 1;
@@ -55,8 +58,13 @@ export function newsOn(home: Home): boolean {
   }
 }
 
+const limitUsed = (e: Record<string, unknown>): string => {
+  const w = sendLimitWords({ sent: Number(e.sent), allowed: Number(e.allowed), per: e.per, assumed: e.assumed });
+  return `${w.used}, ${w.means}`;
+};
+
 /** The news in one event, if it is any. */
-function kindOf({ obj: e, negotiated }: Logged): { kind: Kind; peer?: unknown } | undefined {
+function kindOf({ obj: e, negotiated }: Logged): { kind: Kind; peer?: unknown; used?: string } | undefined {
   switch (e.event) {
     case 'invite-redeemed':
       return { kind: 'accepted', peer: e.peer };
@@ -77,6 +85,10 @@ function kindOf({ obj: e, negotiated }: Logged): { kind: Kind; peer?: unknown } 
       return e.kind === 'confirm-needed' ? { kind: 'request' } : undefined;
     case 'group-message':
       return { kind: 'group' };
+    case 'send-limit':
+      return { kind: 'limit', peer: e.peer, used: limitUsed(e) };
+    case 'send-held':
+      return { kind: 'held', peer: e.peer };
     default:
       return undefined;
   }
@@ -99,6 +111,10 @@ export function newsLine(items: NewsItem[]): string {
   const known = new Set(accepted.map((i) => i.peer));
   const contacts = of('contact').filter((i) => !known.has(i.peer));
   const [requests, messages, group] = [of('request'), of('message'), of('group')];
+  // The latest count for each contact.
+  const limits = [...new Map(of('limit').map((i) => [i.peer, i])).values()];
+  // Said once for each contact, however many wait.
+  const held = [...new Map(of('held').map((i) => [i.peer, i])).values()];
   const people = (n: number) => `${n} people`;
   const count = (n: number, what: string) => `${n} new ${what}${n === 1 ? '' : 's'}`;
   const out = [
@@ -107,12 +123,14 @@ export function newsLine(items: NewsItem[]): string {
     ...(requests.length ? [`${count(requests.length, 'request')} for you.`] : []),
     ...(messages.length ? [`${count(messages.length, 'message')} from ${list(messages, 'a contact without a name', (n) => `${n} contacts`)}.`] : []),
     ...(group.length ? [`${count(group.length, 'group message')}.`] : []),
+    ...limits.map((i) => `You sent ${i.name ?? 'a contact without a name'} ${i.used ?? 'nearly all the messages they allow'}.`),
+    ...(held.length ? [`What you wrote to ${list(held, 'a contact without a name', (n) => `${n} contacts`)} waits: one more message now would end the contact.`] : []),
   ];
   return out.length ? `Rendezvous: ${out.join(' ')}` : '';
 }
 
 const isItem = (i: Partial<NewsItem> | null): i is NewsItem =>
-  typeof i === 'object' && i !== null && Number.isSafeInteger(i.n) && KINDS.includes(i.kind as Kind) && [i.peer, i.name].every((x) => x === undefined || typeof x === 'string');
+  typeof i === 'object' && i !== null && Number.isSafeInteger(i.n) && KINDS.includes(i.kind as Kind) && [i.peer, i.name, i.used].every((x) => x === undefined || typeof x === 'string');
 
 /** The items waiting; a broken file or entry is none. */
 function readNews(home: Home): NewsItem[] {
@@ -157,11 +175,11 @@ export function noteNews(home: Home, events: Logged[]): void {
       home.dropNewsClaims();
     }
     const contacts = found.some((f) => typeof f.peer === 'string') ? (home.readAgentState()?.book.contacts ?? {}) : {};
-    const items = found.map(({ e, kind, peer }): NewsItem => {
+    const items = found.map(({ e, kind, peer, used }): NewsItem => {
       if (typeof peer !== 'string') return { n: e.n, kind };
       const label = Object.hasOwn(contacts, peer) ? contacts[peer].label : undefined;
       const name = label ? [...clean(label)] : [];
-      return { n: e.n, kind, peer, ...(name.length ? { name: name.length > NAME_CHARS ? `${name.slice(0, NAME_CHARS).join('')}…` : name.join('') } : {}) };
+      return { n: e.n, kind, peer, ...(used ? { used } : {}), ...(name.length ? { name: name.length > NAME_CHARS ? `${name.slice(0, NAME_CHARS).join('')}…` : name.join('') } : {}) };
     });
     const before = readNews(home).filter((i) => i.n > told && i.n < items[0].n);
     writeNews(home, [...before, ...items].slice(-ITEMS_MAX));

@@ -5938,6 +5938,56 @@ Issue #212. Nobody heard that an invite was accepted or a message came unless th
 - **One setting.** `news` in `config.json`, read by the writer, `rdv-mcp` and the hook, so off is off at once, also for a line that waits; without it `NEWS_DEFAULT` in `news.ts` decides, the only place that holds the default.
 - **Not built.** A notification from the computer while no app is open. Cursor's and Gemini CLI's own session hooks: there the tool result does it.
 
+## 155. Fewer steps from an invite to the first message
+
+- **No look before.** `rdv_init` with `invite` creates the agent or keeps the one that exists, so an assistant needs no `rdv_status` first. Every call can cost the user a permission question of their app.
+- **No look after.** Accepting an invite (`rdv_init`, `rdv_accept_invite`) waits up to 10 seconds for the inviter's agent and returns `connected`. The contact is then not told again as news. An inviter who is off costs those 10 seconds once; the user can write already and the message is kept (NOTES 144).
+- **One question instead of two.** Setup asks whom to invite and how the link is sent together, as plain text, because the best answer is a name and not one of a list.
+- **Unchanged:** every yes. The user still says "accept", approves an invite in the form, and approves what others may do.
+
+## 156. A warning before too many messages end a contact (follows 150)
+
+Issue #225. Going over `max_frequency` ends the contact, and the sender's owner heard nothing before.
+
+- **Counted where every counted message passes.** `sendGated` carries exactly what the receiver counts (`dispatch`, `default`): notes, tasks, meetings, files. Receipts, resends, grants and group messages are not counted there, so not here.
+- **When.** Once per window from 80 % on, and with every message from the last allowed one on.
+- **The limit is often not known.** Whoever granted (made the invite) got no grant back, so the other side's default applies, 50 a day in ours, and nobody says so. We assume the same default and say "about".
+- **How it is told.** An event `send-limit` in the shared log, so `rdv listen`, the inbox and the news line have it, whichever process sent. `rdv send` prints it too. With `news` off it is only in the inbox.
+- **Nothing is held back.** Whether to is the owner's decision (open).
+- **Starts at zero** with the update: the first day it counts too few. A limit over 1,000 is not counted.
+
+## 157. Windows says EPERM while a lock file is being deleted
+
+Issue #239. Creating the lock file while another process is just deleting it fails on Windows with `EPERM`, not `EEXIST` (seen 4 times in about 7,500 tries with two processes). It was not tried again, so:
+
+- A command failed now and then while the listener was running.
+- The listener dropped the item it was about to handle. With receipts the sender sends it again; without them it came back only when the listener started again.
+- If it hit the event log, the item was handled and in the inbox, but its event was lost: no news line, nothing for the assistant.
+
+`EPERM` now counts as held, with the same time limits. If nothing is there and it still lasts for 1.5 s without a break, the folder itself refuses us: then the real error is thrown, not "locked". The same goes for the `.break` file next to an old lock. Releasing a lock also tries a few times.
+
+## 158. A message that would end a contact waits, and the owner is asked (follows 156)
+
+The owner's decision on the open point of 156: hold it back and ask, with "Never ask me again" so that the agent may end contacts by itself.
+
+- **Where.** In core, in `sendGated`, so notes, tasks, meetings, files and background answers are all covered. `holdOverLimit` is the host's switch: `rdv` and `rdv-mcp` set it for each agent they build; a program using the library keeps the old behaviour unless it sets it (the demo robot does not).
+- **Waits in `agent.json`** (`held`, at most 50 for each contact, 30 days), in order. The save of its envelope notes which one it is (`sent_as`). It leaves the list, and counts as sent, only once a relay took it; until then the same envelope is tried again every minute, so nobody gets it twice, and nothing overtakes it, a new message neither. Not in a backup, like the outbox. An engine's message was already past its own approval; it is not in a file that an assistant may write.
+- **Leaves by itself** in `deliveryTick`, when the oldest counted message is a window and one second old (`created` may lack the milliseconds). `nextHeldDue` tells the listener's clock.
+- **Asked** by `rdv_send`, in the approval form or on the page. A no, or no answer, means that it waits. The form names no count and no time, so the same question is not asked twice while more waits. Only a yes lets anything go over the limit: if there is room again by the time the answer comes, a no sends just what fits. Limits a minute are not asked about: there is room again before anyone answers. What an engine sends has nobody to ask at that moment: an event `send-held` and the news line say it, and `rdv_send` with `send_held: true` asks.
+- **"Never ask me again"** goes for all contacts. It is stored in `owner.json` (signed, `end_contacts`), set only on that question or with `rdv kept ask off`. Back: the gateway's settings page, `rdv kept ask on`, or the assistant with `ask_over_limit` (it only narrows). No second PIN: it gives nobody a right.
+- **An older version** reads an `owner.json` with this setting as not signed: both settings are then off. It also drops the messages that wait, with its first save.
+- **SPEC §5.3** gets a SHOULD for the sender. Nothing on the wire changes.
+
+## 159. The invite form in an app starts short (follows 139)
+
+Approved by the owner from a picture. An app's own form cannot fold fields (139), so in Claude Code an invite took 9 key presses past fields that are rarely changed. Now 5.
+
+- **The first form** has the yes, with the terms in one line under it (the app may cut the longer text above), what the owner calls the person, the name in the link if they asked for one, extra capabilities if any, and "Change the terms first".
+- **"Change the terms first"** is no yes, also when both boxes are ticked: it makes nothing and opens the full form, with the name they typed. "Don't ask again for this contact" is only there.
+- **A question of its own.** A run with an answer still never asks twice by itself; `AwaitingHuman.next` marks this one form as asked for by the human. Its digest is over `change_terms: true` in the arguments, which the tool's schema does not know, so an answer to one form never fits the other. The full form never leads to a third.
+- **If the call has returned** before the first answer, the second form goes on under the same `approval_id`, and one `approval` event says what became of it.
+- The pages stay as in 139.
+
 ## Not implemented yet
 
 

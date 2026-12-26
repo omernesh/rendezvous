@@ -60,7 +60,7 @@ export function parseResult(text: string): unknown {
 export async function makeSide(
   name: string,
   dir: string,
-  opts: { elicit?: ElicitHandler; defaultRelays?: string[]; capabilities?: Capability[]; fileFetch?: FetchTestOptions; elicitTimeoutMs?: number; forms?: boolean; formWaitMs?: number; pageWaitMs?: number; clientInfo?: { name: string; version: string }; service?: RdvMcpOptions['service']; unsafeInviteRelays?: string[]; approvalPage?: RdvMcpOptions['approvalPage'] } = {},
+  opts: { elicit?: ElicitHandler; defaultRelays?: string[]; capabilities?: Capability[]; fileFetch?: FetchTestOptions; elicitTimeoutMs?: number; forms?: boolean; formWaitMs?: number; pageWaitMs?: number; inviteWaitMs?: number; clientInfo?: { name: string; version: string }; service?: RdvMcpOptions['service']; unsafeInviteRelays?: string[]; approvalPage?: RdvMcpOptions['approvalPage'] } = {},
 ): Promise<Side> {
   const home = new Home(dir);
   const humanLog: string[] = [];
@@ -70,6 +70,8 @@ export async function makeSide(
     // formWaitMs 0: the call returns awaiting_human at once, as with clients that show a form only after the turn (issue #103).
     // The page never waits here unless asked: these tests answer it after the call returned.
     pageWaitMs: opts.pageWaitMs ?? 0,
+    // Nor does accepting an invite: these tests follow the inbox.
+    inviteWaitMs: opts.inviteWaitMs ?? 0,
     formWaitMs: opts.formWaitMs ?? 15_000 });
   const [clientT, serverT] = InMemoryTransport.createLinkedPair();
   const client = new Client(opts.clientInfo ?? { name: `${name}-claude`, version: '0.0.0' }, { capabilities: opts.elicit ? { elicitation: {} } : {} });

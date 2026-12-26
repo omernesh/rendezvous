@@ -160,6 +160,8 @@ describe('human-only commands under a built name stay refused', () => {
     '$R task release t',
     '$R task list',
     '$R file direct-transfer on',
+    '$R kept send x',
+    '$R kept ask off',
     '$R owner-secret set',
     '$R relays add x',
     '$R group join g',

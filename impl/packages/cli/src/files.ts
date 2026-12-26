@@ -67,6 +67,7 @@ import {
   transferMessage,
   type TransferState,
 } from '@rendezvous/core';
+import { sendOrHold } from './delivery.js';
 import { CliError, type FileNote, type FilesState, type Home, type InboxEntry, type OutgoingFile, type TaskHostState, type TransferRecord } from './home.js';
 
 /** Prepared files kept in files.json (the oldest go first, with their upload copy). */
@@ -740,7 +741,7 @@ async function sendTransfers(agent: Agent, out: Array<{ to: string; msg: Transfe
   for (const o of out) {
     if (!agent.book.contact(o.to)) continue;
     try {
-      await agent.sendGated(o.to, o.msg as unknown as Payload);
+      await sendOrHold(agent, o.to, o.msg as unknown as Payload);
     } catch (err) {
       errors.push(`sending rdv/transfer to ${o.to} failed: ${(err as Error).message}`);
     }

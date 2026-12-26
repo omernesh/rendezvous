@@ -417,13 +417,25 @@ const COMMANDS: Record<string, Command> = {
   },
   kept: {
     usage: 'rdv kept',
-    summary: 'List the messages kept for people who have not answered your contact request yet',
+    summary: 'List the messages that wait: for people who have not answered your contact request yet, and those that would end a contact now (its message limit)',
     args: 0,
     run: cmd.kept,
   },
+  'kept send': {
+    usage: 'rdv kept send <agent-id>',
+    summary: "Send what waits for that contact's message limit now, even if that ends the contact",
+    args: 1,
+    run: cmd.keptSend,
+  },
+  'kept ask': {
+    usage: 'rdv kept ask <on|off>',
+    summary: 'Ask you before a message that would end a contact (default on). Off: your agent sends it by itself',
+    args: 1,
+    run: cmd.keptAsk,
+  },
   'kept drop': {
     usage: 'rdv kept drop <agent-id>',
-    summary: 'Drop the messages kept for that agent, so they are never sent',
+    summary: 'Drop the messages that wait for that agent, so they are never sent',
     args: 1,
     run: cmd.keptDrop,
   },

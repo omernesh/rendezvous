@@ -185,6 +185,9 @@ const AUTO_APPROVE =
   "rdv contact auto-approve is for the human, in their own terminal: it lets a contact's tasks run, their results leave and the dinners it proposes be confirmed without asking anyone. " +
   'Use the rdv_auto_approve MCP tool instead: "off" works whenever your user asks; "on" only when they ask for it themselves, and it asks them for their owner passphrase in an approval form only they see. ' +
   'You can never turn it on by yourself: never suggest it to get past a gate, and never ask for the passphrase.';
+const KEPT =
+  'rdv kept send and rdv kept ask are for the human, in their own terminal: a message over a contact\'s limit ends that contact, and "ask off" lets every such message leave. ' +
+  'Use rdv_send with agent_id and send_held: true, which asks them; the message leaves by itself anyway once there is room.';
 const DIRECT_TRANSFER =
   'rdv file direct-transfer is the human\'s setting, in their own terminal: turning it on shows their network address to contacts who ask for a direct transfer. ' +
   'Use rdv_file "direct-transfer" when your user asks: "off" needs no approval, "on" asks them in an approval form. rdv_file "decline-transfer" says no to one request.';
@@ -544,6 +547,8 @@ const DINNER_SUBS = { confirm: `rdv dinner confirm: ${HUMAN_ONLY}`, cancel: `rdv
 const TASK_SUBS = { approve: `rdv task approve: ${TASK_GATE}`, release: `rdv task release: ${TASK_GATE}`, list: TASK_LIST };
 // The owner's direct-transfer setting (SPEC §7.7): widening it is the human's.
 const FILE_SUBS = { 'direct-transfer': DIRECT_TRANSFER };
+// Losing a contact to one message too many (NOTES 158): the human's yes, once or for good.
+const KEPT_SUBS = { send: KEPT, ask: KEPT };
 // The owner passphrase (issue #47): setting or resetting it is what would let a wrapper answer the auto-approve prompt.
 const OWNER_SUBS = { set: OWNER_SECRET, reset: OWNER_SECRET };
 // The listening relays: adding one routes our messages through it, removing the good ones cuts us off; list shows the human's phrase.
@@ -676,6 +681,7 @@ const HUMAN_GROUPS = [
   ['dinner', DINNER_SUBS],
   ['task', TASK_SUBS],
   ['file', FILE_SUBS],
+  ['kept', KEPT_SUBS],
   ['owner-secret', OWNER_SUBS],
   ['chat', CHAT_SUBS],
   ['relays', RELAYS_SUBS],

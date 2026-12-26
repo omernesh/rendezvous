@@ -13,10 +13,10 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=9bbffd3e79">
+<link rel="stylesheet" href="/style.css?v=a425831e38">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/app.js?v=43620fa098" defer></script>
+<script src="/app.js?v=86dc6676f7" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -357,7 +357,11 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 </tr>
 <tr>
 <td><code>rdv kept</code> · <code>rdv kept drop &lt;agent-id&gt;</code></td>
-<td>List the messages kept for people who have not answered your contact request yet, with their text, or drop them (NOTES 144)</td>
+<td>List the messages that wait, with their text, or drop them: for people who have not answered your contact request yet (NOTES 144), and those that would end a contact now (NOTES 158)</td>
+</tr>
+<tr>
+<td><code>rdv kept send &lt;agent-id&gt;</code> · <code>rdv kept ask on\|off</code></td>
+<td>Send what waits for that contact's message limit now, even if the contact ends; or your setting: ask before such a message (on, the default), or let your agent send it by itself</td>
 </tr>
 <tr>
 <td><code>rdv inbox [--follow]</code></td>

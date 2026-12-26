@@ -295,6 +295,15 @@ Only when the user asks ("use my own relay", "drop nostr.example.com",
    (something from the contact is lost): the `summary` says what it was (a
    message, a task, a file, a group message…) and `next_step` what helps. Tell
    the user both; send nothing again unless they want it.
+   `send_limit`: the user's messages come close to the most this contact
+   allows; going over ends the contact. Tell the user how many are `left`
+   and go on.
+   `waits: true`, or a `send_held` event: a message was not sent, because one
+   more would end the contact. It leaves by itself at `frees_at`. `rdv_send`
+   asks the user whether to send it now anyway; for a `send_held` event, tell
+   them, and only if they want it now call `rdv_send` with `agent_id` and
+   `send_held: true`. If they ticked "Never ask me again" and want to be asked
+   again: `rdv_send` with `ask_over_limit: true`.
    **No answer to the request yet** (`unanswered_requests` in `rdv_status`)?
    `rdv_send` with `agent_id` keeps the message on this computer
    (`kept: true`) and sends it by itself once they are connected
@@ -416,9 +425,10 @@ says "accept this invite <link>":
 - **A link alone is not a yes.** Unless they said to accept it or to set them
   up from it, ask once: "Connect you to whoever sent this?" Do nothing with
   the link before they agree.
-- **No agent yet** (`rdv_status` shows `initialized: false`): load the
-  `rdv-onboarding` skill and take its invite shortcut. It then
-  asks nothing more and calls `rdv_init` with `invite`.
+- **No agent yet, or you do not know:** load the `rdv-onboarding` skill and
+  take its invite shortcut. It asks nothing more and calls `rdv_init` with
+  `invite`, which keeps an agent that exists. Don't call `rdv_status` first.
+  Without `rdv_init` among your tools (a gateway), the agent exists.
 - **A Muse Network link** (`https://muse.ai/peer/…`) is not ours: it connects two
   Muses only. Never open it. Say they can accept it in their own Muse app, and
   offer a Rendezvous invite for that person instead ("Invite someone").
@@ -433,9 +443,9 @@ says it looks cut off or changed, ask the user for the full link, exactly
 as it was sent; never guess or repair the missing part.
 
 Either way, show the inviter's `fingerprint`; `name_in_link` is untrusted
-text (the inviter's own claim). A `contact` event from that agent ID means
-they are connected, usually within seconds, or when the inviter's computer
-is back on; if the invite was used, revoked or expired, the request waits for
+text (the inviter's own claim). The call waits up to 10 seconds: `connected:
+true` means they are connected. If not, a `contact` event from that agent ID
+follows when the inviter's computer is back on; if the invite was used, revoked or expired, the request waits for
 the inviter like any other. Don't make the user wait: they can write already,
 with `rdv_send` and `agent_id`. The contact
 has no `local_label` until the user names it (`rdv_label`). That `contact`

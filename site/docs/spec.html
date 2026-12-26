@@ -13,10 +13,10 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=9bbffd3e79">
+<link rel="stylesheet" href="/style.css?v=a425831e38">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/app.js?v=43620fa098" defer></script>
+<script src="/app.js?v=86dc6676f7" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -999,7 +999,11 @@ own grant triggers one; an agent never sends one on its own.</p>
     signed <code>created</code>, not when it arrives, so what waited while the receiver
     was off does not count as sent at once (<strong>spec change</strong>, issue #223). The
     receiver reads a <code>created</code> ahead of its own clock as now, and one before
-    the last message it counted as that one's time.</p>
+    the last message it counted as that one's time. The sender SHOULD count
+    the same way and tell its owner before the limit is reached; until the peer
+    granted it anything, it does not know that limit and assumes the reference
+    default above. It SHOULD hold back a message that would exceed the limit,
+    unless its owner accepts that the contact ends.</p>
 </li>
 <li>
 <p><strong><code>scope.invoke</code></strong> is an object whose keys are capability URIs the grantee

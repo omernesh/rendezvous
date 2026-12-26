@@ -6,7 +6,7 @@
 // every rdv-mcp on the home sees the same events.
 import { describeSlot, isA2APayload, REASON_CODES, type Slot, TASK_LIFECYCLE_STATES, TASK_STATES } from '@rendezvous/a2a';
 import { fingerprint, LOST_KINDS } from '@rendezvous/core';
-import { appendEvents, eventsStamp, type Home, type LoggedEvent, lostNext, lostWords, readEvents, STRANGER_DROPS } from '@rendezvous/cli/lib';
+import { appendEvents, eventsStamp, heldDroppedWhy, type Home, type LoggedEvent, lostNext, lostWords, readEvents, sendLimitWords, STRANGER_DROPS } from '@rendezvous/cli/lib';
 import { address, agentId, capability, fileView, isPlain, oneOf, relayUrl, safe, sha256, token, untrusted, uuid } from './untrusted.js';
 
 const TIERS = ['spouse', 'family', 'friend', 'colleague', 'business', 'stranger'];
@@ -33,6 +33,9 @@ const KINDS = [
 const state = oneOf(TASK_STATES);
 /** Events kept in memory (events.jsonl keeps EVENTS_FILE_KEPT lines and is compacted at twice that). */
 export const EVENTS_KEPT = 1000;
+const SEND_HELD_NEXT =
+  'It waits on this computer and leaves by itself at frees_at. Tell your user in one line. Only if they want it sent now, even though the contact then ends: rdv_send with agent_id and send_held: true, which asks them.';
+
 /** Fingerprint only for a well-formed agent ID. */
 const fp = (id: unknown) => (isPlain(agentId(id)) ? fingerprint(id as string) : untrusted(id));
 
@@ -507,6 +510,65 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         next_step: `Tell your user: "${lostNext(e.what, true)}" Send nothing again unless they want it. Later messages are not affected.`,
       };
     }
+    // Our own count against the contact's limit (issue #225, NOTES 156): no peer text.
+    case 'send-limit': {
+      const [sent, allowed] = [count(e.sent) ?? 0, count(e.allowed) ?? 0];
+      const w = sendLimitWords({ sent, allowed, per: e.per, assumed: e.assumed });
+      return {
+        type: 'send_limit',
+        peer: agentId(e.peer),
+        fingerprint: fp(e.peer),
+        local_label: typeof e.label === 'string' ? safe(e.label) : null,
+        sent,
+        allowed,
+        left: Math.max(0, allowed - sent),
+        per: oneOf(['minute', 'hour', 'day'])(e.per),
+        assumed: e.assumed === true,
+        summary: `${w.used} to ${labelOr(e)}: ${w.means}.`,
+        ...(sent < allowed
+          ? { next_step: 'Tell your user once how many are left. Go on sending what they ask for: nothing has to wait yet.' }
+          : {
+              frees_at: typeof e.frees_at === 'string' ? safe(e.frees_at) : null,
+              next_step:
+                sent === allowed
+                  ? 'Tell your user. The next message to this contact waits until frees_at, unless they say that it may end the contact: rdv_send then asks them.'
+                  : 'Tell your user that this went over the limit, so the contact has probably ended on the other side. If they no longer answer, both have to connect again.',
+            }),
+      };
+    }
+    // Held back instead of ending the contact (NOTES 158): our own bookkeeping.
+    case 'send-held': {
+      const w = sendLimitWords({ sent: count(e.sent) ?? 0, allowed: count(e.allowed) ?? 0, per: e.per, assumed: e.assumed });
+      return {
+        type: 'send_held',
+        peer: agentId(e.peer),
+        fingerprint: fp(e.peer),
+        local_label: typeof e.label === 'string' ? safe(e.label) : null,
+        messages_waiting: count(e.held),
+        frees_at: typeof e.frees_at === 'string' ? safe(e.frees_at) : null,
+        summary: `A message to ${labelOr(e)} was not sent: one more now would end the contact (${w.used}).`,
+        next_step: SEND_HELD_NEXT,
+      };
+    }
+    case 'held-sent':
+      return {
+        type: 'held_messages_sent',
+        peer: agentId(e.peer),
+        fingerprint: fp(e.peer),
+        local_label: typeof e.label === 'string' ? safe(e.label) : null,
+        messages: count(e.messages),
+        summary: `${count(e.messages)} message(s) to ${labelOr(e)} that waited for the message limit were sent.`,
+      };
+    case 'held-dropped':
+      return {
+        type: 'held_messages_dropped',
+        peer: agentId(e.peer),
+        fingerprint: fp(e.peer),
+        local_label: typeof e.label === 'string' ? safe(e.label) : null,
+        messages: count(e.messages),
+        reason: oneOf(['expired', 'ended', 'refused'])(e.reason),
+        summary: `${count(e.messages)} message(s) to ${labelOr(e)} that waited for the message limit were not sent: ${heldDroppedWhy(e.reason)}. Tell your user.`,
+      };
     case 'message-expired':
       return {
         type: 'message_expired',

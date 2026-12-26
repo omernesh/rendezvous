@@ -41,12 +41,14 @@ import {
   plainSendFamily,
   type ReservedFamily,
   type Payload,
+  type SendLimit,
   type RelayStatus,
   type Tier,
   TIERS as CORE_TIERS,
   topicForHint,
   parseTimestamp,
   verifyCard,
+  SendHeldError,
 } from '@rendezvous/core';
 import { cancel, cancelMeeting, confirmMeeting, REQUEST_URI, describeSlot, meetingSnapshot, NegotiationError, type NegotiationTask, parseInstant, propose, type Step } from '@rendezvous/a2a';
 import {
@@ -111,6 +113,7 @@ import {
   type TaskRun,
 } from './tasks.js';
 
+import { collectSendLimits, sendHeldText, sendLimitText, sendOrHold, sendLimitView } from './delivery.js';
 import { appendEvents } from './events.js';
 import { awaitsAnswer, dropWaiting, keepMessage, sendWaiting, type WaitingResult, waitingText } from './waiting.js';
 import { type Attachment, attachFiles, declineTransfer, describeFile, fetchIncoming, fileSummaries, outgoingView, prepareFile, transferEventText, transferView } from './files.js';
@@ -226,6 +229,7 @@ export async function withAgent<T>(
     agent.on('error', () => {}); // never started, but don't let a stray error crash us
     agent.beforeSend = (a) => home.writeAgentState(a.toJSON());
     recordChat(home, agent);
+    const limits = collectSendLimits(home, agent);
     try {
       const result = await fn(agent, config);
       if (opts.save !== false) {
@@ -236,6 +240,8 @@ export async function withAgent<T>(
       return result;
     } finally {
       agent.close();
+      // For the assistant and the news line; a full disk must not turn a sent message into an error.
+      if (limits.length) await appendEvents(home, limits).catch(() => {});
     }
   });
 }
@@ -1770,13 +1776,20 @@ export async function send({ home, out, values, positionals }: Ctx): Promise<voi
   if (refused) throw new CliError(refused, 2);
   const peer = positionals[0];
   let before: WaitingResult[] = [];
+  let limit: { l: SendLimit; label?: string } | undefined;
   const res = await withAgent(home, async (agent) => {
     if (awaitsAnswer(agent, peer)) return { kept: keepMessage(home, peer, payload) };
     before = await sendWaiting(home, agent); // what was kept goes first
     // In the shared log too, whatever becomes of this message: the assistant hears it there.
     if (before.length) await appendEvents(home, before.map((r) => ({ ...r })));
-    const env = await agent.send(peer, payload);
-    return { env, delivery: agent.deliveryOf(peer, env.seq) };
+    agent.on('send-limit', (l) => (limit = { l, label: agent.book.state.contacts[peer]?.label }));
+    try {
+      const env = await agent.send(peer, payload);
+      return { env, delivery: agent.deliveryOf(peer, env.seq) };
+    } catch (err) {
+      if (err instanceof SendHeldError) return { waits: err, label: agent.book.state.contacts[peer]?.label };
+      throw err;
+    }
   }).finally(() => {
     for (const r of before) out.emit({ ...r }, waitingText(r));
   });
@@ -1784,29 +1797,74 @@ export async function send({ home, out, values, positionals }: Ctx): Promise<voi
     out.emit({ event: 'kept', to: peer, type: payload.type, messages: res.kept }, `kept: ${peer} has not answered your contact request yet. rdv listen sends it when they do.`);
     return;
   }
+  if (res.waits) {
+    const { limit: l, held } = res.waits;
+    if (!l) {
+      out.emit({ event: 'waits', to: peer, type: payload.type, messages: held }, `waits: the relays did not take an earlier message to ${peer} yet, so this one leaves after it. rdv listen tries again.`);
+      return;
+    }
+    out.emit({ event: 'waits', to: peer, type: payload.type, messages: held, frees_at: l.frees_at }, sendHeldText({ ...l, held }, res.label));
+    return;
+  }
   const { env, delivery } = res;
   // Receipts (issue #104): a contact whose agent confirms delivery is waited for; the listener resends and reports.
   const note = delivery === 'pending' ? '; its receipt is awaited (rdv listen resends it if none comes)' : '';
   out.emit({ event: 'sent', to: peer, seq: env.seq, type: payload.type, delivery }, `sent ${payload.type} to ${peer} (#${env.seq})${note}`);
+  if (limit) out.emit(sendLimitView(limit.l, limit.label), sendLimitText(limit.l, limit.label));
 }
 
 /** What is kept for people who have not answered yet (NOTES 144), the text included: it is the owner's own. */
 export async function kept({ home, out }: Ctx): Promise<void> {
   home.requireInit();
-  const all = Object.entries(await home.locked(async () => home.readWaiting()));
-  if (!all.length && !out.json) out.emit({}, 'nothing is kept');
+  const { all, held } = await home.locked(async () => ({ all: Object.entries(home.readWaiting()), held: Object.entries(home.readAgentState().held ?? {}) }));
+  if (!all.length && !held.length && !out.json) out.emit({}, 'nothing is kept');
   for (const [peer, list] of all) {
     for (const m of list) {
       const text = typeof m.payload.text === 'string' ? m.payload.text : JSON.stringify(m.payload);
       out.emit({ event: 'kept-message', to: peer, kept: m.kept, payload: m.payload, tries: m.tries ?? 0 }, `${clean(peer)}  ${clean(m.kept)}${m.tries ? '  no relay took it yet' : ''}\n  ${clean(text)}`);
     }
   }
+  for (const [peer, list] of held) {
+    for (const m of list) {
+      const text = typeof m.payload.text === 'string' ? m.payload.text : `(${m.payload.type})`;
+      out.emit({ event: 'held-message', to: peer, held: m.held, payload: m.payload }, `${clean(peer)}  ${clean(m.held)}  waits for their message limit (now anyway: rdv kept send)\n  ${clean(text)}`);
+    }
+  }
+}
+
+/** `rdv kept send <agent-id>`: the owner's yes to messages that go over the contact's limit (NOTES 158). */
+export async function keptSend({ home, out, positionals }: Ctx): Promise<void> {
+  const peer = positionals[0];
+  const r = await withAgent(home, async (agent) => {
+    if (!agent.heldFor(peer)) throw new CliError(`nothing waits for the message limit of ${clean(peer)}`);
+    return { sent: await agent.sendHeld(peer, { overLimit: true }), left: agent.heldFor(peer) };
+  });
+  if (r.left) throw new CliError(`${r.left} message${r.left === 1 ? '' : 's'} could not be sent now; rdv listen tries again`);
+  out.emit({ event: 'held-sent', peer, messages: r.sent }, `sent ${r.sent} message${r.sent === 1 ? '' : 's'} to ${clean(peer)}, over their limit. If they no longer answer, the contact has ended: connect again.`);
+}
+
+/** `rdv kept ask <on|off>`: ask before a message that ends a contact (on, the default), or let the agent send it by itself. */
+export async function keptAsk({ home, out, positionals }: Ctx): Promise<void> {
+  const v = positionals[0].toLowerCase();
+  if (v !== 'on' && v !== 'off') throw new CliError('rdv kept ask takes on or off', 2);
+  home.requireInit();
+  await home.locked(async () => {
+    const key = b64decode(home.readAgentState().secretKey);
+    home.writeOwner({ ...home.readOwner(key), end_contacts: v === 'off' }, key);
+  });
+  if (v === 'off') await withAgent(home, (agent) => agent.sendHeld());
+  out.emit(
+    { event: 'over-limit', ask: v === 'on' },
+    v === 'on'
+      ? 'on: a message that would end a contact waits, and you are asked.'
+      : 'off: your agent sends such a message by itself, and that contact may end. Ask again with: rdv kept ask on',
+  );
 }
 
 export async function keptDrop({ home, out, positionals }: Ctx): Promise<void> {
   home.requireInit();
   const peer = positionals[0];
-  const n = await home.locked(async () => dropWaiting(home, peer));
+  const n = await withAgent(home, async (agent) => dropWaiting(home, peer) + agent.forgetHeld(peer));
   if (!n) throw new CliError(`nothing is kept for ${clean(peer)}`);
   out.emit({ event: 'kept-forgotten', peer, messages: n }, `dropped ${n} message${n === 1 ? '' : 's'} kept for ${clean(peer)}`);
 }
@@ -1962,7 +2020,7 @@ export async function dinnerPropose({ home, out, values, positionals }: Ctx): Pr
     }
     // Task state first: a crash mid-send leaves a task that expires, not a reply to an unknown task.
     home.writeNegotiations(s.state);
-    for (const o of s.outgoing) await agent.sendGated(o.to, o.payload as unknown as Payload);
+    for (const o of s.outgoing) await sendOrHold(agent, o.to, o.payload as unknown as Payload);
     return s;
   });
   for (const e of step.events) out.emit(dinnerView(e), dinnerText(e));
@@ -2404,7 +2462,7 @@ export async function fileDirectTransfer({ home, out, positionals }: Ctx): Promi
   home.requireInit();
   await home.locked(async () => {
     const key = b64decode(home.readAgentState().secretKey);
-    home.writeOwner(v === 'on' ? { direct_transfer: true } : {}, key);
+    home.writeOwner({ ...home.readOwner(key), direct_transfer: v === 'on' }, key);
   });
   out.emit(
     { event: 'direct-transfer', enabled: v === 'on' },

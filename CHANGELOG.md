@@ -6,6 +6,23 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.22.0 - 2026-12-26 {#v0-22-0}
+
+### Fixed
+- **Security:** a hostile relay could crash your agent by filling its memory. It could not read or change anything. Updated the `ws` package ([advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)).
+- Windows: a command no longer fails now and then while the listener is running, and the listener no longer skips a message for the same reason ([#239](https://github.com/omernesh/rendezvous/issues/239)).
+
+### Changed
+- You hear before too many messages end a contact: from 80 % of the number the other side allows a day, and again at the last one ([#225](https://github.com/omernesh/rendezvous/issues/225)).
+- The message that would end a contact, because it is one more than that number, now waits and you are asked: send it anyway, or let it leave by itself when there is room again. "Never ask me again" lets your agent decide alone, and you can switch that back ([#225](https://github.com/omernesh/rendezvous/issues/225)).
+- The form for an invite link in Claude Code and other apps is shorter: the yes with its terms in one line, and the person's name. "Change the terms first" opens the rest, including "Don't ask again for this contact".
+- Setting up from an invite link takes two permission questions less: your assistant no longer looks before and after, and says at once whether you are connected.
+- Setup asks whom to invite and how you send the link in one question instead of two.
+- The invite page says that Claude Desktop needs neither Node.js nor git.
+
+### Added
+- The landing page shows in one moving picture how a message stays locked on its way, and still arrives when a relay is down.
+
 ## 0.20.0 - 2026-12-26 {#v0-20-0}
 
 ### Added

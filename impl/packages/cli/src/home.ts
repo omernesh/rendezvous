@@ -82,7 +82,19 @@ export interface OwnerSettings {
    * owner, who decides. Nothing ever connects on its own.
    */
   direct_transfer?: boolean;
+  /**
+   * "Never ask me again" (NOTES 158): the agent may send a message that goes
+   * over a contact's limit, which ends that contact, by itself. Off (absent),
+   * such a message waits and the owner is asked.
+   */
+  end_contacts?: boolean;
 }
+
+/** The settings that are on, as they are signed: off is absent. */
+const ownerBody = (s: { direct_transfer?: unknown; end_contacts?: unknown }): OwnerSettings => ({
+  ...(s.direct_transfer === true ? { direct_transfer: true } : {}),
+  ...(s.end_contacts === true ? { end_contacts: true } : {}),
+});
 
 export interface InboxEntry {
   ts: string;
@@ -469,21 +481,21 @@ export class Home {
    */
   readOwner(secretKey: Uint8Array): OwnerSettings & { forged?: true } {
     if (!existsSync(this.ownerPath)) return {};
-    let s: { v?: unknown; direct_transfer?: unknown; mac?: unknown };
+    let s: { v?: unknown; direct_transfer?: unknown; end_contacts?: unknown; mac?: unknown };
     try {
       s = JSON.parse(readFileSync(this.ownerPath, 'utf8'));
     } catch {
       return { forged: true };
     }
     if (typeof s !== 'object' || s === null || s.v !== 1 || typeof s.mac !== 'string' || !/^[0-9a-f]{64}$/.test(s.mac)) return { forged: true };
-    const body: OwnerSettings = s.direct_transfer === true ? { direct_transfer: true } : {};
+    const body = ownerBody(s);
     const want = Buffer.from(ownerMac(secretKey, body), 'hex');
-    if (!timingSafeEqual(Buffer.from(s.mac, 'hex'), want) || (s.direct_transfer !== undefined && s.direct_transfer !== true)) return { forged: true };
+    if (!timingSafeEqual(Buffer.from(s.mac, 'hex'), want) || [s.direct_transfer, s.end_contacts].some((x) => x !== undefined && x !== true)) return { forged: true };
     return body;
   }
 
   writeOwner(s: OwnerSettings, secretKey: Uint8Array): void {
-    const body: OwnerSettings = s.direct_transfer === true ? { direct_transfer: true } : {};
+    const body = ownerBody(s);
     writeAtomic(this.ownerPath, JSON.stringify({ v: 1, ...body, mac: ownerMac(secretKey, body) }, null, 2) + '\n', 0o600);
   }
 

@@ -351,7 +351,7 @@ THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 
-ws 8.22.0 (MIT)
+ws 8.23.4 (MIT)
 
 Copyright (c) 2011 Einar Otto Stangvik <einaros@gmail.com>
 Copyright (c) 2013 Arnout Kazemier and contributors

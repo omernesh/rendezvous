@@ -64,7 +64,7 @@ import {
   type TaskStep,
 } from '@rendezvous/a2a';
 import { Agent, type Contact, effectiveInvoke, fingerprint, type GroupBody, type GroupRecord, groupRecipients, GROUPS_EXTENSION, memberIds, memberOf, type Payload, RECEIPTS_EXTENSION, type Transport } from '@rendezvous/core';
-import { receiptsOff } from './delivery.js';
+import { receiptsOff, sendOrHold } from './delivery.js';
 import type { PhraseTarget } from './consent.js';
 import { changedAttachment, describeFile, describeNote, fileSummaries, fileSummary, normalizeTaskFiles, pruneReceived, redactFilePart, rememberReceived } from './files.js';
 import { type AuditEntry, CliError, type FileNote, type GroupTaskHost, type HeldRequest, type Home, type InboxEntry, type PendingRelease, type ReleaseContent, type TaskHostState } from './home.js';
@@ -515,7 +515,7 @@ async function sendAll(agent: Agent, step: TaskStep): Promise<string[]> {
     // No reply to a peer that is no longer a contact (the limiter just revoked it for abuse).
     if (!agent.book.contact(o.to)) continue;
     try {
-      await agent.sendGated(o.to, o.payload as unknown as Payload);
+      await sendOrHold(agent, o.to, o.payload as unknown as Payload);
     } catch (err) {
       errors.push(`sending to ${o.to} failed: ${(err as Error).message}`);
     }

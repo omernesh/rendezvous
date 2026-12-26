@@ -51,6 +51,9 @@ const RDV_HUMAN: Record<string, string | undefined> = {
   'task approve': 'rdv_task ("approve-start")',
   'task release': 'rdv_task ("approve-release")',
   'file direct-transfer': 'rdv_file ("direct-transfer")',
+  // A yes to losing a contact, and the setting that gives it for good (NOTES 158).
+  'kept send': 'rdv_send (send_held)',
+  'kept ask': 'rdv_send (send_held, or ask_over_limit to be asked again)',
   'owner-secret set': 'rdv_owner_passphrase',
   'owner-secret reset': 'rdv_owner_passphrase',
   'relays add': 'rdv_relays',

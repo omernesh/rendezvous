@@ -13,10 +13,10 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=9bbffd3e79">
+<link rel="stylesheet" href="/style.css?v=a425831e38">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/app.js?v=43620fa098" defer></script>
+<script src="/app.js?v=86dc6676f7" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -251,12 +251,12 @@ address. <code>RDV_UPDATE_CHECK=off</code> turns it off (also for <code>rdv-gate
 <tr>
 <td><code>rdv_invite</code></td>
 <td>action <code>create</code> (tier, may_propose_meetings, invoke, expires_days, name, label) / <code>list</code> / <code>revoke</code> (invite_id) / <code>link</code> (approval_id: the link of a create approved after the call returned, once, to the client that asked; never in the event log)</td>
-<td>invite links (NOTES 101). <code>create</code> opens an approval form (no confirm phrase) where the human picks the tier (<code>friend</code> or below), meetings, the days (1 to 30), the name the link shows (none unless they ask: it makes the link longer) and their label for the person; the result has <code>url</code> and <code>share_text</code> (shown once: only a hash of the secret is kept), which the assistant hands over exactly as returned, in full, never shortened (NOTES 105). Without a form it is refused and names <code>rdv invite create</code>. <code>list</code> shows each invite and who redeemed it; <code>revoke</code> needs no form. An <code>invite_redeemed</code> event says who used one. Through the gateway, the owner's setting "My assistant may create invites without asking" makes <code>create</code> return the link at once, at tier stranger with nothing else, up to 5 open (NOTES 113)</td>
+<td>invite links (NOTES 101). <code>create</code> opens an approval form (no confirm phrase); an app's own form starts short, with the terms in one line and "Change the terms first" for the full one (NOTES 159). There the human picks the tier (<code>friend</code> or below), meetings, the days (1 to 30), the name the link shows (none unless they ask: it makes the link longer) and their label for the person; the result has <code>url</code> and <code>share_text</code> (shown once: only a hash of the secret is kept), which the assistant hands over exactly as returned, in full, never shortened (NOTES 105). Without a form it is refused and names <code>rdv invite create</code>. <code>list</code> shows each invite and who redeemed it; <code>revoke</code> needs no form. An <code>invite_redeemed</code> event says who used one. Through the gateway, the owner's setting "My assistant may create invites without asking" makes <code>create</code> return the link at once, at tier stranger with nothing else, up to 5 open (NOTES 113)</td>
 </tr>
 <tr>
 <td><code>rdv_accept_invite</code></td>
 <td>invite (the link as pasted), greeting</td>
-<td>sends the inviter's agent a contact request carrying the invite secret; granted at once while the invite is open (a <code>contact</code> event), otherwise it waits for the inviter. <code>name_in_link</code> is untrusted text. <code>rdv_init</code> takes <code>invite</code> too, for an agent that does not exist yet</td>
+<td>sends the inviter's agent a contact request carrying the invite secret; granted at once while the invite is open. The call waits up to 10 seconds for that and returns <code>connected</code>; later it shows as a <code>contact</code> event. A used or revoked invite waits for the inviter. <code>name_in_link</code> is untrusted text. <code>rdv_init</code> takes <code>invite</code> too: it creates the agent if there is none, or keeps the one that exists, and accepts</td>
 </tr>
 <tr>
 <td><code>rdv_service</code></td>
@@ -271,7 +271,7 @@ address. <code>RDV_UPDATE_CHECK=off</code> turns it off (also for <code>rdv-gate
 <tr>
 <td><code>rdv_send</code></td>
 <td>agent_id or to (a <code>local_label</code>), payload <code>{"type":"note", …}</code>: free messages only; every other type is refused with the tool to use (<code>rdv_task</code>, <code>rdv_negotiate</code>, <code>rdv_file</code>, <code>rdv_group</code>, <code>rdv_grant</code>/<code>rdv_revoke</code>; NOTES 108)</td>
-<td>agent ID, fingerprint, envelope seq, <code>delivery</code> (<code>pending</code> until the contact's receipt comes, or <code>untracked</code> when its agent sends none); <code>to</code> is refused when no contact, or more than one, has that label</td>
+<td>agent ID, fingerprint, envelope seq, <code>delivery</code> (<code>pending</code> until the contact's receipt comes, or <code>untracked</code> when its agent sends none); <code>to</code> is refused when no contact, or more than one, has that label. A message that would end the contact waits and asks the human in the approval form (<code>send_held: true</code> with agent_id asks again, <code>forget_kept: true</code> drops it, <code>ask_over_limit: true</code> undoes "Never ask me again"; NOTES 158)</td>
 </tr>
 <tr>
 <td><code>rdv_inbox</code></td>
@@ -307,7 +307,7 @@ arrive, so a client that subscribes needn't poll.</p>
 <p>Events: <code>contact_request</code>, <code>contact_candidate</code> (an answer to our discovery
 probe, confirmed through the same human gate as a grant), <code>contact</code>, <code>message</code>, <code>revoked</code>, <code>dropped</code>, <code>error</code>,
 <code>relay_down</code> (a listening relay unreachable for 10 minutes or more), <code>relay_up</code>, <code>relays_degraded</code> (fewer than two healthy listening relays; the server never swaps relays itself),
-<code>delivery_resent</code> (a relay came back and messages a contact had not confirmed were sent again), <code>delivery_unconfirmed</code> (no receipt after every retry, about 30 minutes: "not confirmed delivered", never "failed"), <code>delivery_confirmed</code> (a late receipt for those), <code>delivery_expired</code> (it never arrived: it expired before that agent was back), <code>message_expired</code> (something from a contact came too late, or can no longer be sent again, and is lost); both say <code>what</code> it was, when known (<code>message</code>, <code>task</code>, <code>file</code>, <code>contact-request</code>, <code>group-invite</code>, <code>group-message</code>, <code>group-change</code>),
+<code>delivery_resent</code> (a relay came back and messages a contact had not confirmed were sent again), <code>delivery_unconfirmed</code> (no receipt after every retry, about 30 minutes: "not confirmed delivered", never "failed"), <code>delivery_confirmed</code> (a late receipt for those), <code>delivery_expired</code> (it never arrived: it expired before that agent was back), <code>message_expired</code> (something from a contact came too late, or can no longer be sent again, and is lost); both say <code>what</code> it was, when known (<code>message</code>, <code>task</code>, <code>file</code>, <code>contact-request</code>, <code>group-invite</code>, <code>group-message</code>, <code>group-change</code>), <code>send_limit</code> (your user's messages come close to the most a contact allows, with how many are <code>left</code>; from the last one on also <code>frees_at</code>), <code>send_held</code> (a message was not sent, since one more would end the contact; it waits until <code>frees_at</code>), <code>held_messages_sent</code>, <code>held_messages_dropped</code>,
 <code>contact_restored</code> (a contact restored its agent from a backup),
 <code>reverse_grant</code> (what a contact's human now lets us do: <code>may_propose_meetings</code> and <code>invoke</code>, the capability URIs),
 <code>group_task</code> (a task on a group board, SPEC §7.8.4: kind posted / claimed / assigned / released / reopened / input / status / artifact / canceled / expired; what members wrote as <code>untrusted_peer_text</code>), a <code>task</code> event with <code>group_id</code> for a task a group member gave this agent,
@@ -587,7 +587,7 @@ need approval) and add deny rules for the home dir and <code>rdv contact pending
 (<code>plugins/rendezvous/hooks/consent-guard.mjs</code>) on every tool that refuses the
 consent and phrase-showing <code>rdv</code> commands (<code>contact grant</code>/<code>confirm</code>/<code>resync</code>/
 <code>label</code>/<code>pending</code>, <code>contact request &lt;agent-id&gt; --label</code>, <code>dinner confirm</code>/
-<code>cancel</code>/<code>list</code>, <code>task approve</code>/<code>release</code>/<code>list</code>, <code>contact auto-approve</code> (the model's path is <code>rdv_auto_approve</code>), <code>owner-secret set</code>/<code>reset</code>, <code>file direct-transfer</code>,
+<code>cancel</code>/<code>list</code>, <code>task approve</code>/<code>release</code>/<code>list</code>, <code>contact auto-approve</code> (the model's path is <code>rdv_auto_approve</code>), <code>owner-secret set</code>/<code>reset</code>, <code>file direct-transfer</code>, <code>kept send</code>/<code>ask</code>,
 <code>listen --auto-grant</code>/<code>--auto-confirm</code>, <code>init --force</code>), any command naming <code>agent.json</code>,
 <code>agent.json.bak</code>, <code>consent.json</code>, <code>autoapprove.json</code>, <code>owner.json</code> or <code>owner-secret.json</code>, any pseudo-terminal, and any read, edit, search or glob of a
 Rendezvous home. It parses commands like a shell before matching. It is
