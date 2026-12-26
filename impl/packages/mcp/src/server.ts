@@ -975,14 +975,17 @@ const uncheckedNote = (outcome: string) =>
  * What to say when a step's messages did not all leave, or undefined when they did (NOTES 170). The step itself is done and
  * saved either way: without this, "sent" would be said of something no relay took. A group's run counts copies (`left`).
  */
-function unsent(run: { errors: string[]; held?: true; left?: number; steps?: TaskRun['steps'] }, what: string): string | undefined {
+function unsent(run: { errors: string[]; ended?: true; held?: true; left?: number; steps?: TaskRun['steps'] }, what: string): string | undefined {
+  if (run.ended) return `NOT sent: ${run.left !== undefined ? "your user's terms in this group no longer allow" : "your user's permission for this contact no longer allows"} this task, so it ended. Tell your user so.`;
   const later = 'Tell your user so. It may still leave on its own later: check rdv_status before you send it again.';
   if (!run.errors.length && !run.held && run.left !== 0) return undefined;
   if (!run.errors.length && run.left === 0) return `NOT sent: ${what} reached nobody, since no member of this group gets messages from your user's agent. Tell your user so.`;
-  const why = run.errors.length ? safe(run.errors.join('; ')) : "a message waits (this contact's message limit, or an earlier message no relay took) and leaves on its own";
   // An answer is two messages (itself, then "completed"), and a group has several members: a part may have left.
   const several = run.left !== undefined ? run.left > 0 : (run.steps ?? []).reduce((n, s) => n + s.outgoing.length, 0) > 1;
-  return `${several ? `Not all of it was sent (${what})` : `NOT sent: ${what} did not leave`}: ${why}. ${later}`;
+  if (!run.errors.length) {
+    return `${several ? 'Not all of it was sent yet' : 'NOT sent yet'}: ${what} waits (this contact's message limit, or an earlier message no relay took) and leaves on its own. Tell your user so, and do not send it again.`;
+  }
+  return `${several ? `Not all of it was sent (${what})` : `NOT sent: ${what} did not leave`}: ${safe(run.errors.join('; '))}. ${later}`;
 }
 
 /** Throws the result for a no in a form: never an error, never an approval. */

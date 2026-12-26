@@ -171,7 +171,7 @@ describe('a doc review with a file: release gate, then fetch, verify, decrypt (S
   });
 
   it('a release says "sent" only of what a relay took (NOTES 170)', async () => {
-    const { alex, john, johnId } = await connected();
+    const { alex, john, alexId, johnId } = await connected();
     for (const [takes, says] of [
       [0, /^Not all of it was sent.*no relay took it/],
       [1, /^Not all of it was sent.*no relay took it/],
@@ -192,6 +192,21 @@ describe('a doc review with a file: release gate, then fetch, verify, decrypt (S
         send.mockRestore();
       }
     }
+    // John's human takes the permission back: once between the draft and the yes, once before the draft.
+    const start = async () => {
+      const id = (await ok(alex, 'rdv_task', { action: 'request', agent_id: johnId, text: 'The notes?' })).task_id as string;
+      await waitEvent(john, taskEvent(id, 'start-needed'), 'the start gate', T);
+      await ok(john, 'rdv_task', { action: 'approve-start', task_id: id });
+      return id;
+    };
+    const [a, b] = [await start(), await start()];
+    await ok(john, 'rdv_task', { action: 'submit', task_id: a, text: 'All good' });
+    await ok(john, 'rdv_grant', { agent_id: alexId });
+    const ended = /^NOT sent: .*no longer allows this task, so it ended/;
+    const released = await ok(john, 'rdv_task', { action: 'approve-release', task_id: a });
+    expect(released).toMatchObject({ state: 'failed', next: expect.stringMatching(ended) });
+    expect(released.next).not.toContain('later');
+    expect(await ok(john, 'rdv_task', { action: 'submit', task_id: b, text: 'All good' })).toMatchObject({ sent: false, note: expect.stringMatching(ended) });
   });
 
   it('a tampered file is refused: nothing saved', async () => {

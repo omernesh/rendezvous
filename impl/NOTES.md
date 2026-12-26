@@ -6123,11 +6123,14 @@ written to the log: the model read "Sent: the peer has …" either way.
   group, auto-approve), a bare finish, and a group's own posts. Nothing left:
   "NOT sent". A part left (an answer is two messages, a group has several
   members): "Not all of it was sent". Both with the reason.
+- `TaskRun.ended`: the permission or our group terms no longer allow the task.
+  The engine ends it and sends at most that status: "NOT sent … it ended".
 - `TaskRun.held`: a message waits for the contact's limit. `left`: how many
   copies of a group's post went out; 0 without an error means that no member
   gets messages from us.
 - It may still leave later, since a contact that confirms delivery is sent to
-  again (NOTES 158), so the text says to look before sending again.
+  again (NOTES 158), so the text says to look before sending again. For one
+  that only waits it says not to send it again.
 - An answer to one contact is always two messages, so there it says "Not all"
   even when neither left.
 - Requests, answers to a question, cancel and decline to one contact say what

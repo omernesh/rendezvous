@@ -540,6 +540,8 @@ export interface TaskRun {
   errors: string[];
   /** A message of this step waits with the agent (the contact's limit, or behind one no relay took): it has not left. */
   held?: true;
+  /** Nothing of ours was sent: the grant (or our group terms) no longer allows the task, so the engine ended it. */
+  ended?: true;
   /** A group lane's run: how many copies left, over all its posts and members. */
   left?: number;
 }
@@ -809,7 +811,8 @@ export async function submitDraft(
   }
   // Nothing to gate (a bare finish), or the grant no longer allows the task (the engine ended it, `scope`).
   delete l.releases[taskId];
-  return { run: await commit(home, agent, s, [step], audits, group) };
+  const run = await commit(home, agent, s, [step], audits, group);
+  return { run: step.events.some((e) => e.kind === 'failed' && e.code === 'scope') ? { ...run, ended: true } : run };
 }
 
 /**
@@ -885,7 +888,8 @@ async function releaseHeld(
     const sent = steps.flatMap((st) => st.outgoing.filter((o) => o.to === t.peer).map((o) => ({ sha256: sha256(stable(o.payload)), bytes: Buffer.byteLength(stable(o.payload)) })));
     audits.push({ ...audit(now, { peer: t.peer, capability: t.capability, id: taskId, approval: t.approval, group }, 'release', by, digest), sent });
   }
-  return commit(home, agent, s, steps, audits, group);
+  const run = await commit(home, agent, s, steps, audits, group);
+  return left ? run : { ...run, ended: true };
 }
 
 /** Throw away a draft (the human said no, or the model wants to redo it). Reduce-only. */

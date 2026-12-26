@@ -280,6 +280,11 @@ describe('rdv_group across three MCP servers', () => {
     expect(john.humanLog.find((l) => l.includes(revPhrase))).toContain('it refers to task');
     await ok(john, 'rdv_task', { action: 'approve-start', task_id: rev, group_id: groupId, confirm_phrase: revPhrase });
     expect(john.transcript.join('\n')).not.toContain(revPhrase);
+    // A result of hers is ready when her terms change.
+    const late = (await ok(alex, 'rdv_group', { action: 'request', group_id: groupId, text: 'One more line', agent_id: d.agent_id })).task_id as string;
+    await waitEvent(dana, (e) => e.type === 'task' && e.kind === 'start-needed' && e.task_id === late, 'dana: one more', T);
+    await ok(dana, 'rdv_task', { action: 'approve-start', task_id: late, group_id: groupId });
+    await ok(dana, 'rdv_task', { action: 'submit', task_id: late, group_id: groupId, text: 'Here.' });
     // Dana's human narrows her terms: members may invoke nothing on her now, and Alex's agent knows it.
     await ok(dana, 'rdv_group', { action: 'terms', group_id: groupId, invoke: [] });
     expect(forms.at(-1)).toContain('change your terms in group "Microsite launch"');
@@ -287,6 +292,7 @@ describe('rdv_group across three MCP servers', () => {
       const r = await alex.call('rdv_group', { action: 'request', group_id: groupId, text: 'Another one', agent_id: d.agent_id });
       return r.isError && r.text.includes('do not let members ask them') ? true : undefined;
     }, "alex's agent sees dana's new terms", T);
+    expect((await ok(dana, 'rdv_task', { action: 'approve-release', task_id: late, group_id: groupId })).next).toMatch(/^NOT sent: .*terms in this group no longer allow this task, so it ended/);
     // Leaving and removing are the human's: asked without approval, nothing happens.
     const leave = await john.call('rdv_group', { action: 'leave', group_id: groupId });
     expect(leave.isError).toBe(true);

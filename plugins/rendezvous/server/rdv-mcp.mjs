@@ -53911,11 +53911,12 @@ async function submitDraft(home, agent, registry2, taskId, draft, group) {
     if (group === void 0 && digest && typeof t.capability === "string" && autoApprovedFor(home, subjectOf(agent), t.peer, t.capability, now)) {
       return { run: await releaseHeld(home, agent, registry2, s2, taskId, held, digest, "auto-approve", audits, now), autoReleased: true };
     }
-    const run = await commit(home, agent, s2, [], audits, group);
-    return { run, held, digest };
+    const run2 = await commit(home, agent, s2, [], audits, group);
+    return { run: run2, held, digest };
   }
   delete l.releases[taskId];
-  return { run: await commit(home, agent, s2, [step], audits, group) };
+  const run = await commit(home, agent, s2, [step], audits, group);
+  return { run: step.events.some((e) => e.kind === "failed" && e.code === "scope") ? { ...run, ended: true } : run };
 }
 async function approveRelease(home, agent, registry2, taskId, digest, group) {
   const s2 = home.readTasks();
@@ -53966,7 +53967,8 @@ async function releaseHeld(home, agent, registry2, s2, taskId, r, digest, by, au
     const sent = steps.flatMap((st) => st.outgoing.filter((o) => o.to === t.peer).map((o) => ({ sha256: sha2564(stable(o.payload)), bytes: Buffer.byteLength(stable(o.payload)) })));
     audits.push({ ...audit(now, { peer: t.peer, capability: t.capability, id: taskId, approval: t.approval, group }, "release", by, digest), sent });
   }
-  return commit(home, agent, s2, steps, audits, group);
+  const run = await commit(home, agent, s2, steps, audits, group);
+  return left ? run : { ...run, ended: true };
 }
 function discardDraft(home, taskId, group) {
   const s2 = home.readTasks();
@@ -67573,14 +67575,18 @@ function pastePath(path, placeholder) {
 }
 var uncheckedNote = (outcome) => `Your user sent the approval form back without a yes in it (the box not ticked, or False), which approves nothing. ${outcome} If they meant yes, call the tool again: they must tick the box, or choose True, before they send it.`;
 function unsent(run, what) {
+  if (run.ended)
+    return `NOT sent: ${run.left !== void 0 ? "your user's terms in this group no longer allow" : "your user's permission for this contact no longer allows"} this task, so it ended. Tell your user so.`;
   const later = "Tell your user so. It may still leave on its own later: check rdv_status before you send it again.";
   if (!run.errors.length && !run.held && run.left !== 0)
     return void 0;
   if (!run.errors.length && run.left === 0)
     return `NOT sent: ${what} reached nobody, since no member of this group gets messages from your user's agent. Tell your user so.`;
-  const why = run.errors.length ? safe4(run.errors.join("; ")) : "a message waits (this contact's message limit, or an earlier message no relay took) and leaves on its own";
   const several = run.left !== void 0 ? run.left > 0 : (run.steps ?? []).reduce((n, s2) => n + s2.outgoing.length, 0) > 1;
-  return `${several ? `Not all of it was sent (${what})` : `NOT sent: ${what} did not leave`}: ${why}. ${later}`;
+  if (!run.errors.length) {
+    return `${several ? "Not all of it was sent yet" : "NOT sent yet"}: ${what} waits (this contact's message limit, or an earlier message no relay took) and leaves on its own. Tell your user so, and do not send it again.`;
+  }
+  return `${several ? `Not all of it was sent (${what})` : `NOT sent: ${what} did not leave`}: ${safe4(run.errors.join("; "))}. ${later}`;
 }
 function declined(why, outcome, extra = {}) {
   throw new Declined({
