@@ -103,6 +103,23 @@ async function remake(home: Home, peer: string): Promise<() => Promise<void>> {
 }
 
 describe('rdv_grant agent_id: grant an existing contact more (issue #1)', () => {
+  it('without a tier starts from the one the human gave before; a phrase still approves no family tier (NOTES 175)', async () => {
+    const tiers: unknown[] = [];
+    let answer: ElicitResult = { action: 'accept', content: { approve: true, tier: 'family' } };
+    const h: Human = { forms: [], inbound: (p) => (tiers.push((p.requestedSchema as { properties: { tier: { default: string } } }).properties.tier.default), answer) };
+    const { alex, j } = await connected({ alex: h });
+    expect(await ok(alex, 'rdv_grant', { agent_id: j.agent_id })).toMatchObject({ granted: true, tier: 'family' });
+    answer = { action: 'accept', content: { approve: true } };
+    expect(await ok(alex, 'rdv_grant', { agent_id: j.agent_id, invoke: [REVIEW] })).toMatchObject({ granted: true, tier: 'family' });
+    expect(tiers).toEqual(['stranger', 'family']);
+    expect(h.forms[1]).toContain('tier "family"');
+    // No form: nothing is granted, and no phrase is offered for that tier.
+    answer = { action: 'cancel' };
+    const r = await alex.call('rdv_grant', { agent_id: j.agent_id, confirm_phrase: 'a-b-c-123' });
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain('--tier family');
+  }, 40_000);
+
   it('by form: shows the contact and the terms, the human decides, a swapped contact is refused, and the grantor then books dinner over MCP', async () => {
     const h: Human = { forms: [] };
     let whileOpen: (() => Promise<void>) | undefined;

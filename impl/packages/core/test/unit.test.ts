@@ -36,6 +36,7 @@ import {
   PENDING_PER_SENDER,
   RESEND_LIMIT,
   defaultTier,
+  regrantTier,
   dtopic,
   idtopic,
   envelopeHash,
@@ -173,6 +174,14 @@ describe('discovery topics', () => {
   it('caps the default tier for claimed bindings', () => {
     expect(defaultTier('claimed')).toBe('stranger');
     expect(defaultTier('mailbox')).toBe('friend');
+  });
+
+  it('keeps the tier our human gave a contact, and only that one (NOTES 175)', () => {
+    expect(regrantTier({ tier: 'family', binding: 'claimed', inboundGranted: true })).toBe('family');
+    expect(regrantTier({ tier: 'stranger', binding: 'mailbox', inboundGranted: true })).toBe('stranger');
+    // Not granted by our human: the tier there is a placeholder.
+    expect(regrantTier({ tier: 'stranger', binding: 'mailbox', inboundGranted: false })).toBe('friend');
+    expect(regrantTier({ tier: 'family', binding: 'claimed' })).toBe('stranger');
   });
 });
 

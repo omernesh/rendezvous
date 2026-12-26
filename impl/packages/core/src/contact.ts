@@ -1617,6 +1617,15 @@ export function defaultTier(binding: Binding): Tier {
   return BINDING_STRENGTH[binding] === 0 ? CLAIMED_TIER_CAP : 'friend';
 }
 
+/**
+ * The tier of a grant to an existing contact when our human names none: the
+ * one they gave it before, else the default. Until our human has granted
+ * anything, `tier` is only a placeholder.
+ */
+export function regrantTier(c: Pick<Contact, 'tier' | 'binding' | 'inboundGranted'>): Tier {
+  return c.inboundGranted === true ? c.tier : defaultTier(c.binding);
+}
+
 export function parseFrequency(spec: string | undefined): { count: number; windowMs: number } | null {
   if (!spec) return null;
   const m = /^(\d+)\/(minute|hour|day)$/.exec(spec);
