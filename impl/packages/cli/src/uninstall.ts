@@ -10,7 +10,7 @@ import { CliError, Home, PROFILE_RE } from './home.js';
 import { NPM_PACKAGE, npmCopy } from './npmcopy.js';
 import { clean } from './output.js';
 import { longLockHolder, tryLongLock } from './fsutil.js';
-import { defaultServiceEnv, homeService, registeredListeners, removeService, type ServiceRunner, serviceStatus, spawnRunner } from './service.js';
+import { defaultServiceEnv, homeService, registeredListeners, removeService, serviceRole, type ServiceRunner, serviceStatus, spawnRunner } from './service.js';
 
 const SHIM_MARKER = 'rendezvous-installer-shim';
 const READY = 'rendezvous-release.txt';
@@ -177,15 +177,16 @@ export async function uninstallCmd({ out, values, tty }: Ctx, run: ServiceRunner
 
   const term = tty ?? processTty();
   if (!term.interactive) throw new CliError('uninstalling needs an interactive terminal: run it yourself. "rdv uninstall --dry-run" only shows what it would remove');
-  // Said before anything is removed: a listener or app that still uses an agent keeps its folder. Our own background listener is stopped below.
+  // Said before anything is removed: a listener or app that still uses an agent keeps its folder.
   const inUse = (h: Home): string | undefined => {
     const by = longLockHolder(h.listenerLockPath);
-    if (!by) return undefined;
+    // Only our own background listener is stopped below. That one is installed says nothing about who holds the agent now.
+    if (!by || (plan.services.includes(h) && by.role === serviceRole(homeService(h).name))) return undefined;
     const how = by.role?.startsWith('rdv listen') ? 'Stop it (Ctrl-C in its terminal)' : by.role?.startsWith('rdv service') ? `Stop it: rdv service remove --home "${h.dir}"` : 'Close your AI app';
     return `${h.dir}: in use by ${by.role ?? 'another process'} (pid ${by.pid}${by.here ? '' : ` on ${by.host}`}). ${how}`;
   };
   if (withAgents) {
-    const busy = plan.agents.filter((h) => !plan.services.includes(h)).flatMap((h) => inUse(h) ?? []);
+    const busy = plan.agents.flatMap((h) => inUse(h) ?? []);
     if (busy.length) throw new CliError(`${lines('An agent that would be deleted is in use:', busy).join('\n')}Then run this again. Nothing was changed.`);
   }
   term.say(`${shown}\n`);

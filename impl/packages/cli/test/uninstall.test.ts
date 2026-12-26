@@ -132,7 +132,7 @@ describe('rdv uninstall', () => {
     expect(there('.local/bin/rdv')).toBe(false);
   });
 
-  it.runIf(process.platform === 'linux')('waits for the background listener it stopped, then deletes its agent', async () => {
+  it.runIf(process.platform === 'linux')('with a background listener installed: refuses while something else has the agent, else waits for it to stop and deletes', async () => {
     const dir = join(root, '.config', 'systemd', 'user');
     mkdirSync(dir, { recursive: true });
     const home = join(root, '.rendezvous', 'alex');
@@ -140,6 +140,14 @@ describe('rdv uninstall', () => {
     const f = serviceDefinition(home, 'alex', { platform: 'linux', node: '/n', bin: join(root, '.rendezvous/src/impl/packages/cli/dist/src/bin.js'), userHome: root }).files[0];
     writeFileSync(f.path, f.content);
     const { tryLongLock } = await import('../src/fsutil.js');
+    // Installed, but the AI app or a terminal has the agent: refused before the question, and the listener and the app's entry stay.
+    const cursor = readFileSync(join(root, '.cursor/mcp.json'), 'utf8');
+    for (const role of ['rdv-mcp', 'rdv listen']) {
+      const other = tryLongLock(join(home, 'listener.lock'), role);
+      await expect(run({ 'with-agents': true }, 'delete my agent')).rejects.toThrow(new RegExp(`in use by ${role} [^]*Nothing was changed\\.`));
+      other.release!();
+      expect([existsSync(f.path), there('.rendezvous/alex'), readFileSync(join(root, '.cursor/mcp.json'), 'utf8')]).toEqual([true, true, cursor]);
+    }
     const lock = tryLongLock(join(home, 'listener.lock'), 'rdv service rdv-listen-alex');
     setTimeout(() => lock.release!(), 700); // still ending when the service manager has answered
     await run({ 'with-agents': true }, 'delete my agent');

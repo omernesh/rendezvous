@@ -63,7 +63,7 @@
 <h3 id="fixed">Fixed<a class="anchor" href="#fixed" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>"Add to Cursor" on the site works on Windows as well: there the button starts the package in the way Windows needs.</li>
-<li><code>rdv uninstall --with-agents</code> says at the start when your AI app or a terminal still uses the agent, and removes nothing until you close it. Before, it removed the rest first and then stopped.</li>
+<li><code>rdv uninstall --with-agents</code> checks before it asks whether your AI app or a terminal is using the agent at that moment. If so, it names it and removes nothing. Before, it removed the rest first and then stopped.</li>
 <li><code>rdv uninstall --with-agents</code> no longer fails now and then because the background listener it had just stopped was still closing.</li>
 <li><code>rdv service install</code> says "Restarted" only when a listener was running before, and otherwise "Installed".</li>
 </ul>

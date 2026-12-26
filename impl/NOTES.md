@@ -6279,7 +6279,9 @@ A walk with the published 0.28.0 as new people: in an app, one sentence and one 
   `installVerb` looks at what ran before. Windows prints a task's state in its
   own language, so holding `listener.lock` counts as well.
 - **`rdv uninstall --with-agents` while something listens.** An agent in use
-  is now named before the question, with nothing removed. The background
+  is now named before the question, with nothing removed. What counts is who
+  holds `listener.lock`, not whether a background listener is installed: the
+  AI app can hold the agent of an installed one. The background
   listener of this installation is stopped first; its process may live a
   moment longer (on Windows its files stay busy), so uninstall waits up to 5
   seconds and retries the delete. `stopWindowsListener` waits for the process
