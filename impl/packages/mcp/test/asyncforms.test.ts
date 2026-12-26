@@ -8,7 +8,7 @@
 // human can tick: it turns auto-approve on for that capability, with no
 // passphrase, and is never offered with a confirm phrase.
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ElicitRequest, ElicitResult } from '@modelcontextprotocol/sdk/types.js';
@@ -277,6 +277,36 @@ describe('approval forms that do not block the tool call (issue #103)', () => {
     } finally {
       await four.close();
     }
+  }, 60_000);
+});
+
+describe('a request with files (NOTES 168)', () => {
+  it('answered after the call returned: sent once; an app without forms is refused and told how', async () => {
+    const c = await connected();
+    await grantThroughForm(c);
+    const path = join(root, 'notes.txt');
+    writeFileSync(path, 'all good');
+    // Alex's app shows no forms.
+    const no = await c.alex.call('rdv_task', { action: 'request', agent_id: c.johnId, text: 'The notes', inline_files: [path] });
+    expect(no.isError).toBe(true);
+    expect(no.text).toMatch(/Nothing was sent.*rdv task request .* --home "/);
+    expect((await ok(c.john, 'rdv_task', { action: 'list' })).tasks).toEqual([]);
+
+    // Alex lets John ask for tasks too, by phrase.
+    const g = { agent_id: c.johnId, invoke: [REQUEST_URI] };
+    await c.alex.call('rdv_grant', g);
+    await ok(c.alex, 'rdv_grant', { ...g, confirm_phrase: phraseFromHumanLog(c.alex, c.johnId) });
+    await waitEvent(c.john, (e) => e.type === 'reverse_grant' && e.peer === c.alexId, 'the reverse grant', T);
+    const r = await ok(c.john, 'rdv_task', { action: 'request', agent_id: c.alexId, text: 'The notes', inline_files: [path] });
+    expect(r).toMatchObject({ status: 'awaiting_human' });
+    const form = await c.h.next('send this request, with your files');
+    expect((await ok(c.alex, 'rdv_task', { action: 'list' })).tasks).toEqual([]);
+    form.answer({ action: 'accept', content: { approve: true } });
+    const done = await waitEvent(c.john, approval(r.approval_id), 'the answer', T);
+    expect(done).toMatchObject({ outcome: 'decided', result: { state: 'submitted' } });
+    await waitEvent(c.alex, taskEvent(done.result.task_id, 'received'), 'the request', T);
+    expect((await ok(c.alex, 'rdv_task', { action: 'list' })).tasks).toHaveLength(1);
+    expect(c.john.home.readTasks().requests).toBeUndefined();
   }, 60_000);
 });
 

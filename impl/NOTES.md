@@ -1921,9 +1921,7 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       certificate generated per run). `bin.ts` never sets it and no
       environment variable or config does, so the CLI command always runs
       with the default block list.
-    - **Not here:** a `BlobStore` uploader (the owner uploads), files the
-      model attaches to a request through MCP (the held request above is the
-      human's, from their terminal), and any direct-transfer protocol
+    - **Not here:** a `BlobStore` uploader (the owner uploads), and any direct-transfer protocol
       (WebRTC). Tests:
       `cli/test/files.test.ts` (hostile names, part validation, the gate,
       quarantine, prepare and the release view, the commands),
@@ -6098,6 +6096,35 @@ say. What had to be known, or went wrong:
   listener whose owner is given by name can't be told from another user's,
   so `rdv uninstall` leaves it and names it with the command to remove it.
 
+## 168. A file with a request made in a chat (issue #176)
+
+Changes the choice of issue #53 that a model can't attach a file to a
+request. `rdv_task` "request" takes `inline_files` and `files` where this
+server can put a form (or its approval page) before the human; elsewhere, and
+on a gateway, it is refused before anything happens.
+
+- **The form** shows what the release form of a held request shows (recipient
+  with fingerprint, text, each file's name, size, hash and the path it was
+  read from), and the label the human gave the contact. It has no "Don't ask
+  again" box, and auto-approve does not cover it.
+- **Nothing is kept before the yes.** An answered form runs the call again
+  from its arguments (NOTES 96), so a request held at the first run would be
+  held twice. The request is checked (`checkRequest`), the form is bound to
+  its content without ID and time (`requestContentDigest`), and on a yes
+  `sendApprovedRequest` holds and releases it in one step: the same checks,
+  the same audit entry as `rdv task release`. A file that changed meanwhile
+  gives another digest, and nothing is sent.
+- **The path** is the real one, symlinks followed, for files prepared for
+  upload too: what the human reads is what was read.
+- **One message holds it all** (32 KiB): checked before the form opens. The
+  result says "Sent" only when a relay took it, for every release.
+- **No confirm phrase** for it: there is nothing to refer to until the yes.
+- Files in a Rendezvous home are refused before a form opens. The consent
+  guard still refuses `rdv task request --inline|--file` in a shell.
+- The other side must allow requests from us first. Someone who accepted an
+  invite only lets the inviter write, so there the inviter is told to ask in
+  a message.
+
 ## 169. An answer must fit in one message (issue #176)
 
 One message holds 32 KiB, and up to 7 files of 16 KiB were taken into a
@@ -6111,8 +6138,7 @@ completed, and "completed" went out alone.
 - "completed" is still sent when no relay took the answer: the answer has its
   place in the chain (`seq`, `prev`) then, so the other side sees the gap and
   asks for it again.
-- `rdv task request` with files has the same limit and no check yet: that
-  comes with the files from a chat.
+- A request with files has the same limit and its own check (168).
 
 ## 170. "Sent" only when it left (issue #176)
 

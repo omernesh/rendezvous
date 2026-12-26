@@ -133,6 +133,8 @@ describe('REST', () => {
     const text = JSON.stringify(doc);
     expect(text).not.toContain('"confirm_phrase"');
     expect(text).not.toContain('"inline_files"');
+    expect(text).not.toContain('A request may carry');
+    expect(text).toContain('A request made here cannot carry files.');
   });
 
   it('limits bodies and rates, and refuses foreign Host headers (DNS rebinding)', async () => {
