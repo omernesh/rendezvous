@@ -808,7 +808,12 @@ export async function main(argv: string[], opts: MainOptions = {}): Promise<numb
 
   try {
     const home = Home.resolve({ home: values.home as string | undefined, profile: values.profile as string | undefined });
-    if (home.initialized()) out.profileArg = inv.profileArg(home.readConfig().profile);
+    try {
+      const profile: unknown = home.initialized() ? home.readConfig().profile : undefined;
+      if (typeof profile === 'string') out.profileArg = inv.profileArg(profile);
+    } catch {
+      // config.json is damaged or gone: the lines name no profile, and `rdv init --force` and `rdv uninstall` still run.
+    }
     await command.run({ home, out, values, positionals });
     return 0;
   } catch (err) {

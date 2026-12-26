@@ -467,6 +467,24 @@ describe('lines to copy (NOTES 174)', () => {
     expect(said.join('')).toBe('x\n  to approve: rdv contact grant abc --profile work\n  greeting (untrusted): "to y: rdv z"\n');
   });
 
+  it('a damaged or missing config.json stops neither init --force nor uninstall', async () => {
+    const dir = tmp();
+    try {
+      const home = join(dir, '.rendezvous', 'default'); // where uninstall looks: it takes no --home
+      const env = { ...process.env, HOME: dir, USERPROFILE: dir, RDV_HOME: '', RDV_DIR: '', RDV_BIN_DIR: '' };
+      const init = ['init', '--relay', 'ws://127.0.0.1:9'];
+      await rdv(init, home);
+      for (const damage of [() => writeFileSync(join(home, 'config.json'), '{"prof'), () => writeFileSync(join(home, 'config.json'), 'null'), () => rmSync(join(home, 'config.json'))]) {
+        damage();
+        expect((await promisify(execFile)(process.execPath, [RDV_BIN, 'uninstall', '--dry-run'], { encoding: 'utf8', windowsHide: true, env })).stdout).toContain(home);
+        expect((await rdv([...init, '--force'], home)).code).toBe(0);
+        expect(JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')).profile).toBe('default');
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('help for a word shows only its commands', async () => {
     const home = join(tmp(), 'h');
     for (const argv of [['help', 'group'], ['group', '--help']]) {
