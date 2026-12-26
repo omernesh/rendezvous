@@ -37802,6 +37802,10 @@ var ContactBook = class {
       if (p.request.from === input2.from && (parseTimestamp(p.request.ts) ?? 0) <= at)
         delete this.state.pending[id];
     }
+    for (const [id, c] of Object.entries(this.state.candidates)) {
+      if (c.grant.from === input2.from && (parseTimestamp(c.grant.ts) ?? 0) <= at)
+        delete this.state.candidates[id];
+    }
     return true;
   }
   /** The counters go with the contact (bounded by our contacts, never by peers). */
@@ -40356,6 +40360,8 @@ function stepTransfer(state2, msg, supported) {
 
 // packages/core/dist/agent.js
 var OUTBOX_LIMIT = 64;
+var EARLY_PER_PEER = 8;
+var EARLY_LIMIT = 64;
 var HOLES_ASKED = 4;
 var BUFFER_PEER_LIMIT = 16;
 function receiptFloor(stamp, now = Date.now()) {
@@ -40446,6 +40452,13 @@ function nextHeldDue(state2, now = /* @__PURE__ */ new Date()) {
     return Date.parse(free ?? m?.retry ?? "") || now.getTime();
   }));
 }
+function nextEarlyDue(state2, now = /* @__PURE__ */ new Date()) {
+  const peers = Object.keys(state2.early ?? {});
+  if (!peers.length)
+    return null;
+  const book = new ContactBook(state2.book);
+  return peers.some((peer) => book.contact(peer, now)) ? now.getTime() : null;
+}
 var Agent = class _Agent extends EventEmitter {
   key;
   card;
@@ -40464,6 +40477,8 @@ var Agent = class _Agent extends EventEmitter {
    */
   holdOverLimit = false;
   buffer;
+  early;
+  started = false;
   cardSent;
   delivery;
   timing = RECEIPT_TIMING;
@@ -40500,6 +40515,7 @@ var Agent = class _Agent extends EventEmitter {
     this.channels = new Channels(state2?.channels ?? {});
     this.outbox = state2?.outbox ?? {};
     this.buffer = state2?.buffer ?? {};
+    this.early = state2?.early && typeof state2.early === "object" ? { ...state2.early } : {};
     this.cardSent = state2?.cardSent && typeof state2.cardSent === "object" ? { ...state2.cardSent } : {};
     this.delivery = {};
     for (const [peer, d] of Object.entries(state2?.delivery && typeof state2.delivery === "object" ? state2.delivery : {})) {
@@ -40537,7 +40553,8 @@ var Agent = class _Agent extends EventEmitter {
       ...this.restored ? { restored: this.restored } : {},
       ...this.deliveryToPersist(),
       ...this.sentToPersist(),
-      ...Object.keys(this.held).length ? { held: this.held } : {}
+      ...Object.keys(this.held).length ? { held: this.held } : {},
+      ...this.earlyToPersist()
     };
   }
   /** Only contacts' counts are kept. */
@@ -40589,8 +40606,12 @@ var Agent = class _Agent extends EventEmitter {
       this.unsubscribers.push(() => clearInterval(timer));
     }
     this.subscribeTopics();
+    this.started = true;
+    if (Object.keys(this.early).length)
+      this.enqueue(() => this.releaseEarly());
   }
   stop() {
+    this.started = false;
     for (const u of this.unsubscribers.splice(0))
       u();
     this.topicUnsub?.();
@@ -40974,10 +40995,14 @@ var Agent = class _Agent extends EventEmitter {
     if (sentCard)
       this.cardSent[contact.peer] = sentCard;
     this.emit("contact", contact);
+    if (this.started && Object.keys(this.early).length)
+      this.enqueue(() => this.releaseEarly());
     return contact;
   }
   rejectCandidate(grantId, opts = {}) {
-    return this.book.rejectCandidate(grantId, opts.block);
+    const c = this.book.rejectCandidate(grantId, opts.block);
+    this.early = this.earlyToPersist().early ?? {};
+    return c;
   }
   /**
    * Owner grants an existing contact rights towards us (ContactBook.allowInbound),
@@ -41915,7 +41940,11 @@ var Agent = class _Agent extends EventEmitter {
       return;
     if (payload.type === RESTORED_ACK_TYPE && this.handleRestoredAck(env, payload))
       await this.drainBuffer(env.from);
-    const order = this.channels.acceptInbound(env, { adopt: !this.keepsChannel(env.from) });
+    if (this.earlyFull(env, payload))
+      return this.drop("too many messages before our yes", env.from);
+    let order = this.channels.acceptInbound(env, { adopt: !this.keepsChannel(env.from) });
+    if (order.kind === "gap" && this.passesEarlyGap(env, payload))
+      order = this.channels.acceptInbound(env);
     if (order.kind === "duplicate")
       return this.oweAck(env, payload, true);
     if (order.kind === "fork" || order.kind === "rollback" || order.kind === "refused")
@@ -42043,6 +42072,66 @@ var Agent = class _Agent extends EventEmitter {
   /** Only contacts (or agents we asked by card) may park envelopes with us. */
   mayBuffer(peer) {
     return !!this.book.contact(peer) || this.book.outstandingTargets().has(peer) || this.groups.admittedPeers(this.id).has(peer);
+  }
+  isCandidate(peer) {
+    return Object.values(this.book.state.candidates).some((c) => c.grant.from === peer);
+  }
+  /**
+   * Someone who answered our probe approved us already and may write at once,
+   * before our human confirmed who they are. Its place in the chain is taken,
+   * so it could never come again: kept sealed until the yes (NOTES 171).
+   */
+  keepEarly(env) {
+    if (!this.earlyRoom(env.from))
+      return this.drop("too many messages before our yes", env.from);
+    this.early[env.from] = [...this.early[env.from] ?? [], env];
+  }
+  earlyRoom(peer) {
+    return (this.early[peer]?.length ?? 0) < EARLY_PER_PEER && Object.values(this.early).reduce((n, l) => n + l.length, 0) < EARLY_LIMIT;
+  }
+  /** No room for this one: its place in the chain stays free, so it is not receipted, and we ask for it after the yes (`inSeen`). */
+  earlyFull(env, payload) {
+    const c = this.channels.state[env.from];
+    if (this.mayBuffer(env.from) || !this.isCandidate(env.from) || !c || c.refused || env.seq <= c.inSeq)
+      return false;
+    if (payload.type.startsWith("rdv/") && payload.type !== TRANSFER_TYPE || this.earlyRoom(env.from))
+      return false;
+    c.inSeen = Math.max(c.inSeen ?? 0, env.seq);
+    this.early[env.from] ??= [];
+    return true;
+  }
+  /**
+   * Behind messages we had no room for. The peer's revoke counts at once, and
+   * after a no or a revoke nobody waits for them: the chain goes on here.
+   */
+  passesEarlyGap(env, payload) {
+    const c = this.channels.state[env.from];
+    if (this.mayBuffer(env.from) || c?.inSeen === void 0 || this.isCandidate(env.from) && payload.type !== "rdv/revoke")
+      return false;
+    return this.channels.skipGap(env.from, env, Date.now() + MAX_CLOCK_SKEW_MS);
+  }
+  /** Our human said yes: what the new contact wrote before is handed over now. What a no left is gone (`earlyToPersist`). */
+  async releaseEarly() {
+    this.early = this.earlyToPersist().early ?? {};
+    for (const [peer, list3] of Object.entries(this.early)) {
+      if (!this.book.contact(peer))
+        continue;
+      delete this.early[peer];
+      for (const env of list3) {
+        const opened = openEnvelope(this.key, env, /* @__PURE__ */ new Date(), { allowExpired: true });
+        if (!opened.ok)
+          this.drop(`early message lost (${opened.reason})`, env.seq);
+        else if (!this.book.admitInbound(peer, /* @__PURE__ */ new Date(), env.created))
+          this.drop("no grant for sender", peer);
+        else
+          this.emit("message", peer, opened.payload, env);
+      }
+      await this.askForHoles(peer, true);
+    }
+  }
+  earlyToPersist() {
+    const kept = Object.entries(this.early).filter(([peer]) => !this.book.isBlocked(peer) && (this.isCandidate(peer) || !!this.book.contact(peer)));
+    return kept.length ? { early: Object.fromEntries(kept) } : {};
   }
   bufferEnvelope(env, late2 = false) {
     if (!this.mayBuffer(env.from))
@@ -42246,6 +42335,7 @@ var Agent = class _Agent extends EventEmitter {
           delete this.delivery[from];
           delete this.sent[from];
           this.dropHeld(from);
+          this.early = this.earlyToPersist().early ?? {};
           this.emit("revoked", from, label);
         }
         return;
@@ -42411,6 +42501,8 @@ var Agent = class _Agent extends EventEmitter {
         return;
       }
       default:
+        if (!this.book.contact(from) && this.isCandidate(from))
+          return this.keepEarly(env);
         if (!this.book.admitInbound(from, /* @__PURE__ */ new Date(), env.created))
           return this.drop("no grant for sender", from);
         this.emit("message", from, payload, env);
@@ -42747,6 +42839,7 @@ function backupAgentState(state2) {
   s2.outbox = {};
   delete s2.buffer;
   delete s2.held;
+  delete s2.early;
   delete s2.restored;
   if (s2.groups)
     s2.groups.invites = {};
@@ -52647,7 +52740,7 @@ var DeliveryClock = class {
     let due;
     try {
       const state2 = this.home.readAgentState();
-      const dues = [nextDeliveryDue(state2.delivery, this.timing), nextGoneDue(state2.channels), nextWaitingDue(this.home), nextHeldDue(state2)].filter((x) => x !== null);
+      const dues = [nextDeliveryDue(state2.delivery, this.timing), nextGoneDue(state2.channels), nextWaitingDue(this.home), nextHeldDue(state2), nextEarlyDue(state2)].filter((x) => x !== null);
       due = dues.length ? Math.min(...dues) : null;
     } catch {
       return;
@@ -55358,6 +55451,8 @@ async function acceptInviteIn(agent, inv, greeting, opts = {}) {
   };
 }
 var profileArg = (profile) => profile === "default" ? "" : ` --profile ${profile}`;
+var noNameText = (c, profile) => c.label === void 0 ? `
+  no name for them yet: rdv contact label ${clean4(c.peer)} <name>${profileArg(profile)}, then "rdv send <name> \u2026" reaches them` : "";
 
 // packages/cli/dist/src/groups.js
 function memberViews(agent, members2) {
@@ -56027,8 +56122,7 @@ async function handleLocked(home, real, feed, opts, sweep, events, timeoutMs) {
       human: `pending requests full: dropped one (${total} so far). Someone may be flooding you; a dropped requester's retry is accepted.`
     }));
     agent.on("probe-overflow", (o) => events.push({ obj: overflowView(o), human: overflowText(o) }));
-    agent.on("contact", (c) => events.push({ obj: { event: "contact", ...contactView(c) }, human: `contact ${contactText(c)}${c.label === void 0 ? `
-  no name for them yet: rdv contact label ${clean4(c.peer)} <name>${profileArg(home.readConfig().profile)}, then "rdv send <name> \u2026" reaches them` : ""}` }));
+    agent.on("contact", (c) => events.push({ obj: { event: "contact", ...contactView(c) }, human: `contact ${contactText(c)}${noNameText(c, home.readConfig().profile)}` }));
     agent.on("invite-exposed", (x) => events.push({
       obj: { event: "invite-exposed", invite_id: x.invite.id, ...x.invite.label ? { invite_label: x.invite.label } : {}, from: x.from },
       human: `invite ${x.invite.id}${x.invite.label ? ` (for ${clean4(x.invite.label)})` : ""} was sent in the clear by ${clean4(x.from)}, so it was revoked; make a new one if you still want to invite them.`
@@ -56111,7 +56205,7 @@ async function handleLocked(home, real, feed, opts, sweep, events, timeoutMs) {
     });
     agent.on("task-abuse", (a) => events.push({ obj: { event: "task-abuse", ...a }, human: abuseText(a) }));
     agent.on("dropped", (reason, detail) => {
-      const quiet = reason.includes("duplicate");
+      const quiet = reason.includes("duplicate") || reason === "ack from a non-contact";
       const peer = detail?.peer;
       const hint = reason.startsWith("envelope chain fork") && !reason.includes("non-contact") && typeof peer === "string" ? `; its messages are refused until you check with them and run: rdv contact resync ${clean4(peer)}` : "";
       events.push({

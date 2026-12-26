@@ -1415,6 +1415,10 @@ export class ContactBook {
     for (const [id, p] of Object.entries(this.state.pending)) {
       if (p.request.from === input.from && (parseTimestamp(p.request.ts) ?? 0) <= at) delete this.state.pending[id];
     }
+    // And its answer to our probe, for the same reason (NOTES 171).
+    for (const [id, c] of Object.entries(this.state.candidates)) {
+      if (c.grant.from === input.from && (parseTimestamp(c.grant.ts) ?? 0) <= at) delete this.state.candidates[id];
+    }
     return true;
   }
 

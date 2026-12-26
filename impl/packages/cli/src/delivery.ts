@@ -6,7 +6,7 @@
 // (`nextDeliveryDue`) and runs an empty item then: `handleInbound` ends every
 // item with `deliveryTick`. A relay that comes back runs a reconnect item
 // (`FeedTransport.feedReconnect`), which republishes what is unconfirmed.
-import { type Agent, type AgentEvents, type DeliveryNews, type DeliveryResent, type DeliveryUnconfirmed, fingerprint, LOST_KINDS, type LostKind, type MessageExpired, nextDeliveryDue, nextGoneDue, nextHeldDue, type Payload, RECEIPT_TIMING, type ReceiptTiming, SendHeldError, type SendLimit } from '@rendezvous/core';
+import { type Agent, type AgentEvents, type DeliveryNews, type DeliveryResent, type DeliveryUnconfirmed, fingerprint, LOST_KINDS, type LostKind, type MessageExpired, nextDeliveryDue, nextEarlyDue, nextGoneDue, nextHeldDue, type Payload, RECEIPT_TIMING, type ReceiptTiming, SendHeldError, type SendLimit } from '@rendezvous/core';
 import type { Home } from './home.js';
 import { clean } from './output.js';
 import { nextWaitingDue } from './waiting.js';
@@ -74,7 +74,7 @@ export class DeliveryClock {
     let due: number | null;
     try {
       const state = this.home.readAgentState();
-      const dues = [nextDeliveryDue(state.delivery, this.timing), nextGoneDue(state.channels), nextWaitingDue(this.home), nextHeldDue(state)].filter((x) => x !== null);
+      const dues = [nextDeliveryDue(state.delivery, this.timing), nextGoneDue(state.channels), nextWaitingDue(this.home), nextHeldDue(state), nextEarlyDue(state)].filter((x) => x !== null);
       due = dues.length ? Math.min(...dues) : null;
     } catch {
       return; // mid-write: the next check looks again
