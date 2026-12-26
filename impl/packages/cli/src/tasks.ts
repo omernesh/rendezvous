@@ -63,7 +63,7 @@ import {
   type TaskRecord,
   type TaskStep,
 } from '@rendezvous/a2a';
-import { Agent, type Contact, effectiveInvoke, fingerprint, type GroupBody, type GroupRecord, groupRecipients, GROUPS_EXTENSION, memberIds, memberOf, type Payload, RECEIPTS_EXTENSION, type Transport } from '@rendezvous/core';
+import { Agent, canonicalBytes, type Contact, effectiveInvoke, fingerprint, type GroupBody, type GroupRecord, groupRecipients, GROUPS_EXTENSION, MAX_PLAINTEXT_BYTES, memberIds, memberOf, type Payload, RECEIPTS_EXTENSION, type Transport } from '@rendezvous/core';
 import { receiptsOff, sendOrHold } from './delivery.js';
 import type { PhraseTarget } from './consent.js';
 import { changedAttachment, describeFile, describeNote, fileSummaries, fileSummary, normalizeTaskFiles, pruneReceived, redactFilePart, rememberReceived } from './files.js';
@@ -456,6 +456,7 @@ export function describeHeldRequest(h: HeldRequest): string {
   const parts = [
     ...(h.text ?? []).map((t) => `text: ${JSON.stringify(t)}`),
     ...(h.input !== undefined ? [`input: ${JSON.stringify(h.input)}`] : []),
+    ...(h.expires !== undefined ? [`deadline: ${h.expires}`] : []),
     ...h.notes.map((n) => `file: ${describeNote(n)}`),
   ];
   return `request to ${h.peer} (${fingerprint(h.peer)}) for ${h.capability}: ${parts.join('; ')}`;
@@ -508,14 +509,14 @@ export function applyEffects(l: { readonly releases: Record<string, PendingRelea
   }
 }
 
-/** Send a step's messages. Returns errors; the step is applied either way. */
-async function sendAll(agent: Agent, step: TaskStep): Promise<string[]> {
+/** Send a step's messages. Returns errors; the step is applied either way. `onHeld`: one waits for the contact's message limit. */
+async function sendAll(agent: Agent, step: TaskStep, onHeld?: () => void): Promise<string[]> {
   const errors: string[] = [];
   for (const o of step.outgoing) {
     // No reply to a peer that is no longer a contact (the limiter just revoked it for abuse).
     if (!agent.book.contact(o.to)) continue;
     try {
-      await sendOrHold(agent, o.to, o.payload as unknown as Payload);
+      if (!(await sendOrHold(agent, o.to, o.payload as unknown as Payload))) onHeld?.();
     } catch (err) {
       errors.push(`sending to ${o.to} failed: ${(err as Error).message}`);
     }
@@ -537,6 +538,8 @@ export interface TaskRun {
    */
   notices: Array<{ kind: 'notify' | 'started' | 'auto-started'; taskId: string; peer: string; capability: string }>;
   errors: string[];
+  /** A message of this step waits with the agent (the contact's limit, or behind one no relay took): it has not left. */
+  held?: true;
 }
 
 /**
@@ -659,7 +662,7 @@ async function commit(home: Home, agent: Agent, s: TaskHostState, steps: TaskSte
   home.appendAudit(audits);
   const run: TaskRun = { steps, events: [], notices: [], errors: [], ...(group !== undefined ? { group, board: board!.events } : {}) };
   for (const step of steps) {
-    if (group === undefined) run.errors.push(...(await sendAll(agent, step)));
+    if (group === undefined) run.errors.push(...(await sendAll(agent, step, () => (run.held = true))));
     run.events.push(...step.events);
   }
   if (board) run.errors.push(...(await sendPosts(agent, board.posts)));
@@ -977,7 +980,12 @@ export function checkRequest(home: Home, agent: Agent, registry: CapabilityRegis
     created: now.toISOString(),
   };
   // Refused now, not at release, if it could not be sent as it stands (a dry run on a copy; nothing is kept of it).
-  askable(contact, capability, 'you', () => requestTask(structuredClone(s.engine), peer, capability, taskCtx(registry, contact, 'outbound', now), requestOptions(held, contact)));
+  const step = askable(contact, capability, 'you', () => requestTask(structuredClone(s.engine), peer, capability, taskCtx(registry, contact, 'outbound', now), requestOptions(held, contact)));
+  // One message carries it all: said before anyone is asked to approve what could not leave.
+  const size = Math.max(0, ...step.outgoing.map((o) => canonicalBytes(o.payload).length));
+  if (size > MAX_PLAINTEXT_BYTES) {
+    throw new CliError(`with its files this request is ${size} bytes, and one message carries at most ${MAX_PLAINTEXT_BYTES} (about 20 KiB of files in all). Nothing was sent: send fewer or smaller files, or upload a prepared one and send its link`);
+  }
   return held;
 }
 

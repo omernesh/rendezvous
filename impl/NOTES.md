@@ -6114,6 +6114,10 @@ on a gateway, it is refused before anything happens.
   `sendApprovedRequest` holds and releases it in one step: the same checks,
   the same audit entry as `rdv task release`. A file that changed meanwhile
   gives another digest, and nothing is sent.
+- **The path** is the real one, symlinks followed, for files prepared for
+  upload too: what the human reads is what was read.
+- **One message holds it all** (32 KiB): checked before the form opens. The
+  result says "Sent" only when a relay took it, for every release.
 - **No confirm phrase** for it: there is nothing to refer to until the yes.
 - Files in a Rendezvous home are refused before a form opens. The consent
   guard still refuses `rdv task request --inline|--file` in a shell.

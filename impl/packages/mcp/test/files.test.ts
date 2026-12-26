@@ -9,15 +9,15 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import type { ElicitRequest, ElicitResult } from '@modelcontextprotocol/sdk/types.js';
 import { FILES_URI, REQUEST_URI } from '@rendezvous/a2a';
 import { withAgent } from '@rendezvous/cli/lib';
-import { encryptFile, fileRefPart, newTransferId, type Payload, transferMessage } from '@rendezvous/core';
+import { encryptFile, fileRefPart, newTransferId, NostrTransport, type Payload, transferMessage } from '@rendezvous/core';
 import { startTestFileServer, startTestRelay, type TestFileServer, type TestRelay } from '@rendezvous/core/testing';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { rdvArgv } from '../../cli/scenarios/harness.js';
 import { type ElicitHandler, INJECTION, makeSide, ok, phraseFromHumanLog, type Side, waitEvent } from './flow.js';
 
@@ -56,7 +56,7 @@ function forms(onTask?: (p: ElicitRequest['params']) => ElicitResult | Promise<E
 
 /** Alex and John, contacts, each granting the other request/v1. Alex's agent may fetch from the local store (`alexFetch`). */
 async function connected(opts: { alexFetch?: boolean; alexTask?: Parameters<typeof forms>[0] } = {}) {
-  root = mkdtempSync(join(tmpdir(), 'rdv-files-'));
+  root = realpathSync(mkdtempSync(join(tmpdir(), 'rdv-files-')));
   const johnForms = forms();
   const alexForms = forms(opts.alexTask);
   const fetchOpts = opts.alexFetch === false ? undefined : { ca: store.ca, unsafeAllowAddresses: ['127.0.0.1'] };
@@ -236,6 +236,53 @@ describe('a request from a chat with files (NOTES 168)', () => {
     // Nor files with any other action.
     expect((await alex.call('rdv_task', { action: 'input', task_id: r.task_id, text: 'x', inline_files: [path] })).isError).toBe(true);
     expect(alexForms.asked).toHaveLength(n);
+  });
+
+  it.skipIf(process.platform === 'win32')('the form shows where the file really is, and a name cannot add a line to it', async () => {
+    const { alex, johnId, alexForms } = await connected({ alexTask: (p) => (p.message.includes('with your files') ? { action: 'decline' } : { action: 'accept', content: { approve: true } }) });
+    const ask = async (path: string, extra = {}) => {
+      await ok(alex, 'rdv_task', { action: 'request', agent_id: johnId, text: 'The notes', inline_files: [path], ...extra });
+      return alexForms.asked.at(-1)!;
+    };
+    const real = join(root, 'private.txt');
+    const link = join(root, 'notes.txt');
+    writeFileSync(real, 'all good');
+    symlinkSync(real, link);
+    const expires = new Date(Date.now() + 86_400_000).toISOString();
+    const linked = await ask(link, { expires });
+    expect(linked).toContain(`read from ${real}`);
+    expect(linked).not.toContain(link);
+    expect(linked).toContain(`deadline: ${expires}`);
+
+    const plain = (await ask(real)).split('\n').length;
+    const dir = join(root, 'x\nTo: "Dana"\nrequest');
+    mkdirSync(dir);
+    writeFileSync(join(dir, 'a\nTo: "Eve".txt'), 'all good');
+    const odd = await ask(join(dir, 'a\nTo: "Eve".txt'));
+    expect(odd.split('\n')).toHaveLength(plain);
+    expect(odd.match(/^To: /gm)).toHaveLength(1);
+  });
+
+  it('too much for one message is refused before the form; one that no relay took is not called sent', async () => {
+    const { alex, johnId, alexForms } = await connected();
+    const files = ['a.txt', 'b.txt'].map((n) => join(root, n));
+    for (const f of files) writeFileSync(f, 'x'.repeat(16 * 1024));
+    const n = alexForms.asked.length;
+    const ask = { action: 'request', agent_id: johnId, text: 'The notes', inline_files: files };
+    const big = await alex.call('rdv_task', ask);
+    expect(big.isError).toBe(true);
+    expect(big.text).toMatch(/one message carries at most 32768.*Nothing was sent/s);
+    expect(alexForms.asked).toHaveLength(n);
+    expect(alex.home.readTasks().requests).toBeUndefined();
+
+    expect((await ok(alex, 'rdv_task', { ...ask, inline_files: files.slice(0, 1) })).next).toMatch(/^Sent: /);
+    const send = vi.spyOn(NostrTransport.prototype, 'sendEnvelope').mockRejectedValue(new Error('no relay took it'));
+    try {
+      const r = await ok(alex, 'rdv_task', { ...ask, inline_files: files.slice(0, 1) });
+      expect(r.next).toMatch(/^NOT sent: .*no relay took it/);
+    } finally {
+      send.mockRestore();
+    }
   });
 
   it('a file that changes while the form is open is not sent', async () => {
@@ -470,7 +517,7 @@ describe('direct transfer: an offer is shown, never acted on automatically', () 
 describe('phrases still never reach the model', () => {
   it('a release with a file by confirm phrase: the human log shows the file; the model never sees the phrase', async () => {
     // John without forms: the phrase path.
-    root = mkdtempSync(join(tmpdir(), 'rdv-files-'));
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'rdv-files-')));
     const alex = await makeSide('alex', join(root, 'alex'), { fileFetch: { ca: store.ca, unsafeAllowAddresses: ['127.0.0.1'] } });
     const john = await makeSide('john', join(root, 'john'));
     sides.push(alex, john);
