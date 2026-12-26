@@ -67608,6 +67608,9 @@ function pastePath(path, placeholder) {
 var uncheckedNote = (outcome) => `Your user sent the approval form back without a yes in it (the box not ticked, or False), which approves nothing. ${outcome} If they meant yes, call the tool again: they must tick the box, or choose True, before they send it.`;
 var REQUEST_FILES = "A request may carry your user's files, only ones they named (inline_files: up to 16 KiB each, about 20 KiB in all; files: prepared and uploaded): your user sees them in an approval form, and nothing is sent before their yes. Without a form it is refused. ";
 function sentNote(run, what, then = "") {
+  if (run.steps.reduce((n, s2) => n + s2.outgoing.length, 0) > 1 && (run.errors.length || run.held)) {
+    return `Not all of it was sent: ${run.errors.length ? safe4(run.errors.join("; ")) : "a part waits (this contact's message limit, or an earlier message no relay took) and leaves on its own"}. Tell your user so. It may still leave on its own later: check rdv_status before you send it again.`;
+  }
   if (run.errors.length) {
     return `NOT sent: ${what} did not leave (${safe4(run.errors.join("; "))}). Tell your user so. It may still leave on its own later: check rdv_status before you send it again.`;
   }

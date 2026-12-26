@@ -981,6 +981,10 @@ const REQUEST_FILES =
 
 /** What became of a step the human approved: "Sent" only when it left (a relay took it). */
 function sentNote(run: TaskRun, what: string, then = ''): string {
+  // An answer is two messages (itself, then "completed"): one may leave without the other.
+  if (run.steps.reduce((n, s) => n + s.outgoing.length, 0) > 1 && (run.errors.length || run.held)) {
+    return `Not all of it was sent: ${run.errors.length ? safe(run.errors.join('; ')) : "a part waits (this contact's message limit, or an earlier message no relay took) and leaves on its own"}. Tell your user so. It may still leave on its own later: check rdv_status before you send it again.`;
+  }
   if (run.errors.length) {
     return `NOT sent: ${what} did not leave (${safe(run.errors.join('; '))}). Tell your user so. It may still leave on its own later: check rdv_status before you send it again.`;
   }

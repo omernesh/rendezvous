@@ -264,7 +264,7 @@ describe('a request from a chat with files (NOTES 168)', () => {
   });
 
   it('too much for one message is refused before the form; one that no relay took is not called sent', async () => {
-    const { alex, johnId, alexForms } = await connected();
+    const { alex, john, alexId, johnId, alexForms } = await connected();
     const files = ['a.txt', 'b.txt'].map((n) => join(root, n));
     for (const f of files) writeFileSync(f, 'x'.repeat(16 * 1024));
     const n = alexForms.asked.length;
@@ -282,6 +282,22 @@ describe('a request from a chat with files (NOTES 168)', () => {
       expect(r.next).toMatch(/^NOT sent: .*no relay took it/);
     } finally {
       send.mockRestore();
+    }
+
+    // An answer is two messages; here only the second one fails.
+    const asked = await ok(john, 'rdv_task', { action: 'request', agent_id: alexId, text: 'And yours?' });
+    await waitEvent(alex, taskEvent(asked.task_id, 'start-needed'), 'the start gate', T);
+    await ok(alex, 'rdv_task', { action: 'approve-start', task_id: asked.task_id });
+    await ok(alex, 'rdv_task', { action: 'submit', task_id: asked.task_id, text: 'Here they are' });
+    const real = NostrTransport.prototype.sendEnvelope;
+    let sent = 0;
+    const half = vi.spyOn(NostrTransport.prototype, 'sendEnvelope').mockImplementation(function (this: NostrTransport, ...a) {
+      return ++sent === 2 ? Promise.reject(new Error('no relay took it')) : real.apply(this, a);
+    });
+    try {
+      expect((await ok(alex, 'rdv_task', { action: 'approve-release', task_id: asked.task_id })).next).toMatch(/^Not all of it was sent: .*no relay took it/);
+    } finally {
+      half.mockRestore();
     }
   });
 
