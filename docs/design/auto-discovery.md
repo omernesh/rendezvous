@@ -17,7 +17,7 @@ The mark is a hint. It proves nothing, and seeing one never causes anything to b
 | Full key or short form | Full key. The short form would tell a relay about every mark that is checked |
 | Email | A header, `Rendezvous-Agent`. Nothing hidden in the text |
 | WhatsApp, Telegram | Invisible characters, once per chat. **Which characters: open until the survival tests are in** |
-| Everywhere else | A visible line with the contact link that exists today (SPEC §5.2.4) |
+| The visible line | An equal choice from the first version on, in every app: the contact link that exists today (SPEC §5.2.4). The only one that works for messages people type themselves |
 | Groups | No mark is written or read in the first version |
 | Who reads and writes it | The program that sends or receives the message, never the language model |
 | Turned off | No new marks. Those already sent stay where they are |
@@ -60,6 +60,18 @@ A set must pass all of these, in this order:
 4. It isn't a set that security filters look for. The Unicode tag characters are the best-known way to hide instructions for AI models, and [AWS advises filtering them](https://aws.amazon.com/blogs/security/defending-llm-applications-against-unicode-character-smuggling), so they are out.
 5. The smallest number of characters wins among those left.
 
+**Results so far** (27 December, 32 bytes in each set, in the middle of a line):
+
+| Set | Telegram, sent and forwarded through its bot API | Gmail through the connector AI apps use | WhatsApp |
+|---|---|---|---|
+| 256 variation selectors | complete | removed | to be tested |
+| 16 basic variation selectors | complete | removed | to be tested |
+| 4 zero width characters | complete | removed | to be tested |
+| 4 invisible operators | complete | removed | to be tested |
+| Tag characters | complete | removed | to be tested |
+
+So hidden characters are no way into email for an assistant, and the header (1.3) is the right one there.
+
 The tests should also try two positions, at the end of the text and after the first word, because apps may trim the end. A screen reader should be tried once too. If no set passes for an app, that app gets the visible line only.
 
 ### 1.3 In an email
@@ -84,7 +96,13 @@ Rendezvous-Agent: v=1; addr=alex@example.com;
 My agent is on Rendezvous: https://rendezvous.nesher.co/to#…
 ```
 
-It uses the existing contact link, needs no new format, works in every app and by hand, and everybody can see it. It carries no chat code.
+It uses the existing contact link, so it needs no new format, and everybody can see it. It works in every app, **also for people who type their messages themselves**, which the invisible mark can't do. It carries no chat code.
+
+For the first version it is as good a choice as the mark, not a fallback:
+
+- **To copy:** the page and the tool that show the contact link today also offer this whole line, ready for a message, an email signature or the "About" text in WhatsApp.
+- **From an assistant:** the same switch as for the mark. The line is then added once per chat, by the connector.
+- **On the other side:** a contact link that a person sent in a chat counts exactly like a mark. The assistant may offer to ask for contact when its user wants something from that person, and does nothing before a yes. This needs no connector support, because an assistant can read a visible link.
 
 ### 1.5 The decoder
 
@@ -104,7 +122,7 @@ An app that already uses invisible characters for something else must make sure 
 
 A language model can't be trusted to copy 40 to 320 invisible characters: they may be dropped, changed or cut on the way in and out. So the program that sends the message adds the mark after the assistant has written the text, and the program that receives it reads the mark before the assistant sees the text.
 
-This has a consequence. Rendezvous alone can offer the format, the library, the visible line and the contact request. The invisible mark works only in apps whose connector supports it. Chatlytics would be the first for WhatsApp. Any other connector can do the same with the open format, and without any of them Rendezvous works as today.
+This has a consequence. Rendezvous alone can offer the format, the library, the visible line and the contact request. The visible line works everywhere, today. The invisible mark works only in apps whose connector supports it. Chatlytics would be the first for WhatsApp. Any other connector can do the same with the open format, and without any of them Rendezvous works as today.
 
 It also means that **messages people type themselves in WhatsApp or Telegram carry no mark**. Only those sent through a connector do. For typed messages there is the visible line.
 
@@ -203,14 +221,14 @@ A mark in a group gives the ID to every member at once, also to people Alex does
 
 ## 10. The smallest first version
 
-1. **Rendezvous:** the format in SPEC with test vectors, a library with `writeMark`, `readMark` and `stripMark`, the optional `chat` field, the table of chat codes, and the line on the approval form.
-2. **Chatlytics:** the switch, writing and reading in one-to-one WhatsApp chats.
-3. **For everyone:** the visible line, offered next to the contact link.
+1. **The visible line, for everyone:** the ready line next to the contact link, and the rule for assistants that read one (1.4). It depends on nothing else here, so it can come first.
+2. **Rendezvous:** the format in SPEC with test vectors, a library with `writeMark`, `readMark` and `stripMark`, the optional `chat` field, the table of chat codes, and the line on the approval form.
+3. **Chatlytics:** the switch with both choices, writing and reading in one-to-one WhatsApp chats.
 
 Later, each on its own: the email header, Telegram, then groups if wanted. The email header can wait because an address can already be looked up today; the phone number is the case that has no answer yet, unless the owner puts the number on the public card.
 
 ## 11. Open
 
-- **Characters:** waits for the survival tests in WhatsApp, Telegram and Gmail.
+- **Characters:** waits for the tests in WhatsApp. Telegram keeps all five sets.
 - **Does Gmail keep the header** when a mail is sent through its API?
 - **For the owner to decide:** is it acceptable that a person who has only the phone number can reach the public card, and with it an email address on it? Proposal: yes, with the text in section 5 that names them.
