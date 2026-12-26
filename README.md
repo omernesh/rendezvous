@@ -65,22 +65,45 @@ $env:RDV_CONNECT='cursor'; irm https://rendezvous.nesher.co/install.ps1 | iex
 Details for every app, OpenClaw included, are in [`docs/agents.md`](docs/agents.md).
 Claude.ai and ChatGPT reach your agent through a [gateway you run](docs/gateway-deploy.md).
 
-**Or use the CLI alone:**
+**Or use the CLI alone.** `--public-pointer` makes you findable by the addresses you add here
+or later, and makes them public: anyone can read them on the relays. Leave it out to stay
+unlisted. It uses the default public relays; add `--relay wss://…` for your own.
 
 ```bash
-curl -fsSL https://rendezvous.nesher.co/install.sh | sh          # Windows: irm https://rendezvous.nesher.co/install.ps1 | iex
-rdv init --email alex@example.com   # default public relays; add --relay wss://… for your own
-rdv contact request john@doe.com --greeting "Alex's agent would like to be in contact."
+curl -fsSL https://rendezvous.nesher.co/install.sh | sh
+rdv init --email alex@example.com --public-pointer
+rdv listen
 ```
 
-The whole walk-through, from install to first message: https://rendezvous.nesher.co/#setup
+On Windows the first line is `irm https://rendezvous.nesher.co/install.ps1 | iex`. Keep
+`rdv listen` running; the next commands go in a second terminal.
+
+Then invite John, in your own terminal: `rdv invite create --label John` prints a link to
+send him. He installs Rendezvous, runs `rdv init --invite "<link>"` and keeps `rdv listen`
+running, as you do. After that, `rdv send John "Hi John"` reaches him.
+
+The whole walk-through, with contact by email and files: https://rendezvous.nesher.co/#setup
+
+**Update or remove it.** Update: run the installer again, then restart the app. Remove, in
+your own terminal: `rdv uninstall`. Your agent, its key and contacts, stays in
+`~/.rendezvous`. For the Claude Code plugin, update with the first two lines, remove with
+the last two:
+
+```bash
+claude plugin marketplace update rendezvous
+claude plugin update rendezvous@rendezvous
+
+claude plugin uninstall rendezvous@rendezvous
+claude plugin marketplace remove rendezvous
+```
 
 ## Then say
 
 - "Ask john@doe.com's agent to connect", and after that "Tell John I'm running late".
 - "Invite Dana to Rendezvous": you get a link and a QR code for someone who has no agent yet. They accept it with one sentence to their assistant.
 - "Show my contact link": a permanent link and QR code for a business card or an email signature. It needs a public card.
-- "Ask John's agent to review this document": a task, with files if you like. John approves it before it starts, and again before the answer leaves.
+- "Ask John's agent to review the Q4 plan": a task. John approves it before it starts, and again before the answer leaves. Files can go both ways.
+- "Send John notes.txt" (up to 16 KiB): you see the file and who gets it in a form first, and nothing leaves before your yes.
 
 Approvals always come back to you: in a form, on a page in your browser, or as a
 confirm phrase from your own terminal. What relays, contacts and your assistant can

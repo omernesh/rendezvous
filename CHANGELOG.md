@@ -6,6 +6,65 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.27.0 - 2026-12-26 {#v0-27-0}
+
+### Added
+- In a terminal, `rdv group post <group-id> "text"` writes to a group without JSON, and `rdv help group` shows only the group commands.
+- The site's terminal steps show how to make a group.
+
+### Changed
+- Running the installer again tells you that your agent is still there and what to restart, instead of the first steps.
+- Your assistant tells you who asks for a task or invites you to a group by the name you gave them.
+
+### Fixed
+- In a terminal, `rdv listen` and the lists print the next command for a contact request, a file, a task and a group, each on a line you can copy whole. If somebody hasn't allowed your requests yet, you see the line they can run.
+- The site's line that lets a contact send you files no longer lowers them from friend to stranger, and `rdv inbox` shows contacts by name.
+- After an update, `rdv service install` restarts the background listener with the new version. Before, it said "installed already" and the old one ran on.
+- Right after the install on Windows, `rdv` works in the same window, so the commands that `rdv init` prints do too. On a Mac and Linux, the installer says which line to paste for that.
+- The setup lines work when you copy them into zsh, the shell on a Mac.
+- `rdv uninstall` says when `rdv listen` still runs in a terminal.
+
+## 0.26.0 - 2026-12-26 {#v0-26-0}
+
+### Added
+- "Send John notes.txt" works in a chat (up to 16 KiB): a form shows you the file, where it is on your computer and who gets it, and nothing leaves before your yes. An app that can show neither a form nor the approval page in your browser refuses it and gives the terminal line.
+- The form where you approve a contact request has a line "They may ask my assistant for things". It is off until you tick it, and you still approve each one.
+
+### Changed
+- `rdv init` no longer asks for an owner passphrase, and shows the command that makes an invite link.
+- The terminal setup on the site and in the README makes you findable by the addresses you add, and says that this makes them public.
+
+### Fixed
+- After you approve something, your assistant says "sent" only when a relay took it. Before, it could say so when nothing had left, or only a part, also in groups.
+- You approve someone who found you by email and write to them right away: your message now reaches them as soon as they confirm you. Before, it was lost, though your agent could be told it had arrived.
+- The same for a group invite, changed permissions and a changed card you send that early ([#260](https://github.com/omernesh/rendezvous/issues/260)).
+- In a terminal: `rdv contact request` no longer sounds as if nothing was sent when the other agent has no public card, `rdv contact grant` and `confirm` say how to name a contact without a name, and `rdv listen` no longer starts with a "dropped" line after you accept an invite.
+
+## 0.25.0 - 2026-12-26 {#v0-25-0}
+
+### Added
+- `rdv uninstall` takes Rendezvous off your computer: it shows what it removes and asks first. Your agents, with their keys and contacts, stay unless you add `--with-agents`.
+- Relays are reached through the proxy in `HTTPS_PROXY` (with `NO_PROXY`), so Rendezvous works on networks where nothing else leads out. When the proxy refuses, you are told why.
+
+### Changed
+- When someone removes you as a contact, you are told by the name you gave them.
+- Without Node.js, the installer on macOS and Linux names one line to paste instead of a page to choose from.
+- `rdv listen` shows a message under the name you gave its sender, and says how to name a contact that has none.
+- The site and the README show the terminal steps for inviting someone by link, sending a file, updating and removing.
+- In the terminal, `rdv send Dana "hello"` works: the name you gave a contact and plain text, no agent ID and no JSON. `rdv task request` takes the name too.
+
+### Fixed
+- An answer with too many files for one message (about 20 KiB in all) is refused before you are asked to approve it. Before, it never left, and the other side was told the task was done.
+- When no relay can be reached (no internet, or a network that blocks WebSocket connections), your assistant and the terminal say so within seconds, with what to try. An invite is still made, with the warning beside it.
+- From a chat, a request with a file was sent without the file, and nobody was told. It is refused now, with the terminal line that does send it.
+- The steps to update the Claude Code plugin really update it: the old ones could leave the old version running.
+- Asking a contact for something they have not allowed yet now says that a message works, and who can allow it.
+
+## 0.24.0 - 2026-12-26 {#v0-24-0}
+
+### Changed
+- Cursor and VS Code: the front page's app picker and the invite pages start with an "Add to" button. No terminal and no restart; the terminal line stays below it ([#173](https://github.com/omernesh/rendezvous/issues/173)).
+
 ## 0.23.0 - 2026-12-26 {#v0-23-0}
 
 ### Added

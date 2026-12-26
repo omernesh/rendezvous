@@ -34,9 +34,9 @@
 
   # The release to download and the SHA-256 of its files. Written by impl/scripts/release.mjs, never by hand.
   # Without a release here, the installer builds from source.
-  $Release = '0.23.0'
-  $ShaRdv = 'ffbe94d2ef42d35313385fdc72871083d60abe448f4760b9fa533e276efc527e'
-  $ShaRdvMcp = 'feab92d5e78be08411429e4b598e8ff9a6ec60ea299e31ac829a5bd4428cf702'
+  $Release = '0.27.0'
+  $ShaRdv = '734eb23bdcbe1964ed9f8fb0226fe88945a2829eece12786d161c7c1696f60a7'
+  $ShaRdvMcp = 'ce9b381045753346250ad6d98228208f9d3d8ffdc940591ed3c2ac399353ab16'
   $ShaLicenses = '24d2c07f789bcb1ed409a9aeab37fc256bd68b35cab87b5b932c41ec5c7524cd'
   $ReleaseUrl = 'https://github.com/omernesh/rendezvous/releases/download'
   # A folder holding this file was filled by this installer from a release.
@@ -94,7 +94,9 @@
       $lines += 'setlocal', 'set "RDV_CP="', 'for /f "tokens=2 delims=:." %%c in (''chcp'') do set "RDV_CP=%%c"', 'chcp 65001 >nul'
       $lines += "node `"$path`" %*", 'set "RDV_EXIT=%ERRORLEVEL%"', 'if defined RDV_CP chcp %RDV_CP% >nul', 'exit /b %RDV_EXIT%'
     } else {
-      $lines += "node `"$path`" %*"
+      # Leaves the batch file first: `rdv uninstall` deletes it, and cmd would end with an error looking for its next
+      # line. Node's exit code stays (NOTES 166). `exit /b` here would lose that again.
+      $lines += "(goto) 2>nul & node `"$path`" %*"
     }
     return ($lines -join "`r`n") + "`r`n"
   }
@@ -290,6 +292,13 @@
     }
   }
 
+  # Run with "irm ... | iex", this is the person's own window: `rdv` works in it at once, also for the commands that
+  # `rdv init` prints. Nothing is saved. Run as a file, it may be a process of its own, so nothing is promised.
+  $here = -not $onPath -and -not $PSCommandPath
+  if ($here -and -not @("$env:Path" -split [IO.Path]::PathSeparator | Where-Object { $_.Trim() -and ((NormDir $_) -ieq $want) })) {
+    $env:Path = "$env:Path".TrimEnd([IO.Path]::PathSeparator) + [IO.Path]::PathSeparator + $BinDir
+  }
+
   Write-Host ''
   Write-Host 'Rendezvous is installed.' -ForegroundColor Green
   if (-not $onPath) {
@@ -304,7 +313,7 @@
     # Windows that the environment changed.
     $q = $BinDir.Replace("'", "''")
     Write-Host "  `$k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', `$true); `$k.SetValue('Path', ([string]`$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames')).TrimEnd(';') + ';$q', 'ExpandString'); [Environment]::SetEnvironmentVariable('RDV_PATH_REFRESH', `$null, 'User')"
-    Write-Host "Until then, call it by full path:" -ForegroundColor Yellow
+    Write-Host $(if ($here) { "In this window 'rdv' works already. In another one, until then, call it by full path:" } else { 'Until then, call it by full path:' }) -ForegroundColor Yellow
     Write-Host "  & `"$(Join-Path $BinDir 'rdv.cmd')`" --help"
   }
   if ($App) {
@@ -318,7 +327,7 @@
   }
   $guide = 'https://github.com/omernesh/rendezvous/blob/main/docs/agents.md'
   # These work at once, also before the saved PATH is changed.
-  $rdv = if ($onPath) { 'rdv' } else { "& `"$(Join-Path $BinDir 'rdv.cmd')`"" }
+  $rdv = if ($onPath -or $here) { 'rdv' } else { "& `"$(Join-Path $BinDir 'rdv.cmd')`"" }
   # Versions before "rdv connect" get the guide alone.
   $ErrorActionPreference = 'Continue'
   $apps = (& (Join-Path $BinDir 'rdv.cmd') connect 2>$null | Out-String).Trim()
@@ -330,10 +339,26 @@
   } else {
     $others = "Other agents (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf,`nGrok Build, OpenClaw, Hermes, Muse Code): $guide"
   }
-  Write-Host @"
+  # An agent made before this run: this is an update.
+  $agentHome = if ($env:RDV_HOME) { $env:RDV_HOME } else { Join-Path $HOME '.rendezvous\default' }
+  $updated = (Test-Path -LiteralPath (Join-Path $agentHome 'agent.json')) -or (Test-Path -Path (Join-Path $HOME '.rendezvous\*\agent.json'))
+  if ($updated) {
+    Write-Host @"
 
-Next steps:
-  $rdv init --email alex@example.com --public-pointer   # with your email; --public-pointer makes it findable; --relay wss://... for your own
+You already have an agent here. It and its contacts are as they were: nothing to set up again.
+Restart your AI app, and stop and start "rdv listen" if it runs: until then they use the version from before.
+If you installed the background listener, this restarts it with the new version:
+  $rdv service install
+
+$others
+
+Docs: https://rendezvous.nesher.co
+"@
+  } else {
+    Write-Host @"
+
+Next steps, with your own email (--public-pointer makes it findable; add --relay wss://... for a relay of your own):
+  $rdv init --email alex@example.com --public-pointer
   $rdv whoami
   $rdv listen
 
@@ -348,6 +373,7 @@ $others
 
 Update later by running the installer again. Docs: https://rendezvous.nesher.co
 "@
+  }
   if ($Release -and $HasClone -and -not $AskedSource) {
     Write-Host "`nThis install builds from source. For the ready-made files, which need only Node.js, delete $Dir and run the installer again. Your agent is kept elsewhere."
   }

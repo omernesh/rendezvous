@@ -14,7 +14,9 @@ import {
   FREE_MESSAGE_TYPES,
   generateKey,
   MEETING_CAPABILITIES,
+  GROUPS_EXTENSION,
   MEETINGS_CAPABILITY,
+  nextEarlyDue,
   NostrTransport,
   openEnvelope,
   plainSendFamily,
@@ -68,6 +70,130 @@ describe('two agents over a Nostr relay', () => {
     agents.push(a);
     return a;
   };
+
+  it('keeps a group invite, a newer card and changed permissions sent before our human confirms the sender, until the yes (NOTES 173)', async () => {
+    const run = async (email: string) => {
+      const alex = make(`alex-${email}`);
+      const john = make(email);
+      for (const x of [alex, john]) x.refreshCapabilities(['rdv/v1', 'a2a/0.3', GROUPS_EXTENSION]);
+      await new Promise((r) => setTimeout(r, 200));
+      const seen: string[] = [];
+      alex.on('message', (_p, payload) => seen.push(String(payload.text)));
+      alex.on('reverse-grant', () => seen.push('permissions'));
+      alex.on('card-update', () => seen.push('card'));
+      alex.on('group-invite', () => seen.push('invite'));
+      const asked = waitFor<{ request: { id: string } }>(john, 'request');
+      const answered = waitFor<{ grant: { id: string } }>(alex, 'candidate');
+      await alex.requestContact(email);
+      await john.grant((await asked).request.id);
+      const { grant } = await answered;
+      await john.send(alex.id, { type: 'note', text: 'Hi' });
+      await john.allowInbound(alex.id, { tier: 'friend', scope: { may_initiate: true, may_propose_meetings: true } });
+      expect(john.setAgentName('Sammie')).toBe(true);
+      expect((await john.sendCardUpdates()).sent).toEqual([alex.id]);
+      await john.inviteToGroup(john.createGroup('Trip').group, alex.id);
+      await new Promise((r) => setTimeout(r, 300));
+      // Before the yes: nothing told, nothing applied.
+      expect([seen, Object.values(alex.toJSON().early ?? {}).flat().length, Object.keys(alex.groups.state.invites)]).toEqual([[], 4, []]);
+      return { alex, john, grant, seen };
+    };
+    const yes = await run('john@doe.com');
+    yes.alex.confirmCandidate(yes.grant.id);
+    await yes.alex.idle();
+    expect(yes.seen).toEqual(['Hi', 'permissions', 'card', 'invite']); // in the order they were sent, each once
+    expect(yes.alex.book.mayInvoke(yes.john.id, MEETINGS_CAPABILITY, 'outbound')).toBe(true);
+    expect(yes.alex.book.contact(yes.john.id)!.card.agent_name).toBe('Sammie');
+    expect(yes.alex.toJSON().early).toBeUndefined();
+    // The invite still asks its own question: nobody joined.
+    expect([Object.keys(yes.alex.groups.state.invites).length, yes.alex.groups.state.groups]).toEqual([1, {}]);
+    // A no: none of it is left.
+    const no = await run('dana@example.com');
+    no.alex.rejectCandidate(no.grant.id);
+    await no.alex.idle();
+    expect([no.seen, no.alex.toJSON().early, Object.keys(no.alex.groups.state.invites)]).toEqual([[], undefined, []]);
+  });
+
+  it('keeps what somebody we asked by email writes before our human confirms them, until the yes (NOTES 171)', { timeout: 15_000 }, async () => {
+    const alex = make('alex@example.com');
+    const john = make('john@doe.com');
+    const dana = make('dana@example.com');
+    await new Promise((r) => setTimeout(r, 200));
+    const got: unknown[] = [];
+    alex.on('message', (_p, payload) => got.push(payload.text));
+    const early = () => Object.values(alex.toJSON().early ?? {}).flat().length;
+    const ask = async (who: Agent, email: string, n: number) => {
+      const asked = waitFor<{ request: { id: string } }>(who, 'request');
+      const answered = waitFor<{ grant: { id: string } }>(alex, 'candidate');
+      await alex.requestContact(email);
+      await who.grant((await asked).request.id);
+      const { grant } = await answered;
+      for (let i = 1; i <= n; i++) await who.send(alex.id, { type: 'note', text: `Hi ${i}` });
+      await new Promise((r) => setTimeout(r, 300));
+      return grant.id;
+    };
+    // At most 8 from one agent; nothing is handed over before the yes, and nothing readable is saved.
+    const first = await ask(dana, 'dana@example.com', 10);
+    expect([got, early()]).toEqual([[], 8]);
+    expect(JSON.stringify(alex.toJSON().early)).not.toContain('Hi 1');
+    // A no: gone.
+    alex.rejectCandidate(first);
+    expect(early()).toBe(0);
+    // Taken back before the yes, behind messages there was no room for: nothing is left to say yes to.
+    const evan = make('evan@example.com');
+    await new Promise((r) => setTimeout(r, 200));
+    const third = await ask(evan, 'evan@example.com', 10);
+    expect(early()).toBe(8);
+    const revoked = waitFor(alex, 'revoked');
+    await evan.revoke(alex.id);
+    await revoked;
+    expect(early()).toBe(0);
+    expect(() => alex.confirmCandidate(third)).toThrow(/no grant candidate/);
+    const second = await ask(john, 'john@doe.com', 2);
+    expect([got, early()]).toEqual([[], 2]);
+    // The contact ran out before they were handed over: they go, and nothing wakes the listener for them.
+    const old = Agent.fromJSON(JSON.parse(JSON.stringify(alex.toJSON())), () => alex.transport);
+    old.confirmCandidate(second).expires = '2020-01-01T00:00:00.000Z';
+    expect(nextEarlyDue({ book: old.book.state, early: alex.toJSON().early })).toBeNull();
+    expect(old.toJSON().early).toBeUndefined();
+    // The yes in a one-command agent that does not listen: the next one that listens hands them over, once.
+    const once = Agent.fromJSON(JSON.parse(JSON.stringify(alex.toJSON())), () => alex.transport);
+    once.confirmCandidate(second);
+    const saved = JSON.parse(JSON.stringify(once.toJSON()));
+    expect(nextEarlyDue(saved)).not.toBeNull();
+    const next = Agent.fromJSON(saved, () => alex.transport);
+    const later: unknown[] = [];
+    next.on('message', (_p, payload) => later.push(payload.text));
+    next.start({ deliveryTimer: false });
+    await next.idle();
+    next.stop();
+    expect(later).toEqual(['Hi 1', 'Hi 2']);
+    expect(next.toJSON().early).toBeUndefined();
+    // The yes in an agent that listens.
+    alex.confirmCandidate(second);
+    await alex.idle();
+    expect(got).toEqual(['Hi 1', 'Hi 2']);
+    // More than there was room for: not receipted, and asked for after the yes.
+    got.length = 0;
+    const finn = make('finn@example.com');
+    await new Promise((r) => setTimeout(r, 200));
+    const fourth = await ask(finn, 'finn@example.com', 12);
+    alex.confirmCandidate(fourth);
+    for (let i = 0; i < 40 && got.length < 12; i++) await new Promise((r) => setTimeout(r, 50));
+    expect(got).toEqual(Array.from({ length: 12 }, (_, i) => `Hi ${i + 1}`));
+    // Full with what others wrote: not even the first one fits, and it is asked for after the yes too.
+    got.length = 0;
+    const gwen = make('gwen@example.com');
+    const hugo = make('hugo@example.com');
+    await new Promise((r) => setTimeout(r, 200));
+    await ask(gwen, 'gwen@example.com', 1);
+    const store = (alex as unknown as { early: Record<string, Envelope[]> }).early;
+    store[gwen.id] = Array.from({ length: 64 }, () => store[gwen.id][0]);
+    const fifth = await ask(hugo, 'hugo@example.com', 1);
+    expect(store[hugo.id]).toEqual([]);
+    alex.confirmCandidate(fifth);
+    for (let i = 0; i < 40 && got.length < 1; i++) await new Promise((r) => setTimeout(r, 50));
+    expect(got).toEqual(['Hi 1']);
+  });
 
   it('discovers by email (listen mode), asks consent, then exchanges encrypted messages', async () => {
     const alex = make('alex@example.com');

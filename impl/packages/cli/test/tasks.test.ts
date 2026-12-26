@@ -16,7 +16,7 @@ import {
   type TaskPayload,
   emptyTaskState,
 } from '@rendezvous/a2a';
-import { type Agent, type Contact, generateKey, type GrantScope, GROUPS_EXTENSION, MEETINGS_CAPABILITY, RECEIPTS_EXTENSION, scopeAllows } from '@rendezvous/core';
+import { type Agent, type Contact, generateKey, type GrantScope, GROUPS_EXTENSION, inlineFilePart, MEETINGS_CAPABILITY, RECEIPTS_EXTENSION, scopeAllows } from '@rendezvous/core';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rdv } from '../scenarios/harness.js';
@@ -196,6 +196,30 @@ describe('the gates in the host', () => {
     expect(s.engine.tasks[id].state).toBe('completed');
     expect(s.releases).toEqual({});
     expect(releaseDigest(s.engine.tasks[id], b.held)).toBeUndefined(); // the task ended: the draft approves nothing
+  });
+
+  it('an answer too big for one message is refused before it is held; one held before this check sends nothing, not even "completed"', async () => {
+    const id = uuid();
+    const sent: unknown[] = [];
+    const agent = fakeAgent({ ...contact, card: { capabilities: [FILES_URI] } } as unknown as Contact, sent);
+    await tasksInbound(home(), registry, agent, [inbox(taskRequest(REQUEST_URI, 'write it', id))], false);
+    await approveStart(home(), agent, registry, id, startDigest(home().readTasks().engine.tasks[id])!);
+    sent.length = 0;
+    const file = (name: string) => inlineFilePart(new Uint8Array(16 * 1024), { name }) as never;
+    const answer = (...parts: never[]) => submitDraft(home(), agent, registry, id, { kind: 'artifact', parts, complete: true });
+    const one = await answer(file('a.bin'));
+    await expect(answer(file('a.bin'), file('b.bin'))).rejects.toThrow(/one message carries at most 32768.*Nothing was sent/);
+    expect(home().readTasks().releases[id]).toEqual(one.held); // the earlier draft is still the one that waits
+
+    const s = home().readTasks();
+    (s.releases[id].content as unknown as { artifact: { parts: unknown[] } }).artifact.parts.push(file('b.bin'));
+    home().writeTasks(s);
+    await expect(approveRelease(home(), agent, registry, id, releaseDigest(s.engine.tasks[id], s.releases[id])!)).rejects.toThrow(/one message carries/);
+    expect(sent).toEqual([]);
+    expect(home().readTasks().engine.tasks[id].state).toBe('working');
+
+    await approveRelease(home(), agent, registry, id, (await answer(file('a.bin'))).digest!);
+    expect(sent).toHaveLength(2);
   });
 
   it('state is bounded: a flood from one peer keeps at most 32 tasks, 4 waiting for the human, and counts the drops', async () => {

@@ -76,6 +76,7 @@ const RDV_HUMAN: Record<string, string | undefined> = {
   'chat on': undefined,
   backup: 'rdv_backup',
   restore: 'rdv_backup',
+  uninstall: undefined,
 };
 
 /** An address a probe goes to (the human then confirms the answer, label shown), as the consent guard reads it. */
@@ -84,12 +85,12 @@ const ADDRESS = /^[^\s{}*?]+@[^\s{}*?]+$|^\+[\d\s().-]+$/;
 /**
  * Is `rdv <name>` with these options the human's? Returns what to say instead of running it, or undefined when
  * anyone may run it. The same list as the plugin's consent guard (plugins/rendezvous/hooks/consent-guard.mjs),
- * except read-only commands that show no secret (`contact alias list`, `service install --dry-run`).
+ * except read-only commands that show no secret (`contact alias list`, `service install --dry-run`, `uninstall --dry-run`).
  */
 export function rdvHumanOnly(name: string, values: Values, positionals: string[]): string | undefined {
   const refuse = (tool: string | undefined, what = `rdv ${name}`) => terminalRefusal(what, tool);
   if (Object.hasOwn(RDV_HUMAN, name)) {
-    if (name === 'service install' && values['dry-run'] === true) return undefined;
+    if ((name === 'service install' || name === 'uninstall') && values['dry-run'] === true) return undefined;
     return refuse(RDV_HUMAN[name]);
   }
   if (name === 'init' && values.force === true) return refuse('rdv_init with replace: true', 'rdv init --force');

@@ -46,11 +46,17 @@ section). Where a setup could not be run here, the section says so.
    $env:RDV_CONNECT='cursor'; irm https://rendezvous.nesher.co/install.ps1 | iex
    ```
 
-2. **Connect your agent.** Skip this if you named the app above. From version 0.17.0, one command does it:
+2. **Connect your agent.** Skip this if you named the app above. From version 0.17.0, one command does it.
+   Without a name it lists the apps found on this computer:
 
    ```bash
-   rdv connect            # lists the apps found on this computer
-   rdv connect cursor     # adds Rendezvous to one, and says what to restart
+   rdv connect
+   ```
+
+   With one it adds Rendezvous to that app, and says what to restart:
+
+   ```bash
+   rdv connect cursor
    ```
 
    It adds one entry to the app's config, with the full paths that apps started
@@ -82,8 +88,9 @@ section). Where a setup could not be run here, the section says so.
 4. **Verify** by asking the agent: **"What's my rendezvous status?"** It should
    call `rdv_status` and show your agent ID, your addresses and your relays. If
    it says there is no agent yet, create one (ask it, with the skill installed, or
-   run `rdv init --email alex@example.com` yourself) and ask
-   again. Without `--relay` the agent uses the default public relays
+   run `rdv init --email alex@example.com --public-pointer` yourself;
+   `--public-pointer` makes you findable by the addresses you add here or later,
+   and makes them public) and ask again. Without `--relay` the agent uses the default public relays
    (`wss://nos.lol`, `wss://relay.primal.net`, `wss://relay.nostr.net`,
    `wss://nostr.oxtr.dev`); add `--relay wss://…` once per relay to use your
    own instead. `rdv whoami` shows each relay's last OK and last error.
@@ -448,6 +455,10 @@ app yet). ChatGPT on the web or on a phone needs a [gateway](gateway-deploy.md).
   `plugins/rendezvous/skills/rendezvous` to `~/.agents/skills/rendezvous`. Not run here.
 - **Verify:** ask "What's my rendezvous status?".
 - **Consent:** elicitation unknown; a page opens in your browser instead.
+
+## Behind a company proxy
+
+Relays are reached through the proxy in `HTTPS_PROXY`, except the hosts in `NO_PROXY`. It has to be an `http://` or `https://` proxy that allows WebSocket connections. An app doesn't always pass these variables on; then add them to the entry `rendezvous` in its settings, as in `"env": { "HTTPS_PROXY": "http://proxy.example.com:8080" }`. Fetching files from a link doesn't use the proxy.
 
 ## Maintainers: the skill branch
 

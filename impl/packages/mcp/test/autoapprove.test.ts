@@ -188,6 +188,44 @@ describe('auto-approve through rdv-mcp', () => {
     expect(f.asked.at(-1)).toContain('approve this contact request');
   });
 
+  it('the form for a contact request offers requests of any kind, off until ticked; "Don\'t ask again" beside it does not cover them (NOTES 172)', async () => {
+    root = mkdtempSync(join(tmpdir(), 'rdv-mayask-'));
+    let last: ElicitRequest['params'] | undefined;
+    let ticks: Record<string, unknown> = {};
+    const john = await makeSide('john', join(root, 'john'), { elicit: (p) => ((last = p), { action: 'accept', content: { approve: true, ...ticks } }) });
+    sides.push(john);
+    const tag = randomBytes(3).toString('hex');
+    const johnId = (await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: `john+${tag}@doe.com`, relays: [relay.url] })).agent_id as string;
+    const contact = async (name: string, extra: Record<string, unknown> = {}) => {
+      const side = await makeSide(name, join(root, name), { elicit: () => ({ action: 'accept', content: { approve: true } }) });
+      sides.push(side);
+      const id = (await ok(side, 'rdv_init', { public_pointer: true, profile: name, email: `${name}+${tag}@example.com`, relays: [relay.url] })).agent_id as string;
+      await ok(side, 'rdv_discover', { address: `john+${tag}@doe.com` });
+      await ok(side, 'rdv_request_contact', { target: johnId });
+      const req = await waitEvent(john, (e) => e.type === 'contact_request' && e.from === id, `${name}'s request`, T);
+      const granted = await ok(john, 'rdv_grant', { request_id: req.request_id, ...extra });
+      await waitEvent(side, (e) => e.type === 'contact', `contact (${name})`, T);
+      return { side, granted, fields: Object.keys((last!.requestedSchema as { properties: object }).properties) };
+    };
+    // As it opens: not ticked, and nothing is allowed.
+    const alex = await contact('alex');
+    expect((last!.requestedSchema as unknown as { properties: Record<string, unknown> }).properties.may_send_requests).toMatchObject({ title: 'They may ask my assistant for things', description: expect.stringMatching(/^You approve each one/), default: false });
+    expect(Object.keys(alex.granted.scope.invoke)).not.toContain(REQUEST_URI);
+    expect((await alex.side.call('rdv_task', { action: 'request', agent_id: johnId, text: TASK_TEXT })).isError).toBe(true);
+    // Ticked, with "Don't ask again" too: they may ask, and each request still waits for John.
+    ticks = { may_send_requests: true, always_allow: true };
+    const dana = await contact('dana');
+    expect(Object.keys(dana.granted.scope.invoke)).toContain(REQUEST_URI);
+    expect(dana.granted.auto_approve).toMatchObject({ state: 'on', covers: [MEETINGS_CAPABILITY] });
+    const r = await ok(dana.side, 'rdv_task', { action: 'request', agent_id: johnId, text: TASK_TEXT });
+    await waitEvent(john, taskEvent(r.task_id, 'start-needed'), 'gated (john)', T);
+    // Named by the call already: the field that says so is there, not a second one.
+    ticks = {};
+    const evan = await contact('evan', { invoke: [REQUEST_URI] });
+    expect(evan.fields).toContain('allow_invoke');
+    expect(evan.fields).not.toContain('may_send_requests');
+  });
+
   it('the grant form, the confirm phrase and the terminal tell the human the contact is on auto-approve; the model is never told first (issue #94)', async () => {
     const MORE = 'https://example.com/ext/more/v1';
     const ON = 'AUTO-APPROVE IS ON for this contact';

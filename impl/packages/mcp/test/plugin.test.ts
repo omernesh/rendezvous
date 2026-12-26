@@ -1522,8 +1522,13 @@ describe('backup and restore are the human’s (issue #88)', () => {
     'rdv.cmd BACKUP b.json',
     'rdv {backup,x} b.json',
     'echo restore | xargs rdv',
+    'rdv uninstall',
+    'yes | rdv uninstall --with-agents',
+    'rdv uninstall --dry-run --with-agents',
+    'npx rdv-mcp rdv uninstall',
+    'npm run rdv -- uninstall',
   ];
-  const allowed = ['git restore src/a.ts', 'rdv whoami', 'restic backup ~/docs', 'rdv1:abc restore', 'cp agent.rdvbackup ~/Dropbox/'];
+  const allowed = ['rdv uninstall --dry-run', 'npm run rdv -- uninstall --dry-run --json', 'npm uninstall -g rdv-mcp', './gw uninstall', 'git restore src/a.ts', 'rdv whoami', 'restic backup ~/docs', 'rdv1:abc restore', 'cp agent.rdvbackup ~/Dropbox/'];
   it.each(denied)('the guard refuses %s', (c) => expect(checkCommand(c)).toBeTruthy());
   it.each(allowed)('the guard allows %s', (c) => expect(checkCommand(c)).toBeUndefined());
   it('the rdv-backup skill names both as the human’s, never tells the model to run them, and keeps the passphrase out of the chat', () => {
@@ -1764,6 +1769,7 @@ describe('the skill covers general tasks, files and auto-approve (issue #29)', (
     'rdv group promote',
     // Issue #102 item 6: the background listener.
     'rdv service install',
+    'rdv uninstall',
   ];
   it.each(humanOnly)('the skill names %s as the human’s, and the guard refuses it', (c) => {
     expect(skill).toContain(c);

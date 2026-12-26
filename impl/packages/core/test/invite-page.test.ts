@@ -4,7 +4,7 @@
 import { inflateSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Script } from 'node:vm';
+import { createContext, Script } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { sha256 } from '@noble/hashes/sha256';
 import { base64urlnopad } from '@scure/base';
@@ -91,6 +91,37 @@ describe('invite landing page decoder', () => {
     // A custom relay in its canonical spelling still reads.
     expect(decode(recheck(plus(body, ...rec(1, 'wss://relay.example.com/x'))))).not.toBeNull();
     expect(await check(recheck(plus(body, ...rec(1, 'wss://relay.example.com/x'))))).toBe(true);
+  });
+});
+
+describe('the lines the page shows for a real link', () => {
+  it('fills in the link, and the terminal lines make the agent that the next step finds (NOTES 167)', async () => {
+    const site = join(import.meta.dirname, '..', '..', '..', '..', 'site');
+    const html = readFileSync(join(site, 'i.html'), 'utf8');
+    // Just enough of a page: every element takes anything, and keeps its text.
+    const els = new Map<string, Record<string, unknown>>();
+    const element = () => {
+      const own: Record<string, unknown> = { options: [{ text: '' }], selectedIndex: 0 };
+      for (const m of ['setAttribute', 'getAttribute', 'removeAttribute', 'appendChild', 'addEventListener', 'querySelector']) own[m] = () => undefined;
+      return own;
+    };
+    const byId = (id: string) => {
+      if (!html.includes(`id="${id}"`)) return null;
+      if (!els.has(id)) els.set(id, element());
+      return els.get(id);
+    };
+    const i = { agentId: generateKey().id, relays: ['wss://nos.lol'], secret: newInviteSecret(), expires: '2999-01-01T12:00:00.000Z' };
+    const url = inviteUrl(i);
+    const location = { origin: new URL(url).origin, hash: new URL(url).hash, pathname: '/i' };
+    const window = { location, matchMedia: () => ({ matches: true }), addEventListener: () => undefined };
+    const document = { getElementById: byId, querySelector: () => null, querySelectorAll: () => [], createElementNS: element, createElement: element, addEventListener: () => undefined, body: element(), documentElement: element() };
+    new Script(readFileSync(join(site, 'invite.js'), 'utf8')).runInContext(
+      createContext({ window, document, location, navigator: { userAgent: '', platform: '', maxTouchPoints: 0 }, crypto, TextEncoder, TextDecoder, URL, atob, btoa, setTimeout, console }),
+    );
+    for (let n = 0; n < 50 && els.get('invite-terminal-line')?.textContent === undefined; n++) await new Promise((r) => setTimeout(r, 20));
+    expect(els.get('invite-terminal-line')?.textContent).toBe(`rdv init --invite "${url}"`);
+    expect(els.get('invite-accept-line')?.textContent).toBe(`rdv invite accept "${url}"`);
+    expect(els.get('invite-claude-line')?.textContent).toContain(url);
   });
 });
 

@@ -153,7 +153,7 @@ import {
   requestView,
 } from './output.js';
 
-import { acceptAfterInit, acceptText, profileArg, readInvite } from './invites.js';
+import { acceptAfterInit, acceptText, noNameText, profileArg, readInvite } from './invites.js';
 
 export const TIERS: Tier[] = [...CORE_TIERS];
 
@@ -353,10 +353,11 @@ function initNextSteps(profile: string, publishable: boolean): { cmd: string; wh
       : []),
     { cmd: `rdv whoami${p}`, why: 'check your id, addresses and relays' },
     { cmd: `rdv listen${p}`, why: 'receive contact requests and messages' },
+    { cmd: `rdv invite create --label <name>${p}`, why: 'a link that connects a friend to you, in a second terminal' },
   ];
 }
 
-export async function init({ home, out, values, tty }: Ctx): Promise<void> {
+export async function init({ home, out, values }: Ctx): Promise<void> {
   const profile = str(values.profile) ?? process.env.RDV_PROFILE ?? 'default';
   // An invite link (NOTES 101): checked before anything is made, redeemed right after.
   const given = str(values.invite);
@@ -375,7 +376,7 @@ export async function init({ home, out, values, tty }: Ctx): Promise<void> {
   const next = initNextSteps(profile, publishable);
   out.emit(
     { event: 'init', id: r.id, fingerprint: r.fingerprint, profile, home: home.dir, next_steps: next.map((n) => n.cmd) },
-    `initialized profile "${profile}" at ${home.dir}\nid:          ${r.id}\nfingerprint: ${r.fingerprint}\n\nNext steps:\n${next.map((n) => `  ${n.cmd.padEnd(34)} # ${n.why}`).join('\n')}`,
+    `initialized profile "${profile}" at ${home.dir}\nid:          ${r.id}\nfingerprint: ${r.fingerprint}\n\nNext steps:\n${next.map((n) => `  ${n.why}:\n    ${n.cmd}`).join('\n')}`,
   );
   if (publishable) {
     try {
@@ -394,21 +395,6 @@ export async function init({ home, out, values, tty }: Ctx): Promise<void> {
   if (link) {
     const sent = await acceptAfterInit(home, link);
     out.emit({ event: 'request-sent', via: 'invite', ...sent }, acceptText(sent, profileArg(profile)));
-  }
-  // Setup is where the owner is surely at their own terminal: offer the owner passphrase now (issue #47), so it
-  // is theirs before any assistant could set the first one. Only in a real interactive terminal; Enter skips.
-  const term = tty ?? processTty();
-  if (term.interactive && !hasOwnerSecret(home)) {
-    term.say(OWNER_SECRET_INTRO);
-    const first = await term.secret('Owner passphrase (not shown), or press Enter to skip and set it later with "rdv owner-secret set": ');
-    if (first === '') return;
-    try {
-      const { autoApproveOff } = await newOwnerSecret(term, home, first, 'set');
-      out.emit({ event: 'owner-secret', action: 'set', auto_approve_off: autoApproveOff }, `owner passphrase set${ownerSecretOffText(autoApproveOff)}`);
-    } catch (err) {
-      if (!(err instanceof CliError)) throw err;
-      term.say(`${err.message}; set it later with "rdv owner-secret set"`);
-    }
   }
 }
 
@@ -1098,7 +1084,7 @@ export async function contactRequest({ home, out, values, positionals }: Ctx): P
     { event: 'request-sent', ...res },
     `request ${res.id} sent to ${res.to} (${res.via === 'topic' ? 'topic probe' : res.fetched ? 'direct to the card fetched by agent ID' : 'direct to card'}, binding ${res.binding})` +
       ('agent_found' in res && !res.agent_found
-        ? `\nNo agent was found for ${res.to}: they may not have Rendezvous yet. Make an invite link to send them: rdv invite create --label "${res.label ?? res.to}"`
+        ? `\nNo agent was found for ${res.to}: they may not have Rendezvous yet. The request was sent anyway and works if their agent is listening. Make an invite link to send them: rdv invite create --label "${res.label ?? res.to}"`
         : ''),
   );
 }
@@ -1177,7 +1163,7 @@ export async function contactConfirm({ home, out, positionals }: Ctx): Promise<v
     await agent.sendCardUpdates(); // our probe carried only the short card; one that fails goes at the next listener start
     return confirmed;
   });
-  out.emit({ event: 'confirmed', ...contactView(contact) }, `confirmed: ${contactText(contact)}`);
+  out.emit({ event: 'confirmed', ...contactView(contact) }, `confirmed: ${contactText(contact)}${noNameText(contact, home.readConfig().profile)}`);
 }
 
 /** `rdv contact reject <grant-id> [--block]`: not the peer we probed for. The probe stays open for others. */
@@ -1260,7 +1246,7 @@ export async function contactGrant({ home, out, values, positionals }: Ctx): Pro
       ...contactView(contact),
       ...(autoApprove ? { auto_approve: autoApprove.ended ? 'off' : { covers: autoApprove.capabilities, not_covered: autoApprove.uncovered } } : {}),
     },
-    `granted: ${contactText(contact)}` + (autoApprove ? `\n${autoApproveKeptText(contact.peer, autoApprove)}` : ''),
+    `granted: ${contactText(contact)}${noNameText(contact, home.readConfig().profile)}` + (autoApprove ? `\n${autoApproveKeptText(contact.peer, autoApprove)}` : ''),
   );
 }
 
@@ -1780,10 +1766,12 @@ export function plainSendRefusal(type: string, cmd: string, flows: Partial<Recor
 
 export async function send({ home, out, values, positionals }: Ctx): Promise<void> {
   const raw = str(values.json) ?? str(values.payload);
-  if (raw === undefined) throw new CliError('give the payload with --json \'{"type":"…"}\' (or --payload)', 2);
+  const text = positionals[1];
+  if (raw === undefined && !text?.trim()) throw new CliError('give the text, as in rdv send Dana "hello" (or a payload with --json \'{"type":"…"}\')', 2);
+  if (raw !== undefined && text !== undefined) throw new CliError('give the text or a payload, not both', 2);
   let payload: Payload;
   try {
-    payload = JSON.parse(raw) as Payload;
+    payload = raw === undefined ? { type: 'note', text } : (JSON.parse(raw) as Payload);
   } catch (err) {
     throw new CliError(`payload is not JSON: ${(err as Error).message}`, 2);
   }
@@ -1792,10 +1780,11 @@ export async function send({ home, out, values, positionals }: Ctx): Promise<voi
   }
   const refused = plainSendRefusal(payload.type, 'rdv send');
   if (refused) throw new CliError(refused, 2);
-  const peer = positionals[0];
+  let peer = positionals[0];
   let before: WaitingResult[] = [];
   let limit: { l: SendLimit; label?: string } | undefined;
   const res = await withAgent(home, async (agent) => {
+    peer = contactFor(agent, peer);
     if (awaitsAnswer(agent, peer)) return { kept: keepMessage(home, peer, payload) };
     before = await sendWaiting(home, agent); // what was kept goes first
     // In the shared log too, whatever becomes of this message: the assistant hears it there.
@@ -1803,7 +1792,7 @@ export async function send({ home, out, values, positionals }: Ctx): Promise<voi
     agent.on('send-limit', (l) => (limit = { l, label: agent.book.state.contacts[peer]?.label }));
     try {
       const env = await agent.send(peer, payload);
-      return { env, delivery: agent.deliveryOf(peer, env.seq) };
+      return { env, delivery: agent.deliveryOf(peer, env.seq), label: agent.book.state.contacts[peer]?.label };
     } catch (err) {
       if (err instanceof SendHeldError) return { waits: err, label: agent.book.state.contacts[peer]?.label };
       throw err;
@@ -1824,10 +1813,10 @@ export async function send({ home, out, values, positionals }: Ctx): Promise<voi
     out.emit({ event: 'waits', to: peer, type: payload.type, messages: held, frees_at: l.frees_at }, sendHeldText({ ...l, held }, res.label));
     return;
   }
-  const { env, delivery } = res;
+  const { env, delivery, label } = res;
   // Receipts (issue #104): a contact whose agent confirms delivery is waited for; the listener resends and reports.
   const note = delivery === 'pending' ? '; its receipt is awaited (rdv listen resends it if none comes)' : '';
-  out.emit({ event: 'sent', to: peer, seq: env.seq, type: payload.type, delivery }, `sent ${payload.type} to ${peer} (#${env.seq})${note}`);
+  out.emit({ event: 'sent', to: peer, seq: env.seq, type: payload.type, delivery }, `sent ${payload.type} to ${label !== undefined ? `${JSON.stringify(clean(label))} (${peer})` : peer} (#${env.seq})${note}`);
   if (limit) out.emit(sendLimitView(limit.l, limit.label), sendLimitText(limit.l, limit.label));
 }
 
@@ -1920,7 +1909,9 @@ export async function listenCmd({ home, out, values }: Ctx): Promise<void> {
 
 export async function inbox({ home, out, values }: Ctx): Promise<void> {
   home.requireInit();
-  const show = (e: InboxEntry) => out.emit(e, inboxText(e));
+  // Who wrote it, by our human's name for them, as `rdv listen` shows it.
+  const contacts = out.json ? {} : (home.readAgentState()?.book.contacts ?? {});
+  const show = (e: InboxEntry) => out.emit(e, inboxText(e, Object.hasOwn(contacts, e.from) ? contacts[e.from].label : undefined));
   const entries = home.readInbox();
   if (entries.length === 0 && !out.json && values.follow !== true) out.emit({}, 'inbox is empty');
   for (const e of entries) show(e);
@@ -2183,16 +2174,16 @@ export async function taskRequest({ home, out, values, positionals }: Ctx): Prom
     // (issue #53): whoever runs this command (a model with a shell, too) only gets it held.
     const { held, digest } = await withAgent(home, (agent) => {
       const files = attachFiles(home, refs, inline);
-      return holdRequest(home, agent, hostRegistry(), positionals[0], capability, { text: list(values.text), input, expires: str(values.expires), files: files.parts, notes: files.notes });
+      return holdRequest(home, agent, hostRegistry(), contactFor(agent, positionals[0]), capability, { text: list(values.text), input, expires: str(values.expires), files: files.parts, notes: files.notes });
     });
     out.emit(
       { event: 'task-request-held', hold: held.id, peer: held.peer, fingerprint: fingerprint(held.peer), capability: held.capability, files: held.notes, release_code: gateCode(digest) },
-      `held for your release, nothing sent: ${clean(describeHeldRequest(held))}\n  to send it: rdv task release ${held.id} --code ${gateCode(digest)}  (to drop it: rdv task cancel ${held.id})`,
+      `held for your release, nothing sent: ${clean(describeHeldRequest(held))}\n  to send it: rdv task release ${held.id} --code ${gateCode(digest)}\n  to drop it: rdv task cancel ${held.id}`,
     );
     return;
   }
   const run = await withAgent(home, (agent) =>
-    requestPeer(home, agent, hostRegistry(), positionals[0], capability, { text: list(values.text), input, expires: str(values.expires) }),
+    requestPeer(home, agent, hostRegistry(), contactFor(agent, positionals[0]), capability, { text: list(values.text), input, expires: str(values.expires) }),
   );
   emitRun(out, run);
 }
@@ -2226,7 +2217,7 @@ export async function taskList({ home, out }: Ctx): Promise<void> {
     const rel = shown.get(consentKey('task-release', h.id));
     out.emit(
       { event: 'task-request-held', hold: h.id, peer: h.peer, fingerprint: fingerprint(h.peer), capability: h.capability, files: h.notes, created: h.created, release_code: code },
-      `${clean(h.id)}  request held for YOUR release (nothing sent): ${clean(describeHeldRequest(h))}\n  to send it: rdv task release ${clean(h.id)} --code ${code}  (to drop it: rdv task cancel ${clean(h.id)})` +
+      `${clean(h.id)}  request held for YOUR release (nothing sent): ${clean(describeHeldRequest(h))}\n  to send it: rdv task release ${clean(h.id)} --code ${code}\n  to drop it: rdv task cancel ${clean(h.id)}` +
         (rel ? `\n  confirm phrase (tell it to your MCP client to send this request): ${clean(rel.phrase)}  (replaces any phrase shown before)` : ''),
     );
   }

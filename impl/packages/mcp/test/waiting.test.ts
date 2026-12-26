@@ -23,7 +23,7 @@ describe('a first message before the answer', () => {
     rmSync(root, { recursive: true, force: true });
   });
   const side = async (name: string, elicit = false) => {
-    const s = await makeSide(name, join(root, name), { unsafeInviteRelays: [relay.url], ...(elicit ? { elicit: async () => ({ action: 'accept' as const, content: { approve: true, tier: 'friend', expires_days: 7 } }) } : {}) });
+    const s = await makeSide(name, join(root, name), { unsafeInviteRelays: [relay.url], ...(elicit ? { elicit: async () => ({ action: 'accept' as const, content: { approve: true, tier: 'friend', expires_days: 7, label: 'John Doe' } }) } : {}) });
     sides.push(s);
     return s;
   };
@@ -58,7 +58,10 @@ describe('a first message before the answer', () => {
     expect((await ok(john, 'rdv_status')).unanswered_requests).toEqual([]);
     expect((await send('and again')).json).toMatchObject({ sent: true });
     // Revoked: a new message is refused, not kept.
+    // The other side hears who left, by the name its human gave them (NOTES 166).
+    const johnId = (await ok(john, 'rdv_status')).agent_id;
     await ok(john, 'rdv_revoke', { agent_id: acc.to });
+    expect(await waitEvent(alex, (e) => e.type === 'revoked', 'the end', T)).toMatchObject({ peer: johnId, local_label: 'John Doe' });
     expect((await send('hello')).text).toContain('not a contact');
   }, 60_000);
 

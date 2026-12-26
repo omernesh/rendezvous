@@ -124,8 +124,11 @@ describe('rdv group between rdv processes', () => {
         expect(m).toMatchObject({ group: g, board: true, gseq: 1, payload: body });
       }
       // John answers on the board (Dana gets it from a non-contact); Dana tells Alex something privately.
-      await rdv(['group', 'post', g, '--json', JSON.stringify({ type: 'note', text: 'on it' })], homes.john);
+      // As a person would type it (NOTES 174).
+      expect((await rdv(['group', 'post', g, 'on it'], homes.john, { json: false })).stdout).toContain('posted to group');
       await danaL.waitFor((x) => x.event === 'group-message' && x.from === ids.john, "dana: john's post", T);
+      expect((await rdv(['group', 'post', g], homes.john, { json: false, check: false })).stderr).toMatch(/give the text, as in rdv group post/);
+      expect((await rdv(['group', 'post', g, 'hi', '--payload', '{"type":"note"}'], homes.john, { json: false, check: false })).stderr).toMatch(/not both/);
       const priv = (await rdv(['group', 'post', g, '--json', JSON.stringify({ type: 'note', text: 'just you' }), '--to', ids.alex], homes.dana)).lines[0];
       expect(priv).toMatchObject({ gseq: null, to: [ids.alex], sent: [ids.alex] });
       await alexL.waitFor((x) => x.event === 'group-message' && x.from === ids.dana && x.board === false, "alex: dana's private note", T);

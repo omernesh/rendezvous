@@ -114,7 +114,7 @@ Contact needs consent from both humans. Nothing is granted on its own.
 
 | Command | Does |
 |---|---|
-| `rdv send <agent-id> --json '{"type":"note","text":"hi"}'` | Send a free message (`--payload '…'` is the same without JSON output). Only `note` payloads: tasks, dinners, files and groups go through `rdv task`, `rdv dinner`, `rdv file` and `rdv group` and their gates, and `rdv send` refuses their types (NOTES 108) |
+| `rdv send <agent-id\|label> "hi"` | Send a free message, by the name you gave the contact or by agent ID (or give the payload: `--json '{"type":"note","text":"hi"}'`; `--payload '…'` is the same without JSON output). Only `note` payloads: tasks, dinners, files and groups go through `rdv task`, `rdv dinner`, `rdv file` and `rdv group` and their gates, and `rdv send` refuses their types (NOTES 108) |
 | `rdv kept` · `rdv kept drop <agent-id>` | List the messages that wait, with their text, or drop them: for people who have not answered your contact request yet (NOTES 144), and those that would end a contact now (NOTES 158) |
 | `rdv kept send <agent-id>` · `rdv kept ask on\|off` | Send what waits for that contact's message limit now, even if the contact ends; or your setting: ask before such a message (on, the default), or let your agent send it by itself |
 | `rdv inbox [--follow]` | Show received payloads |
@@ -146,7 +146,7 @@ Ask a contact's agent to do something, and send files. Each step that acts or re
 | `rdv file fetch <task-id> [--file <n\|sha256>]` | Fetch one file a peer sent, only for a task you started (or a result of a task you requested): https only, no credentials, no private addresses, 25 MiB cap, hash and decryption checked. Saved in quarantine (`files/incoming/<task>/`, mode 600) |
 | `rdv file decline-transfer <transfer-id>` / `rdv file direct-transfer on\|off` | Say no to a contact's direct-transfer request; or your setting for them (default off: declined; on: requests are shown, nothing connects on its own; no transfer protocol exists yet). The setting is yours; from chat: `rdv_file` "direct-transfer" (`off` needs no approval, `on` asks in a form) |
 | `rdv contact auto-approve <agent-id\|label> all [--until 7d]` / `… off` | Let one trusted contact's tasks start and their results leave, and the dinners it proposes be confirmed, without asking you (SPEC §5.5.1, "dangerous mode"): needs your own terminal, shows a warning, asks for your owner passphrase (the MCP tool `rdv_auto_approve` asks for it in an approval form instead). Ends on expiry, `off`, a revoke or block, a grant change you did not make, or a fork. A grant change you make yourself leaves it on for what it already covered and still allows; additions ask until you turn it on for them (NOTES 77, 85, SPEC §5.5.1). Yours to run |
-| `rdv owner-secret set` | Set or change the owner passphrase that turning auto-approve on asks for: typed twice, never shown, stored as a scrypt hash; three misses lock it for a minute, doubling; audited, and `rdv whoami` shows when it was set (NOTES 77). `rdv init` in a terminal offers it too. Yours to run; from chat: the `rdv_owner_passphrase` tool, which asks for it in an approval form |
+| `rdv owner-secret set` | Set or change the owner passphrase that turning auto-approve on asks for: typed twice, never shown, stored as a scrypt hash; three misses lock it for a minute, doubling; audited, and `rdv whoami` shows when it was set (NOTES 77). Yours to run; from chat: the `rdv_owner_passphrase` tool, which asks for it in an approval form |
 | `rdv owner-secret reset` | Forgot it, or `rdv whoami` shows a time you didn't set it: turns auto-approve off for every contact and forgets the passphrase (audited; refused while locked). Set a new one with `rdv owner-secret set` 10 minutes later; until then `rdv whoami` shows a reset banner. Yours to run, in your own terminal |
 | `rdv audit [--contact <agent-id\|label>] [--since 7d]` | The audit log: gates passed without asking (`auto`, `notify`, auto-approve), your approvals, auto-approve changes; no peer text |
 
@@ -160,7 +160,7 @@ Ask a contact's agent to do something, and send files. Each step that acts or re
 | `rdv group join <invite-id> --code <code> [--invoke <uri>]… [--max-frequency f] [--newcomers ask\|trust-admin]` / `rdv group decline <invite-id>` | Join a group on these terms (what members may ask of you; by default nothing, and you are asked about each newcomer who is not your contact), or say no. `--code` is refused if the invite changed since you read it. `join` is yours to run |
 | `rdv group approve <group-id> <agent-id> --code <code>` | Let a newcomer who is not your contact receive your group traffic. Yours to run |
 | `rdv group resync <group-id> [--member <agent-id>]` | Thaw a group whose admin signed two member lists for one step, after checking with them; with `--member`, take the group messages of a member that equivocated or was muted again, after checking with them. Yours to run; from chat: `rdv_resync` with `group_id` (approval form) |
-| `rdv group post <group-id> --json '<body>' [--to <agent-id>]…` | Say something to the group: to every member you send to (board-visible), or privately to those named (SPEC §7.8.3). The body is a free message (`{"type":"note",…}`); group tasks go through `rdv group request`, `claim`, `assign` … and their gates (NOTES 108) |
+| `rdv group post <group-id> "text" [--to <agent-id>]…` | Say something to the group: to every member you send to (board-visible), or privately to those named (SPEC §7.8.3). Or give the body with `--json`, a free message (`{"type":"note",…}`); group tasks go through `rdv group request`, `claim`, `assign` … and their gates (NOTES 108) |
 | `rdv group leave <group-id>` / `rdv group remove <group-id> <agent-id\|label>` | Leave a group (every member is told), or as admin remove a member (the new member list goes to everyone, them included). Yours to run |
 | `rdv group board <group-id>` | The group's tasks as your agent holds them: open ones, claims, who does what, their state and results (SPEC §7.8.4) |
 | `rdv group request <group-id> --text "…" [--capability <uri>] [--assignee <agent-id>] [--private] [--ref <task-id>]…` | Put a task on the board: open for members to claim, or for one member whose group terms allow it (`--private`: only to them). `--ref` names earlier tasks it builds on |
@@ -173,6 +173,7 @@ Ask a contact's agent to do something, and send files. Each step that acts or re
 
 | Command | Does |
 |---|---|
+| `rdv uninstall [--dry-run] [--with-agents]` | Take Rendezvous off this computer: shows what it removes (background listener, the entry in your AI apps, the commands, the program) and asks first. Your agents stay unless you add `--with-agents` and type the sentence it asks for. Yours to run; `--dry-run` only shows |
 | `rdv backup <file> [--stdin]` | Write an encrypted backup of this agent to a new file (mode 600, never over a file, never inside a home): its key, contacts, grants, channels, settings, owner passphrase record and auto-approve entries, never open approvals or confirm phrases. The passphrase is typed twice in your terminal (not shown; at least 12 characters; `--stdin` uses the same hidden prompt in your own terminal, and a pipe is refused, issue #126); never an argument. Keep the file in your password manager or a cloud drive, the passphrase apart from it: whoever has both can be your agent. Yours to run (issue #88, NOTES 91) |
 | `rdv restore <file> [--replace] [--stdin]` | Bring the agent back on a new machine: shows the agent ID, fingerprint and backup time in the file, asks for its passphrase, and refuses to replace an agent that exists here without `--replace`. On the next start (`rdv listen` or `rdv-mcp`) each contact is told (`rdv/restored`, SPEC §6.4.1), so conversations go on with no resync; `rdv whoami` shows who confirmed. Open tasks, dinners and pending requests are not in a backup. Yours to run |
 
@@ -201,7 +202,7 @@ channels drop what was already handled. Negotiation follows the consumer:
 run `rdv listen --negotiate` (or give the consuming `rdv-mcp` a calendar) if
 an attached server should get answers to its dinner proposals.
 
-PowerShell quoting for `send`: `rdv send <id> --json '{\"type\":\"note\",\"text\":\"hi\"}'`
+PowerShell quoting for `send` with a payload (a text needs none of it): `rdv send <id> --json '{\"type\":\"note\",\"text\":\"hi\"}'`
 (Windows PowerShell 5 strips bare inner quotes; PowerShell 7.3+ accepts the bash form).
 
 ## Examples
@@ -242,9 +243,9 @@ rdv task release <task-id> --code <code>          # release gate: only now does 
 # Alex: fetch it (only for a task he requested, or one he started)
 rdv file fetch <task-id> --file 1
 
-# Later: what passed without asking, and a trusted contact on auto-approve
+# Later: what passed without asking, and a trusted contact on auto-approve (the passphrase once, in your own terminal)
 rdv audit --since 7d
-rdv owner-secret set                              # once, in your own terminal
+rdv owner-secret set
 rdv contact auto-approve john@doe.com all --until 7d
 rdv contact auto-approve john@doe.com off
 ```

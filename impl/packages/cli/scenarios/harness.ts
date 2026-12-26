@@ -84,13 +84,13 @@ export interface RunResult {
   stderr: string;
 }
 
-/** Run one `rdv` command with --json and --home, and parse its JSON lines. */
+/** Run one `rdv` command with --json (`json: false` leaves it out: `rdv send` takes the payload there) and --home, and parse its JSON lines. */
 export function rdv(
   args: string[],
   home: string,
-  opts: { timeoutMs?: number; check?: boolean; env?: NodeJS.ProcessEnv } = {},
+  opts: { timeoutMs?: number; check?: boolean; json?: boolean; env?: NodeJS.ProcessEnv } = {},
 ): Promise<RunResult> {
-  const full = [...args, '--home', home, ...(args.includes('--json') ? [] : ['--json'])];
+  const full = [...args, '--home', home, ...(args.includes('--json') || opts.json === false ? [] : ['--json'])];
   return new Promise((resolve, reject) => {
     execFile(
       process.execPath,
@@ -100,7 +100,7 @@ export function rdv(
         const code = err ? (typeof err.code === 'number' ? err.code : 1) : 0;
         const lines = stdout
           .split('\n')
-          .filter((l) => l.trim())
+          .filter((l) => l.trim() && opts.json !== false)
           .map((l) => JSON.parse(l) as Line);
         const result = { code, lines, stdout, stderr };
         if (code !== 0 && opts.check !== false) {

@@ -1608,8 +1608,8 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       `owner`, `by: "human"`); `rdv whoami` prints it on its first line and
       `rdv_status` returns it (`owner_passphrase`: when it was set, a lock if
       any, and "if you did not set it, run `rdv owner-secret reset` in your
-      own terminal"; never the hash); `rdv init` in a real terminal offers
-      to set it right then, when the owner is surely there (Enter skips;
+      own terminal"; never the hash); `rdv init` in a real terminal offered
+      to set it right then, until NOTES 172 (Enter skips;
       spawned or MCP init never asks), and `/rdv-onboarding` hands it to
       the owner after creating the identity. Setting it needs both stdin and
       stderr to be a TTY and the terminal device to open (`processTty`);
@@ -1921,9 +1921,7 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       certificate generated per run). `bin.ts` never sets it and no
       environment variable or config does, so the CLI command always runs
       with the default block list.
-    - **Not here:** a `BlobStore` uploader (the owner uploads), files the
-      model attaches to a request through MCP (the held request above is the
-      human's, from their terminal), and any direct-transfer protocol
+    - **Not here:** a `BlobStore` uploader (the owner uploads), and any direct-transfer protocol
       (WebRTC). Tests:
       `cli/test/files.test.ts` (hostile names, part validation, the gate,
       quarantine, prepare and the release view, the commands),
@@ -6020,6 +6018,226 @@ Tried with Codex CLI 0.180.0 on Linux and a stand-in for its model.
 - **`rdv_init` makes the agent before it asks.** A result that waits says so (`created`, `agent_id`), and the run with the answer still reports `created: true` and the card. A no leaves the agent and the link as they are.
 - **Codex** shows a yes or no question as a list of True and False. For `codex-mcp-client` the sentence under a form names the question and says to choose True (`trueNote`). Other clients keep `TICK_NOTE`.
 - **After an expiry** the contact starts from the default again: what our human allowed ends with the contact, as the form says. A new grant before the expiry keeps it. A label stays.
+
+## 163. The Add buttons where people start (issue #173)
+
+- **Before:** the buttons of NOTES 136 stood only in the setup section, far down the front page. The app picker at the top and the invite and contact pages sent Cursor and VS Code users to a terminal and a restart.
+- **Now** the button comes first in all of those places, and the terminal line stays right below it. It has to: Cursor's install links did nothing in some versions of August 2026 (reported in its forum, fixed since), and they have not been tried on Windows.
+- **Not on a phone:** the invite and contact pages hide the buttons there, as the front page does; the app is on a computer.
+- **One source:** `npm run release` writes the buttons into the three pages (`BUTTON_PAGES`), with the exact version. A test fails when a page is behind.
+- **No link that opens Cursor with the invite filled in,** although Cursor documents prompt links. Its forum has a report that text after an encoded `&` is lost, so the text is decoded twice. An invite sits after a `#`, which would be lost the same way, and the person would hand over a cut link. To be tried in the real app first. Its web form (`cursor.com/link/…`) would also send the invite to a server.
+
+## 165. What stopped a new user (issue #176)
+
+The released 0.23.0, used by two people who had only the public site: with an assistant they are connected in seconds.
+Three places left them without a next step; none of the changes touches consent or the wire format.
+
+- **No relay reachable.** `relay_down` waits ten minutes (NOTES 90), right for a relay that blinks, wrong for a new user
+  whose network lets no WebSocket out: the agent looked ready, the invite was made, and accepting one said "the details
+  are in the server log". `noConnection` (every listening relay down for ten seconds, by the word of the process that listens now, not of an old `relays.json`) adds `no_connection` to `rdv_status`
+  and to a made invite; `connectFailure` (every relay failed with `connection`; none was slow, refused, or skipped while cooling down) replaces the
+  generic error. A relay that has not reported yet is not down. The text is ours, never a relay's.
+- **`rdv send`** wanted an agent ID and JSON. It takes a label or nickname (`contactFor`, the same rule as everywhere:
+  one match, our human's names only) and a plain text, which becomes a `note`. `rdv task request` takes the label too.
+- **The first task from the inviter fails**, because whoever accepts an invite lets the inviter write and nothing more.
+  The terms stay as they are (the owner's decision); the refusal now says what works and who can change it. When the
+  contact's card doesn't list the capability it says that instead, since no permission would help.
+
+## 166. The name in "removed", a proxy for the relays, and uninstall (issue #176)
+
+- **Removed.** `receiveRevoke` deletes the contact, so `Agent` reads the label first and `revoked` carries it. Local only.
+- **Node.js.** Where the installer can't find it, it names one line for this system. snap's and NodeSource's packages are
+  used only where apt's own is older than 20.
+- **Proxy.** `transport/proxy.ts` gives `ws` a `createConnection` that opens a CONNECT tunnel and then speaks TLS to the
+  relay's own name, so the proxy learns host and traffic volume, not content. Only `HTTPS_PROXY` and `NO_PROXY` (either
+  case) count, only for `wss:`, never for loopback. No fallback to a direct connection: a proxy that is set and refuses
+  is said, by host and port, never with its login; a gateway doesn't name it to the model. Relays an invite link names keep
+  their guard (NOTES 101): unless they are default relays, the name is resolved and checked here, and the proxy
+  gets the address, so a link can't make the proxy reach into its own network. The price: such a relay can't be reached
+  where only the proxy resolves names. File fetches (§7.7) don't use the proxy. A background service or an app that
+  doesn't pass the variable on doesn't have it.
+- **`rdv uninstall`** removes what the installers, `rdv connect` and `rdv service install` made, and only that: files by
+  name, commands by their marker, a config entry only if it starts our server and the file can be read for certain (a copy
+  is kept). A git clone stays. Agents stay; `--with-agents` deletes them after a typed sentence, and not while something
+  holds their `listener.lock`. Listeners are found by what the OS has registered, so one for an agent in a folder of its own
+  goes too, but only if it starts the program being removed: one of a clone, an npm copy or a second folder stays, and is
+  named. On Windows, only this user's tasks. An agent in a folder of its own always stays. `--home` and `--profile` are refused: the program is one for all of them. `rdv.cmd`
+  runs node as `(goto) 2>nul & node …`, which leaves the batch file before it is deleted and keeps node's exit code. If a step before fails, `rdv` itself is still there to run again. Human-only, `--dry-run` open.
+
+## 167. A new user on Linux, twice (issue #176)
+
+One run with a plain terminal, one with the Claude Code plugin, each for two
+people in empty homes, with only what the site, the README and the programs
+say. What had to be known, or went wrong:
+
+- **A file in a chat request was dropped in silence.** `rdv_task` "request"
+  takes no files by design (NOTES on issue #53: the model must not attach the
+  owner's files), but `files` and `inline_files` are parameters of the tool,
+  so a call with them returned "submitted" and only the text went. Now it is
+  refused before anything is sent, with the terminal line. Not changed: that
+  a model cannot attach a file to a request.
+- **The plugin's update steps.** `claude plugin marketplace update` alone
+  fetches the list and leaves the installed plugin on the old version
+  (Claude Code 2.1, checked from 0.22.0 to 0.23.0). `claude plugin update
+  rendezvous@rendezvous` after it does the update. Site, README and the
+  update notice (`updates.ts`) give both.
+- **No name for the inviter.** In the terminal an accepted invite makes a
+  contact without a label, so "rdv send Alex" fails. The `contact` line of
+  `rdv listen` now ends with the `rdv contact label` command to run. JSON
+  output is unchanged.
+- **Who wrote.** The text line of a message in `rdv listen` has the label
+  before the ID. JSON is unchanged.
+- **The invite page** used `--profile yourname` for the terminal and then
+  `rdv listen` without it, which found no agent. It uses the default profile.
+- `rdv uninstall --with-agents` told the user to close an AI app when the
+  agent was in use by `rdv listen`.
+- From the review of #253: a listener whose script is gone is called
+  unreadable, not "another copy"; and on Windows without `USERDOMAIN` a
+  listener whose owner is given by name can't be told from another user's,
+  so `rdv uninstall` leaves it and names it with the command to remove it.
+
+## 168. A file with a request made in a chat (issue #176)
+
+Changes the choice of issue #53 that a model can't attach a file to a
+request. `rdv_task` "request" takes `inline_files` and `files` where this
+server can put a form (or its approval page) before the human; elsewhere, and
+on a gateway, it is refused before anything happens.
+
+- **The form** shows what the release form of a held request shows (recipient
+  with fingerprint, text, each file's name, size, hash and the path it was
+  read from), and the label the human gave the contact. It has no "Don't ask
+  again" box, and auto-approve does not cover it.
+- **Nothing is kept before the yes.** An answered form runs the call again
+  from its arguments (NOTES 96), so a request held at the first run would be
+  held twice. The request is checked (`checkRequest`), the form is bound to
+  its content without ID and time (`requestContentDigest`), and on a yes
+  `sendApprovedRequest` holds and releases it in one step: the same checks,
+  the same audit entry as `rdv task release`. A file that changed meanwhile
+  gives another digest, and nothing is sent.
+- **The path** is the real one, symlinks followed, for files prepared for
+  upload too: what the human reads is what was read.
+- **One message holds it all** (32 KiB): checked before the form opens. The
+  result says "Sent" only when a relay took it, for every release.
+- **No confirm phrase** for it: there is nothing to refer to until the yes.
+- Files in a Rendezvous home are refused before a form opens. The consent
+  guard still refuses `rdv task request --inline|--file` in a shell.
+- The other side must allow requests from us first. Someone who accepted an
+  invite only lets the inviter write, so there the inviter is told to ask in
+  a message.
+
+## 169. An answer must fit in one message (issue #176)
+
+One message holds 32 KiB, and up to 7 files of 16 KiB were taken into a
+draft. The release then failed at sealing, after the state was saved as
+completed, and "completed" went out alone.
+
+- `releaseSteps` builds what a release sends and measures each payload. It
+  runs when the draft is made (nothing is held, an earlier draft stays) and
+  again at the release, before anything is saved, for drafts held by an
+  older version. In a group, 2 KiB are kept for the group message around it.
+- "completed" is still sent when no relay took the answer: the answer has its
+  place in the chain (`seq`, `prev`) then, so the other side sees the gap and
+  asks for it again.
+- A request with files has the same limit and its own check (168).
+
+## 170. "Sent" only when it left (issue #176)
+
+A step is saved before its messages go out, and a failed send was only
+written to the log: the model read "Sent: the peer has …" either way.
+
+- `unsent()` in `server.ts` gives the text for every release (a contact, a
+  group, auto-approve), a bare finish, and a group's own posts. Nothing left:
+  "NOT sent". A part left (an answer is two messages, a group has several
+  members): "Not all of it was sent". Both with the reason.
+- `TaskRun.ended`: the permission or our group terms no longer allow the task.
+  The engine ends it and sends at most that status: "NOT sent … it ended".
+- `TaskRun.held`: a message waits for the contact's limit. `left`: how many
+  copies of a group's post went out; 0 without an error means that no member
+  gets messages from us.
+- It may still leave later, since a contact that confirms delivery is sent to
+  again (NOTES 158), so the text says to look before sending again. For one
+  that only waits it says not to send it again.
+- An answer to one contact is always two messages, so there it says "Not all"
+  even when neither left.
+- Requests, answers to a question, cancel and decline to one contact say what
+  they said before.
+
+## 171. A message written before the other human confirmed (first-hour walk)
+
+Contact by email has two yeses: John approves the request, then Alex confirms
+that the answer came from John. John's agent has Alex as a contact after the
+first, so what John writes then reached an agent that knew him only as a
+candidate. It was dropped ("no grant for sender"), but its place in the chain
+was taken, and the first receipt after Alex's yes covered it: John read
+"delivered", Alex never saw it, and no resend could bring it back.
+
+- `Agent.early`: such a message is kept, sealed as it came, and handed over
+  after the yes, in order. A no, a block or the peer's revoke deletes it.
+  Nothing of it is shown or told before: the owner is asked about the answer
+  alone, as before.
+- At most 8 per agent and 64 in all. One there is no room for is refused
+  before it takes its place in the chain: it is not receipted, and we ask for
+  it (`rdv/resend`) after the yes. After a no the chain goes on without it.
+- The peer's revoke also ends its answer to our probe: a yes to that would
+  make a contact only we have.
+- Only messages at first; a group invite, a card update and changed
+  permissions since NOTES 173.
+- The yes is often given in an agent that runs one command and has nobody to
+  hand messages to. `start()` does it, and `nextEarlyDue` wakes the listener.
+- Not in a backup. No wire change: the sender needs no update.
+
+## 172. Fewer steps for a new user in the terminal, and requests by email contact (issue #176)
+
+- **The terminal lines on the site and in the README** carry
+  `--public-pointer`, as the installer's own next steps and the chat setup
+  do, and say that it makes the addresses public, later ones too. The flag's default is
+  unchanged: without it nothing is published.
+- **`rdv init` asks nothing.** The owner passphrase (NOTES 77) is only for
+  auto-approve turned on from a terminal or a chat, and most people never
+  need it. What that costs: an owner who wants one must set it themselves
+  (`rdv owner-secret set`, or `rdv_owner_passphrase`), so the time in which
+  another process could set the first one is longer. It still shows in
+  `rdv whoami` and the audit log.
+- **After `rdv init`** the next steps end with `rdv invite create`.
+- **The approval form for a contact request** has "They may ask my assistant
+  for things" (titles are cut after 40 characters, so "You approve each one"
+  starts the line below it): off until the human ticks it, then the
+  grant carries `request/v1`. The gates are the same (each start, each
+  answer), and "Don't ask again for this contact" on the same form does not
+  cover it. When the call names `request/v1` itself, "Allow these requests"
+  has it and this field is not shown. The confirm phrase, the terminal and
+  the asker's own form ("is this the agent you were looking for?") are as
+  before.
+
+## 173. A group invite, a newer card and changed permissions before the yes (issue #260)
+
+NOTES 171 kept only messages. The other three things a new contact may send
+were dropped the same way: refused as a non-contact's, their place in the
+chain taken, and later covered by a receipt.
+
+- `forContacts` names what waits for the yes: messages, files, card updates,
+  group invites and reverse grants. All of it shares the limits, the order
+  and the end (a no, a block, a revoke) of NOTES 171.
+- After the yes each goes through `dispatch` like any contact's, with its own
+  checks and rate limits. The yes covers none of them: a group invite still
+  asks its own question, and what the peer allows us counts only from then.
+- No wire change.
+
+## 174. A second walk as two new people: what made them stop (issue #176)
+
+Two empty homes, 0.26.0, only what the site says: install, first contact by email, a message, a file, a group, update, uninstall. Everything worked; these made a person stop or look something up.
+
+- **A line to copy stands alone.** The release, approve and group join lines had a second command or options in brackets after them, so copying the whole line failed in the shell. A contact request named no command at all.
+- **The refusal of a task names the other person's command**, with `--tier` as they gave it to us: without it, a grant to an existing contact falls back to stranger. That rule itself is unchanged, since it is about consent; the site's line now carries `--tier friend` for the same reason.
+- **`rdv group post <group-id> "text"`**, like `rdv send`. `--json` works as before.
+- **Names.** `event: task` and `event: group-invite` carry `label`, our human's own name for the peer, and the MCP events `local_label`, as messages did. It never comes from the peer.
+- **A task's raw payload** is no longer printed in the text output of `rdv listen`, because the readable line follows it. `--json` is unchanged.
+- **An installer run that finds an agent** says that nothing has to be set up again and what to restart, instead of the first steps.
+- **`rdv service install` after an update restarts the listener.** The definition is the same in both versions, so it used to answer "installed already" while the old program ran on. The version that started it is in `service/<name>.version`, outside the signed record: a program from before, still running, would report a new field there as changed.
+- **`rdv` in the window of the install.** `irm … | iex` runs in the person's own window, so `install.ps1` adds its folder to that window's PATH; nothing is saved. `curl … | sh` can't change its parent, so `install.sh` says to paste the line.
+- **No `#` notes behind a command.** An interactive zsh doesn't take `#` as a comment, so such a line fails when copied. Notes stand before the command.
+- **A named profile** is added to every printed `to …: rdv …` line, in one place (`Output.emit`).
+- **`rdv uninstall` leaves a running `rdv listen` alone** and says so. Stopping somebody's terminal program is not its job.
 
 ## Not implemented yet
 

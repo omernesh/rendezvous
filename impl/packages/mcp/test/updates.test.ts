@@ -47,7 +47,7 @@ describe('the check', () => {
     const s = site('{"version":"0.15.0"}');
     const u = new UpdateCheck(home(), { kind: 'plugin', fetch: s.fetch, current: '0.14.3' });
     await u.check();
-    expect(u.notice()).toMatchObject({ current: '0.14.3', latest: '0.15.0', note: expect.stringContaining('/plugin marketplace update rendezvous') });
+    expect(u.notice()).toMatchObject({ current: '0.14.3', latest: '0.15.0', note: expect.stringContaining('"claude plugin marketplace update rendezvous", then "claude plugin update rendezvous@rendezvous"') });
     expect(new UpdateCheck(home(), { kind: 'gateway', fetch: s.fetch, current: '0.14.3' }).notice()?.note).toContain('./gw update');
     // Updated since: the kept answer is no longer news.
     expect(new UpdateCheck(home(), { kind: 'plugin', fetch: s.fetch, current: '0.15.0' }).notice()).toBeUndefined();

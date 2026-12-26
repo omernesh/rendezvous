@@ -29,9 +29,9 @@ MARKER='rendezvous-installer-shim'
 
 # The release to download and the SHA-256 of its files. Written by impl/scripts/release.mjs, never by hand.
 # Without a release here, the installer builds from source.
-RELEASE='0.23.0'
-SHA_RDV='ffbe94d2ef42d35313385fdc72871083d60abe448f4760b9fa533e276efc527e'
-SHA_RDV_MCP='feab92d5e78be08411429e4b598e8ff9a6ec60ea299e31ac829a5bd4428cf702'
+RELEASE='0.27.0'
+SHA_RDV='734eb23bdcbe1964ed9f8fb0226fe88945a2829eece12786d161c7c1696f60a7'
+SHA_RDV_MCP='ce9b381045753346250ad6d98228208f9d3d8ffdc940591ed3c2ac399353ab16'
 SHA_LICENSES='24d2c07f789bcb1ed409a9aeab37fc256bd68b35cab87b5b932c41ec5c7524cd'
 RELEASE_URL='https://github.com/omernesh/rendezvous/releases/download'
 # A folder holding this file was filled by this installer from a release.
@@ -51,10 +51,18 @@ node_hint() {
   hint='Get Node.js 20 or newer from https://nodejs.org/en/download'
   system=$(uname -s 2>/dev/null) || system=''
   if [ "$system" = Darwin ]; then
-    if command -v brew >/dev/null 2>&1; then hint='Install it with: brew install node'; fi
+    if command -v brew >/dev/null 2>&1; then hint='Install it with: brew install node'
+    else
+      # Node.js's own installer: its file name carries the version, so the line asks for it.
+      hint='Paste this line; it downloads and opens the installer from nodejs.org:
+  cd ~/Downloads && f=$(curl -fsSL https://nodejs.org/dist/latest-v26.x/SHASUMS256.txt | grep -o "node-v.*[.]pkg") && curl -fO "https://nodejs.org/dist/latest-v26.x/$f" && open "$f"
+Click through it'
+    fi
   elif command -v apt-get >/dev/null 2>&1; then
     major=$(LC_ALL=C apt-cache policy nodejs 2>/dev/null | sed -n 's/^ *Candidate: *\([0-9]*:\)\{0,1\}\([0-9][0-9]*\)\..*/\2/p')
-    if [ "${major:-0}" -ge 20 ]; then hint='Install it with: sudo apt-get install nodejs'; fi
+    if [ "${major:-0}" -ge 20 ]; then hint='Install it with: sudo apt-get install nodejs'
+    elif command -v snap >/dev/null 2>&1; then hint='Install it with: sudo snap install node --classic'
+    else hint='Install it with: curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash - && sudo apt-get install -y nodejs'; fi
   elif [ -f /etc/fedora-release ]; then hint='Install it with: sudo dnf install nodejs'
   elif command -v pacman >/dev/null 2>&1; then hint='Install it with: sudo pacman -S nodejs'
   fi
@@ -279,6 +287,12 @@ main() {
   write_shim rdv-mcp "$MCP_JS"
   step "Wrote rdv and rdv-mcp shims to $BIN_DIR"
 
+  # An agent made before this run: this is an update.
+  UPDATED=
+  for f in "${RDV_HOME:-$HOME/.rendezvous/default}/agent.json" "$HOME"/.rendezvous/*/agent.json; do
+    if [ -f "$f" ]; then UPDATED=1; fi
+  done
+
   # Smoke test through the shim, not the build output.
   "$BIN_DIR/rdv" --help >/dev/null || die "rdv --help failed after install"
 
@@ -294,7 +308,7 @@ main() {
       else
         printf '\nWARNING: %s is not on your PATH, so `rdv` will not be found yet.\n' "$BIN_DIR" >&2
       fi
-      printf 'Add this line to your shell profile (~/.profile, ~/.bashrc or ~/.zshrc), then open a new terminal:\n' >&2
+      printf 'Paste this line here to use it in this window, and add it to your shell profile (~/.profile, ~/.bashrc or ~/.zshrc) for new ones:\n' >&2
       printf '  export PATH="%s:$PATH"\n' "$BIN_DIR" >&2
       ;;
   esac
@@ -313,10 +327,23 @@ Guide: $GUIDE"
     OTHERS="Other agents (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf,
 Grok Build, OpenClaw, Hermes, Muse Code): $GUIDE"
   fi
-  cat <<EOF
+  if [ -n "$UPDATED" ]; then
+    cat <<EOF
 
-Next steps:
-  $RDV init --email alex@example.com --public-pointer   # with your email; --public-pointer makes it findable; --relay wss://… for your own
+You already have an agent here. It and its contacts are as they were: nothing to set up again.
+Restart your AI app, and stop and start "rdv listen" if it runs: until then they use the version from before.
+If you installed the background listener, this restarts it with the new version:
+  $RDV service install
+
+$OTHERS
+
+Docs: https://rendezvous.nesher.co
+EOF
+  else
+    cat <<EOF
+
+Next steps, with your own email (--public-pointer makes it findable; add --relay wss://… for a relay of your own):
+  $RDV init --email alex@example.com --public-pointer
   $RDV whoami
   $RDV listen
 
@@ -331,6 +358,7 @@ $OTHERS
 
 Update later by running the installer again. Docs: https://rendezvous.nesher.co
 EOF
+  fi
   if [ -n "$RELEASE" ] && [ -n "$HAS_CLONE" ] && [ -z "$ASKED_SOURCE" ]; then
     printf '\nThis install builds from source. For the ready-made files, which need only Node.js, delete %s and run the installer again. Your agent is kept elsewhere.\n' "$DIR"
   fi

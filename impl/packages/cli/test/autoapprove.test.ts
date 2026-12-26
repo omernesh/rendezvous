@@ -802,28 +802,11 @@ describe('rdv contact auto-approve and rdv audit', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('rdv init offers the owner passphrase in a real terminal only; Enter skips; a weak one is not set and init still succeeds', async () => {
-    const run = async (name: string, t: ReturnType<typeof tty>) => {
-      const h = new Home(join(root, name));
-      await init({ home: h, out: new Output(true), values: { email: [`${name}@example.com`], relay: [relay.url] }, positionals: [], tty: t });
-      return h;
-    };
-    const piped = tty(PASS, false);
-    expect(hasOwnerSecret(await run('init-piped', piped))).toBe(false);
-    expect(piped.secrets).toBe(0);
-    const skipped = tty('');
-    expect(hasOwnerSecret(await run('init-skip', skipped))).toBe(false);
-    expect(skipped.secrets).toBe(1);
-    expect(hasOwnerSecret(await run('init-weak', tty('short')))).toBe(false);
-    const set = tty(PASS);
-    const h = await run('init-set', set);
-    expect(hasOwnerSecret(h)).toBe(true);
-    expect(set.shown.join('\n')).not.toContain(PASS);
-    expect(h.readAudit().map((a) => [a.gate, a.action])).toEqual([['owner-secret', 'set']]);
-    // Spawned (no terminal): init works and never asks.
-    const spawned = await rdv(['init', '--profile', 'x', '--email', 'x@example.com', '--relay', relay.url], join(root, 'init-spawned'));
-    expect(spawned.code).toBe(0);
-    expect(existsSync(new Home(join(root, 'init-spawned')).ownerSecretPath)).toBe(false);
+  it('rdv init never asks for an owner passphrase, in a real terminal either (NOTES 172)', async () => {
+    const h = new Home(join(root, 'init-no-ask'));
+    const t = tty(PASS);
+    await init({ home: h, out: new Output(true), values: { email: ['init@example.com'], relay: [relay.url] }, positionals: [], tty: t });
+    expect([t.secrets, t.shown, hasOwnerSecret(h), h.readAudit()]).toEqual([0, [], false, []]);
   });
 
   it('needs the owner’s terminal and passphrase; then John’s agent works and answers Alex’s task without asking, and off restores the gates', async () => {

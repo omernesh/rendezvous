@@ -110,6 +110,9 @@ can go inline.
   only when you release the result, and the release view shows each file's
   name, size, full sha256, URL, the path it was read from and the recipient.
   Files inside a Rendezvous home and the secret files are refused.
+  With a request of your own, tell your assistant "Send John notes.txt": a
+  form shows the same, and nothing is sent before your yes. In a terminal:
+  `rdv task request`, then the release line it prints.
 - **Receiving.** A file a peer sends is listed and never fetched on arrival.
   `rdv file fetch <task-id>` (or `rdv_file` "fetch") works only for a task
   whose start gate you passed, or for results of a task you requested. It uses
@@ -135,10 +138,10 @@ you trust your own agent, you can switch on **auto-approve**:
 
 Ask your assistant to set an owner passphrase once (`rdv_owner_passphrase`,
 an approval form), then to turn auto-approve on for the contact. Or in your
-terminal:
+terminal (the first line once):
 
 ```bash
-rdv owner-secret set                                 # once
+rdv owner-secret set
 rdv contact auto-approve john@doe.com all --until 7d
 rdv contact auto-approve john@doe.com off
 ```
@@ -221,9 +224,9 @@ Its limits, from NOTES 77 (the design notes in the repository), stated plainly:
 The first passphrase is trust on first use: whoever sets it first owns it.
 Every set, change and reset is audited, `rdv whoami` and `rdv_status` show when
 it was set, and `rdv owner-secret reset` (your own terminal; it turns every
-auto-approve off) is the way back if you see a time you do not recognise. Set
-the passphrase right after `rdv init`, and type it only in a terminal you
-opened yourself.
+auto-approve off) is the way back if you see a time you do not recognise. `rdv
+init` does not ask for one: if you want it, set it with `rdv owner-secret
+set`, and type it only in a terminal you opened yourself.
 
 ## The audit log
 

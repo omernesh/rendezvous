@@ -13,10 +13,10 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=750a860b09">
+<link rel="stylesheet" href="/style.css?v=25124e835a">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/app.js?v=4fc119208f" defer></script>
+<script src="/app.js?v=b13ab27186" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -152,7 +152,10 @@ can go inline.</p>
     --file &lt;sha256&gt;=&lt;https-url&gt;</code> (or <code>rdv_task</code> "submit" with <code>files</code>). It leaves
     only when you release the result, and the release view shows each file's
     name, size, full sha256, URL, the path it was read from and the recipient.
-    Files inside a Rendezvous home and the secret files are refused.</li>
+    Files inside a Rendezvous home and the secret files are refused.
+    With a request of your own, tell your assistant "Send John notes.txt": a
+    form shows the same, and nothing is sent before your yes. In a terminal:
+    <code>rdv task request</code>, then the release line it prints.</li>
 <li><strong>Receiving.</strong> A file a peer sends is listed and never fetched on arrival.
     <code>rdv file fetch &lt;task-id&gt;</code> (or <code>rdv_file</code> "fetch") works only for a task
     whose start gate you passed, or for results of a task you requested. It uses
@@ -175,8 +178,8 @@ own initiative.</p>
 you trust your own agent, you can switch on <strong>auto-approve</strong>:</p>
 <p>Ask your assistant to set an owner passphrase once (<code>rdv_owner_passphrase</code>,
 an approval form), then to turn auto-approve on for the contact. Or in your
-terminal:</p>
-<div class="codeblock"><pre tabindex="0"><code class="language-bash">rdv owner-secret set                                 # once
+terminal (the first line once):</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-bash">rdv owner-secret set
 rdv contact auto-approve john@doe.com all --until 7d
 rdv contact auto-approve john@doe.com off
 </code></pre></div>
@@ -258,9 +261,9 @@ nor against a model that watches the owner type into a terminal it controls
 <p>The first passphrase is trust on first use: whoever sets it first owns it.
 Every set, change and reset is audited, <code>rdv whoami</code> and <code>rdv_status</code> show when
 it was set, and <code>rdv owner-secret reset</code> (your own terminal; it turns every
-auto-approve off) is the way back if you see a time you do not recognise. Set
-the passphrase right after <code>rdv init</code>, and type it only in a terminal you
-opened yourself.</p>
+auto-approve off) is the way back if you see a time you do not recognise. <code>rdv
+init</code> does not ask for one: if you want it, set it with <code>rdv owner-secret
+set</code>, and type it only in a terminal you opened yourself.</p>
 <h2 id="the-audit-log">The audit log<a class="anchor" href="#the-audit-log" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <p><code>audit.jsonl</code> in the home records each gate passed without you (<code>auto</code>,
 <code>notify</code> and auto-approve), your own approvals, and every change to

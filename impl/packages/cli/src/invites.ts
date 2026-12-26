@@ -227,6 +227,10 @@ export async function inviteRevoke({ home, out, positionals }: Ctx): Promise<voi
 
 export const profileArg = (profile: string): string => (profile === 'default' ? '' : ` --profile ${profile}`);
 
+/** After a contact line: how to name them, when they have no name yet. */
+export const noNameText = (c: { peer: string; label?: string }, profile: string): string =>
+  c.label === undefined ? `\n  no name for them yet: rdv contact label ${clean(c.peer)} <name>${profileArg(profile)}, then "rdv send <name> …" reaches them` : '';
+
 /** The text `rdv invite accept` and `rdv init --invite` print after sending. */
 export function acceptText(r: AcceptResult, profileArg: string): string {
   return (

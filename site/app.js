@@ -128,6 +128,7 @@
     var appSelect = appRow.querySelector('select');
     var fillApp = function () {
       Array.prototype.forEach.call(start.querySelectorAll('.app-arg'), function (el) { el.textContent = appSelect.value; });
+      Array.prototype.forEach.call(start.querySelectorAll('[data-app-add]'), function (el) { el.hidden = el.getAttribute('data-app-add') !== appSelect.value; });
     };
     appSelect.addEventListener('change', fillApp);
     appRow.hidden = false;

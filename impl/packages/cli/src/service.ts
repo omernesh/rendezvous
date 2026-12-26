@@ -21,13 +21,13 @@
 // profile (serviceDefinition), so it is tested for every OS on any OS; the
 // side effects (files, the OS's own commands) go through an injected runner.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { dirname, join, posix, resolve, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Ctx } from './commands.js';
 import { longLockHolder } from './fsutil.js';
-import { b64decode } from '@rendezvous/core';
+import { b64decode, VERSION } from '@rendezvous/core';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { CliError, type Home, PROFILE_RE } from './home.js';
 import { NPM_PACKAGE, npmCopy } from './npmcopy.js';
@@ -741,6 +741,18 @@ const foreignUnit = (d: ServiceDefinition, run: ServiceRunner): string | undefin
   return at && at !== d.files[0].path ? at : undefined;
 };
 
+/** The version whose program the service was last started with by `rdv service install`. Not in the signed record: an older rdv-mcp still running would call that changed. */
+const startedPath = (home: Home, name: string): string => join(home.dir, 'service', `${name}.version`);
+
+/** Another version than this one started it (or one from before this file was kept), so it may still run the old program: restart it. */
+export function restartDue(home: Home, name: string): boolean {
+  try {
+    return readFileSync(startedPath(home, name), 'utf8').trim() !== VERSION;
+  } catch {
+    return true;
+  }
+}
+
 /** Stop and unregister, delete the files and the record (each step may find it gone already). */
 function teardown(home: Home, d: ServiceDefinition, run: ServiceRunner, strict: boolean): void {
   // A unit of this name that systemd loads from elsewhere is someone else's: leave it alone.
@@ -754,6 +766,7 @@ function teardown(home: Home, d: ServiceDefinition, run: ServiceRunner, strict: 
   }
   for (const f of d.files) rmSync(f.path, { force: true });
   rmSync(recordPath(home, d.name), { force: true });
+  rmSync(startedPath(home, d.name), { force: true });
   if (d.platform === 'linux') run(['systemctl', '--user', 'daemon-reload']);
   if (d.platform === 'win32') stopWindowsListener(home, d, run);
 }
@@ -791,6 +804,7 @@ export function installService(home: Home, d: ServiceDefinition, run: ServiceRun
     throw new CliError(`${err.message}. Nothing was left installed${before.installed ? ' (the one installed before was removed too)' : ''}.`);
   }
   writeRecord(home, d);
+  writeFileSync(startedPath(home, d.name), `${VERSION}\n`, { mode: 0o600 });
 }
 
 /**
@@ -882,6 +896,74 @@ export function homeService(home: Home, env: ServiceEnv = defaultServiceEnv()): 
   return serviceDefinition(home.dir, home.readConfig().profile, env);
 }
 
+/** The rdv that a definition starts (the word before "listen"), or null when it can't be read. */
+export function listenerProgram(text: string, platform: ServicePlatform): string | null {
+  let words: string[] = [];
+  if (platform === 'darwin') words = [...text.matchAll(/<string>([^<]*)<\/string>/g)].map((m) => unxml(m[1]));
+  else {
+    const line = platform === 'win32' ? /^cmd = "(.*)"\r?$/m.exec(text)?.[1].replace(/""/g, '"') : /^ExecStart=(.*)$/m.exec(text)?.[1];
+    // A quoted Windows path keeps its backslashes; systemd escapes them, and doubles % and $.
+    words = [...(line ?? '').matchAll(/"((?:[^"\\]|\\.)*)"|(\S+)/g)].map((m) => (platform === 'win32' ? (m[1] ?? m[2]) : (m[1] ?? m[2]).replace(/\\(.)/g, '$1').replace(/%%/g, '%').replace(/\$\$/g, '$')));
+  }
+  const at = words.indexOf('listen');
+  return at > 0 && words[at + 1] === '--service' ? words[at - 1] : null;
+}
+
+export interface RegisteredListener {
+  name: string;
+  /** The agent it serves, as its marker says. */
+  home: string;
+  /** The rdv it starts; null when its definition could not be read. */
+  program: string | null;
+  /** Windows did not say who we are (no USERDOMAIN), so it may be another user's: never removed, only named. */
+  unsure?: true;
+}
+
+/**
+ * Every listener of this user that the OS has registered, whichever agent it serves and whichever copy of rdv it
+ * starts (`rdv uninstall`): one for an agent in a folder of its own is found only this way.
+ */
+export function registeredListeners(env: ServiceEnv, run: ServiceRunner = spawnRunner): RegisteredListener[] {
+  const found: RegisteredListener[] = [];
+  const add = (name: string, text: string, definition: (home: string) => string = () => text, unsure = false) => {
+    const home = SERVICE_NAME_RE.test(name) ? markedHome(text) : null;
+    if (home === null) return;
+    let program: string | null = null;
+    try {
+      program = listenerProgram(definition(home), env.platform);
+    } catch {
+      // its script is gone
+    }
+    found.push({ name, home, program, ...(unsure ? { unsure } : {}) });
+  };
+  if (env.platform === 'win32') {
+    const all = run(['schtasks', '/Query', '/FO', 'CSV', '/NH']).stdout;
+    let sid: string | undefined;
+    // An administrator sees everybody's tasks. Windows may give the user back as a SID.
+    const mine = (id: string): boolean => {
+      if (env.user && id.toLowerCase() === env.user.toLowerCase()) return true;
+      if (!/^S-1-/i.test(id)) return false;
+      sid ??= /S-1-[0-9-]+/i.exec(run([win32.join(env.systemRoot ?? 'C:\\Windows', 'System32', 'whoami.exe'), '/user', '/fo', 'csv', '/nh']).stdout)?.[0] ?? '';
+      return id.toLowerCase() === sid.toLowerCase();
+    };
+    for (const name of new Set([...all.matchAll(/^"\\(rdv-listen-[A-Za-z0-9_.-]+)"/gm)].map((m) => m[1]))) {
+      const task = run(['schtasks', '/Query', '/TN', name, '/XML']).stdout;
+      const users = [...task.matchAll(/<UserId>([^<]*)<\/UserId>/g)].map((m) => unxml(m[1]).trim());
+      // Without USERDOMAIN we have only our bare name: the same name in some domain may be us, or not.
+      const maybe = (id: string): boolean => !!env.user && !env.user.includes('\\') && id.toLowerCase().endsWith(`\\${env.user.toLowerCase()}`);
+      if (users.length && users.every((id) => mine(id) || maybe(id))) add(name, task, (home) => readFileSync(join(home, 'service', `${name}.vbs`)).toString('utf16le'), !users.every(mine));
+    }
+    return found;
+  }
+  const [dir, end] = env.platform === 'darwin' ? [posix.join(env.userHome, 'Library', 'LaunchAgents'), '.plist'] : [posix.join(env.userHome, '.config', 'systemd', 'user'), '.service'];
+  try {
+    for (const f of readdirSync(dir)) if (f.endsWith(end)) add(f.slice(0, -end.length), readFileSync(join(dir, f), 'utf8'));
+  } catch {
+    // no such folder: none
+  }
+  return found;
+}
+
 /** The README line for Linux: a user unit runs only while the user is logged in, unless lingering is on. */
 export const LINGER_NOTE = 'On Linux, a user service runs only while you are logged in; to keep it running after you log out, run "loginctl enable-linger" yourself once.';
 
@@ -929,7 +1011,7 @@ export async function serviceInstallCmd({ home, out, values }: Ctx): Promise<voi
   }
   const before = serviceStatus(home, d.profile, env);
   if (before.tampered) out.error(`the installed service was modified outside Rendezvous (${before.tamper_reasons.join('; ')}); installing it again as it should be`);
-  if (before.installed && before.ours && before.current) {
+  if (before.installed && before.ours && before.current && !restartDue(home, d.name)) {
     out.emit({ ...before, changed: false }, `${d.name} is installed already, as this version would install it.\n${statusText(before)}`);
     return;
   }
@@ -939,7 +1021,7 @@ export async function serviceInstallCmd({ home, out, values }: Ctx): Promise<voi
   const holder = after.listener && !after.holds_listener_lock ? after.listener.holder : undefined;
   out.emit(
     { ...after, changed: true },
-    `Installed ${d.name}:\n${text}\n\n` +
+    `${before.current ? 'Restarted' : 'Installed'} ${d.name}:\n${text}\n\n` +
       (holds
         ? 'It is running and receives for this agent now.'
         : holder
