@@ -53894,6 +53894,8 @@ async function submitDraft(home, agent, registry2, taskId, draft, group) {
     content = { kind: "finish", outcome: draft.outcome, ...draft.text !== void 0 ? { text: draft.text } : {}, ...draft.data !== void 0 ? { data: draft.data } : {} };
     step = engine(() => finishTask(l.engine, taskId, ctx, draft.outcome, { text: draft.text, data: draft.data }, { ownerData: true }));
   }
+  if (step.effects.some((e) => e.kind === "release-gate"))
+    releaseSteps(agent, registry2, l, t, content, now);
   const audits = [];
   applyEffects(l, step, now, "human", audits);
   l.engine = step.state;
@@ -53921,12 +53923,10 @@ async function approveRelease(home, agent, registry2, taskId, digest, group) {
     throw new TaskChangedError(`the result for task ${taskId} changed since it was reviewed (or the task ended). Nothing was sent.`);
   return releaseHeld(home, agent, registry2, s2, taskId, r, digest, "human", [], /* @__PURE__ */ new Date(), group);
 }
-async function releaseHeld(home, agent, registry2, s2, taskId, r, digest, by, audits, now, group) {
-  const l = lane(s2, group);
-  const t = executorTask2(l.engine, taskId, group);
+function releaseSteps(agent, registry2, l, t, c, now) {
+  const taskId = t.id;
   const ctx = () => stepCtx(registry2, agent, l, t, now);
   const steps = [];
-  const c = r.content;
   const released = { released: true, ownerData: true };
   let step;
   if (c.kind === "artifact") {
@@ -53943,6 +53943,16 @@ async function releaseHeld(home, agent, registry2, s2, taskId, r, digest, by, au
   } else {
     steps.push(engine(() => finishTask(l.engine, taskId, ctx(), c.outcome, { text: c.text, data: c.data }, released)));
   }
+  const most = MAX_PLAINTEXT_BYTES - (l.group !== void 0 ? 2048 : 0);
+  const size2 = Math.max(0, ...steps.flatMap((st) => st.outgoing.map((o) => canonicalBytes(o.payload).length)));
+  if (size2 > most)
+    throw new CliError(`this is ${size2} bytes in all, and one message carries at most ${most} (about 20 KiB of files). Nothing was sent: send fewer or smaller files, or upload a prepared one and send its link`);
+  return steps;
+}
+async function releaseHeld(home, agent, registry2, s2, taskId, r, digest, by, audits, now, group) {
+  const l = lane(s2, group);
+  const t = executorTask2(l.engine, taskId, group);
+  const steps = releaseSteps(agent, registry2, l, t, r.content, now);
   for (const st of steps)
     applyEffects(l, st, now, by, audits);
   l.engine = steps[steps.length - 1].state;
