@@ -122,7 +122,7 @@ import { auditBackup, createBackup, describeBackup, readBackupFile, restoreBacku
 import { groupTaskEventText, groupTaskEventView } from './grouptasks.js';
 import { listen } from './listen.js';
 import { checkServiceArgv, SERVICE_NAME_RE, serviceRole } from './service.js';
-import { checkRelayUrl, MAX_MIRROR_RELAYS, MAX_RELAYS, mirrorRelaysOf, relaySets, relayTransport } from './transport.js';
+import { autoRelaysOf, checkRelayUrl, MAX_MIRROR_RELAYS, MAX_RELAYS, mirrorRelaysOf, relaySets, relayTransport } from './transport.js';
 import {
   buildCtx,
   carryOut,
@@ -252,6 +252,10 @@ export interface InitOptions {
   profile: string;
   /** None: DEFAULT_RELAYS (the public set, NOTES 69). */
   relays?: string[];
+  /** `relays` are the host's own defaults (the gateway installer's), not the owner's choice: they may be replaced on their own (NOTES 160). */
+  defaultRelays?: boolean;
+  /** `relays` are those of the agent this one replaces, and this is what its config said about where they came from (NOTES 160). */
+  relaysFrom?: Pick<Config, 'relays' | 'auto_relays' | 'avoid_relays'>;
   emails?: string[];
   phones?: string[];
   publicPointer?: boolean;
@@ -313,6 +317,9 @@ export async function initHome(home: Home, opts: InitOptions): Promise<{ id: str
   const config: Config = {
     profile,
     relays,
+    // Always written: named relays are the owner's, also when they are the very defaults (unless the host says that it named them).
+    auto_relays: !opts.relays?.length || opts.defaultRelays ? [...relays] : opts.relaysFrom ? autoRelaysOf({ ...opts.relaysFrom, relays }) : [],
+    ...(opts.relaysFrom?.avoid_relays ? { avoid_relays: opts.relaysFrom.avoid_relays.filter((r) => !relays.includes(r)) } : {}),
     addresses,
     policy: { inbound: 'prompt', public: publicPointer },
     public_pointer: publicPointer,
@@ -357,6 +364,7 @@ export async function init({ home, out, values, tty }: Ctx): Promise<void> {
   const r = await initHome(home, {
     profile,
     relays: list(values.relay),
+    defaultRelays: values['default-relays'] === true,
     emails: list(values.email),
     phones: list(values.phone),
     publicPointer: values['public-pointer'] === true,
@@ -746,7 +754,8 @@ export async function changeRelays(
   home: Home,
   op: { add: string } | { remove: string },
   set: RelaySet = 'listen',
-  opts: { expectRelays?: readonly string[] } = {},
+  /** `auto`: made by relayheal.ts, not by the owner. */
+  opts: { expectRelays?: readonly string[]; auto?: true } = {},
 ): Promise<RelayChange> {
   return withAgent(home, async (agent, config) => {
     // What the human approved (rdv_relays): the change on the relays as they were then.
@@ -770,8 +779,17 @@ export async function changeRelays(
       }
       home.writeAgentState(agent.toJSON());
     }
+    // Which relays may be replaced on their own (NOTES 160): what the owner adds never, and what they remove stays away.
+    const auto = autoRelaysOf(config).filter((r) => r !== url);
+    const avoid = (config.avoid_relays ?? []).filter((r) => r !== url);
+    const origin =
+      set !== 'listen'
+        ? {}
+        : opts.auto
+          ? { auto_relays: 'add' in op ? [...auto, url] : auto }
+          : { auto_relays: auto, avoid_relays: 'remove' in op ? [...avoid, url].slice(-MAX_MIRROR_RELAYS) : avoid };
     // The mirror list is written once the owner changed either set, so the default no longer decides it.
-    home.writeConfig({ ...config, relays, mirror_relays: mirror });
+    home.writeConfig({ ...config, relays, ...(opts.auto ? {} : { mirror_relays: mirror }), ...origin });
     // Contacts keep the old card until they get this one (issue #45). The envelopes go to the old relays
     // too (and, as always, to the new ones and the contact's), so a contact still on the old set gets it.
     if (set === 'listen') withCardSent(result, await agent.sendCardUpdates({ alsoRelays: config.relays }));

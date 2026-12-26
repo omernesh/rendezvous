@@ -433,7 +433,7 @@ describe.concurrent.skipIf(noSh !== null)('install-gateway.sh: --dry-run', () =>
     expect(mine('drwx------+')).toBe('no');
     // The owner-only steps read the terminal themselves; the installer never handles the PIN.
     expect(r.out).toMatch(/\$ compose run --rm --no-deps gateway node packages\/gateway\/dist\/src\/bin\.js pin set --home \/data/);
-    expect(r.out).toContain('init --email alex@example.com --relay wss://relay.nesher.co');
+    expect(r.out).toMatch(/init --email alex@example\.com --relay wss:\/\/relay\.nesher\.co .*--default-relays/); // ours: may be replaced (NOTES 160)
     expect(r.out).not.toContain('--public-pointer');
     expect(r.out).toContain('https://gw.example.com/mcp');
     expect(r.out).toContain('claude mcp add --transport http rendezvous https://gw.example.com/mcp');

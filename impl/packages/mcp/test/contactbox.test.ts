@@ -173,7 +173,7 @@ describe('the box on the form that approves a contact request', () => {
     const dana = await side('dana');
     const again = await requested(john, dana);
     const narrowed = await ok(john, 'rdv_grant', { request_id: again.requestId, invoke: [REQUEST_URI] });
-    expect(h.asked[1].properties[BOX].description).toContain('Anything you untick above is not covered');
+    expect(h.asked[1].properties[BOX].description).toContain('Anything you turn off above is not covered');
     expect(narrowed.auto_approve.covers).toEqual([MEETINGS_CAPABILITY]);
     expect((await statusOf(john, again.alexId)).auto_approve.covers).toEqual([MEETINGS_CAPABILITY]);
   }, 90_000);
@@ -285,9 +285,9 @@ describe('the box on rdv_invite "create"', () => {
     expect(box.description).toContain('whoever uses this link, and nobody else');
     expect(box.description).toContain('if someone else gets the link first it applies to them');
     expect(box.description).toContain(REQUEST_URI);
-    expect(box.description).toContain('Anything you untick above is not covered');
+    expect(box.description).toContain('Anything you turn off above is not covered');
     // Both places say that the box skips the two approvals.
-    const unless = 'each answer before it leaves, unless you tick "Don\'t ask again" below';
+    const unless = 'each answer before it leaves, unless you choose "Don\'t ask again" below';
     expect((h.asked[0] as { message: string }).message).toContain(unless);
     expect(h.asked[0].properties.may_send_requests.description).toContain(unless);
     // Locally the assistant must carry the link, so the box says it sees it.

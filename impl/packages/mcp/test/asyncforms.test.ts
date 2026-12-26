@@ -202,6 +202,10 @@ describe('approval forms that do not block the tool call (issue #103)', () => {
     for (const c of [undefined, { name: 'cursor', version: '1.0.0' }, { name: 'claude-code-like' }]) expect(formWaitFor(c)).toBeLessThan(60_000);
   });
 
+  it('waits long for Codex, which closes the form without an answer when the call returns', () => {
+    expect(formWaitFor({ name: 'codex-mcp-client', version: '0.180.0' })).toBeGreaterThanOrEqual(30 * 60_000);
+  });
+
   it('no answer within the wait: awaiting_human, and a later answer still completes the step', async () => {
     const c = await connected({ formWaitMs: 300 });
     const r = await ok(c.john, 'rdv_grant', { request_id: c.requestId });

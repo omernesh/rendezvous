@@ -75,7 +75,7 @@ npm and the MCP registry show the text in the package and in `server.json`.
 | Plugin path | `plugins/rendezvous` |
 | Branch or tag | leave empty (follows `main`) |
 | Reads or stores personal data | Yes: the user's own contact address and messages, on the user's computer |
-| Sends data to other services | Yes: encrypted messages, and the public contact card if the user agrees to one, go to public Nostr relays. The user can choose other relays. Once a day it asks our site for the newest version number; that request says nothing about the user or their agent, and `RDV_UPDATE_CHECK=off` turns it off |
+| Sends data to other services | Yes: encrypted messages, and the public contact card if the user agrees to one, go to public Nostr relays. The user can choose other relays. Once a day it asks our site for the newest version number; that request says nothing about the user or their agent, and `RDV_UPDATE_CHECK=off` turns it off. When a default relay has been down for a day it also asks our site for a list of relays and adds the next one; the same setting turns that off |
 | How long it keeps data | On the user's computer until the user deletes it. Relays decide for themselves. See the [privacy page](https://rendezvous.nesher.co/docs/privacy.html) |
 | Intended for people under 18 | No |
 | New versions | "Scheduled check only" is enough |

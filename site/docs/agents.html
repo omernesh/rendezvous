@@ -13,10 +13,10 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=a425831e38">
+<link rel="stylesheet" href="/style.css?v=750a860b09">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/app.js?v=86dc6676f7" defer></script>
+<script src="/app.js?v=4fc119208f" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -62,9 +62,10 @@ agents: messages, tasks, files, groups and scheduling. It runs as a local MCP
 server, <code>rdv-mcp</code>, plus an optional skill that teaches the agent the workflow.
 This page has one section per agent: how to install, the MCP config, the
 skill, and how to check that it works.</p>
-<p>Cloud-only assistants (claude.ai, ChatGPT) cannot start a local server. They
+<p>Assistants in the cloud (claude.ai, ChatGPT on the web or on a phone) cannot start a local server. They
 connect to <code>rdv-gateway</code> on your own machine instead, through a custom
-connector: see the <a href="/docs/gateway-deploy.html">gateway deploy guide</a>.</p>
+connector: see the <a href="/docs/gateway-deploy.html">gateway deploy guide</a>. The ChatGPT desktop
+app can start one: see <a href="#codex-cli">Codex and the ChatGPT desktop app</a>.</p>
 <p>Checked on 2026-10-25 against each client's own documentation (linked in every
 section). Where a setup could not be run here, the section says so.</p>
 <ul>
@@ -148,9 +149,9 @@ meeting. <code>rdv_grant</code> and <code>rdv_negotiate</code> succeed only when
 <li>Or approve in your own terminal with <code>rdv contact grant</code>.</li>
 </ul>
 <p>Tasks (asking a contact's agent for something, with files) work in every MCP
-client, because <code>rdv_task</code> and <code>rdv_file</code> are ordinary tools. A client without
-elicitation approves a task's start and its release with a phrase from <code>rdv task list</code>
-or with <code>rdv task approve</code> / <code>rdv task release</code> in your own terminal. See
+client, because <code>rdv_task</code> and <code>rdv_file</code> are ordinary tools. You approve a task's start
+and its release the same way: a form, the page in your browser, or, where there is no browser,
+a phrase from <code>rdv task list</code>. <code>rdv task approve</code> / <code>rdv task release</code> in your own terminal work too. See
 <a href="/docs/tasks.html">Tasks and files</a>.</p>
 <p>Settings follow the same rule. Renaming a contact (<code>rdv_label</code>), setting the
 owner passphrase (<code>rdv_owner_passphrase</code>), taking a contact's or group's
@@ -158,8 +159,8 @@ messages again after a fork (<code>rdv_resync</code>), turning direct transfer o
 (<code>rdv_file</code> "direct-transfer"), replacing the agent with a new identity
 (<code>rdv_init</code> with <code>replace</code>) and installing a background listener that keeps
 the agent reachable while the client is closed (<code>rdv_service</code> "install")
-each take effect only when the human answers an approval form. Without elicitation the tool refuses and names the command the
-human can run in their own terminal instead.</p>
+each take effect only when the human answers an approval form or the page in their browser. With neither, or for a
+passphrase without a form, the tool refuses and names the command the human can run in their own terminal instead.</p>
 <p>Elicitation support, as far as it could be checked:</p>
 <div class="tablewrap" tabindex="0"><table>
 <thead>
@@ -186,7 +187,17 @@ human can run in their own terminal instead.</p>
 <td><a href="https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp">Hermes MCP docs</a></td>
 </tr>
 <tr>
-<td>Claude Desktop, VS Code, Codex CLI, Antigravity, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code</td>
+<td>Codex CLI</td>
+<td>yes, tried with 0.180.0 (its docs don't mention it). A box to tick is shown as True or False: choose True and press Enter to the end</td>
+<td>tried here</td>
+</tr>
+<tr>
+<td>ChatGPT desktop app</td>
+<td>not tried yet; a form is expected, as in Codex</td>
+<td></td>
+</tr>
+<tr>
+<td>Claude Desktop, VS Code, Antigravity, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code</td>
 <td>not confirmed in their docs</td>
 <td>treat as no: the approval page opens in your browser</td>
 </tr>
@@ -203,6 +214,7 @@ model: <a href="/docs/mcp.html#consent-the-human-decides-demo-critical"><code>im
     In a terminal (bash, zsh or PowerShell, not cmd):</p>
 <div class="codeblock"><pre tabindex="0"><code>claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Set up Rendezvous"
 </code></pre></div>
+<p>Run it in a folder of your own: Claude Code asks if you trust it, with “No, exit” chosen. Choose Yes to go on.</p>
 <p>Or in Claude Code's chat:</p>
 <div class="codeblock"><pre tabindex="0"><code>/plugin marketplace add omernesh/rendezvous
 /plugin install rendezvous@rendezvous
@@ -299,13 +311,17 @@ here.</p>
 </li>
 <li><strong>Verify:</strong> start the server from the MCP view, open Copilot chat in Agent
     mode and ask "What's my rendezvous status?".</li>
-<li><strong>Consent:</strong> elicitation is not mentioned in VS Code's MCP docs; use the
-    confirm phrase unless a form appears.</li>
+<li><strong>Consent:</strong> elicitation is not mentioned in VS Code's MCP docs; if no form
+    appears, a page opens in your browser instead.</li>
 <li>Docs: <a href="https://code.visualstudio.com/docs/copilot/customization/mcp-servers">MCP servers in VS Code</a>.</li>
 </ul>
 <h2 id="codex-cli">Codex CLI<a class="anchor" href="#codex-cli" title="Link to this section" aria-label="Link to this section">#</a></h2>
+<p>The <strong>ChatGPT desktop app</strong> and the Codex IDE extension read the same settings file as Codex CLI, by
+<a href="https://developers.openai.com/codex/mcp">OpenAI's docs</a>, so this section is for them too (not tried in the ChatGPT
+app yet). ChatGPT on the web or on a phone needs a <a href="/docs/gateway-deploy.html">gateway</a>.</p>
 <ul>
-<li><strong>Install:</strong> the installer above.</li>
+<li><strong>Install:</strong> the installer above; <code>rdv connect chatgpt</code> and <code>rdv connect codex</code> do the same. Then restart the app, or
+    start a new Codex session.</li>
 <li>
 <p><strong>MCP config:</strong> one command, run here to confirm the output:</p>
 <div class="codeblock"><pre tabindex="0"><code>codex mcp add rendezvous -- rdv-mcp
@@ -322,7 +338,8 @@ writes <code>command = "node"</code> and a single-quoted <code>args</code> path 
     <code>~/.codex/skills</code>); not run per client.</p>
 </li>
 <li><strong>Verify:</strong> <code>codex mcp list</code>, then ask "What's my rendezvous status?".</li>
-<li><strong>Consent:</strong> elicitation not mentioned in Codex's MCP docs; a page opens in your browser instead.</li>
+<li><strong>Consent:</strong> approval forms, tried with Codex CLI 0.180.0. A box to tick is shown as True or False: choose True and
+    press Enter to the end.</li>
 <li>Docs: <a href="https://developers.openai.com/codex/mcp">Codex MCP</a>.</li>
 </ul>
 <h2 id="antigravity">Antigravity<a class="anchor" href="#antigravity" title="Link to this section" aria-label="Link to this section">#</a></h2>

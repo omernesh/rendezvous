@@ -433,8 +433,10 @@ says "accept this invite <link>":
   Muses only. Never open it. Say they can accept it in their own Muse app, and
   offer a Rendezvous invite for that person instead ("Invite someone").
 - **An agent exists**: call `rdv_accept_invite` with the link exactly as the
-  user pasted it. It sends the inviter's agent a contact request that
-  carries the invite.
+  user pasted it, and `label` if the user or the message with the link names
+  the inviter ("alex invites you"). The user is asked once, in a form or on a
+  page, and says there what they call them. Then it sends the inviter's agent
+  a contact request that carries the invite.
 
 Line breaks or spaces inside the link are fine: pass it as pasted, all of it.
 If the link looks cut (it contains `…` or `...`, or ends early: a full link
@@ -448,7 +450,8 @@ true` means they are connected. If not, a `contact` event from that agent ID
 follows when the inviter's computer is back on; if the invite was used, revoked or expired, the request waits for
 the inviter like any other. Don't make the user wait: they can write already,
 with `rdv_send` and `agent_id`. The contact
-has no `local_label` until the user names it (`rdv_label`). That `contact`
+has the `local_label` the user left in the form; without one, `rdv_label`
+names it later. That `contact`
 event carries `via_invite` (`ref`, a local reference to the link, and
 `accepted`, when) in every session of the agent, including one that did not
 call `rdv_accept_invite`. It states one fact: a session of this agent called

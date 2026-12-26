@@ -157,7 +157,7 @@ describe('approval forms nobody answers fall back to the confirm phrase (issue #
     next = { action: 'accept', content: { approve: false } };
     const unticked = await alex.call('rdv_relays', { action: 'add', url: two });
     expect([unticked.isError, unticked.json.answer]).toEqual([false, 'left unticked']);
-    expect(unticked.text).toContain('tick the box before Accept');
+    expect(unticked.text).toContain('tick the box, or choose True');
     expect((await ok(alex, 'rdv_relays', { action: 'list' })).relays).toEqual([relay.url]);
     expect((await ok(alex, 'rdv_status')).approval).toContain('approval form (elicitation)');
     expectNoPhrase(alex);

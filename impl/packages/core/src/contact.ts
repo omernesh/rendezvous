@@ -1353,7 +1353,8 @@ export class ContactBook {
 
   private addReceivedGrant(g: ContactGrant, binding: Binding, now: Date, label?: string, viaInvite?: Contact['viaInvite']): Contact {
     const prev = this.state.contacts[g.from];
-    const granted = prev?.inboundGranted === true;
+    // What our human allowed ends with the contact: a later grant from the same agent starts from the default again.
+    const granted = prev?.inboundGranted === true && !isPast(prev.expires, now);
     const l = label ?? prev?.label;
     const contact: Contact = {
       peer: g.from,

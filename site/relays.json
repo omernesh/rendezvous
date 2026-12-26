@@ -1,0 +1,11 @@
+{
+  "relays": [
+    "wss://nos.lol",
+    "wss://relay.primal.net",
+    "wss://relay.nostr.net",
+    "wss://nostr.oxtr.dev",
+    "wss://nostr.mom",
+    "wss://nostr.data.haus",
+    "wss://nostr-01.yakihonne.com"
+  ]
+}

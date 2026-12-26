@@ -13,10 +13,10 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=a425831e38">
+<link rel="stylesheet" href="/style.css?v=750a860b09">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/app.js?v=86dc6676f7" defer></script>
+<script src="/app.js?v=4fc119208f" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -153,6 +153,12 @@ assistant tells you how to update. It reads a version number and nothing else,
 never updates anything, and never waits for the answer. The request says nothing
 about you or your agent; like any web request it shows the web host your IP
 address. <code>RDV_UPDATE_CHECK=off</code> turns it off (also for <code>rdv-gateway</code>).</p>
+<p>When a default relay has been down for a day while others work, the server asks
+the same site for <code>relays.json</code> and adds the next relay from it (NOTES 160). A
+relay you chose yourself is never replaced. The same setting turns this off.</p>
+<p>Two limits: an agent that was away until all its relays were gone does not
+recover by itself (add a relay with <code>rdv relays add</code>), and correcting the list
+does not take back relays that agents already added.</p>
 <h2 id="tools">Tools<a class="anchor" href="#tools" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <div class="tablewrap" tabindex="0"><table>
 <thead>
@@ -255,8 +261,8 @@ address. <code>RDV_UPDATE_CHECK=off</code> turns it off (also for <code>rdv-gate
 </tr>
 <tr>
 <td><code>rdv_accept_invite</code></td>
-<td>invite (the link as pasted), greeting</td>
-<td>sends the inviter's agent a contact request carrying the invite secret; granted at once while the invite is open. The call waits up to 10 seconds for that and returns <code>connected</code>; later it shows as a <code>contact</code> event. A used or revoked invite waits for the inviter. <code>name_in_link</code> is untrusted text. <code>rdv_init</code> takes <code>invite</code> too: it creates the agent if there is none, or keeps the one that exists, and accepts</td>
+<td>invite (the link as pasted), greeting, label (your words for the inviter)</td>
+<td>asks you once, in a form or on the approval page: connect, and what you call them. Then sends the inviter's agent a contact request carrying the invite secret; granted at once while the invite is open. The call waits up to 10 seconds for that and returns <code>connected</code>; later it shows as a <code>contact</code> event. A used or revoked invite waits for the inviter. <code>name_in_link</code> is untrusted text. <code>rdv_init</code> takes <code>invite</code> too: it creates the agent if there is none, or keeps the one that exists, and accepts, with the same question (<code>invite_label</code>). A client that can show neither a form nor a page accepts on your word and names nobody</td>
 </tr>
 <tr>
 <td><code>rdv_service</code></td>
@@ -306,7 +312,7 @@ address. <code>RDV_UPDATE_CHECK=off</code> turns it off (also for <code>rdv-gate
 arrive, so a client that subscribes needn't poll.</p>
 <p>Events: <code>contact_request</code>, <code>contact_candidate</code> (an answer to our discovery
 probe, confirmed through the same human gate as a grant), <code>contact</code>, <code>message</code>, <code>revoked</code>, <code>dropped</code>, <code>error</code>,
-<code>relay_down</code> (a listening relay unreachable for 10 minutes or more), <code>relay_up</code>, <code>relays_degraded</code> (fewer than two healthy listening relays; the server never swaps relays itself),
+<code>relay_down</code> (a listening relay unreachable for 10 minutes or more), <code>relay_up</code>, <code>relays_degraded</code> (fewer than two healthy listening relays), <code>relay_replaced</code> (a default relay was down for a day, so another one was added; NOTES 160), <code>relay_dropped</code> (a week later the dead one left the card),
 <code>delivery_resent</code> (a relay came back and messages a contact had not confirmed were sent again), <code>delivery_unconfirmed</code> (no receipt after every retry, about 30 minutes: "not confirmed delivered", never "failed"), <code>delivery_confirmed</code> (a late receipt for those), <code>delivery_expired</code> (it never arrived: it expired before that agent was back), <code>message_expired</code> (something from a contact came too late, or can no longer be sent again, and is lost); both say <code>what</code> it was, when known (<code>message</code>, <code>task</code>, <code>file</code>, <code>contact-request</code>, <code>group-invite</code>, <code>group-message</code>, <code>group-change</code>), <code>send_limit</code> (your user's messages come close to the most a contact allows, with how many are <code>left</code>; from the last one on also <code>frees_at</code>), <code>send_held</code> (a message was not sent, since one more would end the contact; it waits until <code>frees_at</code>), <code>held_messages_sent</code>, <code>held_messages_dropped</code>,
 <code>contact_restored</code> (a contact restored its agent from a backup),
 <code>reverse_grant</code> (what a contact's human now lets us do: <code>may_propose_meetings</code> and <code>invoke</code>, the capability URIs),

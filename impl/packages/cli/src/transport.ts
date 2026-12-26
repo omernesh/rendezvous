@@ -52,6 +52,15 @@ export function mirrorRelaysOf(config: Pick<Config, 'relays' | 'mirror_relays'>)
   return [...new Set(list)].filter((r) => !config.relays.includes(r));
 }
 
+/** The defaults of every version up to 0.22, whose homes do not say where their relays came from. */
+const FIRST_DEFAULTS = ['wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.nostr.net', 'wss://nostr.oxtr.dev'];
+
+/** The relays that may be replaced on their own (NOTES 160): those that came as defaults, never one the owner chose. */
+export function autoRelaysOf(config: Pick<Config, 'relays' | 'auto_relays'>): string[] {
+  const auto = Array.isArray(config.auto_relays) ? config.auto_relays : FIRST_DEFAULTS.every((r) => config.relays.includes(r)) ? FIRST_DEFAULTS : [];
+  return config.relays.filter((r) => auto.includes(r));
+}
+
 /** Both relay sets of a home's config. */
 export function relaySets(config: Pick<Config, 'relays' | 'mirror_relays'>): { relays: string[]; mirror: string[] } {
   return { relays: [...config.relays], mirror: mirrorRelaysOf(config) };

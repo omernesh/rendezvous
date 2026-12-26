@@ -267,6 +267,9 @@ describe('rdv_init replace', () => {
     const { s, id } = await side('alex', { elicit: h.handler });
     end = id.slice(-4);
     const address = state(s.home).card.discovery!.addresses[0].value;
+    // As after a relay was replaced on its own and another was removed by the owner (NOTES 160).
+    const { relays } = s.home.readConfig();
+    await s.home.locked(async () => s.home.writeConfig({ ...s.home.readConfig(), auto_relays: [...relays], avoid_relays: ['wss://gone.example.com'] }));
     // A second server on this home runs attached: it may not replace the agent the first one receives for.
     const second = await makeSide('alex-2', s.home.dir, { elicit: human(yes()).handler });
     sides.push(second);
@@ -299,6 +302,7 @@ describe('rdv_init replace', () => {
     const done = await ok(s, 'rdv_init', { replace: true, profile: 'fresh' });
     srv.stopListening = stop;
     expect(done.inbound).toBe('consumer');
+    expect(s.home.readConfig()).toMatchObject({ relays, auto_relays: relays, avoid_relays: ['wss://gone.example.com'] });
     await new Promise((r) => setTimeout(r, 1500));
     expect((await ok(s, 'rdv_status')).inbound).toBe('consumer');
     expect(h.asked[1].message).toContain('Findable by address (public pointer): yes\n');

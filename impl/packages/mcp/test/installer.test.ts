@@ -113,6 +113,39 @@ describe('the installer with a release', () => {
   /** Name an app as the site's one line does. */
   const naming = (app: string) => run(pinned(), WIN ? { RDV_CONNECT: app } : {}, WIN ? [] : [app]);
 
+  it('shows commands that work at once, before PATH is changed (issue #248)', async () => {
+    const r = await run(pinned());
+    const line = r.out.split('\n').find((l) => / whoami\s*$/.test(l))!.trim();
+    expect(line).toContain(bin);
+    // The list of apps below it, too.
+    expect(r.out).toContain(`To connect one:  ${line.replace(/ whoami$/, '')} connect `);
+    if (WIN) return;
+    expect(spawnSync('sh', ['-c', line], { env: env(), encoding: 'utf8' }).stderr).toContain('rdv init');
+    const there = await run(pinned(), { PATH: `${bin}:${process.env.PATH}` });
+    expect(there.out).toContain('\n  rdv whoami\n');
+    expect(there.out).toContain('To connect one:  rdv connect ');
+  }, 60_000);
+
+  it.skipIf(WIN)('without Node.js, names the command for this system only where it brings 20 or newer', async () => {
+    const tools = join(root, 'system');
+    mkdirSync(tools);
+    const tool = (name: string, body: string) => writeFileSync(join(tools, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    for (const t of ['sed', 'tr']) tool(t, `PATH='${process.env.PATH}' exec ${t} "$@"`);
+    const said = (app: string[] = []) => spawnSync('/bin/sh', ['-s', '--', ...app], { input: read('install.sh'), env: { HOME: user, PATH: tools }, encoding: 'utf8' }).stderr;
+    tool('uname', 'echo Darwin');
+    expect(said()).toMatch(/https:\/\/nodejs\.org\/en\/download.*Claude Desktop needs no Node\.js/);
+    expect(said(['codex'])).not.toContain('Claude Desktop');
+    tool('brew', ':');
+    expect(said(['codex'])).toContain('brew install node,');
+    tool('uname', 'echo Linux');
+    tool('apt-get', ':');
+    tool('apt-cache', "printf 'nodejs:\\n  Installed: (none)\\n  Candidate: 1:20.19.2+dfsg-1\\n'");
+    expect(said()).toContain('sudo apt-get install nodejs');
+    tool('apt-cache', "printf 'nodejs:\\n  Candidate: 18.19.1+dfsg-6ubuntu5\\n'");
+    expect(said()).toContain('https://nodejs.org/en/download');
+    expect(said()).not.toContain('apt-get');
+  });
+
   it('connects the app it is named, in the same run (issue #194)', async () => {
     const r = await naming('cursor');
     expect(r.code).toBe(0);

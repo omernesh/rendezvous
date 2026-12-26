@@ -118,6 +118,37 @@
   var ua = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || '';
   if (/win/i.test(ua)) selectOs('win', null);
 
+  // ---- "Which assistant do you use?" at the top (issue #248) ---------------
+  // The picked app also opens in the setup section below. Setup needs a computer: on a phone the page goes there, with the pick.
+  var start = document.getElementById('start');
+  if (start) {
+    var picked = /^#app=([a-z-]+)$/.exec(location.hash);
+    if (picked) selectOs('agent-' + picked[1], null);
+    var appRow = start.querySelector('[data-app-pick]');
+    var appSelect = appRow.querySelector('select');
+    var fillApp = function () {
+      Array.prototype.forEach.call(start.querySelectorAll('.app-arg'), function (el) { el.textContent = appSelect.value; });
+    };
+    appSelect.addEventListener('change', fillApp);
+    appRow.hidden = false;
+    fillApp(); // a browser may keep the last choice over a reload
+    if (/android|iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1)) {
+      var send = document.getElementById('pick-send');
+      var share = !!navigator.share;
+      var clip = !!(navigator.clipboard && navigator.clipboard.writeText);
+      if (!share) send.textContent = 'Copy the address';
+      send.hidden = !share && !clip;
+      send.addEventListener('click', function () {
+        var on = start.querySelector('.pick-apps [aria-selected="true"]').getAttribute('data-os').slice('agent-'.length);
+        var link = 'https://rendezvous.nesher.co/#app=' + on;
+        if (share) navigator.share({ url: link }).catch(function () {}); // closed without choosing
+        else navigator.clipboard.writeText(link).then(function () { send.textContent = 'Copied'; announce('Copied to the clipboard'); }, function () { send.textContent = 'rendezvous.nesher.co'; });
+      });
+      document.getElementById('pick-phone').hidden = false;
+      document.getElementById('pick-panels').hidden = true;
+    }
+  }
+
   // ---- calling card flip --------------------------------------------------
   var flip = document.querySelector('.flip');
   var card = document.querySelector('.calling-card');

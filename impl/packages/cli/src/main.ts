@@ -32,13 +32,14 @@ const COMMON: Options = {
 
 const COMMANDS: Record<string, Command> = {
   init: {
-    usage: 'rdv init --profile alex --email alex@example.com [--email …] [--relay wss://… [--relay …]] [--phone +…] [--phone …] [--public-pointer] [--agent-name Sammie] [--force] [--invite <link>]',
-    summary: 'Generate a key and card, write state (no --relay: the default public relays); --invite: then accept that invite link',
+    usage: 'rdv init --profile alex --email alex@example.com [--email …] [--relay wss://… [--relay …] [--default-relays]] [--phone +…] [--phone …] [--public-pointer] [--agent-name Sammie] [--force] [--invite <link>]',
+    summary: 'Generate a key and card, write state (no --relay: the default public relays); --default-relays: an installer named these relays, not you, so one that is gone for good may be replaced; --invite: then accept that invite link',
     args: 0,
     options: {
       email: { type: 'string', multiple: true },
       phone: { type: 'string', multiple: true },
       relay: { type: 'string', multiple: true },
+      'default-relays': { type: 'boolean' },
       'public-pointer': { type: 'boolean' },
       force: { type: 'boolean' },
       invite: { type: 'string' },
@@ -610,7 +611,7 @@ const COMMANDS: Record<string, Command> = {
   },
   connect: {
     usage: 'rdv connect [app] [--dry-run]',
-    summary: `Add Rendezvous to an AI app on this computer: ${CLIENTS.map((c) => c.name).join(', ')}. Without a name: list the apps found here`,
+    summary: `Add Rendezvous to an AI app on this computer: ${CLIENTS.map((c) => c.name).join(', ')}, chatgpt (its desktop app). Without a name: list the apps found here`,
     args: 1,
     optional: true,
     options: { 'dry-run': { type: 'boolean' } },

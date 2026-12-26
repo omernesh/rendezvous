@@ -26,7 +26,7 @@ const NAME_CHARS = 40;
 /** A claim older than this was left behind: telling a line takes no time. */
 const CLAIM_MS = 60_000;
 
-const KINDS = ['accepted', 'contact', 'request', 'message', 'group', 'limit', 'held'] as const;
+const KINDS = ['accepted', 'contact', 'request', 'message', 'group', 'limit', 'held', 'relay'] as const;
 type Kind = (typeof KINDS)[number];
 export interface NewsItem {
   n: number;
@@ -89,6 +89,8 @@ function kindOf({ obj: e, negotiated }: Logged): { kind: Kind; peer?: unknown; u
       return { kind: 'limit', peer: e.peer, used: limitUsed(e) };
     case 'send-held':
       return { kind: 'held', peer: e.peer };
+    case 'relay-replaced':
+      return { kind: 'relay' };
     default:
       return undefined;
   }
@@ -125,6 +127,7 @@ export function newsLine(items: NewsItem[]): string {
     ...(group.length ? [`${count(group.length, 'group message')}.`] : []),
     ...limits.map((i) => `You sent ${i.name ?? 'a contact without a name'} ${i.used ?? 'nearly all the messages they allow'}.`),
     ...(held.length ? [`What you wrote to ${list(held, 'a contact without a name', (n) => `${n} contacts`)} waits: one more message now would end the contact.`] : []),
+    ...(of('relay').length ? ['A relay your agent used has been down for a day, so it now uses another one. Your contacts are told; you need to do nothing.'] : []),
   ];
   return out.length ? `Rendezvous: ${out.join(' ')}` : '';
 }

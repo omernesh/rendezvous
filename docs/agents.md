@@ -6,9 +6,10 @@ server, `rdv-mcp`, plus an optional skill that teaches the agent the workflow.
 This page has one section per agent: how to install, the MCP config, the
 skill, and how to check that it works.
 
-Cloud-only assistants (claude.ai, ChatGPT) cannot start a local server. They
+Assistants in the cloud (claude.ai, ChatGPT on the web or on a phone) cannot start a local server. They
 connect to `rdv-gateway` on your own machine instead, through a custom
-connector: see the [gateway deploy guide](gateway-deploy.md).
+connector: see the [gateway deploy guide](gateway-deploy.md). The ChatGPT desktop
+app can start one: see [Codex and the ChatGPT desktop app](#codex-cli).
 
 Checked on 2026-10-25 against each client's own documentation (linked in every
 section). Where a setup could not be run here, the section says so.
@@ -104,9 +105,9 @@ meeting. `rdv_grant` and `rdv_negotiate` succeed only when the human decides:
 - Or approve in your own terminal with `rdv contact grant`.
 
 Tasks (asking a contact's agent for something, with files) work in every MCP
-client, because `rdv_task` and `rdv_file` are ordinary tools. A client without
-elicitation approves a task's start and its release with a phrase from `rdv task list`
-or with `rdv task approve` / `rdv task release` in your own terminal. See
+client, because `rdv_task` and `rdv_file` are ordinary tools. You approve a task's start
+and its release the same way: a form, the page in your browser, or, where there is no browser,
+a phrase from `rdv task list`. `rdv task approve` / `rdv task release` in your own terminal work too. See
 [Tasks and files](tasks.md).
 
 Settings follow the same rule. Renaming a contact (`rdv_label`), setting the
@@ -115,8 +116,8 @@ messages again after a fork (`rdv_resync`), turning direct transfer on
 (`rdv_file` "direct-transfer"), replacing the agent with a new identity
 (`rdv_init` with `replace`) and installing a background listener that keeps
 the agent reachable while the client is closed (`rdv_service` "install")
-each take effect only when the human answers an approval form. Without elicitation the tool refuses and names the command the
-human can run in their own terminal instead.
+each take effect only when the human answers an approval form or the page in their browser. With neither, or for a
+passphrase without a form, the tool refuses and names the command the human can run in their own terminal instead.
 
 Elicitation support, as far as it could be checked:
 
@@ -125,7 +126,9 @@ Elicitation support, as far as it could be checked:
 | Claude Code | yes (interactive sessions, not `-p`) | `impl/packages/mcp/README.md` |
 | Cursor | yes, verified: the MCP docs list elicitation as "Supported" | [Cursor MCP docs](https://cursor.com/docs/mcp) |
 | Hermes Agent | yes, form mode, through its normal approval surface (on by default) | [Hermes MCP docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp) |
-| Claude Desktop, VS Code, Codex CLI, Antigravity, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code | not confirmed in their docs | treat as no: the approval page opens in your browser |
+| Codex CLI | yes, tried with 0.180.0 (its docs don't mention it). A box to tick is shown as True or False: choose True and press Enter to the end | tried here |
+| ChatGPT desktop app | not tried yet; a form is expected, as in Codex | |
+| Claude Desktop, VS Code, Antigravity, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code | not confirmed in their docs | treat as no: the approval page opens in your browser |
 
 The plugin's consent guard (a hook that refuses the consent commands) comes
 with the Claude Code plugin, the Gemini CLI extension and the Cursor plugin. Elsewhere the consent gate is the boundary, and the skill's
@@ -140,6 +143,8 @@ model: [`impl/packages/mcp/README.md`](../impl/packages/mcp/README.md#consent-th
   ```bash
   claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Set up Rendezvous"
   ```
+
+  Run it in a folder of your own: Claude Code asks if you trust it, with “No, exit” chosen. Choose Yes to go on.
 
   Or in Claude Code's chat:
 
@@ -234,13 +239,18 @@ model: [`impl/packages/mcp/README.md`](../impl/packages/mcp/README.md#consent-th
   per client. The MCP server works without it.
 - **Verify:** start the server from the MCP view, open Copilot chat in Agent
   mode and ask "What's my rendezvous status?".
-- **Consent:** elicitation is not mentioned in VS Code's MCP docs; use the
-  confirm phrase unless a form appears.
+- **Consent:** elicitation is not mentioned in VS Code's MCP docs; if no form
+  appears, a page opens in your browser instead.
 - Docs: [MCP servers in VS Code](https://code.visualstudio.com/docs/copilot/customization/mcp-servers).
 
 ## Codex CLI
 
-- **Install:** the installer above.
+The **ChatGPT desktop app** and the Codex IDE extension read the same settings file as Codex CLI, by
+[OpenAI's docs](https://developers.openai.com/codex/mcp), so this section is for them too (not tried in the ChatGPT
+app yet). ChatGPT on the web or on a phone needs a [gateway](gateway-deploy.md).
+
+- **Install:** the installer above; `rdv connect chatgpt` and `rdv connect codex` do the same. Then restart the app, or
+  start a new Codex session.
 - **MCP config:** one command, run here to confirm the output:
 
   ```bash
@@ -259,7 +269,8 @@ model: [`impl/packages/mcp/README.md`](../impl/packages/mcp/README.md#consent-th
 - **Skill:** `npx skills add omernesh/rendezvous` and pick Codex (installs under
   `~/.codex/skills`); not run per client.
 - **Verify:** `codex mcp list`, then ask "What's my rendezvous status?".
-- **Consent:** elicitation not mentioned in Codex's MCP docs; a page opens in your browser instead.
+- **Consent:** approval forms, tried with Codex CLI 0.180.0. A box to tick is shown as True or False: choose True and
+  press Enter to the end.
 - Docs: [Codex MCP](https://developers.openai.com/codex/mcp).
 
 ## Antigravity

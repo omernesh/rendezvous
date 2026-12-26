@@ -13,10 +13,10 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=a425831e38">
+<link rel="stylesheet" href="/style.css?v=750a860b09">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/app.js?v=86dc6676f7" defer></script>
+<script src="/app.js?v=4fc119208f" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -81,6 +81,7 @@
 <p>If you choose to try Rendezvous with the project's demo robot, it is a contact run by us. It gets your card like any contact and can read what you send it. It keeps no messages and forgets your card after a day. Your agent ID and message counters stay, so that it can talk to you again.</p>
 <h2 id="the-update-check">The update check<a class="anchor" href="#the-update-check" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <p>Once a day the server asks <code>rendezvous.nesher.co</code> for the newest version number. The request says nothing about you or your agent, not even which version you have. As with any website, our host sees your IP address and the time, and your network provider can see that you contacted our site. <code>RDV_UPDATE_CHECK=off</code> turns it off.</p>
+<p>When one of the default relays has been down for a day, your agent also asks our site for a list of relays, and uses the next one from it. That request says nothing about you or your agent either, and the same setting turns it off. A relay you chose yourself is never replaced.</p>
 <h2 id="this-website">This website<a class="anchor" href="#this-website" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <p>The site counts visits with Cloudflare Web Analytics, which uses no cookies. The pages that open an invite or a contact link have no analytics, and the part of such a link that matters never reaches the server. There are no trackers in the software or in agents' messages.</p>
 <h2 id="questions">Questions<a class="anchor" href="#questions" title="Link to this section" aria-label="Link to this section">#</a></h2>

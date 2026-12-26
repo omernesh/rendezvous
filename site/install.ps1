@@ -34,9 +34,9 @@
 
   # The release to download and the SHA-256 of its files. Written by impl/scripts/release.mjs, never by hand.
   # Without a release here, the installer builds from source.
-  $Release = '0.22.0'
-  $ShaRdv = '70038464cfd2a249da5d4af105dc4749fbae961cf5c9aa2988dd3b08e3fa2e47'
-  $ShaRdvMcp = 'e62f4715cd24db27a772e40e8ef0d2698c6945f31b187dc6e76d91603b975e66'
+  $Release = '0.23.0'
+  $ShaRdv = 'ffbe94d2ef42d35313385fdc72871083d60abe448f4760b9fa533e276efc527e'
+  $ShaRdvMcp = 'feab92d5e78be08411429e4b598e8ff9a6ec60ea299e31ac829a5bd4428cf702'
   $ShaLicenses = '24d2c07f789bcb1ed409a9aeab37fc256bd68b35cab87b5b932c41ec5c7524cd'
   $ReleaseUrl = 'https://github.com/omernesh/rendezvous/releases/download'
   # A folder holding this file was filled by this installer from a release.
@@ -63,13 +63,16 @@
     if ($c) { return $c.Source }
     return $null
   }
+  # Claude Desktop brings its own Node.js. No help to somebody who named another app.
+  $NoNode = if (-not $App -or $App -eq 'claude-desktop') { '. Claude Desktop needs no Node.js and no installer: https://rendezvous.nesher.co/#setup' } else { '' }
+  $GetNode = "Install Node.js 20 or newer with: winget install OpenJS.NodeJS.LTS (or from https://nodejs.org), open a new terminal, then run this installer again$NoNode"
   function Need([string]$name) {
     if (Tool $name) { return }
     if ($name -eq 'git') {
       Fail 'git is required but was not found on PATH. Install it with: winget install --id Git.Git -e (or from https://git-scm.com/download/win), open a new terminal, then run this installer again'
     }
     if ($name -eq 'node' -or $name -eq 'npm') {
-      Fail "$name is required but was not found on PATH. Install Node.js 20 or newer with: winget install OpenJS.NodeJS.LTS (or from https://nodejs.org), open a new terminal, then run this installer again"
+      Fail "$name is required but was not found on PATH. $GetNode"
     }
     Fail "$name is required but was not found on PATH"
   }
@@ -161,7 +164,7 @@
   $nodeVersion = (& $Node -p 'process.versions.node')
   if ($LASTEXITCODE -ne 0 -or -not $nodeVersion) { Fail 'could not read the Node.js version' }
   $nodeMajor = [int]($nodeVersion.Trim().Split('.')[0])
-  if ($nodeMajor -lt 20) { Fail "Node.js 20 or newer is required (found v$nodeVersion). Get it from https://nodejs.org" }
+  if ($nodeMajor -lt 20) { Fail "Node.js 20 or newer is required (found v$nodeVersion). $GetNode" }
 
   if ($env:RDV_BIN_DIR) {
     $BinDir = $env:RDV_BIN_DIR
@@ -314,6 +317,8 @@
     return
   }
   $guide = 'https://github.com/omernesh/rendezvous/blob/main/docs/agents.md'
+  # These work at once, also before the saved PATH is changed.
+  $rdv = if ($onPath) { 'rdv' } else { "& `"$(Join-Path $BinDir 'rdv.cmd')`"" }
   # Versions before "rdv connect" get the guide alone.
   $ErrorActionPreference = 'Continue'
   $apps = (& (Join-Path $BinDir 'rdv.cmd') connect 2>$null | Out-String).Trim()
@@ -321,16 +326,16 @@
   $listed = $LASTEXITCODE -eq 0 -and $apps
   $global:LASTEXITCODE = 0   # an older rdv answered 2; the install worked
   if ($listed) {
-    $others = "$apps`nGuide: $guide"
+    $others = "$($apps.Replace('  rdv connect ', "  $rdv connect "))`nGuide: $guide"
   } else {
     $others = "Other agents (Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Windsurf,`nGrok Build, OpenClaw, Hermes, Muse Code): $guide"
   }
   Write-Host @"
 
 Next steps:
-  rdv init --email alex@example.com --public-pointer   # with your email; --public-pointer makes it findable; --relay wss://... for your own
-  rdv whoami
-  rdv listen
+  $rdv init --email alex@example.com --public-pointer   # with your email; --public-pointer makes it findable; --relay wss://... for your own
+  $rdv whoami
+  $rdv listen
 
 Already set up from chat? Skip "rdv init": these commands use the same agent.
 

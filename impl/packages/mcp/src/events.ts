@@ -393,6 +393,24 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         next_step:
           'Tell your user and suggest adding another listening relay (rdv_relays add); that needs their approval, so never add one on your own.',
       };
+    // A default relay that was down for a day was replaced, and a week later left the card (NOTES 160). Our own URLs.
+    case 'relay-replaced':
+      return {
+        type: 'relay_replaced',
+        relay: safe(e.relay),
+        replaces: safe(e.replaces),
+        down_since: safe(e.down_since),
+        summary: `The relay ${safe(e.replaces)} has been down since ${safe(e.down_since)}, so this agent now also uses ${safe(e.relay)}, and its contacts were told.`,
+        next_step: 'Tell your user in one line that a broken relay was replaced; there is nothing to do.',
+      };
+    case 'relay-dropped':
+      return {
+        type: 'relay_dropped',
+        relay: safe(e.relay),
+        down_since: safe(e.down_since),
+        summary: `The relay ${safe(e.relay)}, down since ${safe(e.down_since)}, was replaced a while ago and is no longer used.`,
+        next_step: 'Nothing to do; say it only if your user asks about relays.',
+      };
     case 'reverse-grant': {
       // The peer's human granted us rights towards it (NOTES 60). It changes only what we may do; tell the user.
       const meetings = e.outbound_meetings === true;

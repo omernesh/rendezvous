@@ -5988,6 +5988,39 @@ Approved by the owner from a picture. An app's own form cannot fold fields (139)
 - **If the call has returned** before the first answer, the second form goes on under the same `approval_id`, and one `approval` event says what became of it.
 - The pages stay as in 139.
 
+## 160. Default relays that are gone for good are replaced (issue #235, part 1)
+
+An agent kept the relay list it was made with, so a relay that shut down was never replaced. `cli/relayheal.ts`, run by whoever receives for the home (`rdv listen`, `rdv-mcp`, `rdv-gateway`), looks once a minute.
+
+- **When.** A default relay is down since 24 hours by the clock, and a running listener saw it down for an hour in all while another relay worked, without a return in between. Everything down is the connection at home; a computer that slept saw nothing. The relay is then not removed: the next one from the list is added. It leaves 7 days after that, since contacts may hold the old card.
+- **Not more than before.** Nothing is added while as many relays work as an agent starts with (4), or at 8 in all. One that returns within the week stays, beside the new one.
+- **One change a day**, also over a restart. So a bad list, or a network that blocks relays, moves nobody all at once.
+- **Only defaults.** `auto_relays` in `config.json` names them; relays named at setup or added later are never in it (named at setup, it is empty, also if they are the very defaults; `rdv init --default-relays` says that an installer named its own defaults, as `install-gateway.sh` does unless its user chose relays), and what they remove goes to `avoid_relays` and does not come back on its own. A home from before has no such list: there the four relays every version so far started with count as defaults, if all four are still there. A new identity (`rdv_init` with `replace`) keeps both lists with the relays it keeps.
+- **The list** is `site/relays.json`, in order of preference: the defaults, then the spares of the second survey (11a) that still answered on 2026-12-25 (`nostr-pub.wellorder.net` did not). A new relay reaches agents without a new version. It is asked for only when a replacement is due, at most once an hour, never as routine. Only `wss://` with a public host name and no port or path is taken, at most 32.
+- **What a wrong list can do:** agents whose default relay is dead would listen on a relay of its choice, besides their others, one a day. That relay sees who writes to whom and when, and could lose messages; it cannot read or change any. No agent with healthy relays asks.
+- **Checked before use:** does the relay answer a subscription, asked with a throwaway key. Whether it keeps what it takes is not checked; the list has to be right about that.
+- **The change** is the one `rdv relays` makes: card signed again, published, sent to the contacts. If no relay takes the card, nothing changes, and it is tried again an hour later.
+- **Told:** `relay-replaced` as an event and in the news line, `relay-dropped` as an event only.
+- **Not healed:** an agent that was away until all its relays were gone; its owner adds one. And correcting the list takes back no relay that agents already added.
+- **Off** with `RDV_UPDATE_CHECK=off`, as the other request to our site. The demo robot has its own relays and is not covered.
+- **Nothing on the wire changes.** An invite link that is out names the relays of its day; it works as long as one of them does.
+
+## 161. First run in Codex and ChatGPT
+
+Tried with Codex CLI 0.180.0 on Linux and a stand-in for its model.
+
+- **Codex shows forms.** It declares `elicitation` and shows a form at once, while the call waits. It stops the call's time limit meanwhile: a form was open for 7 minutes and its answer still counted, although `tool_timeout_sec` is 60 s by default.
+- **It closes the form when the call returns.** With the 45 s of 143, a person who read longer lost the form, and the approval ended as `dismissed`. For `codex-mcp-client` the call now waits up to an hour (`formWaitFor`). A version that gives the call up sooner ends the wait by itself, and the answer, if any, becomes an event as before.
+- **The ChatGPT desktop app** starts local servers and shares `~/.codex/config.toml` with Codex CLI and the IDE extension (OpenAI's MCP docs, read 2026-12-25). So `rdv connect chatgpt` writes the same entry as `codex`. Not tried in the app. ChatGPT on the web doesn't read that file and still needs a gateway.
+
+## 162. The inviter's name, and a yes in Codex's words
+
+- **One question when an invite is accepted.** Until now the new contact had no `local_label`, so the first "tell Alex hi" was refused and naming took a second approval. `rdv_accept_invite` and `rdv_init` with `invite` now ask in the usual form or page: connect, and "What do you call them?". The field starts with the name the assistant passes from its user's words (`label`, `invite_label`), else with the name in the link, shown as the inviter's own claim. On the gateway the assistant's name stands beside the field, never in it. What the human leaves in the field is the label; nothing is sent before their answer. It travels only in our own outstanding request (`OutstandingRequest.label`), as for a request by card. **No wire change.**
+- **Where nobody can be asked,** a client without forms on a computer that can't open a page, the invite is accepted on the human's word to the assistant, as before, and nobody is named. A page that opened and waits is not passed by calling again.
+- **`rdv_init` makes the agent before it asks.** A result that waits says so (`created`, `agent_id`), and the run with the answer still reports `created: true` and the card. A no leaves the agent and the link as they are.
+- **Codex** shows a yes or no question as a list of True and False. For `codex-mcp-client` the sentence under a form names the question and says to choose True (`trueNote`). Other clients keep `TICK_NOTE`.
+- **After an expiry** the contact starts from the default again: what our human allowed ends with the contact, as the form says. A new grant before the expiry keeps it. A label stays.
+
 ## Not implemented yet
 
 

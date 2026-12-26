@@ -76,6 +76,7 @@ import { sendWaiting, waitingText } from './waiting.js';
 import { isTransferPayload, transferEventText, transfersInbound } from './files.js';
 import { cardRefreshText, hostCardCapabilities, hostRegistry, refreshHostCard, taskEventText, taskEventView, tasksExpiring, tasksInbound, tasksRoute } from './tasks.js';
 import { boardEventText, boardEventView, type GroupInbound, groupTaskEventText, groupTaskEventView, groupTasksInbound, isGroupTaskBody } from './grouptasks.js';
+import { healRelays, relayHealText } from './relayheal.js';
 import { RelayLinkMonitor, relayWatchText } from './relaywatch.js';
 import { relaySets, relayTransport } from './transport.js';
 
@@ -761,6 +762,19 @@ export async function listen(home: Home, out: Output, opts: ListenOptions): Prom
       })
       .catch((err: Error) => out.emit({ event: 'error', message: err.message }, `error: ${clean(err.message)}`));
   }, monitor.pollMs);
+  const relayStatus = () => (real as { relayStatus?: () => RelayStatus[] }).relayStatus?.() ?? [];
+  // A default relay that is gone for good is replaced (NOTES 160); watchRelays then moves us there.
+  const stopHealing = healRelays(home, relayStatus, {
+    event: (e) => {
+      chain = chain
+        .then(async () => {
+          await appendEvents(home, [e]);
+          out.emit(e, relayHealText(e));
+        })
+        .catch((err: Error) => out.emit({ event: 'error', message: err.message }, `error: ${clean(err.message)}`));
+    },
+    error: (err) => out.emit({ event: 'error', message: err.message }, `could not replace a relay: ${clean(err.message)}`),
+  });
   // Negotiations (with --negotiate) and tasks (always) expire on the sweep.
   const sweeper = setInterval(() => {
     if (hasExpiring(home, { meetings: opts.negotiate !== undefined })) enqueue(() => {}, true);
@@ -773,6 +787,7 @@ export async function listen(home: Home, out: Output, opts: ListenOptions): Prom
   });
   clearInterval(keepAlive);
   clearInterval(linkWatch);
+  stopHealing?.();
   clearInterval(sweeper);
   for (const u of unsubs) u();
   await chain;

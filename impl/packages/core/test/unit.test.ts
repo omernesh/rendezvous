@@ -618,6 +618,24 @@ describe('received grants never widen inbound rights (security review H1/H2)', (
     expect(up.inboundScope?.may_propose_meetings).toBe(true);
   });
 
+  it('what our human allowed ends with the contact: connected again after it expired, they start from the default; before that it stays', () => {
+    const meet = { may_initiate: true, may_propose_meetings: true };
+    const day = 86_400_000;
+    const connect = (book: ContactBook, at: Date) => {
+      const req = createContactRequest(bob, bobCard, { toHint: mallory.id, greeting: 'hi' });
+      book.trackOutstanding(req, 'claimed', mallory.id);
+      const got = book.receiveGrant(createGrant(mallory, cardFor(mallory), req, { tier: 'friend', scope: {}, expires: new Date(Date.now() + 2 * day).toISOString() }), bob.id, at);
+      return got && 'contact' in got ? got.contact : undefined;
+    };
+    const book = new ContactBook();
+    connect(book, new Date());
+    book.allowInbound(mallory.id, { tier: 'family', scope: meet });
+    expect(connect(book, new Date())).toMatchObject({ tier: 'family', inboundGranted: true, inboundScope: meet });
+    book.state.contacts[mallory.id].expires = new Date(Date.now() - day).toISOString();
+    book.state.contacts[mallory.id].label = 'Alex';
+    expect(connect(book, new Date())).toMatchObject({ tier: 'stranger', inboundGranted: false, inboundScope: DEFAULT_INBOUND_SCOPE, label: 'Alex' });
+  });
+
   it("each change our human makes to a contact's grant is a new grant stamp; the same grant again, a tier change or a peer's grant is not (issue #94)", () => {
     const book = new ContactBook();
     const back = createContactRequest(bob, bobCard, { toHint: mallory.id, greeting: 'hi' });
