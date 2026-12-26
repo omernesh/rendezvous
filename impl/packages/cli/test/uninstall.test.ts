@@ -118,6 +118,9 @@ describe('rdv uninstall', () => {
     await expect(run({ 'with-agents': true }, 'delete my agent')).rejects.toThrow(/in use by rdv-mcp/);
     expect(there('.local/bin/rdv')).toBe(true); // still there, to run it again
     held.release!();
+    const own = tryLongLock(lock, 'rdv listen');
+    await expect(run({ 'with-agents': true }, 'delete my agent')).rejects.toThrow(/in use by rdv listen.*Stop it \(Ctrl-C in its terminal\)/);
+    own.release!();
     const r = await run({ 'with-agents': true }, 'delete my agent');
     expect(r.said).toMatch(/YOUR AGENT .* its key, contacts, messages and the files people sent you/);
     expect(there('.rendezvous/alex')).toBe(false);

@@ -200,7 +200,7 @@ export async function uninstallCmd({ out, values, tty }: Ctx, run: ServiceRunner
     for (const h of plan.agents) {
       attempt(h.dir, () => {
         const lock = tryLongLock(h.listenerLockPath, 'rdv uninstall');
-        if (lock.owner !== undefined) throw new Error(`in use by ${lock.owner}. Close your AI app and run this again`);
+        if (lock.owner !== undefined) throw new Error(`in use by ${lock.owner}. ${lock.owner.startsWith('rdv listen') ? 'Stop it (Ctrl-C in its terminal)' : 'Close your AI app'} and run this again`);
         lock.release();
         rmSync(h.dir, { recursive: true, force: true });
       });

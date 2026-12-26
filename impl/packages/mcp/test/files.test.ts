@@ -184,6 +184,17 @@ describe('a doc review with a file: release gate, then fetch, verify, decrypt (S
     }
     expect(john.home.readTasks().releases[id]).toBeUndefined();
     expect(existsSync(join(john.home.dir, 'files.json'))).toBe(false);
+    // A request made here carries no files: refused, not sent without them (NOTES 167).
+    const tasks = JSON.stringify(john.home.readTasks());
+    const small = join(root, 'small.txt');
+    writeFileSync(small, 'small');
+    for (const extra of [{ inline_files: [small] }, { files: [{ sha256: 'a'.repeat(64), url: 'https://files.example.com/x' }] }]) {
+      const r = await john.call('rdv_task', { action: 'request', to: 'alex', text: 'The notes', ...extra });
+      expect(r.isError).toBe(true);
+      expect(r.text).toContain('Nothing was sent');
+      expect(r.text).toContain('rdv task request');
+    }
+    expect(JSON.stringify(john.home.readTasks())).toBe(tasks);
     const { sha256, url, cipher } = await prepareAndUpload(john);
     await ok(john, 'rdv_task', { action: 'submit', task_id: id, files: [{ sha256, url }] });
     await ok(john, 'rdv_task', { action: 'approve-release', task_id: id });

@@ -51,6 +51,7 @@ import {
   requestText,
   requestView,
 } from './output.js';
+import { profileArg } from './invites.js';
 import { applyInviteStanding, meetingAutoApproved, subjectOf, sweepAutoApprove } from './autoapprove.js';
 import {
   changeText,
@@ -341,7 +342,7 @@ async function handleLocked(
         }),
       );
       agent.on('probe-overflow', (o) => events.push({ obj: overflowView(o), human: overflowText(o) }));
-      agent.on('contact', (c) => events.push({ obj: { event: 'contact', ...contactView(c) }, human: `contact ${contactText(c)}` }));
+      agent.on('contact', (c) => events.push({ obj: { event: 'contact', ...contactView(c) }, human: `contact ${contactText(c)}${c.label === undefined ? `\n  no name for them yet: rdv contact label ${clean(c.peer)} <name>${profileArg(home.readConfig().profile)}, then "rdv send <name> …" reaches them` : ''}` }));
       // One of our human's invite links was used (NOTES 101): tell them who it was, so they can revoke if it was not who they meant.
       // Its secret came on a public topic: revoked, so whoever read it can't use it (review of PR #120).
       agent.on('invite-exposed', (x) =>
@@ -397,7 +398,7 @@ async function handleLocked(
         const entry: InboxEntry = { ts: new Date().toISOString(), from, seq: env.seq, payload };
         inbox.push(entry);
         sentAt.set(entry, env.created);
-        const ev: Emitted = { obj: { event: 'message', ...entry }, human: `message ${inboxText(entry)}` };
+        const ev: Emitted = { obj: { event: 'message', ...entry }, human: `message ${inboxText(entry, agent.book.state.contacts[from]?.label)}` };
         messageEvents.set(entry, ev);
         events.push(ev);
       });

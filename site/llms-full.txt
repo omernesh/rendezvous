@@ -5430,10 +5430,14 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ### Changed
 - When someone removes you as a contact, you are told by the name you gave them.
 - Without Node.js, the installer on macOS and Linux names one line to paste instead of a page to choose from.
+- `rdv listen` shows a message under the name you gave its sender, and says how to name a contact that has none.
+- The site and the README show the terminal steps for inviting someone by link, sending a file, updating and removing.
 - In the terminal, `rdv send Dana "hello"` works: the name you gave a contact and plain text, no agent ID and no JSON. `rdv task request` takes the name too.
 
 ### Fixed
 - When no relay can be reached (no internet, or a network that blocks WebSocket connections), your assistant and the terminal say so within seconds, with what to try. An invite is still made, with the warning beside it.
+- From a chat, a request with a file was sent without the file, and nobody was told. It is refused now, with the terminal line that does send it.
+- The steps to update the Claude Code plugin really update it: the old ones could leave the old version running.
 - Asking a contact for something they have not allowed yet now says that a message works, and who can allow it.
 
 ## 0.24.0 - 2026-12-26 {#v0-24-0}

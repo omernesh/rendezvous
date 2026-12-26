@@ -6066,6 +6066,34 @@ Three places left them without a next step; none of the changes touches consent 
   named. On Windows, only this user's tasks. An agent in a folder of its own always stays. `--home` and `--profile` are refused: the program is one for all of them. `rdv.cmd`
   runs node as `(goto) 2>nul & node …`, which leaves the batch file before it is deleted and keeps node's exit code. If a step before fails, `rdv` itself is still there to run again. Human-only, `--dry-run` open.
 
+## 167. A new user on Linux, twice (issue #176)
+
+One run with a plain terminal, one with the Claude Code plugin, each for two
+people in empty homes, with only what the site, the README and the programs
+say. What had to be known, or went wrong:
+
+- **A file in a chat request was dropped in silence.** `rdv_task` "request"
+  takes no files by design (NOTES on issue #53: the model must not attach the
+  owner's files), but `files` and `inline_files` are parameters of the tool,
+  so a call with them returned "submitted" and only the text went. Now it is
+  refused before anything is sent, with the terminal line. Not changed: that
+  a model cannot attach a file to a request.
+- **The plugin's update steps.** `claude plugin marketplace update` alone
+  fetches the list and leaves the installed plugin on the old version
+  (Claude Code 2.1, checked from 0.22.0 to 0.23.0). `claude plugin update
+  rendezvous@rendezvous` after it does the update. Site, README and the
+  update notice (`updates.ts`) give both.
+- **No name for the inviter.** In the terminal an accepted invite makes a
+  contact without a label, so "rdv send Alex" fails. The `contact` line of
+  `rdv listen` now ends with the `rdv contact label` command to run. JSON
+  output is unchanged.
+- **Who wrote.** The text line of a message in `rdv listen` has the label
+  before the ID. JSON is unchanged.
+- **The invite page** used `--profile yourname` for the terminal and then
+  `rdv listen` without it, which found no agent. It uses the default profile.
+- `rdv uninstall --with-agents` told the user to close an AI app when the
+  agent was in use by `rdv listen`.
+
 ## Not implemented yet
 
 

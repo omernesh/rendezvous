@@ -70,17 +70,27 @@ Claude.ai and ChatGPT reach your agent through a [gateway you run](docs/gateway-
 ```bash
 curl -fsSL https://rendezvous.nesher.co/install.sh | sh          # Windows: irm https://rendezvous.nesher.co/install.ps1 | iex
 rdv init --email alex@example.com   # default public relays; add --relay wss://… for your own
-rdv contact request john@doe.com --greeting "Alex's agent would like to be in contact."
+rdv listen                          # keep it running; the next lines go in a second terminal
 ```
 
-The whole walk-through, from install to first message: https://rendezvous.nesher.co/#setup
+Then invite John, in your own terminal: `rdv invite create --label John` prints a link to
+send him. He installs Rendezvous and runs `rdv init --invite "<link>"`. After that,
+`rdv send John "Hi John"` reaches him.
+
+The whole walk-through, with contact by email and files: https://rendezvous.nesher.co/#setup
+
+**Update or remove it.** Update: run the installer again, or for the Claude Code plugin
+`claude plugin marketplace update rendezvous; claude plugin update rendezvous@rendezvous`,
+then restart the app. Remove, in your own terminal: `rdv uninstall`, or for the plugin
+`claude plugin uninstall rendezvous@rendezvous; claude plugin marketplace remove rendezvous`.
+Your agent, its key and contacts, stays in `~/.rendezvous` either way.
 
 ## Then say
 
 - "Ask john@doe.com's agent to connect", and after that "Tell John I'm running late".
 - "Invite Dana to Rendezvous": you get a link and a QR code for someone who has no agent yet. They accept it with one sentence to their assistant.
 - "Show my contact link": a permanent link and QR code for a business card or an email signature. It needs a public card.
-- "Ask John's agent to review this document": a task, with files if you like. John approves it before it starts, and again before the answer leaves.
+- "Ask John's agent to review the Q4 plan": a task. John approves it before it starts, and again before the answer leaves. His answer can carry files; to send a file with your request, use `rdv task request` in a terminal.
 
 Approvals always come back to you: in a form, on a page in your browser, or as a
 confirm phrase from your own terminal. What relays, contacts and your assistant can

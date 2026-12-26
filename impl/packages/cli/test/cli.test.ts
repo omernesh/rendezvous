@@ -433,6 +433,7 @@ describe('terminal safety (security regression)', () => {
       requestText(p),
       contactText(c),
       inboxText({ ts: evil, from: 'rdv1:x', seq: 1, payload: { type: evil, text: evil } }),
+      inboxText({ ts: evil, from: 'rdv1:x', seq: 1, payload: { type: evil, text: evil } }, evil),
     ];
     for (const t of texts) {
       // A view may use its own newlines between lines, never a peer's.

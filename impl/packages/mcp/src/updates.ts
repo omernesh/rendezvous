@@ -35,13 +35,16 @@ export function isNewer(a: string, b: string): boolean {
   return false;
 }
 
+// Both: the first alone fetches the new list and leaves the installed plugin on its old version (NOTES 167).
+const PLUGIN_UPDATE = 'claude plugin marketplace update rendezvous; claude plugin update rendezvous@rendezvous';
+
 const HOW: Record<InstallKind, string> = {
   plugin:
-    'In Claude Code they type: /plugin marketplace update rendezvous, then /reload-plugins. ' +
+    `With the Claude Code plugin they run in their own terminal: ${PLUGIN_UPDATE}; then they restart Claude Code. ` +
     'In Cursor they update the plugin under Customize. In Gemini CLI they run in their own terminal: gemini extensions update rendezvous, then restart it.',
   full:
     'They run the installer again in their own terminal (the one-line command at https://rendezvous.nesher.co/#install), then restart this app. ' +
-    'With the Claude Code plugin they also type: /plugin marketplace update rendezvous, then /reload-plugins.',
+    `With the Claude Code plugin they also run: ${PLUGIN_UPDATE}.`,
   extension: 'They download the new extension from https://rendezvous.nesher.co/#install and open it, as they did the first time, then restart this app.',
   npm: 'They run in their own terminal: npm install -g rdv-mcp@latest, then restart this app.',
   npx: "In this app's MCP settings, they change the version after rdv-mcp@ to the new one, then restart this app.",
