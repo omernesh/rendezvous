@@ -862,7 +862,7 @@ export interface RequestOptions {
  */
 export function outboundLimit(state: TaskEngineState, peer: string, capability: string, ctx: Pick<TaskCtx, 'now' | 'invoke' | 'registry'>): string | null {
   const limits = invokeLimits(ctx.invoke, capability);
-  if (!limits) return `the peer's grant does not let us invoke ${capability}`;
+  if (!limits) return `the peer's grant does not let us invoke ${capability}: their human has not allowed our user to ask for this yet. A plain message works now; ask them there to allow it (they tell their own assistant)`;
   const now = ctx.now.getTime();
   if (!Number.isFinite(now)) return 'our clock is unreadable';
   const most = maxOpen(ctx.registry.get(capability), limits);

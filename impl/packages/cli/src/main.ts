@@ -8,6 +8,7 @@ import * as svc from './service.js';
 import { CliError, Home, RelayPublishError } from './home.js';
 import { processIsInteractive, rdvHumanOnly } from './humanonly.js';
 import { clean } from './output.js';
+import { NO_CONNECTION, failedToConnect } from './relaywatch.js';
 import { Output } from './output.js';
 
 type Options = NonNullable<ParseArgsConfig['options']>;
@@ -410,9 +411,10 @@ const COMMANDS: Record<string, Command> = {
     run: grp.groupRemove,
   },
   send: {
-    usage: 'rdv send <agent-id> --json \'{"type":"note","text":"hi"}\'   (or --payload \'…\')',
-    summary: 'Send a free message ({"type":"note",…}) to a contact; tasks, dinners, files and groups have their own commands (--json carries the payload here and also selects JSON output)',
-    args: 1,
+    usage: 'rdv send <agent-id|label> "hello"   (or --json \'{"type":"note","text":"hi"}\', or --payload \'…\')',
+    summary: 'Send a free message (a text, or a payload like {"type":"note",…}) to a contact; tasks, dinners, files and groups have their own commands (--json carries the payload here and also selects JSON output)',
+    args: 2,
+    optional: true,
     options: { json: { type: 'string' }, payload: { type: 'string' } },
     run: cmd.send,
   },
@@ -475,7 +477,7 @@ const COMMANDS: Record<string, Command> = {
   'dinner list': { usage: 'rdv dinner list', summary: 'List dinner negotiations and their state', args: 0, run: cmd.dinnerList },
   'task request': {
     usage:
-      'rdv task request <agent-id> --text "…" [--text …] [--capability <uri>] [--input \'{…}\'] [--expires <rfc3339>] [--file <sha256>=<https-url>]... [--inline <path>]...',
+      'rdv task request <agent-id|label> --text "…" [--text …] [--capability <uri>] [--input \'{…}\'] [--expires <rfc3339>] [--file <sha256>=<https-url>]... [--inline <path>]...',
     summary: "Ask a contact's agent for a task (default: request/v1, a free-text request); its human approves it before anything is done",
     args: 1,
     options: {
@@ -790,6 +792,7 @@ export async function main(argv: string[], opts: MainOptions = {}): Promise<numb
       out.error(err instanceof RelayPublishError ? err.detailed((t) => clean(t)) : err.message);
       return err.exitCode;
     }
+    if (failedToConnect(err)) out.error(NO_CONNECTION);
     out.error((err as Error)?.message ?? String(err));
     return 1;
   }

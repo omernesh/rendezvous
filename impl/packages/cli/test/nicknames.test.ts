@@ -73,6 +73,18 @@ describe('rdv contact alias and rdv agent-name', () => {
       expect(claimed.code).not.toBe(0);
       expect(claimed.stderr).toMatch(/no contact Sammie/);
 
+      // Sending as a person would type it (NOTES 165): the name and the text. The agent's own claim picks nobody here either.
+      const hello = await rdv(['send', 'Ran', 'hello "Ran" & co'], alexHome, { json: false });
+      expect(hello.stdout).toContain(`sent note to ${johnId}`);
+      await johnL.waitFor((l) => l.event === 'message' && JSON.stringify(l).includes('& co'), 'the text', 10_000);
+      expect((await rdv(['send', 'Sammie', 'hi'], alexHome, { json: false, check: false })).stderr).toMatch(/no contact Sammie/);
+      expect((await rdv(['send', 'Ran'], alexHome, { json: false, check: false })).stderr).toMatch(/give the text, as in rdv send Dana "hello"/);
+      expect((await rdv(['send', 'Ran', 'hi', '--payload', '{"type":"note","text":"x"}'], alexHome, { json: false, check: false })).stderr).toMatch(/not both/);
+      // A task finds them the same way; not allowed yet, it says what works and who can change it.
+      const task = await rdv(['task', 'request', 'Ran', '--text', 'your notes?'], alexHome, { check: false });
+      expect(task.code).not.toBe(0);
+      expect(task.stderr).toMatch(/their human has not allowed our user to ask for this yet\. A plain message works now/);
+
       expect((await rdv(['contact', 'alias', 'remove', johnId, 'RAN'], alexHome)).lines[0].aliases).toBeUndefined();
       expect((await rdv(['audit', '--contact', 'Ran'], alexHome, { check: false })).code).not.toBe(0);
 

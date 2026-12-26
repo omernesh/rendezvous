@@ -20,7 +20,7 @@ machine-readable output.
 | Invite someone | `rdv_invite` `create` (an approval form) | human only, below; `rdv invite list`, `rdv invite revoke <invite-id>` are fine |
 | Pending requests | `rdv_pending_requests` | none for you: reload the MCP tools first |
 | Contacts | `rdv_status` | `rdv contact list` (the `label` is what your user called them) |
-| Send | `rdv_send` | `rdv send <agent-id> --json '{"type":"note","text":"…"}'` |
+| Send | `rdv_send` | `rdv send <agent-id or label> "…"` |
 | Read | `rdv_inbox` | `rdv inbox --json` |
 | Show the user the agents' chat | `chat_view` in `rdv_status` | the user runs `rdv chat --follow`; `rdv chat clear`, `off` and `on` are theirs alone |
 | Decline / revoke | `rdv_revoke` | `rdv contact decline <request-id>` / `rdv contact revoke <agent-id>` |

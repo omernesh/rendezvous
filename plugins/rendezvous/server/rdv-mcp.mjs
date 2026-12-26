@@ -48746,7 +48746,7 @@ function newTask(run, m, peer, capability2, expires) {
 function outboundLimit(state2, peer, capability2, ctx) {
   const limits = invokeLimits2(ctx.invoke, capability2);
   if (!limits)
-    return `the peer's grant does not let us invoke ${capability2}`;
+    return `the peer's grant does not let us invoke ${capability2}: their human has not allowed our user to ask for this yet. A plain message works now; ask them there to allow it (they tell their own assistant)`;
   const now = ctx.now.getTime();
   if (!Number.isFinite(now))
     return "our clock is unreadable";
@@ -55470,6 +55470,13 @@ var RELAY_DOWN_AFTER_MS = 10 * 6e4;
 function relayDownAfterMs(env = process.env) {
   const n = Number(env.RDV_RELAY_DOWN_AFTER_MS);
   return Number.isFinite(n) && n > 0 ? n : RELAY_DOWN_AFTER_MS;
+}
+var NO_CONNECTION = "None of your relays can be reached from this computer, so nothing leaves or arrives now. Check the internet connection first. If other sites work, this network probably blocks outgoing WebSocket connections (wss, port 443), or lets programs out only through a proxy, which Rendezvous does not use: try another network, such as a phone hotspot.";
+function noConnection(relays) {
+  return relays.length > 0 && relays.every((r) => typeof r.down_since === "string");
+}
+function failedToConnect(err) {
+  return err instanceof NoRelayAcceptedError && err.report.rejected.length > 0 && err.report.rejected.every((r) => r.kind === "connection" || r.kind === "timeout");
 }
 var RelayLinkMonitor = class {
   status;
@@ -68659,6 +68666,8 @@ Your messages and your card go to every relay your agent listens on. Only allow 
       return this.remote ? this.redactPaths(msg) : msg;
     }
     this.humanLog(`error in ${tool}: ${msg}`);
+    if (failedToConnect(err))
+      return `${tool} failed: ${NO_CONNECTION}`;
     return `${tool} failed; the details are in the ${this.role} server log (stderr).`;
   }
   /**
@@ -69857,6 +69866,10 @@ ${approveNote(mcp.server.getClientVersion()?.name, form.properties)}`, requested
     const n = this.updates?.notice();
     return n ? { update_available: n } : {};
   }
+  /** Every relay is down (NOTES 165): said at once on what a new user does first, not after the ten minutes of relay_down. */
+  offline(config2 = this.home.readConfig()) {
+    return this.listening && noConnection(relayHealth(this.home, config2)) ? { no_connection: `${NO_CONNECTION} Tell your user this now, in plain words.` } : {};
+  }
   status() {
     if (!this.home.initialized())
       return { initialized: false, home: this.remote ? void 0 : this.home.dir };
@@ -69885,6 +69898,7 @@ ${approveNote(mcp.server.getClientVersion()?.name, form.properties)}`, requested
       our_addresses: addressViews(config2).map(addressOut),
       relays: config2.relays,
       mirror_relays: mirrorRelaysOf(config2).length,
+      ...this.offline(config2),
       // Relay text (an OK-false message, a connection error), never peer text; quarantined all the same.
       relay_health: relayHealth(this.home, config2).map((r) => ({
         url: safe4(r.url),
@@ -71276,6 +71290,7 @@ Anyone who gets the link first can use it, so send it only to the person you mea
     const ownerOnly = this.remote !== void 0 && standing !== void 0;
     return new PrivateResult({
       created: true,
+      ...this.offline(),
       invite_id: r.invite_id,
       expires: r.expires,
       tier: r.tier,

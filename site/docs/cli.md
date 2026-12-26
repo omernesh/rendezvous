@@ -114,7 +114,7 @@ Contact needs consent from both humans. Nothing is granted on its own.
 
 | Command | Does |
 |---|---|
-| `rdv send <agent-id> --json '{"type":"note","text":"hi"}'` | Send a free message (`--payload '…'` is the same without JSON output). Only `note` payloads: tasks, dinners, files and groups go through `rdv task`, `rdv dinner`, `rdv file` and `rdv group` and their gates, and `rdv send` refuses their types (NOTES 108) |
+| `rdv send <agent-id\|label> "hi"` | Send a free message, by the name you gave the contact or by agent ID (or give the payload: `--json '{"type":"note","text":"hi"}'`; `--payload '…'` is the same without JSON output). Only `note` payloads: tasks, dinners, files and groups go through `rdv task`, `rdv dinner`, `rdv file` and `rdv group` and their gates, and `rdv send` refuses their types (NOTES 108) |
 | `rdv kept` · `rdv kept drop <agent-id>` | List the messages that wait, with their text, or drop them: for people who have not answered your contact request yet (NOTES 144), and those that would end a contact now (NOTES 158) |
 | `rdv kept send <agent-id>` · `rdv kept ask on\|off` | Send what waits for that contact's message limit now, even if the contact ends; or your setting: ask before such a message (on, the default), or let your agent send it by itself |
 | `rdv inbox [--follow]` | Show received payloads |
@@ -201,7 +201,7 @@ channels drop what was already handled. Negotiation follows the consumer:
 run `rdv listen --negotiate` (or give the consuming `rdv-mcp` a calendar) if
 an attached server should get answers to its dinner proposals.
 
-PowerShell quoting for `send`: `rdv send <id> --json '{\"type\":\"note\",\"text\":\"hi\"}'`
+PowerShell quoting for `send` with a payload (a text needs none of it): `rdv send <id> --json '{\"type\":\"note\",\"text\":\"hi\"}'`
 (Windows PowerShell 5 strips bare inner quotes; PowerShell 7.3+ accepts the bash form).
 
 ## Examples

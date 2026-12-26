@@ -6029,6 +6029,22 @@ Tried with Codex CLI 0.180.0 on Linux and a stand-in for its model.
 - **One source:** `npm run release` writes the buttons into the three pages (`BUTTON_PAGES`), with the exact version. A test fails when a page is behind.
 - **No link that opens Cursor with the invite filled in,** although Cursor documents prompt links. Its forum has a report that text after an encoded `&` is lost, so the text is decoded twice. An invite sits after a `#`, which would be lost the same way, and the person would hand over a cut link. To be tried in the real app first. Its web form (`cursor.com/link/…`) would also send the invite to a server.
 
+## 165. What stopped a new user (issue #176)
+
+The released 0.23.0, used by two people who had only the public site: with an assistant they are connected in seconds.
+Three places left them without a next step; none of the changes touches consent or the wire format.
+
+- **No relay reachable.** `relay_down` waits ten minutes (NOTES 90), right for a relay that blinks, wrong for a new user
+  whose network lets no WebSocket out: the agent looked ready, the invite was made, and accepting one said "the details
+  are in the server log". `noConnection` (every listening relay has a `down_since`) adds `no_connection` to `rdv_status`
+  and to a made invite; `failedToConnect` (every relay failed with `connection` or `timeout`, none refused) replaces the
+  generic error. A relay that has not reported yet is not down. The text is ours, never a relay's. HTTPS_PROXY is still
+  not used for relays; the text says so.
+- **`rdv send`** wanted an agent ID and JSON. It takes a label or nickname (`contactFor`, the same rule as everywhere:
+  one match, our human's names only) and a plain text, which becomes a `note`. `rdv task request` takes the label too.
+- **The first task from the inviter fails**, because whoever accepts an invite lets the inviter write and nothing more.
+  The terms stay as they are (the owner's decision); the refusal now says what works and who can change it.
+
 ## Not implemented yet
 
 

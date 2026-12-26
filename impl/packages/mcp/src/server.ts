@@ -253,6 +253,9 @@ import {
   dropNews,
   pendingNews,
   RelayLinkMonitor,
+  NO_CONNECTION,
+  failedToConnect,
+  noConnection,
   DeliveryClock,
   contactFilter,
   relayHealth,
@@ -2514,6 +2517,7 @@ export class RdvMcpServer {
       return this.remote ? (this.redactPaths(msg) as string) : msg;
     }
     this.humanLog(`error in ${tool}: ${msg}`);
+    if (failedToConnect(err)) return `${tool} failed: ${NO_CONNECTION}`;
     return `${tool} failed; the details are in the ${this.role} server log (stderr).`;
   }
 
@@ -4137,6 +4141,11 @@ export class RdvMcpServer {
     return n ? { update_available: n } : {};
   }
 
+  /** Every relay is down (NOTES 165): said at once on what a new user does first, not after the ten minutes of relay_down. */
+  private offline(config = this.home.readConfig()): { no_connection?: string } {
+    return this.listening && noConnection(relayHealth(this.home, config)) ? { no_connection: `${NO_CONNECTION} Tell your user this now, in plain words.` } : {};
+  }
+
   private status() {
     if (!this.home.initialized()) return { initialized: false, home: this.remote ? undefined : this.home.dir };
     const config = this.home.readConfig();
@@ -4164,6 +4173,7 @@ export class RdvMcpServer {
       our_addresses: addressViews(config).map(addressOut),
       relays: config.relays,
       mirror_relays: mirrorRelaysOf(config).length,
+      ...this.offline(config),
       // Relay text (an OK-false message, a connection error), never peer text; quarantined all the same.
       relay_health: relayHealth(this.home, config).map((r) => ({
         url: safe(r.url),
@@ -5712,6 +5722,7 @@ export class RdvMcpServer {
     return new PrivateResult(
       {
         created: true,
+        ...this.offline(),
         invite_id: r.invite_id,
         expires: r.expires,
         tier: r.tier,

@@ -6,6 +6,13 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Changed
+- In the terminal, `rdv send Dana "hello"` works: the name you gave a contact and plain text, no agent ID and no JSON. `rdv task request` takes the name too.
+
+### Fixed
+- When no relay can be reached (no internet, or a network that blocks WebSocket connections), your assistant and the terminal say so at once, with what to try, instead of handing you an invite nobody can answer.
+- Asking a contact for something they have not allowed yet now says that a message works, and who can allow it.
+
 ## 0.24.0 - 2026-12-26 {#v0-24-0}
 
 ### Changed

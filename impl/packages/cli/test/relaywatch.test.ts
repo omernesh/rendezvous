@@ -2,10 +2,10 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { RelayStatus } from '@rendezvous/core';
+import { NoRelayAcceptedError, type RelayErrorKind, type RelayStatus } from '@rendezvous/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Home } from '../src/home.js';
-import { RelayLinkMonitor, relayDownAfterMs } from '../src/relaywatch.js';
+import { RelayLinkMonitor, failedToConnect, noConnection, relayDownAfterMs } from '../src/relaywatch.js';
 
 const st = (url: string, down_since: string | null | undefined, extra: Partial<RelayStatus> = {}): RelayStatus => ({
   url,
@@ -14,6 +14,25 @@ const st = (url: string, down_since: string | null | undefined, extra: Partial<R
   cooldown_until: null,
   ...(down_since === undefined ? {} : { down_since }),
   ...extra,
+});
+
+describe('no connection at all (NOTES 165)', () => {
+  it('only when every relay is down, never for one that has not reported yet', () => {
+    const t = '2026-01-01T00:00:00.000Z';
+    expect(noConnection([])).toBe(false);
+    expect(noConnection([st('wss://a', null), st('wss://b', null)])).toBe(false);
+    expect(noConnection([st('wss://a', t), st('wss://b', null)])).toBe(false);
+    expect(noConnection([st('wss://a', t), st('wss://b', undefined)])).toBe(false);
+    expect(noConnection([st('wss://a', t), st('wss://b', t)])).toBe(true);
+  });
+
+  it('a publish that a relay answered with a refusal is no connection problem', () => {
+    const err = (...kinds: RelayErrorKind[]) => new NoRelayAcceptedError('x', { accepted: [], skipped: [], rejected: kinds.map((kind) => ({ url: 'wss://a', kind, message: '' })) });
+    expect(failedToConnect(err('connection', 'timeout'))).toBe(true);
+    expect(failedToConnect(err('connection', 'blocked'))).toBe(false);
+    expect(failedToConnect(err())).toBe(false);
+    expect(failedToConnect(new Error('connection'))).toBe(false);
+  });
 });
 
 describe('RelayLinkMonitor', () => {
