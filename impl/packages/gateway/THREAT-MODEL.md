@@ -190,7 +190,20 @@ after twenty, so one guesser no longer locks the owner out, and spread-out
 guessing still meets the global cap. An unlocked session is a random 256-bit
 cookie (HttpOnly, SameSite=Strict, `__Host-` and Secure behind https), 15
 minutes idle, one hour at most, held only in memory, and ended by a new PIN.
-Behind https the page answers only on the public address.
+Behind https the page answers only on the public address, or, with a public
+port (below), only on this computer.
+
+**A public port of its own (`--public-port`, `web start`, NOTES 164).** The
+tunnel's listener serves a fixed list of exact paths (`PUBLIC_PATHS`: `/mcp`,
+the OAuth endpoints and metadata, `/healthz`) and answers 404 to everything
+else before it reads a cookie or a body. The list is compared with the same
+parsed path the routes use, so no spelling of a path (`..`, `\`, `%`, an
+absolute URL) reads one way at the lock and another way behind it. It takes no
+PIN, so nobody can guess it there or make the owner wait. `/oauth/authorize`
+only sends the browser on to this computer's own address. The owner's listener
+answers to loopback names only and refuses any request with a header that a
+proxy or tunnel writes, so a tunnel pointed at the wrong port opens nothing.
+Tests: `publicport.test.ts`, `web.test.ts`.
 
 **CSRF and rebinding.** Every form carries an HMAC token bound to the session
 (or, before unlock, to a pre-session cookie). A post with a foreign `Origin`
@@ -493,6 +506,20 @@ default. Switching needs the CSRF token, deleting also a tick. *Accepted:* the h
 an assistant that can run commands on this machine can read it (the page says so). Tests: `chat.test.ts`.
 
 ## Known limits and open risks
+
+- `web start` uses a name under `ts.net`. Tailscale's relay passes the traffic
+  on without the key, but whoever runs that domain controls its DNS, so they
+  could get a certificate for the name, sit in the middle and read what the
+  assistant and the gateway say to each other, its access token included. With
+  that token they could do what the assistant may (never approve). The
+  certificate would show in the public certificate logs. The text says so when
+  it starts; never write that nobody can read this part.
+- `web start` killed hard (`kill -9`) can leave Tailscale's process running:
+  the name then leads to a port nobody serves, or to another program on this
+  computer that takes the port, until `web stop` or the next `web start` ends
+  that process.
+- With a public port, the approval page needs a browser on the same computer:
+  an assistant used on a phone can ask, but the owner decides at the computer.
 
 - Multi-agent: one PIN for all agents (per-agent PINs are not built), and
   agent names can be enumerated by anyone who reaches the gateway: an unknown

@@ -455,18 +455,27 @@ choices: NOTES 89. To run it in a hardened Docker container behind a tunnel,
 see [the deploy guide](../docs/gateway-deploy.md).
 
 Its owner commands (`pin set|unlock`, `token create|revoke`, `oauth revoke`,
-`agent add|remove|migrate`, `notify set|clear|dead-letter`) run only in your
+`agent add|remove|migrate`, `notify set|clear|dead-letter`, `web start`) run only in your
 own terminal: stdin and stdout must both be one, `--stdin` included, or they
 refuse before reading or writing anything (issue #126). Over ssh use `ssh -t`;
 in a container, `docker compose run` or `exec` without `-T`, or `docker exec -it`. The
 read-only ones (`serve`, `token list`, `oauth list`, `agent list`,
-`notify show`) run anywhere.
+`notify show`, `web stop`) run anywhere.
 
 ```bash
 node packages/gateway/dist/src/bin.js pin set --home ~/.rendezvous/alex
 node packages/gateway/dist/src/bin.js serve --home ~/.rendezvous/alex --public-url https://rdv.example.com --client-ip-header cf-connecting-ip
 # MCP: https://rdv.example.com/mcp (legacy SSE: /sse)   REST: /api/v1/tools/<tool>   OpenAPI: /openapi.json   approvals: /approve
+
+# the agent on your own computer, for ChatGPT or claude.ai on the web, while this window stays open (needs Tailscale)
+node packages/gateway/dist/src/bin.js web start --home ~/.rendezvous/alex
 ```
+
+`--public-port <port>` (with an https `--public-url`) opens a second port for
+the tunnel. It serves only `/mcp`, OAuth and `/healthz`; approvals, the PIN,
+settings and REST stay on `--port`, on this computer only. `web start` sets
+that up with Tailscale Funnel and ends it with the window, Ctrl+C or `web stop`
+(NOTES 164).
 
 **Connecting ChatGPT or claude.ai (OAuth 2.1).** The gateway is its own
 authorization server, so these connect with no token to copy. The MCP URL is

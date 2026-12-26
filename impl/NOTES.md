@@ -6029,6 +6029,21 @@ Tried with Codex CLI 0.180.0 on Linux and a stand-in for its model.
 - **One source:** `npm run release` writes the buttons into the three pages (`BUTTON_PAGES`), with the exact version. A test fails when a page is behind.
 - **No link that opens Cursor with the invite filled in,** although Cursor documents prompt links. Its forum has a report that text after an encoded `&` is lost, so the text is decoded twice. An invite sits after a `#`, which would be lost the same way, and the person would hand over a cut link. To be tried in the real app first. Its web form (`cursor.com/link/…`) would also send the invite to a server.
 
+## 164. The agent on your own computer, from the web (issue #235; draft, for Omer)
+
+- **Why:** ChatGPT and claude.ai on the web reach only public https addresses. Until now that took a gateway on a server and a domain. `rdv-gateway web start` opens a way to the agent already on this computer, and it ends with the window.
+- **Two listeners** (`publicPort`): the tunnel gets one that serves only what an assistant needs. It is a list of what is let in, compared with the same parsed path the routes use, so a page added later is not public by accident and no spelling slips past. REST, SSE, `/a/<name>/` and the OpenAPI file are not on it: the web assistants use `/mcp`, and the owner picks the agent when connecting.
+- **Approvals and the PIN on this computer only:** links in results go to `http://127.0.0.1:<port>/approve/…` and say that they open there only. `/oauth/authorize` under the public name redirects there with the request unchanged, so connecting needs a browser on this computer. The owner's listener refuses the public name and anything with a tunnel's header.
+- **Tailscale runs in the foreground,** as a child process. Its source (`serve_v2.go`, `serve.go`, 1.90.0) ties a foreground configuration to that process: when it ends, the public name is gone. No address stays in Tailscale's settings on this computer. Allowing Funnel the first time, on Tailscale's own page, does last: it adds the `funnel` attribute to the tailnet's policy. An address the user set up before is refused, not replaced. The same source sets `X-Forwarded-For` itself, over whatever the client sent.
+- **A hard kill** leaves Tailscale's process, and with it the name, on Mac and Linux. So the home keeps its process id (`gateway-web.json`), and `web stop` or the next `web start` ends it, after checking that the number still belongs to that exact command. Any other end takes it along. On Windows Node ends its children with the parent.
+- **On a Mac** the app's own program is tried before the PATH, where the app may have put a script that starts it as a second process: ending the script would leave the name up.
+- **No HSTS** under this name: it holds for every port of a name, and the user may have other services there.
+- **What lasts after a stop,** and the text says so: the computer's name in the certificate logs, and the assistants that were connected, which work again at the next start.
+- **Off unless started:** `web start` needs the owner's terminal (issue #126) and the plugin's guard refuses it to an assistant. `web stop` is open to anyone, since it only takes reach away.
+- **The agent is the same one:** beside an app that already runs it, the gateway runs attached (issue #9).
+- **What the domain's owner could do** is in the text and in THREAT-MODEL.md: a name under `ts.net` can be read along by whoever runs that domain, leaving a trace in the certificate logs.
+- **Open:** `rdv-gateway` is not in the npm package yet, so this runs from a checkout only. Not tried with a real Tailscale, ChatGPT, claude.ai or Windows. It has a PIN of its own, apart from the one of the approval page in `rdv-mcp`.
+
 ## Not implemented yet
 
 

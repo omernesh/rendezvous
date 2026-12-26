@@ -117,6 +117,17 @@ export interface GatewayOptions {
    * directly could write it. With it, wrong PINs are also counted per client.
    */
   clientIpHeader?: string;
+  /**
+   * A second listener on 127.0.0.1 for the tunnel (NOTES 164), needs an https publicUrl. It serves only what an
+   * assistant needs (PUBLIC_PATHS); the approval pages, the PIN, the settings and the chat stay on `port`, which
+   * answers this computer only. Without it, one listener serves everything.
+   */
+  publicPort?: number;
+  /**
+   * Strict-Transport-Security behind https (default on). Off for a name this computer uses for other things too: it
+   * holds for every port of the name, so a browser would refuse the owner's other http services there for a year.
+   */
+  hsts?: boolean;
   now?: () => number;
   /** Outbound notifications' timing and resolver (tests); the settings themselves are the owner's (`rdv-gateway notify set`). */
   notify?: Partial<Omit<NotifierOptions, 'store' | 'agents' | 'log'>>;
@@ -156,6 +167,28 @@ interface McpSession {
 /** A path under one agent: /a/<name>/<rest>. */
 const AGENT_PATH = /^\/a\/([^/]{1,64})(\/.*)$/;
 
+/**
+ * All the public listener serves (NOTES 164), exact paths of the parsed URL, the same string the routes below compare.
+ * A list of what is let in, never of what is kept out: a page added later is not public until someone puts it here.
+ */
+const PUBLIC_PATHS: ReadonlySet<string> = new Set([
+  '/mcp',
+  '/healthz',
+  '/.well-known/oauth-protected-resource',
+  '/.well-known/oauth-protected-resource/mcp',
+  '/.well-known/oauth-authorization-server',
+  '/oauth/register',
+  '/oauth/token',
+  '/oauth/revoke',
+  '/oauth/authorize',
+]);
+
+/** Headers only a proxy or tunnel writes: with a public listener, the owner's one refuses a request that has any. */
+const PROXY_HEADERS = ['forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip', 'cf-connecting-ip', 'cf-ray', 'tailscale-funnel-request', 'tailscale-user-login'];
+
+/** Which listener a request came in by: the owner's (everything, unless there is a public one: then this computer only), or the public one. */
+type Door = 'owner' | 'public';
+
 interface OwnerSession {
   created: number;
   lastSeen: number;
@@ -186,8 +219,14 @@ export class Gateway {
   private readonly rootName?: string;
   private readonly skipped: string[] = [];
   private http?: Server;
+  private publicHttp?: Server;
   private sweeper?: NodeJS.Timeout;
+  /** The origin assistants connect to (OAuth, MCP). */
   private base = '';
+  /** Where the owner's pages open: `base`, or this computer's own address with a public listener. */
+  private pageBase = '';
+  /** The Host the public listener answers to. */
+  private publicHost = '';
   private readonly allowedHosts = new Set<string>();
   /** Origins our own page posts from: the public origin and this machine's. */
   private readonly origins = new Set<string>();
@@ -207,7 +246,12 @@ export class Gateway {
   private readonly unlockLimiter: RateLimiter;
   /** Wrong PINs per client (only told apart with clientIpHeader): a backoff, in memory, bounded. */
   private readonly clientFailures = new Map<string, { failures: number; until?: number; last: number }>();
+  /** The owner's pages are behind https (their cookies are Secure, and they open at the public address only). */
   private readonly secure: boolean;
+  /** Two listeners: approvals on this computer only. */
+  private readonly split: boolean;
+  /** The header that tells clients apart on the owner's listener: none when only this computer reaches it. */
+  private readonly pageIpHeader?: string;
 
   constructor(private readonly opts: GatewayOptions) {
     this.now = opts.now ?? Date.now;
@@ -224,10 +268,18 @@ export class Gateway {
       if (u.protocol !== 'https:' && !(u.protocol === 'http:' && isLoopbackHost(u.hostname))) throw new Error('--public-url must be https:// (http only for this machine)');
       if (u.pathname !== '/' || u.search || u.hash || u.username || u.password) throw new Error('--public-url is an origin only, like https://rdv.example.com');
     }
-    this.secure = opts.publicUrl?.startsWith('https:') ?? false;
+    const https = opts.publicUrl?.startsWith('https:') ?? false;
+    this.split = opts.publicPort !== undefined;
+    if (this.split) {
+      if (!https) throw new Error('--public-port needs --public-url https://… (the name your tunnel answers to)');
+      if (!isLoopbackHost(host)) throw new Error('--public-port keeps the approvals on this computer: it does not go with --host or --allow-remote-bind');
+      if (opts.publicPort !== 0 && opts.publicPort === (opts.port ?? DEFAULT_PORT)) throw new Error('--public-port must differ from --port');
+    }
+    this.secure = https && !this.split;
+    this.pageIpHeader = this.split ? undefined : opts.clientIpHeader;
     // Behind a public tunnel every request comes from 127.0.0.1: without the tunnel's client header, any stranger's
     // traffic would spend the same page and unlock budget as the owner's.
-    if (this.secure && !opts.clientIpHeader) {
+    if (https && !opts.clientIpHeader) {
       throw new Error('--public-url https://… needs --client-ip-header (the header your tunnel puts the client address in, e.g. cf-connecting-ip), so strangers cannot use up the owner\'s PIN attempts');
     }
     this.tokenLimiter = new RateLimiter(opts.tokenRate ?? 120, 60_000, this.now);
@@ -238,7 +290,7 @@ export class Gateway {
       home: opts.home,
       base: () => this.base,
       now: this.now,
-      clientKey: (req) => this.client(req),
+      clientKey: (req) => this.client(req, opts.clientIpHeader),
       log: this.log,
       onGrantEnded: (id) => this.endPrincipal(id),
       agents: () => this.agents.map((a) => a.name),
@@ -275,7 +327,7 @@ export class Gateway {
       const label = (l: string) => (multi ? `[${a.name}] ${l}` : l);
       // An ask from a token or OAuth grant that was revoked since (or never was this agent's) is dropped.
       const approvals = new Approvals(
-        (id) => `${this.base}/approve/${id}`,
+        (id) => `${this.pageBase}/approve/${id}`,
         this.now,
         (p) => p === undefined || this.principalAgent(p) === a.name,
         // Across every agent too: a gateway of many agents is still one page and one process.
@@ -297,7 +349,8 @@ export class Gateway {
           assistantInviteRequests: (liveId: string) => this.store.assistantInviteRequestsSince(a.root ? ROOT_BINDING : a.name, liveId) !== undefined,
           // When this process started (issue #140): shown by rdv_status and awaiting_human results, named in a lost held link's error.
           bootedAt: this.bootedAt,
-          chatUrl: () => `${this.base}/approve/chat`,
+          chatUrl: () => `${this.pageBase}/approve/chat`,
+          ...(this.split ? { pageHere: true } : {}),
         },
         calendar: calendars.get(a.name),
         calendarDirs: opts.calendarDirs,
@@ -357,7 +410,12 @@ export class Gateway {
 
   /** The base URL approval links use. */
   get url(): string {
-    return this.base;
+    return this.pageBase;
+  }
+
+  /** The public listener's port, while it serves. */
+  get publicPort(): number | undefined {
+    return (this.publicHttp?.address() as AddressInfo | null | undefined)?.port;
   }
 
   async start(): Promise<string> {
@@ -394,16 +452,19 @@ export class Gateway {
       throw new Error(`notifications: ${(err as Error).message}`);
     }
     for (const rt of this.agents) rt.server.startListening();
-    const http = createServer((req, res) => void this.handle(req, res));
-    http.requestTimeout = 120_000;
-    http.headersTimeout = 20_000;
-    this.http = http;
     const host = this.opts.host ?? '127.0.0.1';
-    await new Promise<void>((resolve, reject) => {
-      http.once('error', reject);
-      http.listen(this.opts.port ?? DEFAULT_PORT, host, () => resolve());
-    });
-    const port = (http.address() as AddressInfo).port;
+    const listen = async (door: Door, at: number, on: string): Promise<[Server, number]> => {
+      const http = createServer((req, res) => void this.handle(req, res, door));
+      http.requestTimeout = 120_000;
+      http.headersTimeout = 20_000;
+      await new Promise<void>((resolve, reject) => {
+        http.once('error', reject);
+        http.listen(at, on, () => resolve());
+      });
+      return [http, (http.address() as AddressInfo).port];
+    };
+    const [http, port] = await listen('owner', this.opts.port ?? DEFAULT_PORT, host);
+    this.http = http;
     for (const h of ['127.0.0.1', 'localhost', '[::1]']) {
       this.allowedHosts.add(`${h}:${port}`);
       this.origins.add(`http://${h}:${port}`);
@@ -412,13 +473,22 @@ export class Gateway {
     const local = `http://127.0.0.1:${port}`;
     if (this.opts.publicUrl) {
       const u = new URL(this.opts.publicUrl);
-      this.allowedHosts.add(u.host);
+      // With a public listener the owner's one answers to this computer's names only: a tunnel pointed at it by mistake gets nothing.
+      if (this.split) this.publicHost = u.host;
+      else this.allowedHosts.add(u.host);
       this.base = u.origin;
     } else this.base = local;
-    this.origins.add(this.base);
-    this.log(`serving on ${local} (MCP at /mcp, REST at /api/v1, approvals at ${this.base}/approve)`);
+    this.pageBase = this.split ? local : this.base;
+    this.origins.add(this.pageBase);
+    if (this.split) {
+      // Last: until here nothing answers under the public name.
+      const [pub, at] = await listen('public', this.opts.publicPort!, '127.0.0.1');
+      this.publicHttp = pub;
+      this.log(`serving assistants on http://127.0.0.1:${at} for ${this.base} (MCP at /mcp and OAuth, nothing else)`);
+    }
+    this.log(`serving on ${local} (MCP at /mcp, REST at /api/v1, approvals at ${this.pageBase}/approve${this.split ? ', on this computer only' : ''})`);
     if (this.agents.length > 1) {
-      for (const a of this.agents) this.log(`agent ${a.name} (${a.fingerprint}): ${this.base}/a/${a.name}/mcp, REST ${this.base}/a/${a.name}/api/v1`);
+      for (const a of this.agents) this.log(`agent ${a.name} (${a.fingerprint}): ${this.pageBase}/a/${a.name}/mcp, REST ${this.pageBase}/a/${a.name}/api/v1`);
     }
     // A token or grant revoked from a terminal is refused at the next request; this also ends its open streams.
     this.sweeper = setInterval(() => this.sweepSessions(), SESSION_SWEEP_MS);
@@ -450,9 +520,10 @@ export class Gateway {
     await this.notifier?.close();
     for (const s of this.sessions.values()) await s.transport.close().catch(() => {});
     this.sessions.clear();
-    if (this.http) {
-      this.http.closeAllConnections?.();
-      await new Promise<void>((r) => this.http!.close(() => r()));
+    for (const http of [this.publicHttp, this.http]) {
+      if (!http) continue;
+      http.closeAllConnections?.();
+      await new Promise<void>((r) => http.close(() => r()));
     }
     for (const a of this.agents) await a.server.close().catch(() => {});
   }
@@ -605,12 +676,27 @@ export class Gateway {
 
   // --- routing ---------------------------------------------------------------------
 
-  private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  private async handle(req: IncomingMessage, res: ServerResponse, door: Door): Promise<void> {
     try {
-      securityHeaders(res, this.secure);
+      securityHeaders(res, (this.secure || door === 'public') && this.opts.hsts !== false);
       const host = String(req.headers.host ?? '').toLowerCase();
-      // DNS rebinding: a page elsewhere that resolves its own name to 127.0.0.1 still sends its own Host.
-      if (!this.allowedHosts.has(host)) throw new HttpError(421, 'unknown host', 'misdirected');
+      if (door === 'public') {
+        if (host !== this.publicHost) throw new HttpError(421, 'unknown host', 'misdirected');
+        // Decided on the path the routes use, before any of them, and before a body or a cookie is read.
+        const { pathname, search } = requestUrl(req);
+        if (!PUBLIC_PATHS.has(pathname)) throw new HttpError(404, 'not found', 'not_found');
+        if (pathname === '/oauth/authorize') {
+          if (req.method !== 'GET') throw new HttpError(405, 'GET only', 'method_not_allowed');
+          // The owner decides on this computer: their browser goes on there, with the request as it came.
+          return redirect(res, `${this.pageBase}/oauth/authorize${search}`);
+        }
+      } else if (this.split && PROXY_HEADERS.some((h) => req.headers[h] !== undefined)) {
+        this.log('a request that came through a proxy or tunnel was refused on the approvals port: point the tunnel at the public port');
+        throw new HttpError(421, 'this address is for the computer it runs on, not for a tunnel', 'misdirected');
+      } else if (!this.allowedHosts.has(host)) {
+        // DNS rebinding: a page elsewhere that resolves its own name to 127.0.0.1 still sends its own Host.
+        throw new HttpError(421, 'unknown host', 'misdirected');
+      }
       const url = requestUrl(req);
       const full = url.pathname;
       // /a/<name>/… is one agent's: its MCP, SSE, REST and OpenAPI, the same routes as at the root (NOTES 104).
@@ -647,7 +733,7 @@ export class Gateway {
       }
       if (path === '/openapi.json' && req.method === 'GET') {
         const rt = route === undefined ? this.primary : this.byName.get(route)!;
-        rt.openapi ??= JSON.stringify(openApi(rt.server.tools, route === undefined ? this.base : `${this.base}/a/${route}`));
+        rt.openapi ??= JSON.stringify(openApi(rt.server.tools, route === undefined ? this.pageBase : `${this.pageBase}/a/${route}`));
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(rt.openapi) });
         return void res.end(rt.openapi);
       }
@@ -844,8 +930,8 @@ export class Gateway {
    * change): the unlock rate, the client's own backoff, the stored backoff, one check at a time. A miss is logged.
    */
   private async ownerPin(who: string, pin: string, where: string): Promise<{ ok: true; pinSetAt: string } | { ok: false; status: number; text: string }> {
-    this.unlockLimiter.check(this.opts.clientIpHeader ? who : 'unlock', 'PIN attempts');
-    const perClient = this.opts.clientIpHeader !== undefined;
+    this.unlockLimiter.check(this.pageIpHeader ? who : 'unlock', 'PIN attempts');
+    const perClient = this.pageIpHeader !== undefined;
     const wait = perClient ? this.clientWait(who) : 0;
     if (wait) return { ok: false, status: 429, text: `Too many wrong PINs from here: try again in ${Math.ceil(wait / 1000)} s.` };
     // Every miss counts globally too (distributed guessing); clients told apart get more global tries before the backoff.
@@ -865,8 +951,8 @@ export class Gateway {
   }
 
   /** The client's address: the trusted tunnel header when configured (its last entry), else the socket's. */
-  private client(req: IncomingMessage): string {
-    const name = this.opts.clientIpHeader?.toLowerCase();
+  private client(req: IncomingMessage, header: string | undefined): string {
+    const name = header?.toLowerCase();
     const raw = name ? req.headers[name] : undefined;
     const v = (Array.isArray(raw) ? raw.at(-1) : raw)?.split(',').at(-1)?.trim();
     return addressKey((v && v.length <= 64 ? v : undefined) ?? req.socket.remoteAddress ?? '?');
@@ -896,7 +982,7 @@ export class Gateway {
   }
 
   private async page(req: IncomingMessage, res: ServerResponse, path: string, url: URL): Promise<void> {
-    const who = this.client(req);
+    const who = this.client(req, this.pageIpHeader);
     // Per client when the tunnel says who it is (required behind https); on this machine alone, per socket address.
     this.pageLimiter.check(who, 'requests');
     // Behind https the owner cookie is Secure: it never comes back over http://127.0.0.1, so say where to go.

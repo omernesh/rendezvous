@@ -63,6 +63,7 @@ describe('rdv-gateway owner commands need an interactive terminal (issue #126)',
       ['notify', 'set', 'alex', '--url', 'https://hooks.example.com/rdv', '--secret-file', secretFile, ...h],
       ['notify', 'clear', 'alex', ...h],
       ['notify', 'dead-letter', 'alex', '--retry', ...h],
+      ['web', 'start', ...h],
     ];
     for (const args of owner) expect(gatewayHumanOnlyArgv(args), args.join(' ')).toBe(true);
     const before = snapshot(root);
@@ -76,7 +77,7 @@ describe('rdv-gateway owner commands need an interactive terminal (issue #126)',
     expect(snapshot(root)).toEqual(before);
     expect(new GatewayStore(new Home(home)).hasPin()).toBe(false);
 
-    for (const args of [['token', 'list', ...h], ['oauth', 'list', ...h], ['agent', 'list', ...h], ['notify', 'show', ...h], ['pin', 'set', '--help']]) {
+    for (const args of [['token', 'list', ...h], ['oauth', 'list', ...h], ['agent', 'list', ...h], ['notify', 'show', ...h], ['web', 'stop', ...h], ['pin', 'set', '--help']]) {
       expect(gatewayHumanOnlyArgv(args), args.join(' ')).toBe(false);
       const r = await bin(args, '', false);
       expect(r.code, `${args.join(' ')}: ${r.stderr}`).toBe(0);

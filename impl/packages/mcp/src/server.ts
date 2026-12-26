@@ -527,6 +527,8 @@ export interface RemoteApprovals {
   assistantInviteRequests?(agentId: string): boolean;
   /** The owner's page to read along with the agents' chat (NOTES 128): behind their PIN, so the link itself opens nothing. */
   chatUrl?(): string;
+  /** The owner's pages open on the computer the gateway runs on only (NOTES 164): said with every link. */
+  pageHere?: boolean;
   /** When this gateway process started (ms): approvals and held links live in memory and do not survive a restart (issue #140). */
   bootedAt?: number;
 }
@@ -2912,6 +2914,7 @@ export class RdvMcpServer {
       note:
         'Nothing was done yet. Give your user this link: they decide on their gateway\'s own approval page, unlocked with their PIN, never in this chat. ' +
         'Never ask them for the PIN, a code or a phrase. Follow the outcome with rdv_inbox (an "approval" event).' +
+        (this.remote?.pageHere ? " The link opens only in a browser on the computer their Rendezvous runs on, not on a phone or another computer: tell them so." : '') +
         (err.clientNote ? ` ${err.clientNote}` : ''),
     };
   }

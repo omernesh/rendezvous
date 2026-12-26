@@ -6,6 +6,10 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Added
+- `rdv-gateway web start`: ChatGPT or claude.ai on the web can use the agent on your own computer, through Tailscale Funnel, while that window stays open. Approvals and the PIN stay on your computer. `rdv-gateway web stop` ends it. Not tried with ChatGPT or a real Tailscale yet ([#235](https://github.com/omernesh/rendezvous/issues/235)).
+- `rdv-gateway serve --public-port`: a second port for your tunnel that serves only assistants. The approval page, the PIN and the settings are then never reachable under the public name ([#235](https://github.com/omernesh/rendezvous/issues/235)).
+
 ## 0.24.0 - 2026-12-26 {#v0-24-0}
 
 ### Changed

@@ -29,7 +29,7 @@ export const ROOT_BINDING = ':root';
 /** Whether a stored binding means the root agent. */
 export const isRootBinding = (b: string | undefined): boolean => b === undefined || b === ROOT_BINDING;
 /** The gateway's own files in its root: never an agent's, never migrated. */
-export const GATEWAY_FILES = ['gateway.json', 'gateway.lock', 'gateway-oauth.json', 'gateway-oauth.lock', 'gateway-notify.json', 'gateway-notify.lock'];
+export const GATEWAY_FILES = ['gateway.json', 'gateway.lock', 'gateway-oauth.json', 'gateway-oauth.lock', 'gateway-notify.json', 'gateway-notify.lock', 'gateway-web.json'];
 /** A home's lock files: held by whoever runs, never copied. */
 const LOCK_FILES = ['lock', 'listener.lock', 'events.lock'];
 /** A gateway webhook secret in the root (notify.ts): the gateway's, never an agent's, so never migrated (rebind renames it). */
