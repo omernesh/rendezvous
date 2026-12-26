@@ -6,6 +6,9 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Changed
+- When you change what a contact may do and name no tier, they keep the tier you gave them. Before, a friend could drop to stranger.
+
 ## 0.27.0 - 2026-12-26 {#v0-27-0}
 
 ### Added

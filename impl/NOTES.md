@@ -6239,6 +6239,16 @@ Two empty homes, 0.26.0, only what the site says: install, first contact by emai
 - **A named profile** is added to every printed `to …: rdv …` line, in one place (`Output.emit`).
 - **`rdv uninstall` leaves a running `rdv listen` alone** and says so. Stopping somebody's terminal program is not its job.
 
+## 175. A grant to a contact without a tier keeps the tier
+
+`rdv contact grant <agent-id>` and `rdv_grant` with `agent_id`, without a tier, took the binding's default, so adding a capability turned a friend with a `claimed` binding into a stranger. The owner decided: keep the tier.
+
+- Only a tier our human gave (`inboundGranted`). Otherwise the tier is a placeholder and the default applies, as before.
+- `regrantTier` in core is the one place; `Agent.allowInbound` and the MCP form use it. The form shows the tier, and the human can change it.
+- Nothing else is weaker: a confirm phrase approves no family or spouse tier, and the local approval page asks for the PIN again for them, also when the tier is only kept.
+- A pending request (`<request-id>`) starts from the default, also from somebody who was a contact.
+- The printed lines keep `--tier`, because older versions need it. No wire change.
+
 ## Not implemented yet
 
 

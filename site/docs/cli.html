@@ -322,7 +322,7 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 </tr>
 <tr>
 <td><code>rdv contact grant &lt;agent-id&gt; [--tier …] [--scope-file …] [--invoke &lt;capability-uri&gt;]… [--no-meetings]</code></td>
-<td>Give a contact you requested rights towards you (by default it may write, not propose meetings); the contact gets a reverse grant, so it can then propose (NOTES 60)</td>
+<td>Give a contact you requested rights towards you (by default it may write, not propose meetings); without <code>--tier</code> a contact you granted before keeps its tier; the contact gets a reverse grant, so it can then propose (NOTES 60)</td>
 </tr>
 <tr>
 <td><code>rdv contact confirm &lt;grant-id&gt;</code> / <code>rdv contact reject &lt;grant-id&gt; [--block]</code></td>

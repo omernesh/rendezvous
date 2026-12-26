@@ -25,6 +25,7 @@ import {
   createReverseGrant,
   createRevoke,
   defaultTier,
+  regrantTier,
   grantScope,
   isReverseGrant,
   MEETING_CAPABILITIES,
@@ -1069,12 +1070,13 @@ export class Agent extends EventEmitter<AgentEvents> {
    * Owner grants an existing contact rights towards us (ContactBook.allowInbound),
    * then tells the peer with a signed reverse grant, so it may use them, e.g.
    * propose a meeting (NOTES 60). Only the owner calls this; nothing in the
-   * library does on a peer's behalf.
+   * library does on a peer's behalf. Without `tier` the contact keeps the one
+   * our human gave it (regrantTier).
    */
   async allowInbound(peer: string, opts: { tier?: Tier; scope?: GrantScope } = {}): Promise<Contact> {
     const c = this.book.contact(peer);
     if (!c) throw new Error(`no active contact ${peer}`);
-    const tier = opts.tier ?? defaultTier(c.binding);
+    const tier = opts.tier ?? regrantTier(c);
     // Both fields, consistent (§5.3): the peer may run an older version that reads only may_propose_meetings.
     const scope = grantScope(opts.scope ?? DEFAULT_GRANT_SCOPE);
     const contact = this.book.allowInbound(peer, { tier, scope });

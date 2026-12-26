@@ -356,6 +356,12 @@ describe('rdv commands', () => {
       );
       // John's grant sets what Alex may do; John's rights towards Alex stay the local default.
       expect(contacts[0]).toMatchObject({ peer: card.id, granted_tier: 'colleague', tier: 'stranger', inbound: 'default', binding: 'in-person' });
+      // Alex's own grants: one without --tier keeps the tier he gave John before (NOTES 175).
+      const grant = async (...more: string[]) => (await rdv(['contact', 'grant', card.id, ...more], alexHome)).lines[0];
+      expect(await grant('--tier', 'family')).toMatchObject({ event: 'granted', tier: 'family', inbound: 'granted' });
+      expect(await grant('--no-meetings')).toMatchObject({ event: 'granted', tier: 'family' });
+      expect(await grant('--tier', 'stranger')).toMatchObject({ tier: 'stranger' });
+      expect(await grant()).toMatchObject({ tier: 'stranger' });
       // The label Alex used, kept locally; the human can rename the contact.
       expect(contacts[0].label).toBe('john@doe.com');
       const renamed = await rdv(['contact', 'label', card.id, 'John Doe'], alexHome);
