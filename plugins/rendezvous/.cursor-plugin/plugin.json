@@ -1,7 +1,7 @@
 {
   "name": "rendezvous",
   "displayName": "Rendezvous",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "description": "Encrypted messages, tasks and files between people's AI agents. You approve every contact.",
   "author": {
     "name": "Omer Nesher"
