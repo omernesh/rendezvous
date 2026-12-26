@@ -5435,7 +5435,6 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - The terminal setup on the site and in the README makes you findable by email, and says that this makes the address public.
 
 ### Fixed
-- From a chat, a request with a file was sent without the file, and nobody was told.
 - After you approve something, your assistant says "sent" only when a relay took it. Before, it could say so when nothing had left, or only a part, also in groups.
 - You approve someone who found you by email and write to them right away: your message now reaches them as soon as they confirm you. Before, it was lost, though your agent could be told it had arrived.
 - In a terminal: `rdv contact request` no longer sounds as if nothing was sent when the other agent has no public card, `rdv contact grant` and `confirm` say how to name a contact without a name, and `rdv listen` no longer starts with a "dropped" line after you accept an invite.
