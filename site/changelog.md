@@ -18,6 +18,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - In the terminal, `rdv send Dana "hello"` works: the name you gave a contact and plain text, no agent ID and no JSON. `rdv task request` takes the name too.
 
 ### Fixed
+- An answer with too many files for one message (about 20 KiB in all) is refused before you are asked to approve it. Before, it never left, and the other side was told the task was done.
 - When no relay can be reached (no internet, or a network that blocks WebSocket connections), your assistant and the terminal say so within seconds, with what to try. An invite is still made, with the warning beside it.
 - From a chat, a request with a file was sent without the file, and nobody was told. It is refused now, with the terminal line that does send it.
 - The steps to update the Claude Code plugin really update it: the old ones could leave the old version running.
