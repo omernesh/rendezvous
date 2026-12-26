@@ -142,6 +142,7 @@ describe('the Add buttons', () => {
     const on = pinButtons(page + page, '1.2.3', true, 'give it the sentence');
     expect(on.split(addLinks('1.2.3').cursor).length - 1).toBe(2);
     expect(on).toContain('Then give it the sentence.');
+    expect(on).toContain('Then, in Copilot chat in Agent mode, give it the sentence.');
     expect(pinButtons(on, '1.2.3', false)).toBe(page + page);
   });
 });

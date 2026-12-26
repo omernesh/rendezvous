@@ -321,10 +321,12 @@
   // "Another app": the picked app's name goes into both install lines (`rdv connect` knows the names).
   var pick = byId('app-pick');
   if (pick) {
+    // The Add buttons open an app on this computer: none on a phone, as on the front page (app.js).
+    var onPhone = /android|iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1);
     var fillApp = function () {
       byId('app-name').textContent = pick.options[pick.selectedIndex].text;
       document.querySelectorAll('.app-arg').forEach(function (el) { el.textContent = pick.value; });
-      document.querySelectorAll('[data-app-add]').forEach(function (el) { el.hidden = el.getAttribute('data-app-add') !== pick.value; });
+      document.querySelectorAll('[data-app-add]').forEach(function (el) { el.hidden = onPhone || el.getAttribute('data-app-add') !== pick.value; });
     };
     pick.addEventListener('change', fillApp);
     byId('app-pick-row').hidden = false;
