@@ -100,9 +100,13 @@ function lookAround(p: Places, run: ServiceRunner): Plan {
     const env = defaultServiceEnv();
     const goes = (file: string | null): boolean => file !== null && ((program !== undefined && within(program, file, p)) || (npmCopy() === 'npm' && key(real(file), p) === key(real(env.bin), p)));
     for (const l of registeredListeners(env, run)) {
+      if (l.unsure) {
+        byHand.push(`The background listener ${l.name}, if it is yours (Windows did not say): schtasks /Delete /TN ${l.name} /F`);
+        continue;
+      }
       note(l.home);
       if (!goes(l.program)) {
-        others.push(`the background listener ${l.name}: it starts another copy of Rendezvous (${l.program ?? 'which one could not be read'})`);
+        others.push(`the background listener ${l.name}: ${l.program === null ? 'its program could not be read' : `it starts another copy of Rendezvous (${l.program})`}`);
         continue;
       }
       const h = [...agents, ...elsewhere].find((a) => key(a.dir, p) === key(resolve(l.home), p));
@@ -139,7 +143,7 @@ function lookAround(p: Places, run: ServiceRunner): Plan {
     else if ('unsure' in r) byHand.push(`${client.title}: take the entry "rendezvous" out of ${file} (${r.unsure}).`);
   }
   if (read(join(p.home, '.claude', 'plugins', 'installed_plugins.json'))?.includes('rendezvous@rendezvous')) {
-    byHand.push('The Claude Code plugin: claude plugin uninstall rendezvous@rendezvous; claude plugin marketplace remove rendezvous');
+    byHand.push('The Claude Code plugin: first "claude plugin uninstall rendezvous@rendezvous", then "claude plugin marketplace remove rendezvous"');
   }
   if (npmCopy() === 'npm') byHand.push(`This copy came with npm: npm uninstall -g ${NPM_PACKAGE}`);
   return { services, others, apps, shims, program, agents, elsewhere, byHand };
@@ -200,7 +204,7 @@ export async function uninstallCmd({ out, values, tty }: Ctx, run: ServiceRunner
     for (const h of plan.agents) {
       attempt(h.dir, () => {
         const lock = tryLongLock(h.listenerLockPath, 'rdv uninstall');
-        if (lock.owner !== undefined) throw new Error(`in use by ${lock.owner}. Close your AI app and run this again`);
+        if (lock.owner !== undefined) throw new Error(`in use by ${lock.owner}. ${lock.owner.startsWith('rdv listen') ? 'Stop it (Ctrl-C in its terminal)' : 'Close your AI app'} and run this again`);
         lock.release();
         rmSync(h.dir, { recursive: true, force: true });
       });

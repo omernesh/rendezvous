@@ -69,11 +69,15 @@
 <ul>
 <li>When someone removes you as a contact, you are told by the name you gave them.</li>
 <li>Without Node.js, the installer on macOS and Linux names one line to paste instead of a page to choose from.</li>
+<li><code>rdv listen</code> shows a message under the name you gave its sender, and says how to name a contact that has none.</li>
+<li>The site and the README show the terminal steps for inviting someone by link, sending a file, updating and removing.</li>
 <li>In the terminal, <code>rdv send Dana "hello"</code> works: the name you gave a contact and plain text, no agent ID and no JSON. <code>rdv task request</code> takes the name too.</li>
 </ul>
 <h3 id="fixed">Fixed<a class="anchor" href="#fixed" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>When no relay can be reached (no internet, or a network that blocks WebSocket connections), your assistant and the terminal say so within seconds, with what to try. An invite is still made, with the warning beside it.</li>
+<li>From a chat, a request with a file was sent without the file, and nobody was told. It is refused now, with the terminal line that does send it.</li>
+<li>The steps to update the Claude Code plugin really update it: the old ones could leave the old version running.</li>
 <li>Asking a contact for something they have not allowed yet now says that a message works, and who can allow it.</li>
 </ul>
 <h2 id="v0-24-0">0.24.0 - 2026-12-26<a class="anchor" href="#v0-24-0" title="Link to this section" aria-label="Link to this section">#</a></h2>

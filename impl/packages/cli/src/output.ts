@@ -163,9 +163,10 @@ export function candidateText(c: GrantCandidate): string {
   );
 }
 
-export function inboxText(e: InboxEntry): string {
+/** `label`: what our human calls the sender, if they gave a name. */
+export function inboxText(e: InboxEntry, label?: string): string {
   const { type, ...rest } = e.payload;
-  return `${safe(e.ts)}  ${safe(e.from)}  #${safe(e.seq)}  ${safe(type)}  ${safe(JSON.stringify(rest))}`;
+  return `${safe(e.ts)}  ${label !== undefined ? `${safe(JSON.stringify(label))} (${safe(e.from)})` : safe(e.from)}  #${safe(e.seq)}  ${safe(type)}  ${safe(JSON.stringify(rest))}`;
 }
 
 export function cardText(card: AddressCard): string {

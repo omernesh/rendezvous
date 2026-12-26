@@ -51166,9 +51166,9 @@ function candidateText(c) {
   fingerprint ${safe(v.fingerprint)}  card claims the address: ${v.claims_address ? "yes (self-asserted)" : "no"}  their tier for you ${safe(v.granted_tier)}
   anyone who saw the probe can answer: compare the fingerprint with the person, then "rdv contact confirm ${safe(v.grant_id)}" (or "rdv contact reject")`;
 }
-function inboxText(e) {
+function inboxText(e, label) {
   const { type, ...rest } = e.payload;
-  return `${safe(e.ts)}  ${safe(e.from)}  #${safe(e.seq)}  ${safe(type)}  ${safe(JSON.stringify(rest))}`;
+  return `${safe(e.ts)}  ${label !== void 0 ? `${safe(JSON.stringify(label))} (${safe(e.from)})` : safe(e.from)}  #${safe(e.seq)}  ${safe(type)}  ${safe(JSON.stringify(rest))}`;
 }
 function abuseText(a) {
   const where = a.trigger === "daily" ? `in 24 hours (more than ${safe(a.threshold)})` : `for ${safe(a.capability)} in its window (more than ${safe(a.threshold)})`;
@@ -55206,6 +55206,94 @@ function meetingDigest(s2) {
 }
 var meetingCode = (s2) => meetingDigest(s2).slice(0, 12);
 
+// packages/cli/dist/src/invites.js
+function unsafeInviteRelays(extra = [], env = process.env) {
+  const listed = env.NODE_ENV === "test" ? (env.RDV_TEST_UNSAFE_INVITE_RELAYS ?? "").split(",").map((s2) => s2.trim()).filter(Boolean) : [];
+  return [...listed, ...extra];
+}
+function inviteTier(t) {
+  const tier = t ?? "friend";
+  if (!INVITE_TIERS.includes(tier)) {
+    throw new CliError(`an invite can give tiers ${INVITE_TIERS.join(", ")}; grant "${tier}" to the contact once they are one`, 2);
+  }
+  return tier;
+}
+function createInviteIn(agent, opts) {
+  let made;
+  try {
+    made = agent.createInvite({ tier: opts.tier, scope: opts.scope, expires: opts.expires, name: opts.name, label: opts.label, standing: opts.standing, via: opts.via, suggestedLabel: opts.suggestedLabel });
+  } catch (err) {
+    throw new CliError(err.message, 2);
+  }
+  return {
+    invite_id: made.invite.id,
+    url: made.url,
+    share_text: inviteShareText(made.url, { name: made.invite.name ?? opts.from, expires: made.invite.expires }),
+    qr_url: inviteQrUrl(made.url),
+    expires: made.invite.expires,
+    tier: made.invite.tier,
+    scope: made.invite.scope,
+    ...made.invite.name !== void 0 ? { name: made.invite.name } : {},
+    ...made.invite.label !== void 0 ? { label: made.invite.label } : {}
+  };
+}
+function inviteListView(v) {
+  return {
+    invite_id: v.id,
+    status: v.status,
+    created: v.created,
+    expires: v.expires,
+    tier: v.tier,
+    ...v.name !== void 0 ? { name: v.name } : {},
+    ...v.label !== void 0 ? { label: v.label } : {},
+    // The owner's own choice on the form (NOTES 112), for the one contact that redeems it; never the record it is bound to.
+    ...v.standing ? { auto_approve_when_used: v.standing.covers } : {},
+    // Made by the owner's assistant under their setting on the gateway (NOTES 113); the note is the assistant's, not a label.
+    ...v.via ? { via: v.via } : {},
+    ...v.suggestedLabel !== void 0 ? { suggested_label: v.suggestedLabel } : {},
+    ...v.used ? { redeemed_at: v.used.at, redeemed_by: v.used.by, redeemed_by_fingerprint: fingerprint(v.used.by) } : {},
+    ...v.revoked ? { revoked_at: v.revoked, revoked_by: v.revokedBy ?? "owner" } : {}
+  };
+}
+var MUSE_INVITE = /\bhttps?:\/\/(?:www\.)?muse\.ai\/peer\//i;
+var OWN_INVITE = /\/i#/;
+function readInvite(text2, agent, opts = {}) {
+  let inv;
+  try {
+    inv = parseInvite(text2, { unsafeAllowRelays: unsafeInviteRelays(opts.unsafeAllowRelays) });
+  } catch (err) {
+    if (MUSE_INVITE.test(text2) && !OWN_INVITE.test(text2)) {
+      throw new CliError('that is a Muse Network invite, not a Rendezvous one. It connects two Muses only, so accept it in your own Muse app if you have one. To connect with that person here, send them a Rendezvous invite (in chat: "invite <their name>"; in a terminal: rdv invite create)', 2);
+    }
+    throw new CliError(err.message, 2);
+  }
+  if (inviteExpired(inv))
+    throw new CliError(`that invite expired on ${inv.expires}: ask ${inv.name ? `${clean4(inv.name)} (as the link calls them)` : "the person who sent it"} for a new one`);
+  if (agent && inv.agentId === agent.id)
+    throw new CliError("that invite is your own: send it to the person you invite");
+  return inv;
+}
+async function acceptInviteIn(agent, inv, greeting, opts = {}) {
+  let req;
+  try {
+    req = await agent.acceptInvite(inv, greeting, /* @__PURE__ */ new Date(), { unsafeAllowRelays: unsafeInviteRelays(opts.unsafeAllowRelays), label: opts.label });
+  } catch (err) {
+    if (err instanceof CliError)
+      throw err;
+    const msg = err.message;
+    throw /already a contact|your own|expired|not a usable invite/.test(msg) ? new CliError(msg) : err;
+  }
+  return {
+    request_id: req.id,
+    to: inv.agentId,
+    fingerprint: fingerprint(inv.agentId),
+    ...inv.name !== void 0 ? { name_in_link: inv.name } : {},
+    expires: inv.expires,
+    invite_ref: inviteRef(inv.secret)
+  };
+}
+var profileArg = (profile) => profile === "default" ? "" : ` --profile ${profile}`;
+
 // packages/cli/dist/src/groups.js
 function memberViews(agent, members2) {
   return members2.map((m) => {
@@ -55874,7 +55962,8 @@ async function handleLocked(home, real, feed, opts, sweep, events, timeoutMs) {
       human: `pending requests full: dropped one (${total} so far). Someone may be flooding you; a dropped requester's retry is accepted.`
     }));
     agent.on("probe-overflow", (o) => events.push({ obj: overflowView(o), human: overflowText(o) }));
-    agent.on("contact", (c) => events.push({ obj: { event: "contact", ...contactView(c) }, human: `contact ${contactText(c)}` }));
+    agent.on("contact", (c) => events.push({ obj: { event: "contact", ...contactView(c) }, human: `contact ${contactText(c)}${c.label === void 0 ? `
+  no name for them yet: rdv contact label ${clean4(c.peer)} <name>${profileArg(home.readConfig().profile)}, then "rdv send <name> \u2026" reaches them` : ""}` }));
     agent.on("invite-exposed", (x) => events.push({
       obj: { event: "invite-exposed", invite_id: x.invite.id, ...x.invite.label ? { invite_label: x.invite.label } : {}, from: x.from },
       human: `invite ${x.invite.id}${x.invite.label ? ` (for ${clean4(x.invite.label)})` : ""} was sent in the clear by ${clean4(x.from)}, so it was revoked; make a new one if you still want to invite them.`
@@ -55915,7 +56004,7 @@ async function handleLocked(home, real, feed, opts, sweep, events, timeoutMs) {
       const entry = { ts: (/* @__PURE__ */ new Date()).toISOString(), from, seq: env.seq, payload };
       inbox.push(entry);
       sentAt.set(entry, env.created);
-      const ev = { obj: { event: "message", ...entry }, human: `message ${inboxText(entry)}` };
+      const ev = { obj: { event: "message", ...entry }, human: `message ${inboxText(entry, agent.book.state.contacts[from]?.label)}` };
       messageEvents.set(entry, ev);
       events.push(ev);
     });
@@ -56768,93 +56857,6 @@ function describeService(d, opts) {
   ].join("\n");
 }
 var removeCommand = (home) => `rdv service remove --home "${home.dir}"`;
-
-// packages/cli/dist/src/invites.js
-function unsafeInviteRelays(extra = [], env = process.env) {
-  const listed = env.NODE_ENV === "test" ? (env.RDV_TEST_UNSAFE_INVITE_RELAYS ?? "").split(",").map((s2) => s2.trim()).filter(Boolean) : [];
-  return [...listed, ...extra];
-}
-function inviteTier(t) {
-  const tier = t ?? "friend";
-  if (!INVITE_TIERS.includes(tier)) {
-    throw new CliError(`an invite can give tiers ${INVITE_TIERS.join(", ")}; grant "${tier}" to the contact once they are one`, 2);
-  }
-  return tier;
-}
-function createInviteIn(agent, opts) {
-  let made;
-  try {
-    made = agent.createInvite({ tier: opts.tier, scope: opts.scope, expires: opts.expires, name: opts.name, label: opts.label, standing: opts.standing, via: opts.via, suggestedLabel: opts.suggestedLabel });
-  } catch (err) {
-    throw new CliError(err.message, 2);
-  }
-  return {
-    invite_id: made.invite.id,
-    url: made.url,
-    share_text: inviteShareText(made.url, { name: made.invite.name ?? opts.from, expires: made.invite.expires }),
-    qr_url: inviteQrUrl(made.url),
-    expires: made.invite.expires,
-    tier: made.invite.tier,
-    scope: made.invite.scope,
-    ...made.invite.name !== void 0 ? { name: made.invite.name } : {},
-    ...made.invite.label !== void 0 ? { label: made.invite.label } : {}
-  };
-}
-function inviteListView(v) {
-  return {
-    invite_id: v.id,
-    status: v.status,
-    created: v.created,
-    expires: v.expires,
-    tier: v.tier,
-    ...v.name !== void 0 ? { name: v.name } : {},
-    ...v.label !== void 0 ? { label: v.label } : {},
-    // The owner's own choice on the form (NOTES 112), for the one contact that redeems it; never the record it is bound to.
-    ...v.standing ? { auto_approve_when_used: v.standing.covers } : {},
-    // Made by the owner's assistant under their setting on the gateway (NOTES 113); the note is the assistant's, not a label.
-    ...v.via ? { via: v.via } : {},
-    ...v.suggestedLabel !== void 0 ? { suggested_label: v.suggestedLabel } : {},
-    ...v.used ? { redeemed_at: v.used.at, redeemed_by: v.used.by, redeemed_by_fingerprint: fingerprint(v.used.by) } : {},
-    ...v.revoked ? { revoked_at: v.revoked, revoked_by: v.revokedBy ?? "owner" } : {}
-  };
-}
-var MUSE_INVITE = /\bhttps?:\/\/(?:www\.)?muse\.ai\/peer\//i;
-var OWN_INVITE = /\/i#/;
-function readInvite(text2, agent, opts = {}) {
-  let inv;
-  try {
-    inv = parseInvite(text2, { unsafeAllowRelays: unsafeInviteRelays(opts.unsafeAllowRelays) });
-  } catch (err) {
-    if (MUSE_INVITE.test(text2) && !OWN_INVITE.test(text2)) {
-      throw new CliError('that is a Muse Network invite, not a Rendezvous one. It connects two Muses only, so accept it in your own Muse app if you have one. To connect with that person here, send them a Rendezvous invite (in chat: "invite <their name>"; in a terminal: rdv invite create)', 2);
-    }
-    throw new CliError(err.message, 2);
-  }
-  if (inviteExpired(inv))
-    throw new CliError(`that invite expired on ${inv.expires}: ask ${inv.name ? `${clean4(inv.name)} (as the link calls them)` : "the person who sent it"} for a new one`);
-  if (agent && inv.agentId === agent.id)
-    throw new CliError("that invite is your own: send it to the person you invite");
-  return inv;
-}
-async function acceptInviteIn(agent, inv, greeting, opts = {}) {
-  let req;
-  try {
-    req = await agent.acceptInvite(inv, greeting, /* @__PURE__ */ new Date(), { unsafeAllowRelays: unsafeInviteRelays(opts.unsafeAllowRelays), label: opts.label });
-  } catch (err) {
-    if (err instanceof CliError)
-      throw err;
-    const msg = err.message;
-    throw /already a contact|your own|expired|not a usable invite/.test(msg) ? new CliError(msg) : err;
-  }
-  return {
-    request_id: req.id,
-    to: inv.agentId,
-    fingerprint: fingerprint(inv.agentId),
-    ...inv.name !== void 0 ? { name_in_link: inv.name } : {},
-    expires: inv.expires,
-    invite_ref: inviteRef(inv.secret)
-  };
-}
 
 // packages/cli/dist/src/commands.js
 var TIERS2 = [...TIERS];
@@ -67232,9 +67234,10 @@ function isNewer(a, b) {
       return Number(x[i3]) > Number(y[i3]);
   return false;
 }
+var PLUGIN_UPDATE = 'first "claude plugin marketplace update rendezvous", then "claude plugin update rendezvous@rendezvous"';
 var HOW = {
-  plugin: "In Claude Code they type: /plugin marketplace update rendezvous, then /reload-plugins. In Cursor they update the plugin under Customize. In Gemini CLI they run in their own terminal: gemini extensions update rendezvous, then restart it.",
-  full: "They run the installer again in their own terminal (the one-line command at https://rendezvous.nesher.co/#install), then restart this app. With the Claude Code plugin they also type: /plugin marketplace update rendezvous, then /reload-plugins.",
+  plugin: `With the Claude Code plugin they run in their own terminal: ${PLUGIN_UPDATE}; then they restart Claude Code. In Cursor they update the plugin under Customize. In Gemini CLI they run in their own terminal: gemini extensions update rendezvous, then restart it.`,
+  full: `They run the installer again in their own terminal (the one-line command at https://rendezvous.nesher.co/#install), then restart this app. With the Claude Code plugin they also run: ${PLUGIN_UPDATE}.`,
   extension: "They download the new extension from https://rendezvous.nesher.co/#install and open it, as they did the first time, then restart this app.",
   npm: "They run in their own terminal: npm install -g rdv-mcp@latest, then restart this app.",
   npx: "In this app's MCP settings, they change the version after rdv-mcp@ to the new one, then restart this app.",
@@ -72366,6 +72369,10 @@ ${describeAgreed(task)}`, {
         throw new ToolError(`task_id is required to ${what}`);
       return a.task_id;
     };
+    if (a.action !== "submit" && ((a.files?.length ?? 0) > 0 || (a.inline_files?.length ?? 0) > 0)) {
+      throw new ToolError(a.action === "request" ? `Nothing was sent: a request made here cannot carry files.${// The gateway's agent lives there: an rdv installed at home would be another one.
+      this.remote ? "" : ` Your user sends one from their own terminal: rdv task request <contact> --text "\u2026" --inline <path> --home "${this.home.dir}" (up to 16 KiB), then the "rdv task release" command it prints, with the same --home. If they have no rdv command yet, the installer at https://rendezvous.nesher.co/#install adds it; it uses the same agent. Never run these for them.`}` : 'files go in a result (action "submit", kind "result")');
+    }
     const group = a.group_id;
     if (group !== void 0) {
       if (!isDocId(group))

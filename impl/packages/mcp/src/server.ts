@@ -6821,6 +6821,20 @@ export class RdvMcpServer {
       if (!a.task_id) throw new ToolError(`task_id is required to ${what}`);
       return a.task_id;
     };
+    // Files go only with a result (NOTES 167). Said, not dropped: "submitted" would read as if the file had gone too.
+    if (a.action !== 'submit' && ((a.files?.length ?? 0) > 0 || (a.inline_files?.length ?? 0) > 0)) {
+      throw new ToolError(
+        a.action === 'request'
+          ? `Nothing was sent: a request made here cannot carry files.${
+              // The gateway's agent lives there: an rdv installed at home would be another one.
+              this.remote
+                ? ''
+                : ` Your user sends one from their own terminal: rdv task request <contact> --text "…" --inline <path> --home "${this.home.dir}" (up to 16 KiB), then the "rdv task release" command it prints, with the same --home. ` +
+                  'If they have no rdv command yet, the installer at https://rendezvous.nesher.co/#install adds it; it uses the same agent. Never run these for them.'
+            }`
+          : 'files go in a result (action "submit", kind "result")',
+      );
+    }
     const group = a.group_id;
     if (group !== undefined) {
       if (!isDocId(group)) throw new ToolError('group_id is a group ID (a UUID, see rdv_group "list")');
