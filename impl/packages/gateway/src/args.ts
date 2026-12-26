@@ -9,6 +9,8 @@ const OPTIONS = {
   'public-url': { type: 'string' },
   'allow-remote-bind': { type: 'boolean' },
   'client-ip-header': { type: 'string' },
+  'public-port': { type: 'string' },
+  'funnel-port': { type: 'string' },
   calendar: { type: 'string', multiple: true },
   'calendar-dir': { type: 'string', multiple: true },
   window: { type: 'string' },
@@ -46,6 +48,7 @@ const GATEWAY_HUMAN: Record<string, ReadonlySet<string>> = {
   oauth: new Set(['revoke']),
   agent: new Set(['add', 'remove', 'migrate']),
   notify: new Set(['set', 'clear', 'dead-letter']),
+  web: new Set(['start']), // stop is open to anyone: it only takes reach away
 };
 
 /** Would `rdv-gateway <cmd> <sub>` need the owner's terminal? */

@@ -954,16 +954,24 @@ gateway's PIN-locked page. Threat model:
 choices: NOTES 89. To run it in a hardened Docker container behind a tunnel,
 see <a href="/docs/gateway-deploy.html">the deploy guide</a>.</p>
 <p>Its owner commands (<code>pin set|unlock</code>, <code>token create|revoke</code>, <code>oauth revoke</code>,
-<code>agent add|remove|migrate</code>, <code>notify set|clear|dead-letter</code>) run only in your
+<code>agent add|remove|migrate</code>, <code>notify set|clear|dead-letter</code>, <code>web start</code>) run only in your
 own terminal: stdin and stdout must both be one, <code>--stdin</code> included, or they
 refuse before reading or writing anything (issue #126). Over ssh use <code>ssh -t</code>;
 in a container, <code>docker compose run</code> or <code>exec</code> without <code>-T</code>, or <code>docker exec -it</code>. The
 read-only ones (<code>serve</code>, <code>token list</code>, <code>oauth list</code>, <code>agent list</code>,
-<code>notify show</code>) run anywhere.</p>
+<code>notify show</code>, <code>web stop</code>) run anywhere.</p>
 <div class="codeblock"><pre tabindex="0"><code class="language-bash">node packages/gateway/dist/src/bin.js pin set --home ~/.rendezvous/alex
 node packages/gateway/dist/src/bin.js serve --home ~/.rendezvous/alex --public-url https://rdv.example.com --client-ip-header cf-connecting-ip
 # MCP: https://rdv.example.com/mcp (legacy SSE: /sse)   REST: /api/v1/tools/&lt;tool&gt;   OpenAPI: /openapi.json   approvals: /approve
+
+# the agent on your own computer, for ChatGPT or claude.ai on the web, while this window stays open (needs Tailscale)
+node packages/gateway/dist/src/bin.js web start --home ~/.rendezvous/alex
 </code></pre></div>
+<p><code>--public-port &lt;port&gt;</code> (with an https <code>--public-url</code>) opens a second port for
+the tunnel. It serves only <code>/mcp</code>, OAuth and <code>/healthz</code>; approvals, the PIN,
+settings and REST stay on <code>--port</code>, on this computer only. <code>web start</code> sets
+that up with Tailscale Funnel and ends it with the window, Ctrl+C or <code>web stop</code>
+(NOTES 164).</p>
 <p><strong>Connecting ChatGPT or claude.ai (OAuth 2.1).</strong> The gateway is its own
 authorization server, so these connect with no token to copy. The MCP URL is
 <code>https://&lt;your host&gt;/mcp</code>.</p>

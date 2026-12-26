@@ -1823,6 +1823,11 @@ describe('the skill covers general tasks, files and auto-approve (issue #29)', (
     ]) {
       expect(checkCommand(c), c).toBeTruthy();
     }
+    // Reach from the web (NOTES 164): opening it is the owner's, closing it is anyone's.
+    for (const c of ['rdv-gateway web start', 'rdv-gateway web start --home x --funnel-port 8443', 'node packages/gateway/dist/src/bin.js web start', 'rdv-gateway web $SUB']) {
+      expect(checkCommand(c), c).toBeTruthy();
+    }
+    expect(checkCommand('rdv-gateway web stop')).toBeFalsy();
     expect(checkCommand('rdv-gateway notify set alex --url https://x.example --secret-file s')).toMatch(/notify set, clear and dead-letter are for the human/);
     // Reading, serving, and other programs' own pin/token commands are not refused.
     for (const c of ['rdv-gateway token list', 'rdv-gateway oauth list', 'rdv-gateway agent list', 'rdv-gateway notify show', 'rdv-gateway notify show alex', 'rdv-gateway serve --port 8787', 'curl -X POST https://hooks.example.com/notify', 'git clear', 'npm token create', 'git pin set', 'gh auth revoke', 'docker compose rm agent']) {

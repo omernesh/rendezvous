@@ -4,6 +4,7 @@ export { addressKey, type AgentRuntime, API_BODY_MAX, CLIENT_FREE_TRIES, DEFAULT
 export { escapeHtml, RateLimiter } from '@rendezvous/mcp/page';
 export { CODE_TTL_MS, CONSENT_TTL_MS, consentDigest, OAuthServer, type PendingConsent, redirectProblem } from './oauth.js';
 export { ACCESS_TTL_MS, type ClientMeta, clientRef, type OAuthClient, type OAuthGrant, OAuthStore, OAuthStoreError, REFRESH_TTL_MS } from './oauth-store.js';
+export { FUNNEL_PORTS, onText, startWeb, stopWeb, WEB_FILE, type WebAccess, WebError, type WebOptions } from './web.js';
 export { openApi } from './openapi.js';
 export { authorizeCall, isScope, requiredScope, SCOPES, type Scope, toolScopes } from './scopes.js';
 export { type ApiToken, GatewayStore, PIN_FORGET_MS, PIN_FREE_TRIES, StoreError } from './store.js';

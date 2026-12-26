@@ -31,11 +31,17 @@ import { gatewayHumanOnly, type GatewayValues, parseGatewayArgs } from './args.j
 import { SCOPE_TEXT, SCOPES } from './scopes.js';
 import { OAuthStore, OAuthStoreError } from './oauth-store.js';
 import { GatewayStore, StoreError } from './store.js';
+import { startWeb, stopWeb, WebError } from './web.js';
 import { fingerprint } from '@rendezvous/core';
 
 const USAGE = `usage:
   rdv-gateway serve [--home <dir> | --profile <name>] [--port ${DEFAULT_PORT}] [--public-url https://rdv.example.com]
-                    [--client-ip-header cf-connecting-ip] [--host 127.0.0.1] [--allow-remote-bind] [--calendar cal.json] [--calendar-dir <dir>]… [--window "next week evenings"] [--tz +02:00]
+                    [--client-ip-header cf-connecting-ip] [--public-port <port>] [--host 127.0.0.1] [--allow-remote-bind] [--calendar cal.json] [--calendar-dir <dir>]… [--window "next week evenings"] [--tz +02:00]
+                    --public-port: a second port for your tunnel that serves only assistants (MCP and OAuth);
+                    approvals and the PIN then open on this computer only, never under the public name
+  rdv-gateway web start [--home <dir>] [--funnel-port 443|8443|10000]   let ChatGPT or claude.ai on the web reach the agent on this
+                    computer, through Tailscale Funnel, until you close the window; approvals stay on this computer
+  rdv-gateway web stop [--home <dir>]        end that, from any terminal
   rdv-gateway pin set [--home <dir>] [--stdin]   asks the current PIN first when one is set
   rdv-gateway pin unlock [--home <dir>]      clear the wait after wrong PINs
   rdv-gateway token create --name <name> --scope <scope,…> [--agent <name>] [--home <dir>]   --agent: which agent it reaches (needed with several)
@@ -85,7 +91,7 @@ export async function gatewayMain(argv: string[], opts: GatewayMainOptions = {})
     die(terminalRefusal(`rdv-gateway ${cmd} ${sub}`, undefined), 1);
   }
   await main().catch((err) =>
-    die(err instanceof StoreError || err instanceof OAuthStoreError || err instanceof AgentError || err instanceof NotifyError ? err.message : (err as Error).message),
+    die(err instanceof StoreError || err instanceof OAuthStoreError || err instanceof AgentError || err instanceof NotifyError || err instanceof WebError ? err.message : (err as Error).message),
   );
 }
 
@@ -135,6 +141,22 @@ async function secretLine(prompt: string): Promise<string> {
   });
 }
 
+/** Ask for a new PIN twice and set it. */
+async function newPin(store: GatewayStore, current: string | undefined): Promise<void> {
+  const pin = await secretLine('New approval PIN (6 or more characters): ');
+  if (!pipedStdin() && (await secretLine('Again: ')) !== pin) die('the two PINs differ; nothing changed');
+  await store.changePin(current, pin, Date.now());
+}
+
+/** What `serve` and `web start` share. */
+const serveOptions = () => ({
+  calendar: calendarOption(values.calendar ?? (process.env.RDV_CALENDAR ? [process.env.RDV_CALENDAR] : [])),
+  calendarDirs: [...(values['calendar-dir'] ?? []), ...(process.env.RDV_CALENDAR_DIR ? [process.env.RDV_CALENDAR_DIR] : [])],
+  window: values.window ?? process.env.RDV_WINDOW,
+  tz: values.tz ?? process.env.RDV_TZ,
+  updateCheck: updateCheckFromEnv(process.env, 'gateway'),
+});
+
 async function main(): Promise<void> {
   if (values.help || positionals.length === 0) {
     process.stderr.write(USAGE);
@@ -148,12 +170,24 @@ async function main(): Promise<void> {
   if (cmd === 'agent') return agentCommand(root, store, sub, arg);
   if (cmd === 'notify') return notifyCommand(root, sub, arg);
 
+  if (cmd === 'web' && sub === 'start') {
+    if (!home.initialized() && root.list().length === 0) die(`no agent at ${home.dir} yet: set up Rendezvous on this computer first, then run this again`);
+    if (!store.hasPin()) {
+      process.stderr.write('Choose a PIN. You type it on this computer when an assistant connects or asks for something.\n');
+      await newPin(store, undefined);
+    }
+    const web = await startWeb({ home, funnelPort: values['funnel-port'] === undefined ? undefined : Number(values['funnel-port']), gateway: serveOptions() });
+    for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(s, () => void web.stop());
+    process.stderr.write(`Off: ${await web.ended}. Nothing on this computer can be reached from the web through Rendezvous now.\n`);
+    process.exit(0);
+  }
+  if (cmd === 'web' && sub === 'stop') {
+    process.stderr.write((await stopWeb(home)) ? 'Off: the public address is closed.\n' : 'It was not on.\n');
+    return;
+  }
   if (cmd === 'pin' && sub === 'set') {
     // Changing a PIN needs the current one, so whoever reaches this terminal can't take over the approval page.
-    const current = store.hasPin() ? await secretLine('Current approval PIN: ') : undefined;
-    const pin = await secretLine('New approval PIN (6 or more characters): ');
-    if (!pipedStdin() && (await secretLine('Again: ')) !== pin) die('the two PINs differ; nothing changed');
-    await store.changePin(current, pin, Date.now());
+    await newPin(store, store.hasPin() ? await secretLine('Current approval PIN: ') : undefined);
     process.stderr.write(`PIN set for ${home.dir}. A serving gateway uses it at once.\n`);
     return;
   }
@@ -222,18 +256,17 @@ async function main(): Promise<void> {
   if (cmd === 'serve') {
     const port = values.port === undefined ? DEFAULT_PORT : Number(values.port);
     if (!Number.isInteger(port) || port < 0 || port > 65535) die('--port is a port number', 2);
+    const publicPort = values['public-port'] === undefined ? undefined : Number(values['public-port'] || NaN);
+    if (publicPort !== undefined && (!Number.isInteger(publicPort) || publicPort < 0 || publicPort > 65535)) die('--public-port is a port number', 2);
     const gw = new Gateway({
       home,
       host: values.host,
       port,
+      publicPort,
       allowRemoteBind: values['allow-remote-bind'] === true,
       clientIpHeader: values['client-ip-header'],
       publicUrl: values['public-url'] ?? process.env.RDV_GATEWAY_PUBLIC_URL,
-      calendar: calendarOption(values.calendar ?? (process.env.RDV_CALENDAR ? [process.env.RDV_CALENDAR] : [])),
-      calendarDirs: [...(values['calendar-dir'] ?? []), ...(process.env.RDV_CALENDAR_DIR ? [process.env.RDV_CALENDAR_DIR] : [])],
-      window: values.window ?? process.env.RDV_WINDOW,
-      tz: values.tz ?? process.env.RDV_TZ,
-      updateCheck: updateCheckFromEnv(process.env, 'gateway'),
+      ...serveOptions(),
     });
     await gw.start();
     if (store.listTokens().length === 0 && !values['public-url'] && !process.env.RDV_GATEWAY_PUBLIC_URL) {

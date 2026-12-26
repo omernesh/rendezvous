@@ -580,7 +580,11 @@ const GATEWAY_AGENT =
 // Outbound webhooks (NOTES 106): where the agent's events go, and re-sending given-up ones, are the owner's choice.
 const GATEWAY_NOTIFY =
   'rdv-gateway notify set, clear and dead-letter are for the human, in their own terminal: they decide where their agent\'s events are sent, signed with their secret. Never run them; give your user the command to run (rdv-gateway notify show is fine).';
+// Reach from the web (NOTES 164): opening this computer's agent to the internet is the owner's; closing it is anyone's.
+const GATEWAY_WEB =
+  'rdv-gateway web start is for the human, in their own terminal: it lets an assistant on the web reach the agent on this computer. Never run it; give your user the command to run (rdv-gateway web stop is fine).';
 const GATEWAY_GROUPS = [
+  ['web', { start: GATEWAY_WEB }],
   ['pin', { set: GATEWAY_SECRET, unlock: GATEWAY_SECRET }],
   ['notify', { set: GATEWAY_NOTIFY, clear: GATEWAY_NOTIFY, 'dead-letter': GATEWAY_NOTIFY }],
   ['token', { create: GATEWAY_SECRET, revoke: GATEWAY_SECRET }],

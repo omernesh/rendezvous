@@ -69015,7 +69015,7 @@ ${approveNote(mcp.server.getClientVersion()?.name, form.properties)}`, requested
       status: "awaiting_human",
       approve_url: url2,
       ...this.remote?.bootedAt ? { gateway_started_at: new Date(this.remote.bootedAt).toISOString() } : {},
-      note: `Nothing was done yet. Give your user this link: they decide on their gateway's own approval page, unlocked with their PIN, never in this chat. Never ask them for the PIN, a code or a phrase. Follow the outcome with rdv_inbox (an "approval" event).` + (err.clientNote ? ` ${err.clientNote}` : "")
+      note: `Nothing was done yet. Give your user this link: they decide on their gateway's own approval page, unlocked with their PIN, never in this chat. Never ask them for the PIN, a code or a phrase. Follow the outcome with rdv_inbox (an "approval" event).` + (this.remote?.pageHere ? " The link opens only in a browser on the computer their Rendezvous runs on, not on a phone or another computer: tell them so." : "") + (err.clientNote ? ` ${err.clientNote}` : "")
     };
   }
   // --- tools ------------------------------------------------------------------
