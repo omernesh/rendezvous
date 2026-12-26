@@ -5433,6 +5433,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.28.1 - 2026-12-26 {#v0-28-1}
+
 ### Changed
 - When you accept an invite in a terminal, `rdv` asks what you call the person who invited you, so `rdv send Alex "Hi"` works at once. Before, you had to name them with a second command and their long agent ID.
 - `rdv init --invite` works when you already have an agent: it keeps that agent and accepts the invite. Before, it refused.
@@ -5499,11 +5501,6 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - From a chat, a request with a file was sent without the file, and nobody was told. It is refused now, with the terminal line that does send it.
 - The steps to update the Claude Code plugin really update it: the old ones could leave the old version running.
 - Asking a contact for something they have not allowed yet now says that a message works, and who can allow it.
-
-## 0.24.0 - 2026-12-26 {#v0-24-0}
-
-### Changed
-- Cursor and VS Code: the front page's app picker and the invite pages start with an "Add to" button. No terminal and no restart; the terminal line stays below it ([#173](https://github.com/omernesh/rendezvous/issues/173)).
 
 Older versions: https://rendezvous.nesher.co/changelog.md
 

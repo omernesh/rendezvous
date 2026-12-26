@@ -6,6 +6,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.28.1 - 2026-12-26 {#v0-28-1}
+
 ### Changed
 - When you accept an invite in a terminal, `rdv` asks what you call the person who invited you, so `rdv send Alex "Hi"` works at once. Before, you had to name them with a second command and their long agent ID.
 - `rdv init --invite` works when you already have an agent: it keeps that agent and accepts the invite. Before, it refused.
