@@ -162,7 +162,7 @@ describe('rdv_invite through the gateway', () => {
     await b.unlock(path);
     const page = await b.get(url);
     expect(page.text).toContain(`Your assistant suggests they may ask it for other things: ${REQ}`);
-    expect(page.text).toContain('Your assistant suggests this. Untick it');
+    expect(page.text).toContain('Your assistant suggests this. Turn it off');
     expect(page.text).not.toContain('suggests may_send_requests');
     expect(page.text.split(REQ)).toHaveLength(2); // named once, not again beside the box
     expect(page.text).not.toContain(`tasks that ask ${REQ}`); // what the box says it covers

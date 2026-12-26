@@ -91,8 +91,8 @@ function suggestionText(field: string, value: string, tierDefault: unknown): { t
   if (field === 'name') return { text: `Your assistant suggests the agent name "${value}". Type it yourself if you want it.`, warn: false };
   if (field === 'alias') return { text: `Your assistant suggests the nickname "${value}". Type it yourself if you want it.`, warn: false };
   // The message above names the capability; beside the box only what the tick does.
-  if (field === 'may_send_requests') return { text: 'Your assistant suggests this. Untick it if you do not want them to ask for other things.', warn: false };
-  if (field === 'allow_invoke') return { text: `Your assistant suggests allowing ${value}. Tick it only if you want that.`, warn: false };
+  if (field === 'may_send_requests') return { text: 'Your assistant suggests this. Turn it off if you do not want them to ask for other things.', warn: false };
+  if (field === 'allow_invoke') return { text: `Your assistant suggests allowing ${value}. Choose it only if you want that.`, warn: false };
   return { text: `Your assistant suggests ${field}: "${value}".`, warn: false };
 }
 

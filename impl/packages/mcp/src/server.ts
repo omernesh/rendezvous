@@ -5603,8 +5603,8 @@ export class RdvMcpServer {
       if (a.tier !== undefined) suggestions.push({ field: 'tier', value: asked.tier });
       if (asked.name !== undefined) suggestions.push({ field: 'name', value: asked.name });
       if (asked.label !== undefined) suggestions.push({ field: 'label', value: asked.label });
-      if (invoke.length) suggestions.push({ field: 'allow_invoke', value: invoke.join(', '), note: 'tick the box only if you want them to invoke these' });
-      if (asksForRequests) suggestions.push({ field: 'may_send_requests', value: REQUEST_URI, note: 'untick the box if you do not want them to ask for other things' });
+      if (invoke.length) suggestions.push({ field: 'allow_invoke', value: invoke.join(', '), note: 'choose it only if you want them to invoke these' });
+      if (asksForRequests) suggestions.push({ field: 'may_send_requests', value: REQUEST_URI, note: 'turn it off if you do not want them to ask for other things' });
     }
     // What the owner may paste into their own terminal: nothing the model wrote goes into it, only placeholders (review of PR #120).
     const terminal =
@@ -5616,8 +5616,8 @@ export class RdvMcpServer {
     const short = !remote && !this.pageUsable() && a.change_terms !== true;
     const gates = `you approve each request before it starts and each answer before it leaves${!short && box.offered.includes(REQUEST_URI) ? `, unless you choose "Don't ask again" below` : ''}`;
     const suggested = [
-      ...(invoke.length ? [`they may also invoke: ${invoke.map((u) => safe(u)).join(', ')} (only if you tick it below)`] : []),
-      ...(asksForRequests ? [`they may ask it for other things: ${REQUEST_URI} (untick it below if you do not want that)`] : []),
+      ...(invoke.length ? [`they may also invoke: ${invoke.map((u) => safe(u)).join(', ')} (only if you choose it below)`] : []),
+      ...(asksForRequests ? [`they may ask it for other things: ${REQUEST_URI} (turn it off below if you do not want that)`] : []),
     ];
     const invokeLine = remote ? suggested.map((x) => `\n  Your assistant suggests ${x}`).join('') : '';
     // An app's form shows every field at once, so the name is only there when they asked for one; a page folds it away.
@@ -5985,7 +5985,8 @@ export class RdvMcpServer {
       }
       return label;
     } catch (err) {
-      throw err instanceof FormValueError ? new FormValueError(err.message + again) : err;
+      // During setup the agent was made just before this, so say what waits instead of "nothing".
+      throw err instanceof FormValueError ? new FormValueError(err.message.replace('Nothing was done yet.', 'The invite was not accepted yet.') + again) : err;
     }
   }
 
@@ -7573,9 +7574,9 @@ export class RdvMcpServer {
     const text =
       `Skips future approvals for ${who}: ${does.join('; ')}, all without asking you. ` +
       `This lasts until you turn it off: ${off}. ` +
-      (on.editable ? 'Anything you untick above is not covered. ' : '') +
+      (on.editable ? 'Anything you turn off above is not covered. ' : '') +
       (on.peer ? '' : 'It starts when the link is used, and if someone else gets the link first it applies to them; nothing is left if you revoke the link or it expires. ') +
-      (on.peer ? '' : this.remote ? 'With this box ticked the link is shown only on the next page, to you: your assistant never sees it, so send it yourself (if this choice ends up not applying, the link is an ordinary one and goes to your assistant as usual). ' : 'Your assistant sees this link too, since it has to pass it on to you. ') +
+      (on.peer ? '' : this.remote ? 'If you choose this, the link is shown only on the next page, to you: your assistant never sees it, so send it yourself (if this choice ends up not applying, the link is an ordinary one and goes to your assistant as usual). ' : 'Your assistant sees this link too, since it has to pass it on to you. ') +
       'It never covers new contacts, groups, changing this grant, or calling off an agreed meeting. ' +
       "Risk: a prompt injection from this contact then gets your agent's tools for these, with nobody checking.";
     return { fields: { [ALWAYS_ALLOW_FIELD]: { type: 'boolean', title: "Don't ask again for this contact", description: text, default: false } }, offered };

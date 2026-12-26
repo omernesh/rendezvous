@@ -6,7 +6,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
-## 0.23.0 - 2026-12-27 {#v0-23-0}
+## 0.23.0 - 2026-12-26 {#v0-23-0}
 
 ### Added
 - Accepting an invite asks once what you call the person who invited you, so "Tell Alex hi" works right away. Nothing is sent before you answer. An app that can show neither a form nor a page connects as before, on your word ([#248](https://github.com/omernesh/rendezvous/issues/248)).
@@ -16,6 +16,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Changed
 - In Codex, an approval form says to choose True: it has no box to tick.
+- When a contact has expired and you connect again, they start with writing only, like anyone new. What you allowed before ended with it.
 
 ### Fixed
 - Codex: an approval form no longer disappears after 45 seconds with nothing approved. It stays open while you read, up to an hour ([#248](https://github.com/omernesh/rendezvous/issues/248)).

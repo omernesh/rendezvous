@@ -106,6 +106,8 @@ describe('the name asked when an invite is accepted', () => {
     const no = await j.s.call('rdv_init', args);
     expect(no.isError).toBe(true);
     expect(no.text).toContain('ask your user for another name');
+    expect(no.text).toContain('The invite was not accepted yet.');
+    expect(no.text).not.toContain('Nothing was done yet');
     expect((await ok(alex, 'rdv_invite', { action: 'list' })).invites[0].status).toBe('open');
     expect(await ok(j.s, 'rdv_init', args)).toMatchObject({ created: true, invite: { connected: true, local_label: 'Alex' } });
     expect(j.asked).toHaveLength(2);

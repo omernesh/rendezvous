@@ -37738,7 +37738,7 @@ var ContactBook = class {
   }
   addReceivedGrant(g, binding, now, label, viaInvite2) {
     const prev = this.state.contacts[g.from];
-    const granted = prev?.inboundGranted === true;
+    const granted = prev?.inboundGranted === true && !isPast(prev.expires, now);
     const l = label ?? prev?.label;
     const contact = {
       peer: g.from,
@@ -65403,9 +65403,9 @@ function suggestionText(field2, value, tierDefault) {
   if (field2 === "alias")
     return { text: `Your assistant suggests the nickname "${value}". Type it yourself if you want it.`, warn: false };
   if (field2 === "may_send_requests")
-    return { text: "Your assistant suggests this. Untick it if you do not want them to ask for other things.", warn: false };
+    return { text: "Your assistant suggests this. Turn it off if you do not want them to ask for other things.", warn: false };
   if (field2 === "allow_invoke")
-    return { text: `Your assistant suggests allowing ${value}. Tick it only if you want that.`, warn: false };
+    return { text: `Your assistant suggests allowing ${value}. Choose it only if you want that.`, warn: false };
   return { text: `Your assistant suggests ${field2}: "${value}".`, warn: false };
 }
 function field(p, name, f, orig) {
@@ -71181,17 +71181,17 @@ The new agent:
       if (asked.label !== void 0)
         suggestions.push({ field: "label", value: asked.label });
       if (invoke.length)
-        suggestions.push({ field: "allow_invoke", value: invoke.join(", "), note: "tick the box only if you want them to invoke these" });
+        suggestions.push({ field: "allow_invoke", value: invoke.join(", "), note: "choose it only if you want them to invoke these" });
       if (asksForRequests)
-        suggestions.push({ field: "may_send_requests", value: REQUEST_URI, note: "untick the box if you do not want them to ask for other things" });
+        suggestions.push({ field: "may_send_requests", value: REQUEST_URI, note: "turn it off if you do not want them to ask for other things" });
     }
     const terminal = `rdv invite create --tier ${tier}${mayMeet ? "" : " --no-meetings"}${mayAsk ? "" : " --no-requests"}${invoke.length ? " --invoke <capability-uri>" : ""} --expires ${days2}d --name "<your name>" --label "<their name>" --home "${home.dir}"`;
     const box = await this.contactBox(scopeFor(mayMeet, asksForRequests && !remote ? [...invoke, REQUEST_URI] : invoke), { who: "whoever uses this link, and nobody else", editable: true });
     const short = !remote && !this.pageUsable() && a.change_terms !== true;
     const gates = `you approve each request before it starts and each answer before it leaves${!short && box.offered.includes(REQUEST_URI) ? `, unless you choose "Don't ask again" below` : ""}`;
     const suggested = [
-      ...invoke.length ? [`they may also invoke: ${invoke.map((u) => safe4(u)).join(", ")} (only if you tick it below)`] : [],
-      ...asksForRequests ? [`they may ask it for other things: ${REQUEST_URI} (untick it below if you do not want that)`] : []
+      ...invoke.length ? [`they may also invoke: ${invoke.map((u) => safe4(u)).join(", ")} (only if you choose it below)`] : [],
+      ...asksForRequests ? [`they may ask it for other things: ${REQUEST_URI} (turn it off below if you do not want that)`] : []
     ];
     const invokeLine = remote ? suggested.map((x) => `
   Your assistant suggests ${x}`).join("") : "";
@@ -71509,7 +71509,7 @@ Anyone who gets the link first can use it, so send it only to the person you mea
       }
       return label;
     } catch (err) {
-      throw err instanceof FormValueError ? new FormValueError(err.message + again) : err;
+      throw err instanceof FormValueError ? new FormValueError(err.message.replace("Nothing was done yet.", "The invite was not accepted yet.") + again) : err;
     }
   }
   /** Waits a little for the inviter's agent to connect us, so that no second call has to ask. This call then tells it, so it is no news any more. */
@@ -72889,7 +72889,7 @@ They are not your contact: approving them creates no contact, it only lets your 
     ];
     const peerArg = on.peer ?? "<their agent ID>";
     const off = this.remote ? "on your gateway's settings page, or ask your assistant to turn auto-approve off for them" : `ask your assistant to turn auto-approve off for them, or run "rdv contact auto-approve ${peerArg} off" in a terminal`;
-    const text2 = `Skips future approvals for ${who3}: ${does.join("; ")}, all without asking you. This lasts until you turn it off: ${off}. ` + (on.editable ? "Anything you untick above is not covered. " : "") + (on.peer ? "" : "It starts when the link is used, and if someone else gets the link first it applies to them; nothing is left if you revoke the link or it expires. ") + (on.peer ? "" : this.remote ? "With this box ticked the link is shown only on the next page, to you: your assistant never sees it, so send it yourself (if this choice ends up not applying, the link is an ordinary one and goes to your assistant as usual). " : "Your assistant sees this link too, since it has to pass it on to you. ") + "It never covers new contacts, groups, changing this grant, or calling off an agreed meeting. Risk: a prompt injection from this contact then gets your agent's tools for these, with nobody checking.";
+    const text2 = `Skips future approvals for ${who3}: ${does.join("; ")}, all without asking you. This lasts until you turn it off: ${off}. ` + (on.editable ? "Anything you turn off above is not covered. " : "") + (on.peer ? "" : "It starts when the link is used, and if someone else gets the link first it applies to them; nothing is left if you revoke the link or it expires. ") + (on.peer ? "" : this.remote ? "If you choose this, the link is shown only on the next page, to you: your assistant never sees it, so send it yourself (if this choice ends up not applying, the link is an ordinary one and goes to your assistant as usual). " : "Your assistant sees this link too, since it has to pass it on to you. ") + "It never covers new contacts, groups, changing this grant, or calling off an agreed meeting. Risk: a prompt injection from this contact then gets your agent's tools for these, with nobody checking.";
     return { fields: { [ALWAYS_ALLOW_FIELD]: { type: "boolean", title: "Don't ask again for this contact", description: text2, default: false } }, offered };
   }
   /**

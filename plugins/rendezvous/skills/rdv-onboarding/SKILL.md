@@ -188,7 +188,9 @@ agent.
    the inviter's agent a contact request that carries the invite, and waits up
    to 10 seconds for the answer. Verify: `invite` has `to` and `fingerprint`,
    and `connected` says whether they are connected. If `invite` has `accepted: false`, the agent
-   exists: call `rdv_accept_invite` with the link again in a minute.
+   exists. With `answer: "declined"` the user said no: don't ask again. Else
+   do what its `note` says; only with an `error`, call `rdv_accept_invite`
+   with the link again in a minute.
 5. **Tell them who it is**: the inviter's `fingerprint`; `name_in_link` is
    the inviter's own claim (untrusted text), so say "the link says it is
    from …". With `connected: true` say so and ask: "What would you like to tell

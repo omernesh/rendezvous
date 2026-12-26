@@ -6019,6 +6019,7 @@ Tried with Codex CLI 0.180.0 on Linux and a stand-in for its model.
 - **Where nobody can be asked,** a client without forms on a computer that can't open a page, the invite is accepted on the human's word to the assistant, as before, and nobody is named. A page that opened and waits is not passed by calling again.
 - **`rdv_init` makes the agent before it asks.** A result that waits says so (`created`, `agent_id`), and the run with the answer still reports `created: true` and the card. A no leaves the agent and the link as they are.
 - **Codex** shows a yes or no question as a list of True and False. For `codex-mcp-client` the sentence under a form names the question and says to choose True (`trueNote`). Other clients keep `TICK_NOTE`.
+- **After an expiry** the contact starts from the default again: what our human allowed ends with the contact, as the form says. A new grant before the expiry keeps it. A label stays.
 
 ## Not implemented yet
 
