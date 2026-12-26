@@ -1,11 +1,12 @@
 // The installers with a release pinned in them (NOTES 131): ready-made files, checked against their SHA-256, need only Node.
-import { spawn, spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { VERSION } from '@rendezvous/core';
@@ -125,7 +126,21 @@ describe('the installer with a release', () => {
     expect(line).toContain(bin);
     // The list of apps below it, too.
     expect(r.out).toContain(`To connect one:  ${line.replace(/ whoami$/, '')} connect `);
-    if (WIN) return;
+    if (WIN) {
+      // The site's line runs it through iex, in the window itself: there `rdv` works at once, and nothing is saved (NOTES 174).
+      const script = join(root, NAME);
+      const own = `iex (Get-Content -Raw -Encoding UTF8 '${script}'); rdv --version; [Environment]::GetEnvironmentVariable('Path', 'User')`;
+      const p = await promisify(execFile)('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', own], { env: env(), encoding: 'utf8' });
+      expect(p.stdout).toContain("In this window 'rdv' works already");
+      expect(p.stdout).toMatch(/\n {2}rdv whoami\r?\n/);
+      const after = p.stdout.split(/\r?\n/).slice(p.stdout.split(/\r?\n/).lastIndexOf(VERSION));
+      expect(after[0]).toBe(VERSION);
+      expect(after.join('\n')).not.toContain(bin);
+      return;
+    }
+    // The line to paste makes `rdv` work in this window.
+    const paste = r.out.split('\n').find((l) => l.includes('export PATH='))!;
+    expect(spawnSync('sh', ['-c', `${paste}\nrdv --version`], { env: env(), encoding: 'utf8' }).stdout.trim()).toBe(VERSION);
     expect(spawnSync('sh', ['-c', line], { env: env(), encoding: 'utf8' }).stderr).toContain('rdv init');
     const there = await run(pinned(), { PATH: `${bin}:${process.env.PATH}` });
     expect(there.out).toContain('\n  rdv whoami\n');

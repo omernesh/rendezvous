@@ -292,6 +292,13 @@
     }
   }
 
+  # Run with "irm ... | iex", this is the person's own window: `rdv` works in it at once, also for the commands that
+  # `rdv init` prints. Nothing is saved. Run as a file, it may be a process of its own, so nothing is promised.
+  $here = -not $onPath -and -not $PSCommandPath
+  if ($here -and -not @("$env:Path" -split [IO.Path]::PathSeparator | Where-Object { $_.Trim() -and ((NormDir $_) -ieq $want) })) {
+    $env:Path = "$env:Path".TrimEnd([IO.Path]::PathSeparator) + [IO.Path]::PathSeparator + $BinDir
+  }
+
   Write-Host ''
   Write-Host 'Rendezvous is installed.' -ForegroundColor Green
   if (-not $onPath) {
@@ -306,7 +313,7 @@
     # Windows that the environment changed.
     $q = $BinDir.Replace("'", "''")
     Write-Host "  `$k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', `$true); `$k.SetValue('Path', ([string]`$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames')).TrimEnd(';') + ';$q', 'ExpandString'); [Environment]::SetEnvironmentVariable('RDV_PATH_REFRESH', `$null, 'User')"
-    Write-Host "Until then, call it by full path:" -ForegroundColor Yellow
+    Write-Host $(if ($here) { "In this window 'rdv' works already. In another one, until then, call it by full path:" } else { 'Until then, call it by full path:' }) -ForegroundColor Yellow
     Write-Host "  & `"$(Join-Path $BinDir 'rdv.cmd')`" --help"
   }
   if ($App) {
@@ -320,7 +327,7 @@
   }
   $guide = 'https://github.com/omernesh/rendezvous/blob/main/docs/agents.md'
   # These work at once, also before the saved PATH is changed.
-  $rdv = if ($onPath) { 'rdv' } else { "& `"$(Join-Path $BinDir 'rdv.cmd')`"" }
+  $rdv = if ($onPath -or $here) { 'rdv' } else { "& `"$(Join-Path $BinDir 'rdv.cmd')`"" }
   # Versions before "rdv connect" get the guide alone.
   $ErrorActionPreference = 'Continue'
   $apps = (& (Join-Path $BinDir 'rdv.cmd') connect 2>$null | Out-String).Trim()

@@ -308,7 +308,7 @@ main() {
       else
         printf '\nWARNING: %s is not on your PATH, so `rdv` will not be found yet.\n' "$BIN_DIR" >&2
       fi
-      printf 'Add this line to your shell profile (~/.profile, ~/.bashrc or ~/.zshrc), then open a new terminal:\n' >&2
+      printf 'Paste this line here to use it in this window, and add it to your shell profile (~/.profile, ~/.bashrc or ~/.zshrc) for new ones:\n' >&2
       printf '  export PATH="%s:$PATH"\n' "$BIN_DIR" >&2
       ;;
   esac
