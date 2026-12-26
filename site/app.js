@@ -116,7 +116,10 @@
     });
   });
   var ua = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || '';
-  if (/win/i.test(ua)) selectOs('win', null);
+  if (/win/i.test(ua)) {
+    selectOs('win', null);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-windows-href]'), function (a) { a.href = a.getAttribute('data-windows-href'); });
+  }
 
   // ---- "Which assistant do you use?" at the top (issue #248) ---------------
   // The picked app also opens in the setup section below. Setup needs a computer: on a phone the page goes there, with the pick.

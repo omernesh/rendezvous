@@ -56941,7 +56941,10 @@ function stopWindowsListener(home, d, run) {
   try {
     process.kill(h.pid);
   } catch {
+    return;
   }
+  for (const end = Date.now() + 5e3; Date.now() < end && longLockHolder(home.listenerLockPath)?.pid === h.pid; )
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
 }
 var notOurs = (d, other) => new CliError(`${d.location} is already installed ${other ? `for another home (${other})` : "and was not made by rdv service install"}. Nothing was changed: remove it from that home first, or use another profile name.`);
 function unitFragment(d, run) {

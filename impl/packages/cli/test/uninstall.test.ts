@@ -118,6 +118,10 @@ describe('rdv uninstall', () => {
     const held = tryLongLock(lock, 'rdv-mcp');
     await expect(run({ 'with-agents': true }, 'delete my agent')).rejects.toThrow(/in use by rdv-mcp/);
     expect(there('.local/bin/rdv')).toBe(true); // still there, to run it again
+    // Said before the question, with nothing removed: the app's entry is still there too.
+    const before = readFileSync(join(root, '.cursor/mcp.json'), 'utf8');
+    await expect(run({ 'with-agents': true }, 'no')).rejects.toThrow(/in use by rdv-mcp.*Close your AI app[^]*Nothing was changed\./);
+    expect(readFileSync(join(root, '.cursor/mcp.json'), 'utf8')).toBe(before);
     held.release!();
     const own = tryLongLock(lock, 'rdv listen');
     await expect(run({ 'with-agents': true }, 'delete my agent')).rejects.toThrow(/in use by rdv listen.*Stop it \(Ctrl-C in its terminal\)/);
@@ -126,6 +130,20 @@ describe('rdv uninstall', () => {
     expect(r.said).toMatch(/YOUR AGENT .* its key, contacts, messages and the files people sent you/);
     expect(there('.rendezvous/alex')).toBe(false);
     expect(there('.local/bin/rdv')).toBe(false);
+  });
+
+  it.runIf(process.platform === 'linux')('waits for the background listener it stopped, then deletes its agent', async () => {
+    const dir = join(root, '.config', 'systemd', 'user');
+    mkdirSync(dir, { recursive: true });
+    const home = join(root, '.rendezvous', 'alex');
+    writeFileSync(join(home, 'config.json'), JSON.stringify({ profile: 'alex', relays: [] }));
+    const f = serviceDefinition(home, 'alex', { platform: 'linux', node: '/n', bin: join(root, '.rendezvous/src/impl/packages/cli/dist/src/bin.js'), userHome: root }).files[0];
+    writeFileSync(f.path, f.content);
+    const { tryLongLock } = await import('../src/fsutil.js');
+    const lock = tryLongLock(join(home, 'listener.lock'), 'rdv service rdv-listen-alex');
+    setTimeout(() => lock.release!(), 700); // still ending when the service manager has answered
+    await run({ 'with-agents': true }, 'delete my agent');
+    expect([existsSync(f.path), there('.rendezvous/alex')]).toEqual([false, false]);
   });
 
   it('says that a listener in a terminal runs on when the agent stays', async () => {

@@ -77,9 +77,11 @@ export function registryEntry(version, mcpbSum) {
  */
 export function addLinks(version) {
   const server = { command: 'npx', args: ['-y', `${PACKAGE}@${version}`] };
-  const cursor = Buffer.from(JSON.stringify(server)).toString('base64');
+  const cursor = (config) => `cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=${encodeURIComponent(Buffer.from(JSON.stringify(config)).toString('base64'))}`;
   return {
-    cursor: `cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=${encodeURIComponent(cursor)}`,
+    cursor: cursor(server),
+    // On Windows npx is npx.cmd, which Cursor may not start by itself; site/app.js puts this link in there. VS Code finds npx.cmd on its own.
+    cursorWindows: cursor({ command: 'cmd', args: ['/c', server.command, ...server.args] }),
     vscode: `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: 'rendezvous', type: 'stdio', ...server }))}`,
   };
 }
@@ -97,7 +99,7 @@ export function pinButtons(page, version, live = NPM_LIVE, then = SETUP) {
     if (text.search(places) < 0) throw new Error(`the page has no place for the ${title} button`);
     const where = key === 'vscode' ? ', in Copilot chat in Agent mode,' : '';
     const button =
-      `<p><a class="invite-button" href="${links[key]}">Add to ${title}</a></p>` +
+      `<p><a class="invite-button" href="${links[key]}"${key === 'cursor' ? ` data-windows-href="${links.cursorWindows}"` : ''}>Add to ${title}</a></p>` +
       `<p class="fine">${title} shows what it adds and asks first. Needs Node.js 20 or newer. Then${where} ${then}.</p>`;
     return text.replace(places, (_, a, b) => a + (live ? button : '') + b);
   }, page);

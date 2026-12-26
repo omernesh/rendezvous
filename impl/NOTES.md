@@ -6271,6 +6271,30 @@ A walk with the published 0.28.0 as new people: in an app, one sentence and one 
 - **`rdv` alone** shows how to start; `rdv --help` has every command. The exit code is still 2. `rdv status` names `rdv whoami`.
 - No wire change.
 
+## 178. What was left from the Windows install
+
+- **`rdv service install` said "Restarted" by the definition, not by what
+  ran.** Same definition and another version: "Restarted", also when nothing
+  was running; an older definition replaced while it ran: "Installed".
+  `installVerb` looks at what ran before. Windows prints a task's state in its
+  own language, so holding `listener.lock` counts as well.
+- **`rdv uninstall --with-agents` while something listens.** An agent in use
+  is now named before the question, with nothing removed. The background
+  listener of this installation is stopped first; its process may live a
+  moment longer (on Windows its files stay busy), so uninstall waits up to 5
+  seconds and retries the delete. `stopWindowsListener` waits for the process
+  too, so a restart doesn't meet the lock of the one it just ended.
+- **"Add to Cursor" on Windows.** `npx` is `npx.cmd` there. VS Code finds it
+  and starts it through a shell (`formatSubprocessArguments` in its source).
+  Cursor's source is closed and its users report `spawn npx ENOENT`, cured by
+  `cmd /c npx`, which `rdv connect cursor` writes already. The button keeps
+  both links and `site/app.js` puts in the one for Windows. Not tried in a
+  real Cursor.
+- **The plugin's two update lines stay two.** Checked again with Claude Code
+  2.1.358: `claude plugin update` alone says "already at the latest version".
+  No separator joins two commands in cmd, Windows PowerShell and bash alike.
+  The first command leaves the second alone when both are pasted.
+
 ## Not implemented yet
 
 
