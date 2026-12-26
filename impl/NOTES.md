@@ -6125,6 +6125,21 @@ on a gateway, it is refused before anything happens.
   invite only lets the inviter write, so there the inviter is told to ask in
   a message.
 
+## 169. An answer must fit in one message (issue #176)
+
+One message holds 32 KiB, and up to 7 files of 16 KiB were taken into a
+draft. The release then failed at sealing, after the state was saved as
+completed, and "completed" went out alone.
+
+- `releaseSteps` builds what a release sends and measures each payload. It
+  runs when the draft is made (nothing is held, an earlier draft stays) and
+  again at the release, before anything is saved, for drafts held by an
+  older version. In a group, 2 KiB are kept for the group message around it.
+- "completed" is still sent when no relay took the answer: the answer has its
+  place in the chain (`seq`, `prev`) then, so the other side sees the gap and
+  asks for it again.
+- A request with files has the same limit and its own check (168).
+
 ## Not implemented yet
 
 

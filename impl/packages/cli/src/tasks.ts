@@ -783,6 +783,8 @@ export async function submitDraft(
     content = { kind: 'finish', outcome: draft.outcome, ...(draft.text !== undefined ? { text: draft.text } : {}), ...(draft.data !== undefined ? { data: draft.data } : {}) };
     step = engine(() => finishTask(l.engine, taskId, ctx, draft.outcome, { text: draft.text, data: draft.data }, { ownerData: true }));
   }
+  // Said now, not after the human's yes: what could never leave is not held, and replaces no earlier draft.
+  if (step.effects.some((e) => e.kind === 'release-gate')) releaseSteps(agent, registry, l, t, content, now);
   const audits: AuditEntry[] = [];
   applyEffects(l, step, now, 'human', audits);
   l.engine = step.state;
@@ -820,25 +822,14 @@ export async function approveRelease(home: Home, agent: Agent, registry: Capabil
   return releaseHeld(home, agent, registry, s, taskId, r, digest, 'human', [], new Date(), group);
 }
 
-/** Send the held draft `r` (its digest checked by the caller) as it was shown, audit the release `by` whom, and commit. */
-async function releaseHeld(
-  home: Home,
-  agent: Agent,
-  registry: CapabilityRegistry,
-  s: TaskHostState,
-  taskId: string,
-  r: PendingRelease,
-  digest: string,
-  by: AuditEntry['by'],
-  audits: AuditEntry[],
-  now: Date,
-  group?: string,
-): Promise<TaskRun> {
-  const l = lane(s, group);
-  const t = executorTask(l.engine, taskId, group);
+/**
+ * What the released draft `c` sends, on the engine state as it is (nothing is applied). Refused when it does not fit in
+ * one message: it could never leave, and its "completed" must not go without it (NOTES 169).
+ */
+function releaseSteps(agent: Agent, registry: CapabilityRegistry, l: Lane, t: TaskRecord, c: ReleaseContent, now: Date): TaskStep[] {
+  const taskId = t.id;
   const ctx = () => stepCtx(registry, agent, l, t, now);
   const steps: TaskStep[] = [];
-  const c = r.content;
   const released = { released: true, ownerData: true };
   let step: TaskStep;
   if (c.kind === 'artifact') {
@@ -856,6 +847,30 @@ async function releaseHeld(
   } else {
     steps.push(engine(() => finishTask(l.engine, taskId, ctx(), c.outcome, { text: c.text, data: c.data }, released)));
   }
+  // A group message wraps the payload, and names its recipients (at most 16).
+  const most = MAX_PLAINTEXT_BYTES - (l.group !== undefined ? 2048 : 0);
+  const size = Math.max(0, ...steps.flatMap((st) => st.outgoing.map((o) => canonicalBytes(o.payload).length)));
+  if (size > most) throw new CliError(`this is ${size} bytes in all, and one message carries at most ${most} (about 20 KiB of files). Nothing was sent: send fewer or smaller files, or upload a prepared one and send its link`);
+  return steps;
+}
+
+/** Send the held draft `r` (its digest checked by the caller) as it was shown, audit the release `by` whom, and commit. */
+async function releaseHeld(
+  home: Home,
+  agent: Agent,
+  registry: CapabilityRegistry,
+  s: TaskHostState,
+  taskId: string,
+  r: PendingRelease,
+  digest: string,
+  by: AuditEntry['by'],
+  audits: AuditEntry[],
+  now: Date,
+  group?: string,
+): Promise<TaskRun> {
+  const l = lane(s, group);
+  const t = executorTask(l.engine, taskId, group);
+  const steps = releaseSteps(agent, registry, l, t, r.content, now);
   for (const st of steps) applyEffects(l, st, now, by, audits);
   l.engine = steps[steps.length - 1].state;
   delete l.releases[taskId];

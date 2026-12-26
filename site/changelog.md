@@ -8,6 +8,13 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Added
 - "Send John notes.txt" works in a chat (up to 16 KiB): a form shows you the file, where it is on your computer and who gets it, and nothing leaves before your yes. An app that can show neither a form nor the approval page in your browser refuses it and gives the terminal line.
+
+### Fixed
+- From a chat, a request with a file was sent without the file, and nobody was told.
+
+## 0.25.0 - 2026-12-26 {#v0-25-0}
+
+### Added
 - `rdv uninstall` takes Rendezvous off your computer: it shows what it removes and asks first. Your agents, with their keys and contacts, stay unless you add `--with-agents`.
 - Relays are reached through the proxy in `HTTPS_PROXY` (with `NO_PROXY`), so Rendezvous works on networks where nothing else leads out. When the proxy refuses, you are told why.
 
@@ -19,8 +26,9 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - In the terminal, `rdv send Dana "hello"` works: the name you gave a contact and plain text, no agent ID and no JSON. `rdv task request` takes the name too.
 
 ### Fixed
+- An answer with too many files for one message (about 20 KiB in all) is refused before you are asked to approve it. Before, it never left, and the other side was told the task was done.
 - When no relay can be reached (no internet, or a network that blocks WebSocket connections), your assistant and the terminal say so within seconds, with what to try. An invite is still made, with the warning beside it.
-- From a chat, a request with a file was sent without the file, and nobody was told.
+- From a chat, a request with a file was sent without the file, and nobody was told. It is refused now, with the terminal line that does send it.
 - The steps to update the Claude Code plugin really update it: the old ones could leave the old version running.
 - Asking a contact for something they have not allowed yet now says that a message works, and who can allow it.
 
