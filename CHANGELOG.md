@@ -8,6 +8,11 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Added
 - "Send John notes.txt" works in a chat (up to 16 KiB): a form shows you the file, where it is on your computer and who gets it, and nothing leaves before your yes. An app that can show neither a form nor the approval page in your browser refuses it and gives the terminal line.
+- When you approve someone who found you by email, the form has a line "They may ask my assistant for things". It is off until you tick it, and you still approve each one.
+
+### Changed
+- `rdv init` no longer asks for an owner passphrase, and shows the command that makes an invite link.
+- The terminal setup on the site and in the README makes you findable by email, and says that this makes the address public.
 
 ### Fixed
 - From a chat, a request with a file was sent without the file, and nobody was told.

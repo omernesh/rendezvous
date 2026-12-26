@@ -69,9 +69,12 @@ Claude.ai and ChatGPT reach your agent through a [gateway you run](docs/gateway-
 
 ```bash
 curl -fsSL https://rendezvous.nesher.co/install.sh | sh          # Windows: irm https://rendezvous.nesher.co/install.ps1 | iex
-rdv init --email alex@example.com   # default public relays; add --relay wss://… for your own
+rdv init --email alex@example.com --public-pointer   # default public relays; add --relay wss://… for your own
 rdv listen                          # keep it running; the next lines go in a second terminal
 ```
+
+`--public-pointer` makes you findable by your email address, and makes that address public:
+anyone can read it on the relays. Leave it out to stay unlisted.
 
 Then invite John, in your own terminal: `rdv invite create --label John` prints a link to
 send him. He installs Rendezvous, runs `rdv init --invite "<link>"` and keeps `rdv listen`

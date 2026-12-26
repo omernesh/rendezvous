@@ -261,9 +261,9 @@ nor against a model that watches the owner type into a terminal it controls
 <p>The first passphrase is trust on first use: whoever sets it first owns it.
 Every set, change and reset is audited, <code>rdv whoami</code> and <code>rdv_status</code> show when
 it was set, and <code>rdv owner-secret reset</code> (your own terminal; it turns every
-auto-approve off) is the way back if you see a time you do not recognise. Set
-the passphrase right after <code>rdv init</code>, and type it only in a terminal you
-opened yourself.</p>
+auto-approve off) is the way back if you see a time you do not recognise. <code>rdv
+init</code> does not ask for one: if you want it, set it with <code>rdv owner-secret
+set</code>, and type it only in a terminal you opened yourself.</p>
 <h2 id="the-audit-log">The audit log<a class="anchor" href="#the-audit-log" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <p><code>audit.jsonl</code> in the home records each gate passed without you (<code>auto</code>,
 <code>notify</code> and auto-approve), your own approvals, and every change to

@@ -175,6 +175,7 @@ describe('rdv commands', () => {
     expect(a).toContain('rdv card publish --mirror --profile alex');
     expect(a.indexOf('rdv card publish --mirror')).toBeLessThan(a.indexOf('rdv whoami --profile alex'));
     expect(a.indexOf('rdv whoami --profile alex')).toBeLessThan(a.indexOf('rdv listen --profile alex'));
+    expect(a.indexOf('rdv listen --profile alex')).toBeLessThan(a.indexOf('rdv invite create --label <name> --profile alex'));
     // No relay answers: the agent is made all the same, and init says how to publish later.
     const c = await text(join(root, 'ux-offline'), ['init', '--email', 'alex@example.com', '--relay', 'ws://127.0.0.1:9', '--public-pointer']);
     expect(c).toMatch(/fingerprint: rdv1:/);
@@ -187,7 +188,7 @@ describe('rdv commands', () => {
     expect(b).toMatch(/rdv whoami\s+#/);
     expect(b).toContain('rdv listen');
     const json = await rdv(['init', '--email', 'alex@example.com', '--relay', relay.url], join(root, 'ux-json'));
-    expect(json.lines[0].next_steps).toEqual(['rdv whoami', 'rdv listen']);
+    expect(json.lines[0].next_steps).toEqual(['rdv whoami', 'rdv listen', 'rdv invite create --label <name>']);
     // whoami on a fresh home: no alarming first line, a calm optional line, relays "not published yet".
     const w = await text(priv, ['whoami']);
     expect(w.startsWith('OWNER PASSPHRASE')).toBe(false);

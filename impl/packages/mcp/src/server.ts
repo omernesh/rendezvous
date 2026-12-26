@@ -6211,6 +6211,8 @@ export class RdvMcpServer {
     let label = a.label;
     let ticked = false;
     let offered: string[] = [];
+    // Requests of any kind, off until the human ticks it (NOTES 172). When the call names them, "Allow these requests" has them.
+    const offerRequests = !invoke.includes(REQUEST_URI);
 
     if (a.confirm_phrase !== undefined) {
       if (!PHRASE_TIERS.includes(tier)) {
@@ -6249,6 +6251,7 @@ export class RdvMcpServer {
           approve: { type: 'boolean', title: 'Approve this contact', default: false },
           tier: { type: 'string', title: 'Tier', enum: TIERS, default: tier },
           label: labelField(label),
+          ...(offerRequests ? { may_send_requests: { type: 'boolean' as const, title: 'They may ask my assistant for things', description: 'You approve each one before it starts, and each answer before it leaves. Questions, files, forms, tasks.', default: false } } : {}),
           ...invokeField(invoke),
           ...limitFields(limitCaps(mayMeet, invoke), limits),
           ...box.fields,
@@ -6272,6 +6275,7 @@ export class RdvMcpServer {
         }
         limits = formLimits(form.content, limitCaps(mayMeet, invoke), limits);
         invoke = formInvoke(form.content, invoke);
+        if (offerRequests && form.content.may_send_requests === true) invoke = [...invoke, REQUEST_URI];
         limits = grantedLimits(limits, mayMeet, invoke);
         ticked = form.content[ALWAYS_ALLOW_FIELD] === true && offered.length > 0;
       } else {

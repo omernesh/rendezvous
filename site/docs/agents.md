@@ -82,8 +82,8 @@ section). Where a setup could not be run here, the section says so.
 4. **Verify** by asking the agent: **"What's my rendezvous status?"** It should
    call `rdv_status` and show your agent ID, your addresses and your relays. If
    it says there is no agent yet, create one (ask it, with the skill installed, or
-   run `rdv init --email alex@example.com` yourself) and ask
-   again. Without `--relay` the agent uses the default public relays
+   run `rdv init --email alex@example.com --public-pointer` yourself, which
+   makes that address public so people can find you) and ask again. Without `--relay` the agent uses the default public relays
    (`wss://nos.lol`, `wss://relay.primal.net`, `wss://relay.nostr.net`,
    `wss://nostr.oxtr.dev`); add `--relay wss://…` once per relay to use your
    own instead. `rdv whoami` shows each relay's last OK and last error.

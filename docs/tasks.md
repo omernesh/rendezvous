@@ -224,9 +224,9 @@ Its limits, from NOTES 77 (the design notes in the repository), stated plainly:
 The first passphrase is trust on first use: whoever sets it first owns it.
 Every set, change and reset is audited, `rdv whoami` and `rdv_status` show when
 it was set, and `rdv owner-secret reset` (your own terminal; it turns every
-auto-approve off) is the way back if you see a time you do not recognise. Set
-the passphrase right after `rdv init`, and type it only in a terminal you
-opened yourself.
+auto-approve off) is the way back if you see a time you do not recognise. `rdv
+init` does not ask for one: if you want it, set it with `rdv owner-secret
+set`, and type it only in a terminal you opened yourself.
 
 ## The audit log
 
