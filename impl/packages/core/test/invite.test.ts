@@ -390,6 +390,36 @@ describe('invite links over a relay', () => {
     expect(alex.book.contact(eve.id)).toBeUndefined();
   });
 
+  it('what the invitee allowed when accepting reaches the inviter with the contact, only from the last answer (NOTES 176)', async () => {
+    const REQ = 'https://rendezvous.nesher.co/ext/request/v1';
+    const inbound = { may_initiate: true, may_propose_meetings: false, invoke: { [REQ]: {} } };
+    const alex = make('alex@example.com');
+    const url = () => alex.createInvite({ tier: 'friend' }).url;
+    const opts = { unsafeAllowRelays: [relay.url], inbound };
+
+    const dana = make();
+    const told = new Promise<{ peer: string }>((r) => alex.once('reverse-grant', r));
+    const contact = once<{ inboundGranted: boolean }>(dana, 'contact');
+    const req = await dana.acceptInvite(pi(url()), 'hi', new Date(), opts);
+    expect(JSON.stringify(req)).not.toContain(REQ); // it stays with Dana until Alex is her contact
+    expect(await contact).toMatchObject({ peer: alex.id, tier: 'stranger', inboundGranted: true });
+    expect((await told).peer).toBe(dana.id);
+    expect(dana.book.mayInvoke(alex.id, REQ)).toBe(true);
+    expect(dana.book.contact(alex.id)?.inboundScope?.may_propose_meetings).toBe(false);
+    expect(alex.book.mayInvoke(dana.id, REQ, 'outbound')).toBe(true);
+
+    // A dead link first, with the tick; then a working one without it: the last answer counts.
+    const eve = make();
+    await eve.acceptInvite({ ...pi(url()), secret: newInviteSecret() }, 'hi', new Date(), opts);
+    expect(Object.values(eve.book.state.outstanding).filter((o) => o.inbound)).toHaveLength(1);
+    const plain = once<{ inboundGranted: boolean }>(eve, 'contact');
+    const redeemed = once<InviteRedeemed>(alex, 'invite-redeemed'); // Alex's side is done too
+    await accept(eve, pi(url()), 'hi');
+    await redeemed;
+    expect(await plain).toMatchObject({ peer: alex.id, inboundGranted: false });
+    expect(eve.book.mayInvoke(alex.id, REQ)).toBe(false);
+  });
+
   it('expired, revoked and wrong secrets end up pending; own and expired links are refused on the invitee side', async () => {
     const alex = make('alex@example.com');
     const past = new Date(Date.now() - 8 * DAY);

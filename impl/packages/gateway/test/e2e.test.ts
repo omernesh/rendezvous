@@ -77,13 +77,17 @@ describe('rdv-gateway end to end', () => {
       expect(page.text).not.toContain('f_always_allow');
       // The label defaults to the address Alex probed (the form's own default, not the assistant's).
       expect(page.text).toContain('value="john.e2e@doe.com"');
-      const done = await b.post(path, { csrf: hidden(page.text, 'csrf'), digest: hidden(page.text, 'digest'), decision: 'approve', f_label: 'john.e2e@doe.com' });
+      // Requests of any kind: off until Alex ticks it (NOTES 176).
+      expect(page.text).toMatch(/name="f_may_send_requests" value="1"> They may ask my assistant for things/);
+      const done = await b.post(path, { csrf: hidden(page.text, 'csrf'), digest: hidden(page.text, 'digest'), decision: 'approve', f_label: 'john.e2e@doe.com', f_may_send_requests: '1' });
       expect(done.status).toBe(200);
       expect(done.text).toContain('Approved');
 
       const approval = await inbox((e) => e.type === 'approval', 'the approval outcome');
       expect(approval.result.confirmed).toBe(true);
       expect(approval.result.agent_id).toBe(j.agent_id);
+      expect(approval.result.may_send_requests).toBe(true);
+      await waitEvent(john, (e) => e.type === 'reverse_grant', 'the right to ask', 20_000);
 
       // 5. First message, Alex to John, by the label Alex approved.
       const sent = await call('rdv_send', { to: 'john.e2e@doe.com', payload: { type: 'note', text: 'Hi John, Alex here.' } });

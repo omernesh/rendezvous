@@ -1248,6 +1248,13 @@ function refusal(check: Exclude<PhraseCheck, { ok: true }>, what: string, outcom
  * capabilities in `invoke` (checkInvoke) besides; nothing else (deny by
  * default, §5.3). Both meeting fields are written, consistent, for older peers.
  */
+/** Requests of any kind (request/v1), in every form that makes a contact: off until the human ticks it (NOTES 172, 176). */
+const REQUESTS_FIELD = {
+  may_send_requests: { type: 'boolean' as const, title: 'They may ask my assistant for things', description: 'You approve each one before it starts, and each answer before it leaves. Questions, files, forms, tasks.', default: false },
+};
+/** What that tick alone grants: no meetings, the usual limits. */
+const requestsScope = (): GrantScope => scopeFor(false, [REQUEST_URI]);
+
 function scopeFor(mayProposeMeetings: boolean, invoke: readonly string[] = [], limits: CapabilityLimits = {}): GrantScope {
   const uris = [...(mayProposeMeetings ? MEETING_CAPABILITIES : []), ...invoke];
   return grantScope({
@@ -5965,11 +5972,11 @@ export class RdvMcpServer {
 
   /** rdv_accept_invite, and rdv_init with invite: an ordinary contact request to the inviter, carrying the invite's secret. */
   private async acceptInvite(text: string, greeting?: string, suggested?: string) {
-    const label = await this.nameInviter(text, checkLabel(suggested));
+    const { label, requests } = await this.askInviter(text, checkLabel(suggested));
     const base = this.events.cursor;
     const { r, alike } = await this.withAgent(async (agent) => {
       const inv = readInvite(text, agent, { unsafeAllowRelays: this.unsafeInviteRelays });
-      const r = await acceptInviteIn(agent, inv, greeting ?? ACCEPT_GREETING, { unsafeAllowRelays: this.unsafeInviteRelays, label });
+      const r = await acceptInviteIn(agent, inv, greeting ?? ACCEPT_GREETING, { unsafeAllowRelays: this.unsafeInviteRelays, label, ...(requests ? { inbound: requestsScope() } : {}) });
       return { r, alike: label !== undefined && agent.book.byLabel(label).some((c) => c.peer !== inv.agentId) };
     });
     const connected = await this.connectedBy(r.to, base);
@@ -5986,6 +5993,7 @@ export class RdvMcpServer {
       invite_expires: safe(r.expires),
       invite_ref: safe(r.invite_ref),
       local_label: label !== undefined ? safe(label) : null,
+      ...(requests ? { may_send_requests: true } : {}),
       ...(alike ? { label_conflict: 'another contact has the same local_label, so rdv_send "to" refuses it: ask your user which fingerprint they mean and use agent_id, or rename one' } : {}),
       next_step: connected
         ? `Tell your user they are connected, with the fingerprint, and ask what they would like to say: rdv_send with agent_id = "to" above. ${named}`
@@ -6000,9 +6008,9 @@ export class RdvMcpServer {
    * else the one in the link; only what the human leaves applies. The client that can show neither a form nor a page
    * asks nothing, as before: the human's word to the assistant is the yes, and nobody is named.
    */
-  private async nameInviter(text: string, suggested: string | undefined): Promise<string | undefined> {
+  private async askInviter(text: string, suggested: string | undefined): Promise<{ label?: string; requests?: boolean }> {
     const call = this.calls.getStore();
-    if (!this.remote && !call?.approval && (call?.nobodyToAsk || !this.asksItself())) return undefined;
+    if (!this.remote && !call?.approval && (call?.nobodyToAsk || !this.asksItself())) return {};
     // Everything that would refuse the link comes first: no question about one that cannot be used.
     const seen = await this.withAgent(async (agent) => {
       const inv = readInvite(text, agent, { unsafeAllowRelays: this.unsafeInviteRelays });
@@ -6023,6 +6031,7 @@ export class RdvMcpServer {
         {
           approve: { type: 'boolean', title: 'Connect', default: false },
           label: { type: 'string', title: 'What do you call them?', description: 'So your assistant finds them when you say "tell Alex hi". Only you see it. Empty for no name', maxLength: LABEL_MAX, default: shown ?? '' },
+          ...REQUESTS_FIELD,
         },
         ['approve'],
         bindOf({ accept_invite: seen.peer }),
@@ -6048,7 +6057,7 @@ export class RdvMcpServer {
           }
         });
       }
-      return label;
+      return { label, requests: form.content.may_send_requests === true };
     } catch (err) {
       // During setup the agent was made just before this, so say what waits instead of "nothing".
       throw err instanceof FormValueError ? new FormValueError(err.message.replace('Nothing was done yet.', 'The invite was not accepted yet.') + again) : err;
@@ -6108,16 +6117,17 @@ export class RdvMcpServer {
    */
   private async confirmCandidate(grantId: string, phrase: string | undefined, asked?: string) {
     const home = this.home;
-    const { cand, byDefault, inbound } = await this.withAgent(async (agent) => {
+    const { cand, byDefault, inbound, granted } = await this.withAgent(async (agent) => {
       const c = Object.hasOwn(agent.book.state.candidates, grantId) ? agent.book.state.candidates[grantId] : undefined;
       if (!c) throw new ToolError(`no probe answer ${grantId}`);
       // A confirmed answer starts with the default rights, which auto-approve covers nothing of, unless our human already granted this agent more (addReceivedGrant keeps that).
       const prev = Object.hasOwn(agent.book.state.contacts, c.grant.from) ? agent.book.state.contacts[c.grant.from] : undefined;
-      return { cand: c, byDefault: candidateLabel(c, agent.book.state.outstanding), inbound: prev?.inboundGranted === true ? prev.inboundScope : null };
+      return { cand: c, byDefault: candidateLabel(c, agent.book.state.outstanding), inbound: prev?.inboundGranted === true ? prev.inboundScope : null, granted: agent.book.contact(c.grant.from)?.inboundGranted === true };
     });
     await this.refreshPhrases();
     let label: string | undefined = asked ?? byDefault;
     let ticked = false;
+    let requests = false;
     const box = await this.contactBox(inbound, { peer: cand.grant.from });
     const target = candidateTarget(cand, label);
     if (phrase !== undefined) {
@@ -6144,6 +6154,8 @@ export class RdvMcpServer {
         {
           approve: { type: 'boolean', title: 'Yes, this is them', default: false },
           label: labelField(label),
+          // Somebody our human granted something already keeps exactly that.
+          ...(granted ? {} : REQUESTS_FIELD),
           ...box.fields,
         }, undefined, bindOf(cand),
       );
@@ -6151,6 +6163,7 @@ export class RdvMcpServer {
       if (form?.kind === 'accept') {
         label = formLabel(form.content, label);
         ticked = form.content[ALWAYS_ALLOW_FIELD] === true && box.offered.length > 0;
+        requests = !granted && form.content.may_send_requests === true;
       } else {
         // No form, or it went unanswered: the confirm phrase, exactly as for a client without forms.
         if (label !== byDefault) {
@@ -6180,6 +6193,8 @@ export class RdvMcpServer {
       if (label === undefined) delete c.label;
       dropPhrase(home, { action: 'candidate', id: grantId });
       await agent.sendCardUpdates(); // our probe carried only the short card; one that fails goes at the next listener start
+      // The contact stands already: a relay that fails now loses nothing, the peer asks for what it misses.
+      if (requests && c.inboundGranted !== true) await agent.allowInbound(c.peer, { scope: requestsScope() }).catch(() => undefined);
       return c;
     });
     await this.refreshPhrases(); // the probe's other answers are gone
@@ -6187,7 +6202,7 @@ export class RdvMcpServer {
     const view = { agent_id: safe(v.peer), fingerprint: safe(v.fingerprint), local_label: v.label ? safe(v.label) : null, tier: v.tier, binding: v.binding };
     await this.publish([{ type: 'contact', ...view }]);
     const autoApprove = ticked ? await this.alwaysAllow(contact.peer, box.offered, null) : undefined;
-    return { confirmed: true, ...view, ...(autoApprove ? { auto_approve: autoApprove } : {}) };
+    return { confirmed: true, ...view, ...(requests ? { may_send_requests: true } : {}), ...(autoApprove ? { auto_approve: autoApprove } : {}) };
   }
 
   private async grantRequest(a: {
@@ -6255,7 +6270,7 @@ export class RdvMcpServer {
           approve: { type: 'boolean', title: 'Approve this contact', default: false },
           tier: { type: 'string', title: 'Tier', enum: TIERS, default: tier },
           label: labelField(label),
-          ...(offerRequests ? { may_send_requests: { type: 'boolean' as const, title: 'They may ask my assistant for things', description: 'You approve each one before it starts, and each answer before it leaves. Questions, files, forms, tasks.', default: false } } : {}),
+          ...(offerRequests ? REQUESTS_FIELD : {}),
           ...invokeField(invoke),
           ...limitFields(limitCaps(mayMeet, invoke), limits),
           ...box.fields,
