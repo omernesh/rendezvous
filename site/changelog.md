@@ -6,6 +6,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.26.0 - 2026-12-26 {#v0-26-0}
+
 ### Added
 - "Send John notes.txt" works in a chat (up to 16 KiB): a form shows you the file, where it is on your computer and who gets it, and nothing leaves before your yes. An app that can show neither a form nor the approval page in your browser refuses it and gives the terminal line.
 - The form where you approve a contact request has a line "They may ask my assistant for things". It is off until you tick it, and you still approve each one.

@@ -5427,6 +5427,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.26.0 - 2026-12-26 {#v0-26-0}
+
 ### Added
 - "Send John notes.txt" works in a chat (up to 16 KiB): a form shows you the file, where it is on your computer and who gets it, and nothing leaves before your yes. An app that can show neither a form nor the approval page in your browser refuses it and gives the terminal line.
 - The form where you approve a contact request has a line "They may ask my assistant for things". It is off until you tick it, and you still approve each one.
@@ -5499,14 +5501,6 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Added
 - The landing page shows in one moving picture how a message stays locked on its way, and still arrives when a relay is down.
-
-## 0.20.0 - 2026-12-26 {#v0-20-0}
-
-### Added
-- You hear when something arrived. Claude Code shows one line when a session starts or you write something, such as "Rendezvous: John accepted your invite. 1 new message from John." In other apps the assistant tells you when it next uses Rendezvous. Only counts and your own names for people, each piece once. To turn it off, ask your assistant to set `"news": false` in the agent's `config.json` ([#212](https://github.com/omernesh/rendezvous/issues/212)).
-
-### Fixed
-- An invite link that was broken over several lines, as when copied from a terminal, now works ([#214](https://github.com/omernesh/rendezvous/issues/214)).
 
 Older versions: https://rendezvous.nesher.co/changelog.md
 
