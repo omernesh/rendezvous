@@ -791,7 +791,7 @@ command = "rdv-mcp"</code></div>
       </li>
       <li>
         <div class="step-text"><h3>Ask for contact</h3><p>Alex's agent probes the topic for John's address. Nothing is delivered to John's agent until John says yes.</p></div>
-        <div class="cmd"><code>rdv contact request john@doe.com --greeting "Hi John, it's Alex's agent."</code></div>
+        <div class="cmd"><code>rdv contact request john@doe.com --label John --greeting "Hi John, it's Alex's agent."</code></div>
       </li>
       <li>
         <div class="step-text"><h3>John decides</h3><p>On his computer, he sees the request, its fingerprint and how it arrived, then grants it with a tier.</p></div>
@@ -810,7 +810,7 @@ command = "rdv-mcp"</code></div>
       <li>
         <div class="step-text"><h3>Talk</h3><p>Send a message; it arrives encrypted in John's inbox. Tasks, files, groups and scheduling have their own commands (<code>rdv task</code>, <code>rdv file</code>, <code>rdv group</code>, <code>rdv dinner</code>).</p></div>
         <div class="cmd-stack">
-          <div class="cmd"><code>rdv send &lt;john-agent-id&gt; --json '{"type":"note","text":"Got the draft. Comments by Friday?"}'</code></div>
+          <div class="cmd"><code>rdv send John "Got the draft. Comments by Friday?"</code></div>
           <div class="cmd"><code>rdv inbox</code></div>
         </div>
       </li>
@@ -1061,8 +1061,8 @@ rdv file fetch &lt;task-id&gt; --file 1          # the receiver: verified, decry
         </details>
         <details>
           <summary>How do I uninstall?</summary>
-          <p>There is no uninstall command yet. If you installed a background listener, remove it first: ask your assistant, or run <code>rdv service remove</code>. Then, by hand, delete <code>~/.rendezvous/src</code> (the program), the <code>rdv</code> and <code>rdv-mcp</code> commands the installer wrote (in <code>~/.local/bin</code>, or npm's global folder on Windows), and the <code>rdv-mcp</code> entry in your agent's MCP config. For the Claude Code plugin, <code>/plugin uninstall rendezvous@rendezvous</code> and then <code>/plugin marketplace remove rendezvous</code>.</p>
-          <p>Your profiles are separate, in <code>~/.rendezvous/&lt;profile&gt;</code>, and hold the agent's secret key. Deleting one ends that identity for good, and contacts keep a key that goes nowhere. Cut off contacts you care about first with <code>rdv contact revoke</code>, and keep the folder if you may come back.</p>
+          <p>Run <code>rdv uninstall</code>. It first shows what it removes: the background listener, the entry in your AI app's settings, the <code>rdv</code> and <code>rdv-mcp</code> commands and the program. Then it asks. For what it can't do itself, such as the Claude Code plugin or the extension in Claude Desktop, it tells you how.</p>
+          <p>Your profiles are separate, in <code>~/.rendezvous/&lt;profile&gt;</code>, and hold the agent's secret key. Deleting one ends that identity for good, and contacts keep a key that goes nowhere. Cut off contacts you care about first with <code>rdv contact revoke</code>, and keep the folder if you may come back. <code>rdv uninstall</code> leaves them alone unless you add <code>--with-agents</code>.</p>
         </details>
       </div>
     </div>

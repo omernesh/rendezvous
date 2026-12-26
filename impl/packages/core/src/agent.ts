@@ -415,7 +415,8 @@ export interface AgentEvents {
   /** A contact sent its newer card (`rdv/card-update`): we now reach it on its relays and see its capabilities. Nothing the human approved changed. */
   'card-update': [CardUpdate];
   message:[peer: string, payload: Payload, envelope: Envelope];
-  revoked: [peer: string];
+  /** `label`: what our human called them; the contact itself is gone by now. */
+  revoked: [peer: string, label?: string];
   /**
    * We revoked a contact's grant for gross abuse of per-capability limits
    * (§5.3 (b)); an `rdv/revoke` went to the peer. Distinct from `revoked`
@@ -2261,15 +2262,17 @@ export class Agent extends EventEmitter<AgentEvents> {
         this.emit('contact', got.contact);
         return;
       }
-      case 'rdv/revoke':
+      case 'rdv/revoke': {
+        const label = this.book.state.contacts[from]?.label;
         if (this.book.receiveRevoke(payload, this.id)) {
           this.groups.forgetPeer(from);
           delete this.delivery[from];
           delete this.sent[from];
           this.dropHeld(from);
-          this.emit('revoked', from);
+          this.emit('revoked', from, label);
         }
         return;
+      }
       case CARD_UPDATE_TYPE: {
         // Rate-limited per contact only: a stranger's update is refused below without touching state.
         if (!this.book.contact(from)) return this.drop('card update from a non-contact', from);

@@ -352,8 +352,8 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 </thead>
 <tbody>
 <tr>
-<td><code>rdv send &lt;agent-id&gt; --json '{"type":"note","text":"hi"}'</code></td>
-<td>Send a free message (<code>--payload '…'</code> is the same without JSON output). Only <code>note</code> payloads: tasks, dinners, files and groups go through <code>rdv task</code>, <code>rdv dinner</code>, <code>rdv file</code> and <code>rdv group</code> and their gates, and <code>rdv send</code> refuses their types (NOTES 108)</td>
+<td><code>rdv send &lt;agent-id\|label&gt; "hi"</code></td>
+<td>Send a free message, by the name you gave the contact or by agent ID (or give the payload: <code>--json '{"type":"note","text":"hi"}'</code>; <code>--payload '…'</code> is the same without JSON output). Only <code>note</code> payloads: tasks, dinners, files and groups go through <code>rdv task</code>, <code>rdv dinner</code>, <code>rdv file</code> and <code>rdv group</code> and their gates, and <code>rdv send</code> refuses their types (NOTES 108)</td>
 </tr>
 <tr>
 <td><code>rdv kept</code> · <code>rdv kept drop &lt;agent-id&gt;</code></td>
@@ -554,6 +554,10 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 </thead>
 <tbody>
 <tr>
+<td><code>rdv uninstall [--dry-run] [--with-agents]</code></td>
+<td>Take Rendezvous off this computer: shows what it removes (background listener, the entry in your AI apps, the commands, the program) and asks first. Your agents stay unless you add <code>--with-agents</code> and type the sentence it asks for. Yours to run; <code>--dry-run</code> only shows</td>
+</tr>
+<tr>
 <td><code>rdv backup &lt;file&gt; [--stdin]</code></td>
 <td>Write an encrypted backup of this agent to a new file (mode 600, never over a file, never inside a home): its key, contacts, grants, channels, settings, owner passphrase record and auto-approve entries, never open approvals or confirm phrases. The passphrase is typed twice in your terminal (not shown; at least 12 characters; <code>--stdin</code> uses the same hidden prompt in your own terminal, and a pipe is refused, issue #126); never an argument. Keep the file in your password manager or a cloud drive, the passphrase apart from it: whoever has both can be your agent. Yours to run (issue #88, NOTES 91)</td>
 </tr>
@@ -585,7 +589,7 @@ consuming; the relays' lookback replays what arrived meanwhile, and the
 channels drop what was already handled. Negotiation follows the consumer:
 run <code>rdv listen --negotiate</code> (or give the consuming <code>rdv-mcp</code> a calendar) if
 an attached server should get answers to its dinner proposals.</p>
-<p>PowerShell quoting for <code>send</code>: <code>rdv send &lt;id&gt; --json '{\"type\":\"note\",\"text\":\"hi\"}'</code>
+<p>PowerShell quoting for <code>send</code> with a payload (a text needs none of it): <code>rdv send &lt;id&gt; --json '{\"type\":\"note\",\"text\":\"hi\"}'</code>
 (Windows PowerShell 5 strips bare inner quotes; PowerShell 7.3+ accepts the bash form).</p>
 <h2 id="examples">Examples<a class="anchor" href="#examples" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <h3 id="example-contact-and-a-first-message-plan-45">Example: contact and a first message (PLAN §4.5)<a class="anchor" href="#example-contact-and-a-first-message-plan-45" title="Link to this section" aria-label="Link to this section">#</a></h3>

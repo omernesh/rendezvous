@@ -133,7 +133,7 @@ describe('the installer with a release', () => {
     for (const t of ['sed', 'tr']) tool(t, `PATH='${process.env.PATH}' exec ${t} "$@"`);
     const said = (app: string[] = []) => spawnSync('/bin/sh', ['-s', '--', ...app], { input: read('install.sh'), env: { HOME: user, PATH: tools }, encoding: 'utf8' }).stderr;
     tool('uname', 'echo Darwin');
-    expect(said()).toMatch(/https:\/\/nodejs\.org\/en\/download.*Claude Desktop needs no Node\.js/);
+    expect(said()).toMatch(/latest-v26\.x[^]*&& open "\$f"\nClick through it, then run this installer again\. Claude Desktop needs no Node\.js/);
     expect(said(['codex'])).not.toContain('Claude Desktop');
     tool('brew', ':');
     expect(said(['codex'])).toContain('brew install node,');
@@ -142,7 +142,9 @@ describe('the installer with a release', () => {
     tool('apt-cache', "printf 'nodejs:\\n  Installed: (none)\\n  Candidate: 1:20.19.2+dfsg-1\\n'");
     expect(said()).toContain('sudo apt-get install nodejs');
     tool('apt-cache', "printf 'nodejs:\\n  Candidate: 18.19.1+dfsg-6ubuntu5\\n'");
-    expect(said()).toContain('https://nodejs.org/en/download');
+    expect(said()).toContain('setup_lts.x | sudo -E bash - && sudo apt-get install -y nodejs');
+    tool('snap', ':');
+    expect(said()).toContain('sudo snap install node --classic,');
     expect(said()).not.toContain('apt-get');
   });
 

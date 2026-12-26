@@ -24,7 +24,7 @@ export interface Places {
   env: Record<string, string | undefined>;
 }
 
-interface Client {
+export interface Client {
   name: string;
   title: string;
   /** Its config file, and the folder that shows it is installed. Absent: `how` says what to run instead. */
@@ -171,6 +171,71 @@ export function addEntry(client: Client, text: string, entry: ServerEntry): Adde
   return { text: bom + lines([...rows.slice(0, at + 1), ...block(pad), ...rows.slice(at + 1)]) };
 }
 
+export type Removed = { text: string } | { none: true } | { unsure: string };
+
+/** Does this entry start our server: the installed file, or the npm package? */
+export const startsOurs = (entry: string): boolean => /\bpackages[\\/]+mcp[\\/]+dist[\\/]+src[\\/]+bin\.js|\brdv-mcp\b/.test(entry);
+const NOT_OURS = 'it starts another program';
+
+/** `text` without our entry (`rdv uninstall`): the rest stays as it is, and what can't be read for certain is left alone. */
+export function removeEntry(client: Client, text: string): Removed {
+  if (!text.includes(NAME)) return { none: true };
+  const bom = text.startsWith('\uFEFF') ? '\uFEFF' : '';
+  const body = text.slice(bom.length);
+  const eol = body.includes('\r\n') ? '\r\n' : '\n';
+  const key = client.key!;
+
+  if (client.format === 'json') {
+    let root: Record<string, unknown>;
+    try {
+      root = JSON.parse(body) as Record<string, unknown>;
+    } catch {
+      return { unsure: 'the file is not plain JSON' };
+    }
+    const servers = root && typeof root === 'object' && Object.hasOwn(root, key) ? (root[key] as Record<string, unknown>) : undefined;
+    if (!servers || typeof servers !== 'object' || !Object.hasOwn(servers, NAME)) return { none: true };
+    if (!startsOurs(JSON.stringify(servers[NAME]))) return { unsure: NOT_OURS };
+    delete servers[NAME];
+    const indent = /^\{\s*?\r?\n([ \t]+)"/.exec(body)?.[1] ?? 2;
+    return { text: bom + JSON.stringify(root, null, indent).replace(/\n/g, eol) + eol };
+  }
+
+  const rows = body.split(/\r?\n/);
+  let from: number;
+  let to: number;
+  if (client.format === 'toml') {
+    const n = `(?:${NAME}|"${NAME}"|'${NAME}')`;
+    const k = `(?:${key}|"${key}"|'${key}')`;
+    const ours = new RegExp(`^[ \\t]*\\[[ \\t]*${k}[ \\t]*\\.[ \\t]*${n}[ \\t]*[.\\]]`);
+    from = rows.findIndex((r) => ours.test(r));
+    if (from < 0) return new RegExp(`${k}[^\\n]*${n}|^[ \\t]*${n}[ \\t]*=`, 'm').test(body) ? { unsure: 'it is written in a form this command does not change' } : { none: true };
+    if (/"""|'''/.test(body)) return { unsure: 'the file has multi-line texts' };
+    to = from + 1;
+    while (to < rows.length && (!/^[ \t]*\[/.test(rows[to]) || ours.test(rows[to]))) to++;
+    if (rows.slice(to).some((r) => ours.test(r))) return { unsure: 'it is in more than one place' };
+    // What stands before the next table belongs to that one: its comments, and the blank line.
+    while (to < rows.length && to > from + 1 && /^[ \t]*(#.*)?$/.test(rows[to - 1])) to--;
+    if (to === rows.length || rows.slice(to).every((r) => r.trim() === '')) while (from > 0 && rows[from - 1].trim() === '') from--;
+  } else {
+    const at = rows.findIndex((r) => new RegExp(`^["']?${key}["']?\\s*:\\s*(#.*)?$`).test(r));
+    const name = new RegExp(`^( +)["']?${NAME}["']?\\s*:\\s*(#.*)?$`);
+    from = at < 0 ? -1 : rows.findIndex((r, i) => i > at && name.test(r));
+    if (from < 0 || rows.slice(at + 1, from).some((r) => /^[^\s#]/.test(r))) return new RegExp(`${NAME}["']?\\s*:`).test(body) ? { unsure: 'it is written in a form this command does not change' } : { none: true };
+    const depth = name.exec(rows[from])![1].length;
+    const deeper = (r: string) => /^ */.exec(r)![0].length > depth;
+    to = from + 1;
+    while (to < rows.length && (rows[to].trim() === '' || deeper(rows[to]))) to++;
+    while (to > from + 1 && rows[to - 1].trim() === '') to--;
+    // A map left empty would read as nothing, which not every app takes.
+    const rest = [...rows.slice(at + 1, from), ...rows.slice(to)];
+    const next = rest.findIndex((r) => /^[^\s#]/.test(r));
+    if (!(next < 0 ? rest : rest.slice(0, next)).some((r) => r.trim() && !r.trim().startsWith('#'))) rows[at] = rows[at].replace(':', ': {}');
+  }
+  if (!startsOurs(rows.slice(from, to).join('\n'))) return { unsure: NOT_OURS };
+  const left = [...rows.slice(0, from), ...rows.slice(to)].join(eol);
+  return { text: bom + (left && !left.endsWith(eol) ? left + eol : left) };
+}
+
 /** What to paste by hand: our entry as it stands in a new file. */
 export function snippet(client: Client, entry: ServerEntry): string {
   const r = addEntry(client, '', entry);
@@ -217,7 +282,7 @@ function stateOf(c: Client, p: Places, entry: ServerEntry): State {
 }
 
 /** Copy, then write: the copy keeps the file's permissions, since these files can hold other servers' keys. */
-function write(file: string, text: string, now: Date): string | undefined {
+export function writeWithBackup(file: string, text: string, now: Date): string | undefined {
   mkdirSync(dirname(file), { recursive: true });
   if (!existsSync(file)) {
     writeAtomic(file, text, 0o600);
@@ -296,7 +361,7 @@ export async function connectCmd({ out, values, positionals }: Ctx): Promise<voi
     out.emit({ event: 'connect', client: client.name, file, changed: false, entry, ...more }, `Would add this to ${file}, and change nothing else in it:\n\n${snippet(client, entry)}${note ? `\n\n${note}` : ''}`);
     return;
   }
-  const backup = write(file, r.text, new Date());
+  const backup = writeWithBackup(file, r.text, new Date());
   out.emit(
     { event: 'connect', client: client.name, file, changed: true, ...(backup ? { backup } : {}), ...more },
     [`Added Rendezvous to ${client.title}: ${file}`, ...(backup ? [`The file as it was: ${backup}`] : []), ...(note ? [note] : []), '', `Now: ${client.after}`, 'Then ask it: "Set up Rendezvous"'].join('\n'),

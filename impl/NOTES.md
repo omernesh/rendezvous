@@ -6029,6 +6029,43 @@ Tried with Codex CLI 0.180.0 on Linux and a stand-in for its model.
 - **One source:** `npm run release` writes the buttons into the three pages (`BUTTON_PAGES`), with the exact version. A test fails when a page is behind.
 - **No link that opens Cursor with the invite filled in,** although Cursor documents prompt links. Its forum has a report that text after an encoded `&` is lost, so the text is decoded twice. An invite sits after a `#`, which would be lost the same way, and the person would hand over a cut link. To be tried in the real app first. Its web form (`cursor.com/link/…`) would also send the invite to a server.
 
+## 165. What stopped a new user (issue #176)
+
+The released 0.23.0, used by two people who had only the public site: with an assistant they are connected in seconds.
+Three places left them without a next step; none of the changes touches consent or the wire format.
+
+- **No relay reachable.** `relay_down` waits ten minutes (NOTES 90), right for a relay that blinks, wrong for a new user
+  whose network lets no WebSocket out: the agent looked ready, the invite was made, and accepting one said "the details
+  are in the server log". `noConnection` (every listening relay down for ten seconds, by the word of the process that listens now, not of an old `relays.json`) adds `no_connection` to `rdv_status`
+  and to a made invite; `connectFailure` (every relay failed with `connection`; none was slow, refused, or skipped while cooling down) replaces the
+  generic error. A relay that has not reported yet is not down. The text is ours, never a relay's.
+- **`rdv send`** wanted an agent ID and JSON. It takes a label or nickname (`contactFor`, the same rule as everywhere:
+  one match, our human's names only) and a plain text, which becomes a `note`. `rdv task request` takes the label too.
+- **The first task from the inviter fails**, because whoever accepts an invite lets the inviter write and nothing more.
+  The terms stay as they are (the owner's decision); the refusal now says what works and who can change it. When the
+  contact's card doesn't list the capability it says that instead, since no permission would help.
+
+## 166. The name in "removed", a proxy for the relays, and uninstall (issue #176)
+
+- **Removed.** `receiveRevoke` deletes the contact, so `Agent` reads the label first and `revoked` carries it. Local only.
+- **Node.js.** Where the installer can't find it, it names one line for this system. snap's and NodeSource's packages are
+  used only where apt's own is older than 20.
+- **Proxy.** `transport/proxy.ts` gives `ws` a `createConnection` that opens a CONNECT tunnel and then speaks TLS to the
+  relay's own name, so the proxy learns host and traffic volume, not content. Only `HTTPS_PROXY` and `NO_PROXY` (either
+  case) count, only for `wss:`, never for loopback. No fallback to a direct connection: a proxy that is set and refuses
+  is said, by host and port, never with its login; a gateway doesn't name it to the model. Relays an invite link names keep
+  their guard (NOTES 101): unless they are default relays, the name is resolved and checked here, and the proxy
+  gets the address, so a link can't make the proxy reach into its own network. The price: such a relay can't be reached
+  where only the proxy resolves names. File fetches (§7.7) don't use the proxy. A background service or an app that
+  doesn't pass the variable on doesn't have it.
+- **`rdv uninstall`** removes what the installers, `rdv connect` and `rdv service install` made, and only that: files by
+  name, commands by their marker, a config entry only if it starts our server and the file can be read for certain (a copy
+  is kept). A git clone stays. Agents stay; `--with-agents` deletes them after a typed sentence, and not while something
+  holds their `listener.lock`. Listeners are found by what the OS has registered, so one for an agent in a folder of its own
+  goes too, but only if it starts the program being removed: one of a clone, an npm copy or a second folder stays, and is
+  named. On Windows, only this user's tasks. An agent in a folder of its own always stays. `--home` and `--profile` are refused: the program is one for all of them. `rdv.cmd`
+  runs node as `(goto) 2>nul & node …`, which leaves the batch file before it is deleted and keeps node's exit code. If a step before fails, `rdv` itself is still there to run again. Human-only, `--dry-run` open.
+
 ## Not implemented yet
 
 

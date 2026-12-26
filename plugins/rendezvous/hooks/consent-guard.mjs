@@ -239,6 +239,8 @@ const OWNER_SECRET =
 const BACKUP =
   'rdv backup and rdv restore are for the human, in their own terminal: a backup holds the agent\'s key, and a restore replaces who the agent is. ' +
   'Use the rdv_backup MCP tool when your user asks: it asks them for the passphrase in an approval form only they see. Never ask for the passphrase or pass it on.';
+const UNINSTALL =
+  'rdv uninstall is for the human, in their own terminal: it takes Rendezvous off their computer, and can delete their agent. "rdv uninstall --dry-run" shows what it would remove, and is open.';
 const PTY_RDV =
   'That opens a pseudo-terminal (script, expect, unbuffer, winpty, node-pty, pty.spawn, pexpect), which nothing here needs but answering a prompt meant for the human. Run the command directly, or use the rdv_* MCP tools.';
 const OPAQUE =
@@ -673,8 +675,8 @@ function firstPositional(words, at) {
   }
   return {};
 }
-/** rdv commands of one word that are the human's (issue #88): the backup holds the key, the restore replaces the agent. */
-const ONE_WORD_HUMAN = ['backup', 'restore'];
+/** rdv commands of one word that are the human's (issue #88): the backup holds the key, the restore replaces the agent, uninstall removes it all. */
+const ONE_WORD_HUMAN = ['backup', 'restore', 'uninstall'];
 /** Every command group with human-only subcommands. The subcommand loop and the `xargs` tail check both read this, so a new group is covered in both. */
 const HUMAN_GROUPS = [
   ['contact', CONTACT_SUBS],
@@ -1187,7 +1189,10 @@ function checkWords(words, ctx, depth) {
     // The installer's `./gw backup <file>` runs rdv backup in the gateway's home.
     if (isRdv(a) || progName(a) === 'gw' || (i === 0 && opaqueWord(a))) {
       const next = b === '--' ? words[i + 2] : b;
-      if (next !== undefined && ONE_WORD_HUMAN.some((s) => couldBe(next, s, ctx.cwd))) throw new Refusal(BACKUP);
+      // `rdv uninstall --dry-run` only shows. (`./gw uninstall` is the gateway's own.)
+      const open = next?.toLowerCase() === 'uninstall' && (progName(a) === 'gw' || dryRunOnly(words.slice(i + (b === '--' ? 3 : 2))));
+      const human = next !== undefined && !open && ONE_WORD_HUMAN.find((s) => couldBe(next, s, ctx.cwd));
+      if (human) throw new Refusal(human === 'uninstall' ? UNINSTALL : BACKUP);
     }
   }
   // rdv-gateway's pin and token commands: anywhere after an rdv-gateway word, in any order, since options may sit

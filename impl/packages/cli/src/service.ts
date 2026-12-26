@@ -21,7 +21,7 @@
 // profile (serviceDefinition), so it is tested for every OS on any OS; the
 // side effects (files, the OS's own commands) go through an injected runner.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { dirname, join, posix, resolve, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -880,6 +880,70 @@ export function describeService(d: ServiceDefinition, opts: { removeHint: string
 /** The service's name and definition for this home (its profile from config.json). */
 export function homeService(home: Home, env: ServiceEnv = defaultServiceEnv()): ServiceDefinition {
   return serviceDefinition(home.dir, home.readConfig().profile, env);
+}
+
+/** The rdv that a definition starts (the word before "listen"), or null when it can't be read. */
+export function listenerProgram(text: string, platform: ServicePlatform): string | null {
+  let words: string[] = [];
+  if (platform === 'darwin') words = [...text.matchAll(/<string>([^<]*)<\/string>/g)].map((m) => unxml(m[1]));
+  else {
+    const line = platform === 'win32' ? /^cmd = "(.*)"\r?$/m.exec(text)?.[1].replace(/""/g, '"') : /^ExecStart=(.*)$/m.exec(text)?.[1];
+    // A quoted Windows path keeps its backslashes; systemd escapes them, and doubles % and $.
+    words = [...(line ?? '').matchAll(/"((?:[^"\\]|\\.)*)"|(\S+)/g)].map((m) => (platform === 'win32' ? (m[1] ?? m[2]) : (m[1] ?? m[2]).replace(/\\(.)/g, '$1').replace(/%%/g, '%').replace(/\$\$/g, '$')));
+  }
+  const at = words.indexOf('listen');
+  return at > 0 && words[at + 1] === '--service' ? words[at - 1] : null;
+}
+
+export interface RegisteredListener {
+  name: string;
+  /** The agent it serves, as its marker says. */
+  home: string;
+  /** The rdv it starts. */
+  program: string | null;
+}
+
+/**
+ * Every listener of this user that the OS has registered, whichever agent it serves and whichever copy of rdv it
+ * starts (`rdv uninstall`): one for an agent in a folder of its own is found only this way.
+ */
+export function registeredListeners(env: ServiceEnv, run: ServiceRunner = spawnRunner): RegisteredListener[] {
+  const found: RegisteredListener[] = [];
+  const add = (name: string, text: string, definition: (home: string) => string = () => text) => {
+    const home = SERVICE_NAME_RE.test(name) ? markedHome(text) : null;
+    if (home === null) return;
+    let program: string | null = null;
+    try {
+      program = listenerProgram(definition(home), env.platform);
+    } catch {
+      // its script is gone
+    }
+    found.push({ name, home, program });
+  };
+  if (env.platform === 'win32') {
+    const all = run(['schtasks', '/Query', '/FO', 'CSV', '/NH']).stdout;
+    let sid: string | undefined;
+    // An administrator sees everybody's tasks. Windows may give the user back as a SID.
+    const mine = (id: string): boolean => {
+      if (env.user && id.toLowerCase() === env.user.toLowerCase()) return true;
+      if (!/^S-1-/i.test(id)) return false;
+      sid ??= /S-1-[0-9-]+/i.exec(run([win32.join(env.systemRoot ?? 'C:\\Windows', 'System32', 'whoami.exe'), '/user', '/fo', 'csv', '/nh']).stdout)?.[0] ?? '';
+      return id.toLowerCase() === sid.toLowerCase();
+    };
+    for (const name of new Set([...all.matchAll(/^"\\(rdv-listen-[A-Za-z0-9_.-]+)"/gm)].map((m) => m[1]))) {
+      const task = run(['schtasks', '/Query', '/TN', name, '/XML']).stdout;
+      const users = [...task.matchAll(/<UserId>([^<]*)<\/UserId>/g)].map((m) => unxml(m[1]).trim());
+      if (users.length && users.every(mine)) add(name, task, (home) => readFileSync(join(home, 'service', `${name}.vbs`)).toString('utf16le'));
+    }
+    return found;
+  }
+  const [dir, end] = env.platform === 'darwin' ? [posix.join(env.userHome, 'Library', 'LaunchAgents'), '.plist'] : [posix.join(env.userHome, '.config', 'systemd', 'user'), '.service'];
+  try {
+    for (const f of readdirSync(dir)) if (f.endsWith(end)) add(f.slice(0, -end.length), readFileSync(join(dir, f), 'utf8'));
+  } catch {
+    // no such folder: none
+  }
+  return found;
 }
 
 /** The README line for Linux: a user unit runs only while the user is logged in, unless lingering is on. */

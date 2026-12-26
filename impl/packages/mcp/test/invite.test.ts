@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { newInviteSecret, parseInvite, inviteUrl, qrPng } from '@rendezvous/core';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import type { ElicitRequest } from '@modelcontextprotocol/sdk/types.js';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { REMOTE_INSTRUCTIONS } from '../src/index.js';
 import { type ElicitHandler, makeSide, ok, type Side, waitEvent } from './flow.js';
 
@@ -49,6 +49,33 @@ async function side(name: string, opts: { elicit?: ElicitHandler; formWaitMs?: n
   if (init) await ok(s, 'rdv_init', { public_pointer: true, profile: name, email: `${name}+${randomBytes(3).toString('hex')}@example.com`, relays: [relay.url] });
   return s;
 }
+
+describe('without a connection (NOTES 165)', () => {
+  it('the inviter hears it with the link and in the status, the invited one with the refusal; neither once it works', async () => {
+    root = mkdtempSync(join(tmpdir(), 'rdv-invite-mcp-'));
+    const own = await startTestRelay();
+    const port = Number(new URL(own.url).port);
+    const alex = await makeSide('alex', join(root, 'alex'), { elicit: human().handler, unsafeInviteRelays: [own.url] });
+    const dana = await makeSide('dana', join(root, 'dana'), { elicit: human().handler, unsafeInviteRelays: [own.url] });
+    sides.push(alex, dana);
+    await ok(alex, 'rdv_init', { profile: 'alex', relays: [own.url] });
+    expect((await ok(alex, 'rdv_invite', { action: 'create' })).no_connection).toBeUndefined();
+    expect((await ok(alex, 'rdv_status')).no_connection).toBeUndefined();
+
+    await own.close();
+    await vi.waitFor(async () => expect((await ok(alex, 'rdv_status')).no_connection).toContain('None of your relays can be reached'), 25_000);
+    const made = await ok(alex, 'rdv_invite', { action: 'create' });
+    expect(made).toMatchObject({ created: true, no_connection: expect.stringContaining('outgoing WebSocket') });
+    const init = await ok(dana, 'rdv_init', { profile: 'dana', relays: [own.url], invite: made.url });
+    expect(init.created).toBe(true);
+    expect(init.invite.accepted).toBe(false);
+    expect(init.invite.error).toContain('The relays named in the invite link could not be reached');
+
+    const back = await startTestRelay(port);
+    await vi.waitFor(async () => expect((await ok(alex, 'rdv_status')).no_connection).toBeUndefined(), 20_000);
+    await back.close();
+  }, 90_000);
+});
 
 describe('invite links from the chat', () => {
   it('create (form) -> rdv_init with invite -> contact at once, the inviter told; reuse waits; list and revoke', async () => {

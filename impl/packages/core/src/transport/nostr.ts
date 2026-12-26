@@ -17,6 +17,7 @@ import { bytesToHex, canonicalize } from '../encoding.js';
 import type { Envelope } from '../envelope.js';
 import { envelopeHash, openEnvelope, sealEnvelope } from '../envelope.js';
 import { type AgentKey, publicKeyFromAgentId } from '../identity.js';
+import { proxyOptions } from './proxy.js';
 import type {
   MirrorOptions,
   MirrorRelayResult,
@@ -98,17 +99,20 @@ export const MAX_RELAY_FRAME_BYTES = 1 << 20;
 
 class QuietWebSocket extends WebSocket {
   constructor(address: string | URL, protocols?: string | string[], options?: ClientOptions) {
-    super(address, protocols ?? [], { ...options, maxPayload: MAX_RELAY_FRAME_BYTES });
+    super(address, protocols ?? [], { ...proxyOptions(address), ...options, maxPayload: MAX_RELAY_FRAME_BYTES });
     this.on('error', () => {});
   }
 }
 useWebSocketImplementation(QuietWebSocket);
 
+/** Relays we chose ourselves: a proxy may resolve these names (NOTES 166). */
+const OURS: ReadonlySet<string> = new Set([...DEFAULT_RELAYS, ...DEFAULT_MIRROR_RELAYS].map((u) => new URL(u).host));
+
 /** A QuietWebSocket whose every connection resolves its host through `lookup` (sendEnvelopeIsolated). */
 function lookupWebSocket(lookup: LookupFunction): typeof WebSocket {
   return class extends QuietWebSocket {
     constructor(address: string | URL, protocols?: string | string[]) {
-      super(address, Array.isArray(protocols) || typeof protocols === 'string' ? protocols : [], { lookup } as ClientOptions);
+      super(address, Array.isArray(protocols) || typeof protocols === 'string' ? protocols : [], { lookup, ...proxyOptions(address, OURS.has(new URL(address).host) ? undefined : lookup) } as ClientOptions);
     }
   } as unknown as typeof WebSocket;
 }
@@ -256,6 +260,8 @@ export class NoRelayAcceptedError extends Error {
   constructor(
     message: string,
     readonly report: PublishReport,
+    /** The relays were those an invite link names, not our own. */
+    readonly invited = false,
   ) {
     super(message);
     this.name = 'NoRelayAcceptedError';
@@ -892,7 +898,7 @@ export class NostrTransport implements Transport {
       }
     }
     if (report.accepted.length === 0) {
-      throw new NoRelayAcceptedError(`no relay accepted the event: ${report.rejected.map((r) => `${r.url}: ${r.kind}: ${r.message}`).join('; ')}`, report);
+      throw new NoRelayAcceptedError(`no relay accepted the event: ${report.rejected.map((r) => `${r.url}: ${r.kind}: ${r.message}`).join('; ')}`, report, true);
     }
     return report;
   }

@@ -401,7 +401,9 @@ async function handleLocked(
         messageEvents.set(entry, ev);
         events.push(ev);
       });
-      agent.on('revoked', (peer) => events.push({ obj: { event: 'revoked', peer }, human: `revoked by ${clean(peer)}` }));
+      agent.on('revoked', (peer, label) =>
+        events.push({ obj: { event: 'revoked', peer, ...(label !== undefined ? { label } : {}) }, human: `${label !== undefined ? `${JSON.stringify(clean(label))} (${clean(peer)})` : clean(peer)} removed you as a contact` }),
+      );
       // Delivery receipts (issue #104, NOTES 98): what contacts did not confirm, resent or reported.
       const labelOf = (peer: string) => agent.book.state.contacts[peer]?.label;
       agent.on('delivery-resent', (r) => events.push({ obj: resentView(r, labelOf(r.peer)), human: resentText(r, labelOf(r.peer)) }));
