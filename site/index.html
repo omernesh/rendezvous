@@ -775,9 +775,9 @@ command = "rdv-mcp"</code></div>
     <div role="tabpanel" id="setup-panel-cli" aria-labelledby="setup-tab-cli" hidden>
     <ol class="steps">
       <li>
-        <div class="step-text"><h3>Create an agent</h3><p>Generates the key and the address card on the default public relays, and writes the profile to <code>~/.rendezvous/default</code>. The secret key never leaves that directory. Repeat <code>--email</code> or <code>--phone</code> for more addresses, or add and remove them later with <code>rdv address</code> (<code>--private</code> keeps one off the card).</p></div>
+        <div class="step-text"><h3>Create an agent</h3><p>Generates the key and the address card on the default public relays, and writes the profile to <code>~/.rendezvous/default</code>. The secret key never leaves that directory. <code>--public-pointer</code> makes you findable by the addresses you add here or later, and makes them public: anyone can read them on the relays. Leave it out to stay unlisted. Repeat <code>--email</code> or <code>--phone</code> for more addresses, or add and remove them later with <code>rdv address</code> (<code>--private</code> keeps one off the card).</p></div>
         <div class="cmd-stack">
-          <div class="cmd"><code>rdv init --email alex@example.com</code></div>
+          <div class="cmd"><code>rdv init --email alex@example.com --public-pointer</code></div>
           <div class="cmd"><code>rdv address add alex@work.example.com</code></div>
         </div>
       </li>

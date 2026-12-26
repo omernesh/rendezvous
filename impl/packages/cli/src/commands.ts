@@ -353,10 +353,11 @@ function initNextSteps(profile: string, publishable: boolean): { cmd: string; wh
       : []),
     { cmd: `rdv whoami${p}`, why: 'check your id, addresses and relays' },
     { cmd: `rdv listen${p}`, why: 'receive contact requests and messages' },
+    { cmd: `rdv invite create --label <name>${p}`, why: 'a link that connects a friend to you, in a second terminal' },
   ];
 }
 
-export async function init({ home, out, values, tty }: Ctx): Promise<void> {
+export async function init({ home, out, values }: Ctx): Promise<void> {
   const profile = str(values.profile) ?? process.env.RDV_PROFILE ?? 'default';
   // An invite link (NOTES 101): checked before anything is made, redeemed right after.
   const given = str(values.invite);
@@ -375,7 +376,7 @@ export async function init({ home, out, values, tty }: Ctx): Promise<void> {
   const next = initNextSteps(profile, publishable);
   out.emit(
     { event: 'init', id: r.id, fingerprint: r.fingerprint, profile, home: home.dir, next_steps: next.map((n) => n.cmd) },
-    `initialized profile "${profile}" at ${home.dir}\nid:          ${r.id}\nfingerprint: ${r.fingerprint}\n\nNext steps:\n${next.map((n) => `  ${n.cmd.padEnd(34)} # ${n.why}`).join('\n')}`,
+    `initialized profile "${profile}" at ${home.dir}\nid:          ${r.id}\nfingerprint: ${r.fingerprint}\n\nNext steps:\n${next.map((n) => `  ${n.cmd.padEnd(Math.max(34, ...next.map((x) => x.cmd.length)))} # ${n.why}`).join('\n')}`,
   );
   if (publishable) {
     try {
@@ -394,21 +395,6 @@ export async function init({ home, out, values, tty }: Ctx): Promise<void> {
   if (link) {
     const sent = await acceptAfterInit(home, link);
     out.emit({ event: 'request-sent', via: 'invite', ...sent }, acceptText(sent, profileArg(profile)));
-  }
-  // Setup is where the owner is surely at their own terminal: offer the owner passphrase now (issue #47), so it
-  // is theirs before any assistant could set the first one. Only in a real interactive terminal; Enter skips.
-  const term = tty ?? processTty();
-  if (term.interactive && !hasOwnerSecret(home)) {
-    term.say(OWNER_SECRET_INTRO);
-    const first = await term.secret('Owner passphrase (not shown), or press Enter to skip and set it later with "rdv owner-secret set": ');
-    if (first === '') return;
-    try {
-      const { autoApproveOff } = await newOwnerSecret(term, home, first, 'set');
-      out.emit({ event: 'owner-secret', action: 'set', auto_approve_off: autoApproveOff }, `owner passphrase set${ownerSecretOffText(autoApproveOff)}`);
-    } catch (err) {
-      if (!(err instanceof CliError)) throw err;
-      term.say(`${err.message}; set it later with "rdv owner-secret set"`);
-    }
   }
 }
 

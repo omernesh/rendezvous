@@ -72023,6 +72023,7 @@ If confirmed it becomes a contact with ${describeLabel(label)}${label !== byDefa
     let label = a.label;
     let ticked = false;
     let offered = [];
+    const offerRequests = !invoke.includes(REQUEST_URI);
     if (a.confirm_phrase !== void 0) {
       if (!PHRASE_TIERS.includes(tier)) {
         throw new ToolError(`a confirm phrase can approve tiers ${PHRASE_TIERS.join(", ")}; "${tier}" needs the approval form or "rdv contact grant ${a.request_id} --tier ${tier}" in a terminal`);
@@ -72052,6 +72053,7 @@ If approved: tier "${tier}", ${meetingWords(mayMeet, limits)}${invokeWords(invok
         approve: { type: "boolean", title: "Approve this contact", default: false },
         tier: { type: "string", title: "Tier", enum: TIERS2, default: tier },
         label: labelField(label),
+        ...offerRequests ? { may_send_requests: { type: "boolean", title: "They may ask my assistant for things", description: "You approve each one before it starts, and each answer before it leaves. Questions, files, forms, tasks.", default: false } } : {},
         ...invokeField(invoke),
         ...limitFields(limitCaps(mayMeet, invoke), limits),
         ...box.fields
@@ -72075,6 +72077,8 @@ If approved: tier "${tier}", ${meetingWords(mayMeet, limits)}${invokeWords(invok
         }
         limits = formLimits(form.content, limitCaps(mayMeet, invoke), limits);
         invoke = formInvoke(form.content, invoke);
+        if (offerRequests && form.content.may_send_requests === true)
+          invoke = [...invoke, REQUEST_URI];
         limits = grantedLimits(limits, mayMeet, invoke);
         ticked = form.content[ALWAYS_ALLOW_FIELD] === true && offered.length > 0;
       } else {

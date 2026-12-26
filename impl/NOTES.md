@@ -1608,8 +1608,8 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       `owner`, `by: "human"`); `rdv whoami` prints it on its first line and
       `rdv_status` returns it (`owner_passphrase`: when it was set, a lock if
       any, and "if you did not set it, run `rdv owner-secret reset` in your
-      own terminal"; never the hash); `rdv init` in a real terminal offers
-      to set it right then, when the owner is surely there (Enter skips;
+      own terminal"; never the hash); `rdv init` in a real terminal offered
+      to set it right then, until NOTES 172 (Enter skips;
       spawned or MCP init never asks), and `/rdv-onboarding` hands it to
       the owner after creating the identity. Setting it needs both stdin and
       stderr to be a TTY and the terminal device to open (`processTty`);
@@ -6185,6 +6185,29 @@ was taken, and the first receipt after Alex's yes covered it: John read
 - The yes is often given in an agent that runs one command and has nobody to
   hand messages to. `start()` does it, and `nextEarlyDue` wakes the listener.
 - Not in a backup. No wire change: the sender needs no update.
+
+## 172. Fewer steps for a new user in the terminal, and requests by email contact (issue #176)
+
+- **The terminal lines on the site and in the README** carry
+  `--public-pointer`, as the installer's own next steps and the chat setup
+  do, and say that it makes the addresses public, later ones too. The flag's default is
+  unchanged: without it nothing is published.
+- **`rdv init` asks nothing.** The owner passphrase (NOTES 77) is only for
+  auto-approve turned on from a terminal or a chat, and most people never
+  need it. What that costs: an owner who wants one must set it themselves
+  (`rdv owner-secret set`, or `rdv_owner_passphrase`), so the time in which
+  another process could set the first one is longer. It still shows in
+  `rdv whoami` and the audit log.
+- **After `rdv init`** the next steps end with `rdv invite create`.
+- **The approval form for a contact request** has "They may ask my assistant
+  for things" (titles are cut after 40 characters, so "You approve each one"
+  starts the line below it): off until the human ticks it, then the
+  grant carries `request/v1`. The gates are the same (each start, each
+  answer), and "Don't ask again for this contact" on the same form does not
+  cover it. When the call names `request/v1` itself, "Allow these requests"
+  has it and this field is not shown. The confirm phrase, the terminal and
+  the asker's own form ("is this the agent you were looking for?") are as
+  before.
 
 ## Not implemented yet
 

@@ -65,11 +65,13 @@ $env:RDV_CONNECT='cursor'; irm https://rendezvous.nesher.co/install.ps1 | iex
 Details for every app, OpenClaw included, are in [`docs/agents.md`](docs/agents.md).
 Claude.ai and ChatGPT reach your agent through a [gateway you run](docs/gateway-deploy.md).
 
-**Or use the CLI alone:**
+**Or use the CLI alone.** `--public-pointer` makes you findable by the addresses you add here
+or later, and makes them public: anyone can read them on the relays. Leave it out to stay
+unlisted.
 
 ```bash
 curl -fsSL https://rendezvous.nesher.co/install.sh | sh          # Windows: irm https://rendezvous.nesher.co/install.ps1 | iex
-rdv init --email alex@example.com   # default public relays; add --relay wss://… for your own
+rdv init --email alex@example.com --public-pointer   # default public relays; add --relay wss://… for your own
 rdv listen                          # keep it running; the next lines go in a second terminal
 ```
 
