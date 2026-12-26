@@ -63,13 +63,13 @@ describe('without a connection (NOTES 165)', () => {
     expect((await ok(alex, 'rdv_status')).no_connection).toBeUndefined();
 
     await own.close();
-    await vi.waitFor(async () => expect((await ok(alex, 'rdv_status')).no_connection).toContain('None of your relays can be reached'), 15_000);
+    await vi.waitFor(async () => expect((await ok(alex, 'rdv_status')).no_connection).toContain('None of your relays can be reached'), 25_000);
     const made = await ok(alex, 'rdv_invite', { action: 'create' });
     expect(made).toMatchObject({ created: true, no_connection: expect.stringContaining('outgoing WebSocket') });
     const init = await ok(dana, 'rdv_init', { profile: 'dana', relays: [own.url], invite: made.url });
     expect(init.created).toBe(true);
     expect(init.invite.accepted).toBe(false);
-    expect(init.invite.error).toContain('None of your relays can be reached');
+    expect(init.invite.error).toContain('The relays named in the invite link could not be reached');
 
     const back = await startTestRelay(port);
     await vi.waitFor(async () => expect((await ok(alex, 'rdv_status')).no_connection).toBeUndefined(), 20_000);

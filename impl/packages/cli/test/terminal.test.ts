@@ -40,6 +40,8 @@ function snapshot(dir: string): Record<string, string> {
 
 /** Every human-only command (the consent guard's list), with arguments that pass rdv's own usage checks. */
 const HUMAN_ONLY = (file: string): string[][] => [
+  ['uninstall'],
+  ['uninstall', '--with-agents'],
   ['contact', 'grant', 'req-1'],
   ['contact', 'confirm', 'grant-1'],
   ['contact', 'resync', 'rdv1:x'],
@@ -138,6 +140,7 @@ describe('human-only commands need an interactive terminal (issue #126)', () => 
       ['contact', 'list'],
       ['contact', 'alias', 'list'],
       ['service', 'install', '--dry-run'],
+      ['uninstall', '--dry-run'],
       ['contact', 'request', 'john@doe.com', '--label', 'John'],
       ['task', 'request', 'rdv1:x', '--text', 'hi'],
       ['listen'],

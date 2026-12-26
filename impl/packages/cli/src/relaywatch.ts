@@ -8,7 +8,7 @@
 //   relays-degraded  fewer than 2 listening relays are healthy; re-armed only
 //                    after recovery
 // The events carry our own relay URLs and timestamps only: never relay text.
-import { NoRelayAcceptedError, type RelayStatus } from '@rendezvous/core';
+import { NoRelayAcceptedError, proxyProblem, type RelayStatus } from '@rendezvous/core';
 
 /** How long a relay must stay unreachable before the user is told. Default 10 minutes. */
 export const RELAY_DOWN_AFTER_MS = 10 * 60_000;
@@ -19,22 +19,52 @@ export function relayDownAfterMs(env: NodeJS.ProcessEnv = process.env): number {
   return Number.isFinite(n) && n > 0 ? n : RELAY_DOWN_AFTER_MS;
 }
 
+/** How long every relay must be down before it is said: a short drop alarms nobody. */
+export const NO_CONNECTION_AFTER_MS = 10_000;
+
 /**
  * What to tell a person whose computer reaches no relay at all (NOTES 165): the relay-down events wait ten minutes, and
  * until then a new user sees an agent that looks ready and an invite nobody can answer. Ours only: never relay text.
  */
-export const NO_CONNECTION =
-  'None of your relays can be reached from this computer, so nothing leaves or arrives now. Check the internet connection first. ' +
-  'If other sites work, this network probably blocks outgoing WebSocket connections (wss, port 443), or lets programs out only through a proxy, which Rendezvous does not use: try another network, such as a phone hotspot.';
-
-/** True when every relay this home listens on is down. A relay nothing was heard of yet (just started) does not count as down. */
-export function noConnection(relays: RelayStatus[]): boolean {
-  return relays.length > 0 && relays.every((r) => typeof r.down_since === 'string');
+export function noConnectionText(
+  relays: readonly string[] = [],
+  opts: { /** They are the relays of an invite link, not the user's. */ invited?: boolean; /** Not all of them were tried just now. */ some?: boolean; /** Name the proxy (default). Not through a gateway: it is the owner's network. */ proxy?: boolean } = {},
+): string {
+  const start = opts.invited
+    ? 'The relays named in the invite link could not be reached, so it was not accepted. '
+    : opts.some
+      ? 'No relay could be reached for this. '
+      : 'None of your relays can be reached from this computer, so nothing leaves or arrives now. ';
+  const p = proxyProblem();
+  if (p) {
+    const hosts = relays.map((r) => new URL(r).host).join(', ');
+    return (
+      `${start}The proxy ${opts.proxy === false ? '' : `${p.proxy} `}(HTTPS_PROXY) ${p.reason}. ` +
+      `Ask whoever runs it to allow WebSocket connections to ${hosts || 'the relays'}, or, if this computer needs no proxy for them, put them in NO_PROXY.`
+    );
+  }
+  return (
+    `${start}Check the internet connection first. If other sites work, ${opts.invited ? 'those relays may be down for a while, or ' : ''}this network ${opts.invited ? 'may block' : 'probably blocks'} outgoing WebSocket connections (wss, port 443): ` +
+    'try again later or on another network, such as a phone hotspot. If this network needs a proxy, set HTTPS_PROXY for the app that starts Rendezvous.'
+  );
 }
 
-/** True when a publish failed because no connection could be made to any relay (none answered with a refusal of its own). */
-export function failedToConnect(err: unknown): boolean {
-  return err instanceof NoRelayAcceptedError && err.report.rejected.length > 0 && err.report.rejected.every((r) => r.kind === 'connection' || r.kind === 'timeout');
+/** Is every one of `relays` down, going by what the listening process reports? One it has not heard of yet is not. */
+export function allDown(relays: readonly string[], status: readonly RelayStatus[]): boolean {
+  return relays.length > 0 && relays.every((url) => typeof status.find((r) => r.url === url)?.down_since === 'string');
+}
+
+/** The same, and for long enough to say it. `status` must come from a process that listens now: a mark left in relays.json says nothing. */
+export function noConnection(relays: readonly string[], status: readonly RelayStatus[], now = Date.now()): boolean {
+  return allDown(relays, status) && relays.every((url) => now - Date.parse(status.find((r) => r.url === url)!.down_since!) >= NO_CONNECTION_AFTER_MS);
+}
+
+/** The text when a publish failed because no relay could be connected to; undefined when one was only slow or refused, or was not asked (cooling down) and no proxy explains it. */
+export function connectFailure(err: unknown, opts: { proxy?: boolean } = {}): string | undefined {
+  if (!(err instanceof NoRelayAcceptedError)) return undefined;
+  const { rejected, skipped } = err.report;
+  if (!rejected.length || !rejected.every((r) => r.kind === 'connection') || (skipped.length && !proxyProblem())) return undefined;
+  return noConnectionText([...rejected.map((r) => r.url), ...skipped], { ...opts, invited: err.invited, some: skipped.length > 0 });
 }
 
 export type RelayWatchEvent =

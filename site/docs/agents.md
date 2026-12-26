@@ -449,6 +449,10 @@ app yet). ChatGPT on the web or on a phone needs a [gateway](https://rendezvous.
 - **Verify:** ask "What's my rendezvous status?".
 - **Consent:** elicitation unknown; a page opens in your browser instead.
 
+## Behind a company proxy
+
+Relays are reached through the proxy in `HTTPS_PROXY`, except the hosts in `NO_PROXY`. It has to be an `http://` or `https://` proxy that allows WebSocket connections. An app doesn't always pass these variables on; then add them to the entry `rendezvous` in its settings, as in `"env": { "HTTPS_PROXY": "http://proxy.example.com:8080" }`. Fetching files from a link doesn't use the proxy.
+
 ## Maintainers: the skill branch
 
 The skill lives once, in `plugins/rendezvous/skills/rendezvous`. The `skill`

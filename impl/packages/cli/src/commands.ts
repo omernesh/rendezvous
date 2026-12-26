@@ -1806,7 +1806,7 @@ export async function send({ home, out, values, positionals }: Ctx): Promise<voi
     agent.on('send-limit', (l) => (limit = { l, label: agent.book.state.contacts[peer]?.label }));
     try {
       const env = await agent.send(peer, payload);
-      return { env, delivery: agent.deliveryOf(peer, env.seq) };
+      return { env, delivery: agent.deliveryOf(peer, env.seq), label: agent.book.state.contacts[peer]?.label };
     } catch (err) {
       if (err instanceof SendHeldError) return { waits: err, label: agent.book.state.contacts[peer]?.label };
       throw err;
@@ -1827,10 +1827,10 @@ export async function send({ home, out, values, positionals }: Ctx): Promise<voi
     out.emit({ event: 'waits', to: peer, type: payload.type, messages: held, frees_at: l.frees_at }, sendHeldText({ ...l, held }, res.label));
     return;
   }
-  const { env, delivery } = res;
+  const { env, delivery, label } = res;
   // Receipts (issue #104): a contact whose agent confirms delivery is waited for; the listener resends and reports.
   const note = delivery === 'pending' ? '; its receipt is awaited (rdv listen resends it if none comes)' : '';
-  out.emit({ event: 'sent', to: peer, seq: env.seq, type: payload.type, delivery }, `sent ${payload.type} to ${peer} (#${env.seq})${note}`);
+  out.emit({ event: 'sent', to: peer, seq: env.seq, type: payload.type, delivery }, `sent ${payload.type} to ${label !== undefined ? `${JSON.stringify(clean(label))} (${peer})` : peer} (#${env.seq})${note}`);
   if (limit) out.emit(sendLimitView(limit.l, limit.label), sendLimitText(limit.l, limit.label));
 }
 

@@ -2362,11 +2362,11 @@ var require_websocket = __commonJS({
   "node_modules/ws/lib/websocket.js"(exports, module) {
     "use strict";
     var EventEmitter2 = __require("events");
-    var https = __require("https");
-    var http = __require("http");
+    var https2 = __require("https");
+    var http2 = __require("http");
     var net = __require("net");
     var querystring = __require("querystring");
-    var tls = __require("tls");
+    var tls2 = __require("tls");
     var { randomBytes: randomBytes13, createHash: createHash9 } = __require("crypto");
     var { Duplex, Readable } = __require("stream");
     var { URL: URL2 } = __require("url");
@@ -2922,7 +2922,7 @@ var require_websocket = __commonJS({
       }
       const defaultPort = isSecure ? 443 : 80;
       const key = randomBytes13(16).toString("base64");
-      const request = isSecure ? https.request : http.request;
+      const request = isSecure ? https2.request : http2.request;
       const protocolSet = /* @__PURE__ */ new Set();
       let perMessageDeflate;
       opts.createConnection = opts.createConnection || (isSecure ? tlsConnect : netConnect);
@@ -3156,7 +3156,7 @@ var require_websocket = __commonJS({
       if (!options.servername && options.servername !== "") {
         options.servername = net.isIP(options.host) ? "" : options.host;
       }
-      return tls.connect(options);
+      return tls2.connect(options);
     }
     function abortHandshake(websocket, stream, message) {
       websocket._readyState = WebSocket3.CLOSING;
@@ -3457,7 +3457,7 @@ var require_websocket_server = __commonJS({
   "node_modules/ws/lib/websocket-server.js"(exports, module) {
     "use strict";
     var EventEmitter2 = __require("events");
-    var http = __require("http");
+    var http2 = __require("http");
     var { Duplex } = __require("stream");
     var { createHash: createHash9 } = __require("crypto");
     var extension2 = require_extension();
@@ -3541,8 +3541,8 @@ var require_websocket_server = __commonJS({
           );
         }
         if (options.port != null) {
-          this._server = http.createServer((req, res) => {
-            const body = http.STATUS_CODES[426];
+          this._server = http2.createServer((req, res) => {
+            const body = http2.STATUS_CODES[426];
             res.writeHead(426, {
               Connection: "Upgrade",
               "Content-Length": body.length,
@@ -3835,7 +3835,7 @@ var require_websocket_server = __commonJS({
       this.destroy();
     }
     function abortHandshake(socket, code, message, headers) {
-      message = message || http.STATUS_CODES[code];
+      message = message || http2.STATUS_CODES[code];
       headers = {
         Connection: "close",
         "Content-Type": "text/html",
@@ -3844,7 +3844,7 @@ var require_websocket_server = __commonJS({
       };
       socket.once("finish", socket.destroy);
       socket.end(
-        `HTTP/1.1 ${code} ${http.STATUS_CODES[code]}\r
+        `HTTP/1.1 ${code} ${http2.STATUS_CODES[code]}\r
 ` + Object.keys(headers).map((h) => `${h}: ${headers[h]}`).join("\r\n") + "\r\n\r\n" + message
       );
     }
@@ -7198,8 +7198,8 @@ var require_utils = __commonJS({
     var HOST_DELIMS = { "@": "%40", "/": "%2F", "?": "%3F", "#": "%23", ":": "%3A" };
     var HOST_DELIM_RE = /[@/?#:]/g;
     var HOST_DELIM_NO_COLON_RE = /[@/?#]/g;
-    function reescapeHostDelimiters(host2, isIP3) {
-      const re = isIP3 ? HOST_DELIM_NO_COLON_RE : HOST_DELIM_RE;
+    function reescapeHostDelimiters(host2, isIP4) {
+      const re = isIP4 ? HOST_DELIM_NO_COLON_RE : HOST_DELIM_RE;
       re.lastIndex = 0;
       return host2.replace(re, (ch) => HOST_DELIMS[ch]);
     }
@@ -7591,7 +7591,7 @@ var require_schemes = __commonJS({
       urnComponent.nss = (uuidComponent.uuid || "").toLowerCase();
       return urnComponent;
     }
-    var http = (
+    var http2 = (
       /** @type {SchemeHandler} */
       {
         scheme: "http",
@@ -7600,11 +7600,11 @@ var require_schemes = __commonJS({
         serialize: httpSerialize
       }
     );
-    var https = (
+    var https2 = (
       /** @type {SchemeHandler} */
       {
         scheme: "https",
-        domainHost: http.domainHost,
+        domainHost: http2.domainHost,
         parse: httpParse,
         serialize: httpSerialize
       }
@@ -7648,8 +7648,8 @@ var require_schemes = __commonJS({
     var SCHEMES = (
       /** @type {Record<SchemeName, SchemeHandler>} */
       {
-        http,
-        https,
+        http: http2,
+        https: https2,
         ws,
         wss,
         urn,
@@ -7896,12 +7896,12 @@ var require_fast_uri = __commonJS({
       const host2 = matches2[4];
       return hasMalformedPercentEncoding(matches2[3]) || host2 !== void 0 && !isIPLiteral(host2) && hasMalformedPercentEncoding(host2) || hasMalformedPercentEncoding(matches2[6]) || hasMalformedPercentEncoding(matches2[7]) || hasMalformedPercentEncoding(matches2[8]);
     }
-    function canonicalizeHost(parsed, options, schemeHandler, isIP3) {
-      if (hasForbiddenDomainHost(parsed, options, schemeHandler, isIP3)) {
+    function canonicalizeHost(parsed, options, schemeHandler, isIP4) {
+      if (hasForbiddenDomainHost(parsed, options, schemeHandler, isIP4)) {
         parsed.error = parsed.error || MALFORMED_HOST_ERROR;
         return true;
       }
-      if (!options.unicodeSupport && (!schemeHandler || !schemeHandler.unicodeSupport) && parsed.host && !isIPLiteral(parsed.host) && (options.domainHost || schemeHandler && schemeHandler.domainHost) && isIP3 === false && nonSimpleDomain(parsed.host)) {
+      if (!options.unicodeSupport && (!schemeHandler || !schemeHandler.unicodeSupport) && parsed.host && !isIPLiteral(parsed.host) && (options.domainHost || schemeHandler && schemeHandler.domainHost) && isIP4 === false && nonSimpleDomain(parsed.host)) {
         let url2;
         try {
           url2 = new URL("http://" + parsed.host);
@@ -7917,9 +7917,9 @@ var require_fast_uri = __commonJS({
       }
       return false;
     }
-    function hasForbiddenDomainHost(parsed, options, schemeHandler, isIP3) {
+    function hasForbiddenDomainHost(parsed, options, schemeHandler, isIP4) {
       return Boolean(
-        parsed.host && isIP3 === false && !isIPLiteral(parsed.host) && (options.domainHost || schemeHandler && schemeHandler.domainHost) && FORBIDDEN_DOMAIN_HOST_CHARACTER.test(parsed.host)
+        parsed.host && isIP4 === false && !isIPLiteral(parsed.host) && (options.domainHost || schemeHandler && schemeHandler.domainHost) && FORBIDDEN_DOMAIN_HOST_CHARACTER.test(parsed.host)
       );
     }
     function isHostOnlyURL(url2) {
@@ -7942,7 +7942,7 @@ var require_fast_uri = __commonJS({
       let malformedHost = false;
       let malformedIPLiteral = false;
       let malformedScheme = false;
-      let isIP3 = false;
+      let isIP4 = false;
       if (options.reference === "suffix") {
         if (options.scheme) {
           uri = options.scheme + ":" + uri;
@@ -8004,15 +8004,15 @@ var require_fast_uri = __commonJS({
             const bracketedIPLiteral = isIPLiteral(parsed.host);
             const hasIPLiteralBracket = parsed.host.indexOf("[") !== -1 || parsed.host.indexOf("]") !== -1;
             const ipv6result = normalizeIPv6(parsed.host);
-            isIP3 = ipv6result.isIPV6 || ipv6result.isIPVFuture === true;
+            isIP4 = ipv6result.isIPV6 || ipv6result.isIPVFuture === true;
             malformedIPLiteral = hasIPLiteralBracket && (!bracketedIPLiteral || ipv6result.error === true);
-            parsed.host = isIP3 ? ipv6result.host : ipv6result.host.toLowerCase();
+            parsed.host = isIP4 ? ipv6result.host : ipv6result.host.toLowerCase();
             if (malformedIPLiteral) {
               parsed.error = parsed.error || MALFORMED_HOST_ERROR;
               malformedAuthorityOrPort = true;
             }
           } else {
-            isIP3 = true;
+            isIP4 = true;
           }
         }
         if (parsed.scheme === void 0 && parsed.userinfo === void 0 && parsed.host === void 0 && parsed.port === void 0 && parsed.query === void 0 && !parsed.path) {
@@ -8029,14 +8029,14 @@ var require_fast_uri = __commonJS({
         }
         const schemeHandler = getSchemeHandler(options.scheme || parsed.scheme);
         if (!malformedIPLiteral) {
-          malformedHost = canonicalizeHost(parsed, options, schemeHandler, isIP3);
+          malformedHost = canonicalizeHost(parsed, options, schemeHandler, isIP4);
         }
         if (uri.indexOf("%") !== -1 && parsed.host !== void 0 && !malformedIPLiteral) {
-          let host2 = isIP3 ? parsed.host : normalizePercentEncoding(parsed.host, true);
-          if (!isIP3) {
+          let host2 = isIP4 ? parsed.host : normalizePercentEncoding(parsed.host, true);
+          if (!isIP4) {
             host2 = normalizePercentEncoding(host2.toLowerCase());
           }
-          parsed.host = isIP3 || options.scheme !== "null" ? reescapeHostDelimiters(host2, isIP3) : host2;
+          parsed.host = isIP4 || options.scheme !== "null" ? reescapeHostDelimiters(host2, isIP4) : host2;
         }
         if (!schemeHandler || schemeHandler && !schemeHandler.skipNormalize) {
           if (parsed.path) {
@@ -35098,9 +35098,9 @@ function cardAgentName(card) {
   }
 }
 function createCard(key, opts) {
-  const problem = opts.capabilities === void 0 ? null : capabilitiesProblem(opts.capabilities);
-  if (problem)
-    throw new Error(`card: ${problem}`);
+  const problem2 = opts.capabilities === void 0 ? null : capabilitiesProblem(opts.capabilities);
+  if (problem2)
+    throw new Error(`card: ${problem2}`);
   const agentName = opts.agentName === void 0 ? void 0 : cleanAgentName(opts.agentName);
   const body = {
     v: 1,
@@ -35132,9 +35132,9 @@ function reissueCard(key, card, discovery, now = /* @__PURE__ */ new Date()) {
   }, now);
 }
 function reissueCardCapabilities(key, card, capabilities, now = /* @__PURE__ */ new Date()) {
-  const problem = capabilitiesProblem(capabilities);
-  if (problem)
-    throw new Error(`card: ${problem}`);
+  const problem2 = capabilitiesProblem(capabilities);
+  if (problem2)
+    throw new Error(`card: ${problem2}`);
   return resignCard(key, card, { capabilities: [...capabilities] }, now);
 }
 function reissueCardRelays(key, card, relays, now = /* @__PURE__ */ new Date()) {
@@ -36961,9 +36961,9 @@ function grantScope(scope) {
     out.invoke = meet2 ? Object.fromEntries(MEETING_CAPABILITIES.map((u) => [u, {}])) : {};
     return out;
   }
-  const problem = invokeProblem(scope.invoke);
-  if (problem)
-    throw new Error(problem);
+  const problem2 = invokeProblem(scope.invoke);
+  if (problem2)
+    throw new Error(problem2);
   const invoke = {};
   for (const [k, l] of Object.entries(scope.invoke))
     invoke[k] = { ...l };
@@ -37721,9 +37721,9 @@ var ContactBook = class {
     const card = check3.card;
     if (card.id !== from || card.id !== c.peer)
       return { rejected: "foreign-key", reason: "the card is not the sender's" };
-    const problem = cardUpdateProblem(card, { allowWs: opts.allowWs, held: c.card });
-    if (problem)
-      return { rejected: "bounds", reason: problem };
+    const problem2 = cardUpdateProblem(card, { allowWs: opts.allowWs, held: c.card });
+    if (problem2)
+      return { rejected: "bounds", reason: problem2 };
     if (card.created === c.card.created && card.sig === c.card.sig)
       return { unchanged: true };
     const created = parseTimestamp(card.created);
@@ -39210,9 +39210,9 @@ var GroupBook = class {
       }
       return { kind: "future" };
     }
-    const problem = successorProblem(r.state, s2);
-    if (problem)
-      return { kind: "invalid", reason: problem };
+    const problem2 = successorProblem(r.state, s2);
+    if (problem2)
+      return { kind: "invalid", reason: problem2 };
     const change = this.advance(r, s2, ctx, now, { prevState: r.state, before: r.state });
     return { kind: "applied", change, also: this.drainFuture(r, ctx, now) };
   }
@@ -39233,9 +39233,9 @@ var GroupBook = class {
     const approved = r.state;
     let prevState;
     if (s2.epoch === approved.epoch + 1) {
-      const problem = successorProblem(approved, s2);
-      if (problem)
-        return { kind: "invalid", reason: problem };
+      const problem2 = successorProblem(approved, s2);
+      if (problem2)
+        return { kind: "invalid", reason: problem2 };
       prevState = approved;
     } else {
       if (!isAdmin(s2, from))
@@ -41152,9 +41152,9 @@ var Agent = class _Agent extends EventEmitter {
    * the group are dropped. The last admin hands the role on first.
    */
   async leaveGroup(groupId) {
-    const problem = this.groups.leaveProblem(groupId, this.id);
-    if (problem)
-      throw new Error(problem);
+    const problem2 = this.groups.leaveProblem(groupId, this.id);
+    if (problem2)
+      throw new Error(problem2);
     const r = this.groups.group(groupId);
     const peers = r.status === "active" ? leaveRecipients(r, this.id) : [];
     if (r.status === "active") {
@@ -42239,15 +42239,17 @@ var Agent = class _Agent extends EventEmitter {
         this.emit("contact", got.contact);
         return;
       }
-      case "rdv/revoke":
+      case "rdv/revoke": {
+        const label = this.book.state.contacts[from]?.label;
         if (this.book.receiveRevoke(payload, this.id)) {
           this.groups.forgetPeer(from);
           delete this.delivery[from];
           delete this.sent[from];
           this.dropHeld(from);
-          this.emit("revoked", from);
+          this.emit("revoked", from, label);
         }
         return;
+      }
       case CARD_UPDATE_TYPE: {
         if (!this.book.contact(from))
           return this.drop("card update from a non-contact", from);
@@ -45722,6 +45724,128 @@ var import_websocket = __toESM(require_websocket(), 1);
 var import_websocket_server = __toESM(require_websocket_server(), 1);
 var wrapper_default = import_websocket.default;
 
+// packages/core/dist/transport/proxy.js
+import http from "node:http";
+import https from "node:https";
+import { isIP as isIP3 } from "node:net";
+import tls from "node:tls";
+var problem;
+var proxyProblem = () => problem;
+var CONNECT_TIMEOUT_MS = 1e4;
+var bare = (host2) => host2.replace(/^\[|\]$/g, "").toLowerCase();
+var isLoopback = (host2) => host2 === "localhost" || host2.endsWith(".localhost") || host2 === "::1" || /^127\./.test(host2);
+function excluded(host2, port, list3) {
+  return list3.toLowerCase().split(/[\s,]+/).filter(Boolean).some((entry) => {
+    if (entry === "*")
+      return true;
+    const m = /^(.*[^:]):(\d+)$/.exec(entry);
+    const only = m && !isIP3(entry) ? m[2] : void 0;
+    if (only !== void 0 && only !== port)
+      return false;
+    const name = bare(only === void 0 ? entry : m[1]).replace(/^\*?\./, "");
+    return host2 === name || !isIP3(name) && host2.endsWith(`.${name}`);
+  });
+}
+function proxyFor(relay, env = process.env) {
+  const url2 = new URL(relay);
+  const value = (env.https_proxy || env.HTTPS_PROXY || "").trim();
+  if (url2.protocol !== "wss:" || !value)
+    return void 0;
+  const host2 = bare(url2.hostname);
+  if (isLoopback(host2) || excluded(host2, url2.port || "443", env.no_proxy || env.NO_PROXY || ""))
+    return void 0;
+  return value;
+}
+function proxyOptions(relay, lookup, env = process.env) {
+  const value = proxyFor(relay, env);
+  if (value === void 0)
+    return {};
+  const url2 = new URL(relay);
+  const host2 = bare(url2.hostname);
+  return {
+    createConnection: (_options, done) => {
+      const fail4 = (err) => done(err, void 0);
+      if (!lookup || isIP3(host2))
+        return void tunnel(value, host2, host2, url2.port || "443", done);
+      lookup(host2, {}, (err, address2) => {
+        if (err)
+          return fail4(err);
+        const at = typeof address2 === "string" ? address2 : address2[0]?.address;
+        if (!at)
+          return fail4(new Error(`no address for ${host2}`));
+        tunnel(value, host2, at, url2.port || "443", done);
+      });
+    }
+  };
+}
+function tunnel(value, name, address2, port, done) {
+  let shown = "in HTTPS_PROXY";
+  let over = false;
+  const fail4 = (reason) => {
+    if (over)
+      return;
+    over = true;
+    problem = { proxy: shown, reason };
+    done(new Error(`the proxy ${shown} ${reason}`), void 0);
+  };
+  let proxy;
+  try {
+    proxy = new URL(value.includes("://") ? value : `http://${value}`);
+  } catch {
+    return fail4("is not a valid address");
+  }
+  shown = proxy.host;
+  if (proxy.protocol !== "http:" && proxy.protocol !== "https:")
+    return fail4(`is of a kind Rendezvous can't use (${proxy.protocol.slice(0, -1)}); it needs an http one`);
+  const target = `${isIP3(address2) === 6 ? `[${address2}]` : address2}:${port}`;
+  let auth;
+  try {
+    if (proxy.username)
+      auth = `Basic ${Buffer.from(`${decodeURIComponent(proxy.username)}:${decodeURIComponent(proxy.password)}`).toString("base64")}`;
+  } catch {
+    return fail4("has a user name or password that is not written correctly");
+  }
+  const req = (proxy.protocol === "https:" ? https : http).request({
+    host: bare(proxy.hostname),
+    port: proxy.port || (proxy.protocol === "https:" ? 443 : 80),
+    method: "CONNECT",
+    path: target,
+    headers: { host: target, ...auth ? { "proxy-authorization": auth } : {} },
+    agent: false,
+    timeout: CONNECT_TIMEOUT_MS
+  });
+  req.on("timeout", () => {
+    fail4("does not answer");
+    req.destroy();
+  });
+  req.on("error", (err) => fail4(`does not answer (${err.code ?? "connection failed"})`));
+  const refused = (status) => fail4(status === 407 ? "asks for a user name and password (407)" : `refused the connection (${status ?? "no status"})`);
+  req.on("response", (res) => {
+    res.resume();
+    refused(res.statusCode);
+    req.destroy();
+  });
+  req.on("connect", (res, socket, head) => {
+    if (res.statusCode !== 200) {
+      socket.destroy();
+      return refused(res.statusCode);
+    }
+    if (over)
+      return void socket.destroy();
+    over = true;
+    if (head.length)
+      socket.unshift(head);
+    const secure = tls.connect({ socket, ...isIP3(name) ? { host: name } : { servername: name, host: name }, ALPNProtocols: ["http/1.1"] });
+    secure.once("secureConnect", () => problem = void 0);
+    secure.once("error", (err) => {
+      if (!secure.authorized)
+        problem = { proxy: shown, reason: `let us through, but the secure connection to the relay failed (${err.code ?? "TLS error"})` };
+    });
+    done(null, secure);
+  });
+  req.end();
+}
+
 // packages/core/dist/transport/nostr.js
 var ENVELOPE_KIND = 30417;
 var DEFAULT_RELAYS = Object.freeze([
@@ -45749,16 +45873,17 @@ var MAX_EVENT_CONTENT = 128 * 1024;
 var MAX_RELAY_FRAME_BYTES = 1 << 20;
 var QuietWebSocket = class extends wrapper_default {
   constructor(address2, protocols, options) {
-    super(address2, protocols ?? [], { ...options, maxPayload: MAX_RELAY_FRAME_BYTES });
+    super(address2, protocols ?? [], { ...proxyOptions(address2), ...options, maxPayload: MAX_RELAY_FRAME_BYTES });
     this.on("error", () => {
     });
   }
 };
 useWebSocketImplementation(QuietWebSocket);
+var OURS = new Set([...DEFAULT_RELAYS, ...DEFAULT_MIRROR_RELAYS].map((u) => new URL(u).host));
 function lookupWebSocket(lookup) {
   return class extends QuietWebSocket {
     constructor(address2, protocols) {
-      super(address2, Array.isArray(protocols) || typeof protocols === "string" ? protocols : [], { lookup });
+      super(address2, Array.isArray(protocols) || typeof protocols === "string" ? protocols : [], { lookup, ...proxyOptions(address2, OURS.has(new URL(address2).host) ? void 0 : lookup) });
     }
   };
 }
@@ -45789,9 +45914,11 @@ var ConnectError = class extends Error {
 };
 var NoRelayAcceptedError = class extends Error {
   report;
-  constructor(message, report) {
+  invited;
+  constructor(message, report, invited = false) {
     super(message);
     this.report = report;
+    this.invited = invited;
     this.name = "NoRelayAcceptedError";
   }
 };
@@ -46343,7 +46470,7 @@ var NostrTransport = class {
       }
     }
     if (report.accepted.length === 0) {
-      throw new NoRelayAcceptedError(`no relay accepted the event: ${report.rejected.map((r) => `${r.url}: ${r.kind}: ${r.message}`).join("; ")}`, report);
+      throw new NoRelayAcceptedError(`no relay accepted the event: ${report.rejected.map((r) => `${r.url}: ${r.kind}: ${r.message}`).join("; ")}`, report, true);
     }
     return report;
   }
@@ -48746,7 +48873,7 @@ function newTask(run, m, peer, capability2, expires) {
 function outboundLimit(state2, peer, capability2, ctx) {
   const limits = invokeLimits2(ctx.invoke, capability2);
   if (!limits)
-    return `the peer's grant does not let us invoke ${capability2}: their human has not allowed our user to ask for this yet. A plain message works now; ask them there to allow it (they tell their own assistant)`;
+    return `the peer's grant does not let us invoke ${capability2}`;
   const now = ctx.now.getTime();
   if (!Number.isFinite(now))
     return "our clock is unreadable";
@@ -53836,14 +53963,27 @@ function discardDraft(home, taskId, group) {
   home.writeTasks(s2);
   return true;
 }
-async function requestPeer(home, agent, registry2, peer, capability2, opts) {
+function askable(contact, capability2, owner, fn) {
+  try {
+    return engine(fn);
+  } catch (err) {
+    const caps = contact.card?.capabilities ?? [];
+    if (!(err instanceof CliError) || !err.message.includes("grant does not let us invoke"))
+      throw err;
+    const theirs = contact.label !== void 0 ? clean4(contact.label) : fingerprint(contact.peer);
+    if (contact.card && (!caps.includes(TASKS_URI) || !caps.includes(capability2)))
+      throw new CliError(`${owner === "you" ? "" : `${err.message}: `}the agent of ${theirs} does not take this kind of task (${capability2}). A plain message works`);
+    throw new CliError(owner === "you" ? `${theirs} has not allowed you to ask for this yet (${capability2}). A plain message works now: ask them in one to allow it (they tell their own assistant)` : `${err.message}: ${theirs} has not allowed your user to ask for this yet. A plain message works now: your user can ask them in one to allow it (they tell their own assistant)`);
+  }
+}
+async function requestPeer(home, agent, registry2, peer, capability2, opts, owner = "you") {
   const contact = agent.book.contact(peer);
   if (!contact)
     throw new CliError(`no active contact ${peer}`);
   if (opts.files?.length)
     needsFilesExtension(agent, peer);
   const s2 = home.readTasks();
-  const step = engine(() => requestTask(s2.engine, peer, capability2, taskCtx(registry2, contact, "outbound"), {
+  const step = askable(contact, capability2, owner, () => requestTask(s2.engine, peer, capability2, taskCtx(registry2, contact, "outbound"), {
     ...opts.text?.length ? { text: opts.text } : {},
     ...opts.input !== void 0 ? { input: opts.input } : {},
     ...opts.expires !== void 0 ? { expires: opts.expires } : {},
@@ -55471,12 +55611,29 @@ function relayDownAfterMs(env = process.env) {
   const n = Number(env.RDV_RELAY_DOWN_AFTER_MS);
   return Number.isFinite(n) && n > 0 ? n : RELAY_DOWN_AFTER_MS;
 }
-var NO_CONNECTION = "None of your relays can be reached from this computer, so nothing leaves or arrives now. Check the internet connection first. If other sites work, this network probably blocks outgoing WebSocket connections (wss, port 443), or lets programs out only through a proxy, which Rendezvous does not use: try another network, such as a phone hotspot.";
-function noConnection(relays) {
-  return relays.length > 0 && relays.every((r) => typeof r.down_since === "string");
+var NO_CONNECTION_AFTER_MS = 1e4;
+function noConnectionText(relays = [], opts = {}) {
+  const start = opts.invited ? "The relays named in the invite link could not be reached, so it was not accepted. " : opts.some ? "No relay could be reached for this. " : "None of your relays can be reached from this computer, so nothing leaves or arrives now. ";
+  const p = proxyProblem();
+  if (p) {
+    const hosts = relays.map((r) => new URL(r).host).join(", ");
+    return `${start}The proxy ${opts.proxy === false ? "" : `${p.proxy} `}(HTTPS_PROXY) ${p.reason}. Ask whoever runs it to allow WebSocket connections to ${hosts || "the relays"}, or, if this computer needs no proxy for them, put them in NO_PROXY.`;
+  }
+  return `${start}Check the internet connection first. If other sites work, ${opts.invited ? "those relays may be down for a while, or " : ""}this network ${opts.invited ? "may block" : "probably blocks"} outgoing WebSocket connections (wss, port 443): try again later or on another network, such as a phone hotspot. If this network needs a proxy, set HTTPS_PROXY for the app that starts Rendezvous.`;
 }
-function failedToConnect(err) {
-  return err instanceof NoRelayAcceptedError && err.report.rejected.length > 0 && err.report.rejected.every((r) => r.kind === "connection" || r.kind === "timeout");
+function allDown(relays, status) {
+  return relays.length > 0 && relays.every((url2) => typeof status.find((r) => r.url === url2)?.down_since === "string");
+}
+function noConnection(relays, status, now = Date.now()) {
+  return allDown(relays, status) && relays.every((url2) => now - Date.parse(status.find((r) => r.url === url2).down_since) >= NO_CONNECTION_AFTER_MS);
+}
+function connectFailure(err, opts = {}) {
+  if (!(err instanceof NoRelayAcceptedError))
+    return void 0;
+  const { rejected, skipped } = err.report;
+  if (!rejected.length || !rejected.every((r) => r.kind === "connection") || skipped.length && !proxyProblem())
+    return void 0;
+  return noConnectionText([...rejected.map((r) => r.url), ...skipped], { ...opts, invited: err.invited, some: skipped.length > 0 });
 }
 var RelayLinkMonitor = class {
   status;
@@ -55762,7 +55919,7 @@ async function handleLocked(home, real, feed, opts, sweep, events, timeoutMs) {
       messageEvents.set(entry, ev);
       events.push(ev);
     });
-    agent.on("revoked", (peer) => events.push({ obj: { event: "revoked", peer }, human: `revoked by ${clean4(peer)}` }));
+    agent.on("revoked", (peer, label) => events.push({ obj: { event: "revoked", peer, ...label !== void 0 ? { label } : {} }, human: `${label !== void 0 ? `${JSON.stringify(clean4(label))} (${clean4(peer)})` : clean4(peer)} removed you as a contact` }));
     const labelOf2 = (peer) => agent.book.state.contacts[peer]?.label;
     agent.on("delivery-resent", (r) => events.push({ obj: resentView(r, labelOf2(r.peer)), human: resentText(r, labelOf2(r.peer)) }));
     agent.on("delivery-unconfirmed", (u) => events.push({ obj: unconfirmedView(u, labelOf2(u.peer)), human: unconfirmedText(u, labelOf2(u.peer)) }));
@@ -66681,7 +66838,14 @@ function toModelEvent(e, negotiating) {
       return { type: "message", from: agentId2(e.from), seq, payload_type: token(type), payload: untrusted(rest) };
     }
     case "revoked":
-      return { type: "revoked", peer: agentId2(e.peer) };
+      return {
+        type: "revoked",
+        peer: agentId2(e.peer),
+        fingerprint: fp(e.peer),
+        // What our user called them: the contact is gone, so nothing else can say who it was.
+        local_label: typeof e.label === "string" ? safe4(e.label) : null,
+        next_step: "Tell your user once, by the local_label if there is one, that this person ended the contact: messages no longer reach them. A new contact needs a new request or invite."
+      };
     case "auto-approve-on":
       return {
         type: "auto_approve_on",
@@ -68666,8 +68830,9 @@ Your messages and your card go to every relay your agent listens on. Only allow 
       return this.remote ? this.redactPaths(msg) : msg;
     }
     this.humanLog(`error in ${tool}: ${msg}`);
-    if (failedToConnect(err))
-      return `${tool} failed: ${NO_CONNECTION}`;
+    const offline = connectFailure(err, { proxy: !this.remote });
+    if (offline)
+      return `${tool} failed: ${offline}`;
     return `${tool} failed; the details are in the ${this.role} server log (stderr).`;
   }
   /**
@@ -69866,9 +70031,28 @@ ${approveNote(mcp.server.getClientVersion()?.name, form.properties)}`, requested
     const n = this.updates?.notice();
     return n ? { update_available: n } : {};
   }
-  /** Every relay is down (NOTES 165): said at once on what a new user does first, not after the ten minutes of relay_down. */
+  /** Our relays as the process that listens sees them now: this one, or the one this is attached to. */
+  linkStatus(config2) {
+    if (!this.listening)
+      return [];
+    if (this.mode === "attached")
+      return relayHealth(this.home, config2);
+    return this.real?.relayStatus?.() ?? [];
+  }
+  /** Every relay is down (NOTES 165): said on what a new user does first, not after the ten minutes of relay_down. */
   offline(config2 = this.home.readConfig()) {
-    return this.listening && noConnection(relayHealth(this.home, config2)) ? { no_connection: `${NO_CONNECTION} Tell your user this now, in plain words.` } : {};
+    return noConnection(config2.relays, this.linkStatus(config2)) ? { no_connection: `${noConnectionText(config2.relays, { proxy: !this.remote })} Tell your user this now, in plain words.` } : {};
+  }
+  /** The same for an invite just made: if every relay is down but only just, see first whether that lasts. */
+  async offlineSoon() {
+    const config2 = this.home.readConfig();
+    while (allDown(config2.relays, this.linkStatus(config2))) {
+      const r = this.offline(config2);
+      if (r.no_connection)
+        return r;
+      await new Promise((resolve6) => setTimeout(resolve6, 250));
+    }
+    return {};
   }
   status() {
     if (!this.home.initialized())
@@ -71288,9 +71472,10 @@ Anyone who gets the link first can use it, so send it only to the person you mea
     if (standing)
       this.humanLog(`whoever uses invite ${r.invite_id} goes on auto-approve for ${standing.covers.join(", ")} at that moment, until you turn it off. Revoke the invite and nothing is left of this.`);
     const ownerOnly = this.remote !== void 0 && standing !== void 0;
+    const offline = await this.offlineSoon();
     return new PrivateResult({
       created: true,
-      ...this.offline(),
+      ...offline,
       invite_id: r.invite_id,
       expires: r.expires,
       tier: r.tier,
@@ -72266,7 +72451,7 @@ ${describeAgreed(task)}`, {
             text: a.text !== void 0 ? [a.text] : [],
             ...a.input !== void 0 ? { input: a.input } : {},
             ...a.expires !== void 0 ? { expires: a.expires } : {}
-          });
+          }, "your user");
         });
         await this.publishTaskRun(r);
         return {

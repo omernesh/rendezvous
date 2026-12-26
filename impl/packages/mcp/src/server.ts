@@ -253,8 +253,9 @@ import {
   dropNews,
   pendingNews,
   RelayLinkMonitor,
-  NO_CONNECTION,
-  failedToConnect,
+  noConnectionText,
+  allDown,
+  connectFailure,
   noConnection,
   DeliveryClock,
   contactFilter,
@@ -2517,7 +2518,8 @@ export class RdvMcpServer {
       return this.remote ? (this.redactPaths(msg) as string) : msg;
     }
     this.humanLog(`error in ${tool}: ${msg}`);
-    if (failedToConnect(err)) return `${tool} failed: ${NO_CONNECTION}`;
+    const offline = connectFailure(err, { proxy: !this.remote });
+    if (offline) return `${tool} failed: ${offline}`;
     return `${tool} failed; the details are in the ${this.role} server log (stderr).`;
   }
 
@@ -4141,9 +4143,27 @@ export class RdvMcpServer {
     return n ? { update_available: n } : {};
   }
 
-  /** Every relay is down (NOTES 165): said at once on what a new user does first, not after the ten minutes of relay_down. */
+  /** Our relays as the process that listens sees them now: this one, or the one this is attached to. */
+  private linkStatus(config: Config): RelayStatus[] {
+    if (!this.listening) return [];
+    if (this.mode === 'attached') return relayHealth(this.home, config);
+    return (this.real as { relayStatus?: () => RelayStatus[] } | undefined)?.relayStatus?.() ?? [];
+  }
+
+  /** Every relay is down (NOTES 165): said on what a new user does first, not after the ten minutes of relay_down. */
   private offline(config = this.home.readConfig()): { no_connection?: string } {
-    return this.listening && noConnection(relayHealth(this.home, config)) ? { no_connection: `${NO_CONNECTION} Tell your user this now, in plain words.` } : {};
+    return noConnection(config.relays, this.linkStatus(config)) ? { no_connection: `${noConnectionText(config.relays, { proxy: !this.remote })} Tell your user this now, in plain words.` } : {};
+  }
+
+  /** The same for an invite just made: if every relay is down but only just, see first whether that lasts. */
+  private async offlineSoon(): Promise<{ no_connection?: string }> {
+    const config = this.home.readConfig();
+    while (allDown(config.relays, this.linkStatus(config))) {
+      const r = this.offline(config);
+      if (r.no_connection) return r;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    return {};
   }
 
   private status() {
@@ -5719,10 +5739,11 @@ export class RdvMcpServer {
     // The link goes only to the caller (and, through the gateway, to the owner's approval page): never into the shared event log.
     // Remote and armed: the link would carry a standing approval, so it goes only to the owner's page, never to the asking assistant (NOTES 112).
     const ownerOnly = this.remote !== undefined && standing !== undefined;
+    const offline = await this.offlineSoon();
     return new PrivateResult(
       {
         created: true,
-        ...this.offline(),
+        ...offline,
         invite_id: r.invite_id,
         expires: r.expires,
         tier: r.tier,
@@ -6905,7 +6926,7 @@ export class RdvMcpServer {
             text: a.text !== undefined ? [a.text] : [],
             ...(a.input !== undefined ? { input: a.input } : {}),
             ...(a.expires !== undefined ? { expires: a.expires } : {}),
-          });
+          }, 'your user');
         });
         await this.publishTaskRun(r);
         return {

@@ -51,10 +51,18 @@ node_hint() {
   hint='Get Node.js 20 or newer from https://nodejs.org/en/download'
   system=$(uname -s 2>/dev/null) || system=''
   if [ "$system" = Darwin ]; then
-    if command -v brew >/dev/null 2>&1; then hint='Install it with: brew install node'; fi
+    if command -v brew >/dev/null 2>&1; then hint='Install it with: brew install node'
+    else
+      # Node.js's own installer: its file name carries the version, so the line asks for it.
+      hint='Paste this line; it downloads and opens the installer from nodejs.org:
+  cd ~/Downloads && f=$(curl -fsSL https://nodejs.org/dist/latest-v26.x/SHASUMS256.txt | grep -o "node-v.*[.]pkg") && curl -fO "https://nodejs.org/dist/latest-v26.x/$f" && open "$f"
+Click through it'
+    fi
   elif command -v apt-get >/dev/null 2>&1; then
     major=$(LC_ALL=C apt-cache policy nodejs 2>/dev/null | sed -n 's/^ *Candidate: *\([0-9]*:\)\{0,1\}\([0-9][0-9]*\)\..*/\2/p')
-    if [ "${major:-0}" -ge 20 ]; then hint='Install it with: sudo apt-get install nodejs'; fi
+    if [ "${major:-0}" -ge 20 ]; then hint='Install it with: sudo apt-get install nodejs'
+    elif command -v snap >/dev/null 2>&1; then hint='Install it with: sudo snap install node --classic'
+    else hint='Install it with: curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash - && sudo apt-get install -y nodejs'; fi
   elif [ -f /etc/fedora-release ]; then hint='Install it with: sudo dnf install nodejs'
   elif command -v pacman >/dev/null 2>&1; then hint='Install it with: sudo pacman -S nodejs'
   fi

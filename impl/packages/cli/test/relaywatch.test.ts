@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { NoRelayAcceptedError, type RelayErrorKind, type RelayStatus } from '@rendezvous/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Home } from '../src/home.js';
-import { RelayLinkMonitor, failedToConnect, noConnection, relayDownAfterMs } from '../src/relaywatch.js';
+import { RelayLinkMonitor, connectFailure, noConnection, relayDownAfterMs } from '../src/relaywatch.js';
 
 const st = (url: string, down_since: string | null | undefined, extra: Partial<RelayStatus> = {}): RelayStatus => ({
   url,
@@ -17,21 +17,25 @@ const st = (url: string, down_since: string | null | undefined, extra: Partial<R
 });
 
 describe('no connection at all (NOTES 165)', () => {
-  it('only when every relay is down, never for one that has not reported yet', () => {
-    const t = '2026-01-01T00:00:00.000Z';
-    expect(noConnection([])).toBe(false);
-    expect(noConnection([st('wss://a', null), st('wss://b', null)])).toBe(false);
-    expect(noConnection([st('wss://a', t), st('wss://b', null)])).toBe(false);
-    expect(noConnection([st('wss://a', t), st('wss://b', undefined)])).toBe(false);
-    expect(noConnection([st('wss://a', t), st('wss://b', t)])).toBe(true);
+  const t = '2026-01-01T00:00:00.000Z';
+  const later = Date.parse(t) + 10_000;
+  const ours = ['wss://a', 'wss://b'];
+  it('only when every relay is down for ten seconds, never for one that has not reported yet', () => {
+    expect(noConnection([], [], later)).toBe(false);
+    expect(noConnection(ours, [], later)).toBe(false);
+    expect(noConnection(ours, [st('wss://a', t), st('wss://b', null)], later)).toBe(false);
+    expect(noConnection(ours, [st('wss://a', t), st('wss://b', undefined)], later)).toBe(false);
+    expect(noConnection(ours, [st('wss://a', t), st('wss://b', t)], later - 1)).toBe(false);
+    // A mirror that is up is none of ours.
+    expect(noConnection(ours, [st('wss://a', t), st('wss://b', t), st('wss://c', null)], later)).toBe(true);
   });
 
-  it('a publish that a relay answered with a refusal is no connection problem', () => {
-    const err = (...kinds: RelayErrorKind[]) => new NoRelayAcceptedError('x', { accepted: [], skipped: [], rejected: kinds.map((kind) => ({ url: 'wss://a', kind, message: '' })) });
-    expect(failedToConnect(err('connection', 'timeout'))).toBe(true);
-    expect(failedToConnect(err('connection', 'blocked'))).toBe(false);
-    expect(failedToConnect(err())).toBe(false);
-    expect(failedToConnect(new Error('connection'))).toBe(false);
+  it('a failed publish: only when no relay could be connected to, and whose relays they were', () => {
+    const err = (kinds: RelayErrorKind[], skipped: string[] = [], invited = false) =>
+      new NoRelayAcceptedError('x', { accepted: [], skipped, rejected: kinds.map((kind) => ({ url: 'wss://a', kind, message: '' })) }, invited);
+    expect(connectFailure(err(['connection', 'connection']))).toMatch(/^None of your relays/);
+    expect(connectFailure(err(['connection'], [], true))).toMatch(/^The relays named in the invite link could not be reached/);
+    for (const e of [err(['connection', 'timeout']), err(['blocked']), err([]), err(['connection'], ['wss://b']), new Error('connection')]) expect(connectFailure(e)).toBeUndefined();
   });
 });
 

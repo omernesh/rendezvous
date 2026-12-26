@@ -363,7 +363,8 @@ describe('rdv commands', () => {
 
       const rv = await rdv(['contact', 'revoke', card.id], alexHome);
       expect(rv.lines[0]).toMatchObject({ event: 'revoked', peer: card.id });
-      await johnL.waitFor((l) => l.event === 'revoked', 'john sees revoke', 10_000);
+      const gone = await johnL.waitFor((l) => l.event === 'revoked', 'john sees revoke', 10_000);
+      expect(gone.peer).toMatch(/^rdv1:/);
     } finally {
       await Promise.all([johnL.stop(), alexL.stop()]);
     }

@@ -876,6 +876,26 @@ export function discardDraft(home: Home, taskId: string, group?: string): boolea
 }
 
 /**
+ * The first thing an inviter tries is often a task, and an accepted invite allows only messages (NOTES 165). So the
+ * refusal says what works and who can change it, unless their agent doesn't do such tasks at all: then no yes helps.
+ */
+function askable<T>(contact: Contact, capability: string, owner: 'you' | 'your user', fn: () => T): T {
+  try {
+    return engine(fn);
+  } catch (err) {
+    const caps = contact.card?.capabilities ?? [];
+    if (!(err instanceof CliError) || !err.message.includes('grant does not let us invoke')) throw err;
+    const theirs = contact.label !== undefined ? clean(contact.label) : fingerprint(contact.peer);
+    if (contact.card && (!caps.includes(TASKS_URI) || !caps.includes(capability))) throw new CliError(`${owner === 'you' ? '' : `${err.message}: `}the agent of ${theirs} does not take this kind of task (${capability}). A plain message works`);
+    throw new CliError(
+      owner === 'you'
+        ? `${theirs} has not allowed you to ask for this yet (${capability}). A plain message works now: ask them in one to allow it (they tell their own assistant)`
+        : `${err.message}: ${theirs} has not allowed your user to ask for this yet. A plain message works now: your user can ask them in one to allow it (they tell their own assistant)`,
+    );
+  }
+}
+
+/**
  * Ask a contact for a task. Checked against what the peer's grant lets us
  * invoke (effectiveInvoke of its grant to us) and against its card: a peer
  * whose card does not list tasks/v1 and the capability gets nothing (SPEC
@@ -888,12 +908,13 @@ export async function requestPeer(
   peer: string,
   capability: string,
   opts: { text?: string[]; input?: unknown; expires?: string; files?: TaskPart[] },
+  owner: 'you' | 'your user' = 'you',
 ): Promise<TaskRun & { taskId: string }> {
   const contact = agent.book.contact(peer);
   if (!contact) throw new CliError(`no active contact ${peer}`);
   if (opts.files?.length) needsFilesExtension(agent, peer);
   const s = home.readTasks();
-  const step = engine(() =>
+  const step = askable(contact, capability, owner, () =>
     requestTask(s.engine, peer, capability, taskCtx(registry, contact, 'outbound'), {
       ...(opts.text?.length ? { text: opts.text } : {}),
       ...(opts.input !== undefined ? { input: opts.input } : {}),
@@ -938,7 +959,7 @@ export async function holdRequest(
     created: now.toISOString(),
   };
   // Refused now, not at release, if it could not be sent as it stands (a dry run on a copy; nothing is kept of it).
-  engine(() => requestTask(structuredClone(s.engine), peer, capability, taskCtx(registry, contact, 'outbound', now), requestOptions(held, contact)));
+  askable(contact, capability, 'you', () => requestTask(structuredClone(s.engine), peer, capability, taskCtx(registry, contact, 'outbound', now), requestOptions(held, contact)));
   s.requests = { ...(s.requests ?? {}), [held.id]: held };
   pruneReleases(s, now);
   if (!s.requests || !Object.hasOwn(s.requests, held.id)) throw new CliError('that request could not be held (its deadline has passed)');

@@ -8,7 +8,8 @@ import * as svc from './service.js';
 import { CliError, Home, RelayPublishError } from './home.js';
 import { processIsInteractive, rdvHumanOnly } from './humanonly.js';
 import { clean } from './output.js';
-import { NO_CONNECTION, failedToConnect } from './relaywatch.js';
+import { uninstallCmd } from './uninstall.js';
+import { connectFailure } from './relaywatch.js';
 import { Output } from './output.js';
 
 type Options = NonNullable<ParseArgsConfig['options']>;
@@ -619,6 +620,13 @@ const COMMANDS: Record<string, Command> = {
     options: { 'dry-run': { type: 'boolean' } },
     run: connectCmd,
   },
+  uninstall: {
+    usage: 'rdv uninstall [--dry-run] [--with-agents]',
+    summary: 'Take Rendezvous off this computer: shows what it removes and asks first. Your agents (keys, contacts) stay unless you add --with-agents. --dry-run only shows it',
+    args: 0,
+    options: { 'dry-run': { type: 'boolean' }, 'with-agents': { type: 'boolean' } },
+    run: uninstallCmd,
+  },
   'service install': {
     usage: 'rdv service install [--dry-run]',
     summary: 'Keep this agent reachable while no chat or terminal is open: a background "rdv listen" started at login (scheduled task, LaunchAgent or systemd user unit)',
@@ -792,8 +800,8 @@ export async function main(argv: string[], opts: MainOptions = {}): Promise<numb
       out.error(err instanceof RelayPublishError ? err.detailed((t) => clean(t)) : err.message);
       return err.exitCode;
     }
-    if (failedToConnect(err)) out.error(NO_CONNECTION);
-    out.error((err as Error)?.message ?? String(err));
+    const why = connectFailure(err);
+    out.error(`${why ? `${why}\n` : ''}${(err as Error)?.message ?? String(err)}`);
     return 1;
   }
 }

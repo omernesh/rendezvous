@@ -628,7 +628,14 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
       return { type: 'message', from: agentId(e.from), seq, payload_type: token(type), payload: untrusted(rest) };
     }
     case 'revoked':
-      return { type: 'revoked', peer: agentId(e.peer) };
+      return {
+        type: 'revoked',
+        peer: agentId(e.peer),
+        fingerprint: fp(e.peer),
+        // What our user called them: the contact is gone, so nothing else can say who it was.
+        local_label: typeof e.label === 'string' ? safe(e.label) : null,
+        next_step: 'Tell your user once, by the local_label if there is one, that this person ended the contact: messages no longer reach them. A new contact needs a new request or invite.',
+      };
     case 'auto-approve-on':
       // Our own listener (NOTES 112): an invite with the owner's choice on it was redeemed, by this contact. The fields are ours; checked anyway.
       return {

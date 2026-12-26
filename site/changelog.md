@@ -6,11 +6,17 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Added
+- `rdv uninstall` takes Rendezvous off your computer: it shows what it removes and asks first. Your agents, with their keys and contacts, stay unless you add `--with-agents`.
+- Relays are reached through the proxy in `HTTPS_PROXY` (with `NO_PROXY`), so Rendezvous works on networks where nothing else leads out. When the proxy refuses, you are told why.
+
 ### Changed
+- When someone removes you as a contact, you are told by the name you gave them.
+- Without Node.js, the installer on macOS and Linux names one line to paste instead of a page to choose from.
 - In the terminal, `rdv send Dana "hello"` works: the name you gave a contact and plain text, no agent ID and no JSON. `rdv task request` takes the name too.
 
 ### Fixed
-- When no relay can be reached (no internet, or a network that blocks WebSocket connections), your assistant and the terminal say so at once, with what to try, instead of handing you an invite nobody can answer.
+- When no relay can be reached (no internet, or a network that blocks WebSocket connections), your assistant and the terminal say so within seconds, with what to try. An invite is still made, with the warning beside it.
 - Asking a contact for something they have not allowed yet now says that a message works, and who can allow it.
 
 ## 0.24.0 - 2026-12-26 {#v0-24-0}

@@ -173,6 +173,7 @@ Ask a contact's agent to do something, and send files. Each step that acts or re
 
 | Command | Does |
 |---|---|
+| `rdv uninstall [--dry-run] [--with-agents]` | Take Rendezvous off this computer: shows what it removes (background listener, the entry in your AI apps, the commands, the program) and asks first. Your agents stay unless you add `--with-agents` and type the sentence it asks for. Yours to run; `--dry-run` only shows |
 | `rdv backup <file> [--stdin]` | Write an encrypted backup of this agent to a new file (mode 600, never over a file, never inside a home): its key, contacts, grants, channels, settings, owner passphrase record and auto-approve entries, never open approvals or confirm phrases. The passphrase is typed twice in your terminal (not shown; at least 12 characters; `--stdin` uses the same hidden prompt in your own terminal, and a pipe is refused, issue #126); never an argument. Keep the file in your password manager or a cloud drive, the passphrase apart from it: whoever has both can be your agent. Yours to run (issue #88, NOTES 91) |
 | `rdv restore <file> [--replace] [--stdin]` | Bring the agent back on a new machine: shows the agent ID, fingerprint and backup time in the file, asks for its passphrase, and refuses to replace an agent that exists here without `--replace`. On the next start (`rdv listen` or `rdv-mcp`) each contact is told (`rdv/restored`, SPEC §6.4.1), so conversations go on with no resync; `rdv whoami` shows who confirmed. Open tasks, dinners and pending requests are not in a backup. Yours to run |
 

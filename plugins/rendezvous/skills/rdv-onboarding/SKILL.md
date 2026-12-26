@@ -41,7 +41,8 @@ first contact.
    `rdv group remove`, `rdv group terms` (what members may ask of the user's
    agent) and `rdv group promote` (hands on the admin role), `rdv backup`
    and `rdv restore` (the agent's key; use `rdv_backup`, whose passphrase
-   the user types into its approval form), `rdv service install` (tool:
+   the user types into its approval form), `rdv uninstall` (takes Rendezvous
+   off the computer; `--dry-run` only shows), `rdv service install` (tool:
    `rdv_service` "install"), `rdv invite create` (tool: `rdv_invite`
    "create"; whoever opens the link first becomes a contact without asking
    again), and
