@@ -12,7 +12,7 @@ import { npmCopy } from '@rendezvous/cli/lib';
 import { VERSION } from '@rendezvous/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error a plain script without types
-import { addLinks, npmFiles, packPackage, pinButtons, registryEntry, writePackage } from '../../../scripts/npm.mjs';
+import { addLinks, BUTTON_PAGES, NPM_LIVE, npmFiles, packPackage, pinButtons, registryEntry, writePackage } from '../../../scripts/npm.mjs';
 // @ts-expect-error a plain script without types
 import { releaseFiles } from '../../../scripts/release.mjs';
 
@@ -127,5 +127,21 @@ describe('the Add buttons', () => {
     expect(on).toContain(`href="${links.vscode}"`);
     expect(pinButtons(on, '1.2.3', false)).toBe(page);
     expect(() => pinButtons('no place', '1.2.3', true)).toThrow('Cursor');
+  });
+
+  it('stand wherever a page offers Cursor or VS Code, all for this release', () => {
+    for (const [name, then] of Object.entries(BUTTON_PAGES)) {
+      const html = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'site', name), 'utf8');
+      expect(pinButtons(html, VERSION, NPM_LIVE, then) === html, `${name}: run npm run release`).toBe(true);
+      expect(html.split('href="cursor:').length - 1, name).toBe(name === 'index.html' ? 2 : 1);
+      expect(html.split('href="vscode:').length - 1, name).toBe(name === 'index.html' ? 2 : 1);
+    }
+  });
+
+  it('fill in every place on a page', () => {
+    const on = pinButtons(page + page, '1.2.3', true, 'give it the sentence');
+    expect(on.split(addLinks('1.2.3').cursor).length - 1).toBe(2);
+    expect(on).toContain('Then give it the sentence.');
+    expect(pinButtons(on, '1.2.3', false)).toBe(page + page);
   });
 });

@@ -14,11 +14,11 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=750a860b09">
+<link rel="stylesheet" href="/style.css?v=25124e835a">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/invite.js?v=e43cb1016e" defer></script>
-<script src="/app.js?v=4fc119208f" defer></script>
+<script src="/invite.js?v=9b26eb9b93" defer></script>
+<script src="/app.js?v=b13ab27186" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -87,6 +87,14 @@
     </div>
     <div role="tabpanel" id="new-panel-other" aria-labelledby="new-tab-other" hidden>
       <p class="app-pick" id="app-pick-row" hidden><label for="app-pick">Your app</label> <select id="app-pick"><option value="cursor">Cursor</option><option value="vscode">VS Code</option><option value="codex">Codex CLI</option><option value="antigravity">Antigravity</option><option value="gemini">Gemini CLI</option><option value="windsurf">Windsurf</option><option value="grok">Grok Build</option><option value="hermes">Hermes Agent</option><option value="muse">Muse Code</option></select></p>
+      <div data-app-add="cursor">
+        <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4yMy4wIl19">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then give it <a href="#say">the sentence above</a>.</p><!-- /add-cursor -->
+        <p class="fine">Or with one line in a terminal:</p>
+      </div>
+      <div data-app-add="vscode" hidden>
+        <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.23.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then give it <a href="#say">the sentence above</a>.</p><!-- /add-vscode -->
+        <p class="fine">Or with one line in a terminal:</p>
+      </div>
       <ol class="steps">
         <li><div class="step-text"><h3>Install and connect</h3><p>One line in a terminal. It installs Rendezvous and adds it to <span id="app-name">Cursor</span>. Needs only Node.js 20 or newer; no administrator rights. The first is for macOS and Linux, the second for Windows PowerShell. <a href="/install.sh">Read install.sh</a> · <a href="/install.ps1">install.ps1</a>.</p></div>
           <div class="cmd-stack">

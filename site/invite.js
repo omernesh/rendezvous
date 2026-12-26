@@ -324,6 +324,7 @@
     var fillApp = function () {
       byId('app-name').textContent = pick.options[pick.selectedIndex].text;
       document.querySelectorAll('.app-arg').forEach(function (el) { el.textContent = pick.value; });
+      document.querySelectorAll('[data-app-add]').forEach(function (el) { el.hidden = el.getAttribute('data-app-add') !== pick.value; });
     };
     pick.addEventListener('change', fillApp);
     byId('app-pick-row').hidden = false;

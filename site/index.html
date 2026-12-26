@@ -26,9 +26,9 @@
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
 <link rel="preload" href="/fonts/sora-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=750a860b09">
+<link rel="stylesheet" href="/style.css?v=25124e835a">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/app.js?v=4fc119208f" defer></script>
+<script src="/app.js?v=b13ab27186" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -110,6 +110,8 @@
           <p class="fine">Then restart it and say: <strong>Set up Rendezvous</strong>. Needs Node.js 20 or newer. <a href="#setup">All the steps</a></p>
         </div>
         <div role="tabpanel" id="hero-panel-cursor" aria-labelledby="hero-tab-cursor" hidden>
+          <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4yMy4wIl19">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p><!-- /add-cursor -->
+          <p class="fine pick-or">Or one line in a terminal, then restart Cursor:</p>
           <div class="install-mini">
             <div class="tablist" role="tablist" aria-label="Your system" data-tabs>
               <button role="tab" type="button" id="hero-cursor-unix" aria-controls="hero-cursor-unix-panel" aria-selected="true" data-os="unix">macOS / Linux</button>
@@ -118,10 +120,14 @@
             <div role="tabpanel" id="hero-cursor-unix-panel" aria-labelledby="hero-cursor-unix" class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- cursor</code></div>
             <div role="tabpanel" id="hero-cursor-win-panel" aria-labelledby="hero-cursor-win" class="cmd cmd-hero cmd-ps" hidden><code>$env:RDV_CONNECT='cursor'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
           </div>
-          <p class="fine">Then restart it and say: <strong>Set up Rendezvous</strong>. Needs Node.js 20 or newer. <a href="#setup">All the steps</a></p>
+          <p class="fine"><a href="#setup">All the steps</a></p>
         </div>
         <div role="tabpanel" id="hero-panel-other" aria-labelledby="hero-tab-other" hidden>
           <p class="app-pick" data-app-pick hidden><label for="hero-app">Your app</label> <select id="hero-app"><option value="vscode">VS Code</option><option value="antigravity">Antigravity</option><option value="gemini">Gemini CLI</option><option value="windsurf">Windsurf</option><option value="grok">Grok Build</option><option value="hermes">Hermes Agent</option><option value="muse">Muse Code</option></select></p>
+          <div data-app-add="vscode">
+            <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.23.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p><!-- /add-vscode -->
+            <p class="fine pick-or">Or one line in a terminal:</p>
+          </div>
           <div class="install-mini">
             <div class="tablist" role="tablist" aria-label="Your system" data-tabs>
               <button role="tab" type="button" id="hero-other-unix" aria-controls="hero-other-unix-panel" aria-selected="true" data-os="unix">macOS / Linux</button>

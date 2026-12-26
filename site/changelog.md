@@ -6,6 +6,9 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+### Changed
+- Cursor and VS Code: the front page's app picker and the invite pages start with an "Add to" button. No terminal and no restart; the terminal line stays below it ([#173](https://github.com/omernesh/rendezvous/issues/173)).
+
 ## 0.23.0 - 2026-12-26 {#v0-23-0}
 
 ### Added
