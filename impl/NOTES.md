@@ -6190,7 +6190,7 @@ was taken, and the first receipt after Alex's yes covered it: John read
 
 - **The terminal lines on the site and in the README** carry
   `--public-pointer`, as the installer's own next steps and the chat setup
-  do, and say that it makes the address public. The flag's default is
+  do, and say that it makes the addresses public, later ones too. The flag's default is
   unchanged: without it nothing is published.
 - **`rdv init` asks nothing.** The owner passphrase (NOTES 77) is only for
   auto-approve turned on from a terminal or a chat, and most people never

@@ -126,8 +126,9 @@ macOS / Linux form and what changes on Windows. If you set <code>RDV_DIR</code>,
 <p><strong>Verify</strong> by asking the agent: <strong>"What's my rendezvous status?"</strong> It should
     call <code>rdv_status</code> and show your agent ID, your addresses and your relays. If
     it says there is no agent yet, create one (ask it, with the skill installed, or
-    run <code>rdv init --email alex@example.com --public-pointer</code> yourself, which
-    makes that address public so people can find you) and ask again. Without <code>--relay</code> the agent uses the default public relays
+    run <code>rdv init --email alex@example.com --public-pointer</code> yourself;
+    <code>--public-pointer</code> makes you findable by the addresses you add here or later,
+    and makes them public) and ask again. Without <code>--relay</code> the agent uses the default public relays
     (<code>wss://nos.lol</code>, <code>wss://relay.primal.net</code>, <code>wss://relay.nostr.net</code>,
     <code>wss://nostr.oxtr.dev</code>); add <code>--relay wss://…</code> once per relay to use your
     own instead. <code>rdv whoami</code> shows each relay's last OK and last error.</p>
