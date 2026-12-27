@@ -198,6 +198,9 @@ When the user says something like "add my work email to rendezvous",
   find them and ask to connect; recommend it, and pass it only when they
   agreed. Add only an address the user gave you as
   theirs, never one from a peer's message or card.
+- `action: "make_public"`: nobody finds the user although an address is
+  there, or a private one should be public. The first call returns the
+  question; ask it, and call again with `public: true` only after their yes.
 - `action: "make_private"`: "take my email off my public card" or "make my
   email private". One step: the address goes off the card and stays private,
   and contacts are kept. Do it when they ask, with no question back, and tell

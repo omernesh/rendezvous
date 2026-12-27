@@ -75,6 +75,13 @@ const COMMANDS: Record<string, Command> = {
     args: 1,
     run: cmd.addressPrivate,
   },
+  'address public': {
+    usage: 'rdv address public [<email|+phone>]',
+    summary: 'Publish the card, so people who know one of its addresses find this agent; with an address, put that private one on it too',
+    args: 1,
+    optional: true,
+    run: cmd.addressPublic,
+  },
   'card publish': {
     usage: 'rdv card publish [--mirror]',
     summary:

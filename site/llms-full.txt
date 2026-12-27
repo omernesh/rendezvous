@@ -289,7 +289,8 @@ app yet). ChatGPT on the web or on a phone needs a [gateway](https://rendezvous.
   At the start Codex says "Hooks need review". They are the consent guard, the search for agents in your messages and the
   line about what arrived. Choose "Trust all and continue". Tried with Codex CLI 0.180.0.
 
-  To update: `codex plugin marketplace upgrade rendezvous`, then restart Codex.
+  To update: `codex plugin marketplace upgrade rendezvous`, then restart Codex. It asks about the hooks again after every
+  update: choose "Trust all and continue" again. Until then the consent guard and the line about what arrived are off.
 - **Or the installer** above, also for the ChatGPT desktop app; `rdv connect chatgpt` and `rdv connect codex` do the
   same. Then restart the app, or start a new Codex session. Use either the plugin or the installer's entry, not both: they
   start the same server.
@@ -1584,6 +1585,7 @@ Commands follow the order you use them: set up an identity, find and connect to 
 | `rdv address list` | Our addresses, each public (on the card, answers probes; with its topic) or private (kept in `config.json` only) |
 | `rdv address add <email\|+phone> [--public\|--private]` | Add one (default public). `--public` with the first address of an agent that has none also turns the public pointer on, so people find it (NOTES 186). A public one re-signs the card with a later `created`, republishes it if the public pointer is on, and a running `listen` / `rdv-mcp` starts answering probes on it within a second. Duplicates (in any spelling) and a ninth address are refused |
 | `rdv address remove <email\|+phone>` | Remove one: probes on it are refused at once and its topic is dropped; with the public pointer on, the new card is also published on the removed topic, replacing the old one there. Contacts are kept (NOTES 63) |
+| `rdv address public [<email\|+phone>]` | Turn the public pointer on and publish the card, so people who know a listed address find this agent; with an address, also put that private one on the card (NOTES 186) |
 | `rdv address private <email\|+phone>` | Take a public address off the card in one step and keep it private; the new card replaces the old one on the relays, contacts are kept (NOTES 122) |
 | `rdv relays list` | The relays the agent listens on (envelopes and the card go there; keep it small), with their health, and its discovery mirrors (the card only). A default relay that stays down for a day is replaced on its own while the agent listens, one you added never (NOTES 160; off with `RDV_UPDATE_CHECK=off`) |
 | `rdv relays add <wss://…> [--mirror]` | Listen on another relay (at most 8): re-signs the card with it, republishes it if the public pointer is on, and a running `listen` / `rdv-mcp` subscribes there within a second. `wss://` only; `ws://` only for a relay on this machine. `--mirror`: add a discovery mirror instead (config only) |
@@ -5591,6 +5593,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Fixed
 - Someone who joined by an invite link can add their email later and be found by it. Your assistant asks first whether it may be public. In a terminal, use `rdv address add` with `--public`.
+- When you have an address but nobody can find you by it, your assistant now says why and offers one step that makes your card public, after your yes. In a terminal: `rdv address public`.
 - When setup makes your agent but the invite can't be sent, the approval page says so. Before, it said "Approved".
 
 ## 0.29.1 - 2026-12-27 {#v0-29-1}

@@ -87,6 +87,32 @@ describe('the public card at setup', () => {
     expect((await ok(s, 'rdv_status')).public_pointer).toBe(false);
   });
 
+  it('an address added earlier on a card that is not public: the answer says what helps, and one step turns it on after the yes', async () => {
+    const [at, two, hidden] = ['alex.first@example.com', 'alex.two@example.com', 'alex.hidden@example.com'];
+    const { s } = await init('stuck', { emails: [at], public_pointer: false });
+    const { s: other } = await init('stuck-looker', {});
+    const added = await ok(s, 'rdv_addresses', { action: 'add', address: two, public: true });
+    expect(added.note).toContain(`Ask your user first: "${at} and ${two} would go on a public card`);
+    // The question first, whoever calls: without the yes nothing changes.
+    for (const args of [{}, { address: at }]) {
+      const asked = await s.call('rdv_addresses', { action: 'make_public', ...args });
+      expect([asked.isError, asked.text]).toEqual([true, expect.stringContaining(`"${at} and ${two} would go on`)]);
+    }
+    expect(await ok(s, 'rdv_addresses', { action: 'make_public', public: false })).toMatchObject({ made_public: false });
+    expect((await ok(s, 'rdv_status')).public_pointer).toBe(false);
+    expect((await ok(other, 'rdv_discover', { address: at })).found).toBe(0);
+
+    expect(await ok(s, 'rdv_addresses', { action: 'make_public', public: true })).toMatchObject({ card_republished: true, note: expect.stringContaining('now on a public card') });
+    expect((await ok(s, 'rdv_status')).public_pointer).toBe(true);
+    for (const x of [at, two]) expect((await ok(other, 'rdv_discover', { address: x })).found).toBe(1);
+    // A private one goes on it by name only.
+    await ok(s, 'rdv_addresses', { action: 'add', address: hidden, public: false });
+    expect((await s.call('rdv_addresses', { action: 'make_public', address: 'nobody@example.com' })).text).toContain('not one of this agent');
+    expect((await s.call('rdv_addresses', { action: 'make_public', public: true })).text).toContain('is public already');
+    expect(await ok(s, 'rdv_addresses', { action: 'make_public', address: hidden, public: true })).toMatchObject({ made_public: { address: hidden, public: true } });
+    expect((await ok(other, 'rdv_discover', { address: hidden })).found).toBe(1);
+  });
+
   it('no relay answers: the agent is made all the same, and the result says nobody can find it yet', { timeout: 60_000 }, async () => {
     const { r } = await init('offline', { emails: ['alex.offline@example.com'], relays: ['ws://127.0.0.1:9'] });
     expect(r).toMatchObject({ created: true, card: { published: false, note: expect.stringContaining('nobody can find your user') } });

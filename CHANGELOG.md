@@ -17,6 +17,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Fixed
 - Someone who joined by an invite link can add their email later and be found by it. Your assistant asks first whether it may be public. In a terminal, use `rdv address add` with `--public`.
+- When you have an address but nobody can find you by it, your assistant now says why and offers one step that makes your card public, after your yes. In a terminal: `rdv address public`.
 - When setup makes your agent but the invite can't be sent, the approval page says so. Before, it said "Approved".
 
 ## 0.29.1 - 2026-12-27 {#v0-29-1}

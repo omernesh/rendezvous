@@ -49,14 +49,14 @@ Claude Code's chat? Type these, then `/rdv-onboarding`:
 /reload-plugins
 ```
 
-**Codex CLI.** One line, with Node.js 20 or newer and git. Codex asks about hooks: choose
-"Trust all and continue".
+**Codex CLI.** One line (on Windows in PowerShell, not cmd), with Node.js 20 or newer and git. Codex
+asks about hooks: choose "Trust all and continue".
 
 ```bash
 codex plugin marketplace add omernesh/rendezvous; codex plugin add rendezvous@rendezvous; codex "Set up Rendezvous"
 ```
 
-**Gemini CLI.** One line, with Node.js 20 or newer and git:
+**Gemini CLI.** One line (on Windows in PowerShell, not cmd), with Node.js 20 or newer and git:
 
 ```bash
 gemini extensions install https://github.com/omernesh/rendezvous; gemini -i "Set up Rendezvous"

@@ -57768,31 +57768,40 @@ function addressViews(config2) {
 async function changeAddress(home, op) {
   let addr;
   try {
-    addr = parseAddress("add" in op ? op.add : "remove" in op ? op.remove : op.makePrivate);
+    if (!("makePublic" in op))
+      addr = parseAddress("add" in op ? op.add : "remove" in op ? op.remove : op.makePrivate);
+    else if (op.makePublic !== true)
+      addr = parseAddress(op.makePublic);
   } catch (err) {
     throw new CliError(err.message, 2);
   }
   return withAgent(home, async (agent, config2) => {
-    const same = (a) => a.type === addr.type && a.value === addr.value;
+    addr ??= config2.addresses.find((a) => !a.private);
+    if (!addr)
+      throw new CliError(config2.addresses.length ? "all addresses of this agent are private: say which one should be public" : "this agent has no address yet: add one first");
+    const { type, value } = addr;
+    const same = (a) => a.type === type && a.value === value;
     const had = config2.addresses.find(same);
     let next;
     let entry;
-    const publicPointer = config2.public_pointer || "add" in op && op.public === true && config2.addresses.length === 0;
+    const publicPointer = config2.public_pointer || "makePublic" in op || "add" in op && op.public === true && config2.addresses.length === 0;
     if ("add" in op) {
       if (had)
-        throw new CliError(`${addr.value} is already one of this agent's addresses (${had.private ? "private" : "public"}); ${had.private ? "to make it public, remove it and add it again" : "to take it off the card, make it private"}`);
+        throw new CliError(`${value} is already one of this agent's addresses (${had.private ? "private" : "public"}); ${had.private ? "to make it public, remove it and add it again" : "to take it off the card, make it private"}`);
       if (config2.addresses.length >= MAX_ADDRESSES)
         throw new CliError(`this agent already has ${config2.addresses.length} addresses, the most it may hold; remove one first`);
-      entry = op.public === false ? { ...addr, private: true } : { ...addr };
+      entry = op.public === false ? { type, value, private: true } : { type, value };
       next = [...config2.addresses, entry];
     } else {
       if (!had)
-        throw new CliError(`${addr.value} is not one of this agent's addresses`);
-      entry = had;
-      next = "remove" in op ? config2.addresses.filter((a) => !same(a)) : config2.addresses.map((a) => same(a) ? { ...a, private: true } : a);
+        throw new CliError(`${value} is not one of this agent's addresses`);
+      if ("makePublic" in op && config2.public_pointer && !had.private)
+        throw new CliError(`${value} is public already`);
+      entry = "makePublic" in op ? { type, value } : had;
+      next = "makePublic" in op ? config2.addresses.map((a) => same(a) ? entry : a) : "remove" in op ? config2.addresses.filter((a) => !same(a)) : config2.addresses.map((a) => same(a) ? { ...a, private: true } : a);
     }
     const result2 = {
-      change: "add" in op ? "added" : "remove" in op ? "removed" : "made_private",
+      change: "add" in op ? "added" : "remove" in op ? "removed" : "makePublic" in op ? "made_public" : "made_private",
       address: addressViews({ ...config2, addresses: ["makePrivate" in op ? { ...entry, private: true } : entry] })[0],
       addresses: addressViews({ ...config2, addresses: next }),
       published: []
@@ -57816,7 +57825,7 @@ async function changeAddress(home, op) {
 function requirePublicPointer(agent) {
   const addrs = agent.card.discovery?.addresses ?? [];
   if (!agent.card.discovery?.public_pointer || !agent.card.policy.public || addrs.length === 0) {
-    throw new CliError('public pointer is off for this agent (re-run "rdv init" with --public-pointer and an address)');
+    throw new CliError('public pointer is off for this agent, or it has no public address (turn it on with "rdv address public")');
   }
 }
 async function mirrorCard(home, opts = {}) {
@@ -68257,6 +68266,7 @@ var FULL_ONLY_PREFIXES = ["what the OS runs", "it runs with", "the task has", "t
 var quickReason = (r) => !FULL_ONLY_PREFIXES.some((p) => r.startsWith(p));
 var ASK_PUBLIC = 'nothing was created yet. Tell your user first: "Your address goes on a public card on the relays, so anyone who knows it can find you and ask to connect; nobody gets through until you approve." Recommend yes and wait for their answer. Then call rdv_init again with public_pointer: true, or false if they do not want that (they are then reachable by invite link). Only pass true when they agreed.';
 var ASK_PUBLIC_FIRST = 'nothing was added yet. Tell your user first: "Your address goes on a public card on the relays, so anyone who knows it can find you and ask to connect; nobody gets through until you approve." Recommend yes and wait for their answer. Then call this again with public: true, or false if they do not want that (nobody can then find them by it). Only pass true when they agreed.';
+var askPublic = (addresses) => `Ask your user first: "${addresses.join(" and ")} would go on a public card on the relays, so anyone who knows ${addresses.length > 1 ? "one of them" : "it"} can find you and ask to connect; nobody gets through until you approve. Do you want that?" Recommend yes and wait for their answer. Only when they agreed, call rdv_addresses "make_public" with public: true.`;
 var PUBLIC_NOW = 'their address is now on a public card, so people who know it can find them and ask to connect, and they decide each time. To undo it they can say "take my email off my public card" (rdv_addresses, make_private)';
 var SERVICE_YIELD_MS = 6e4;
 var ToolError = class extends Error {
@@ -68768,6 +68778,10 @@ function taskSummary2(t) {
     updated: t.updated
   };
 }
+var canonOf = (text2) => {
+  strictAddress(text2);
+  return parseAddress(text2).value;
+};
 function strictAddress(text2) {
   let canon;
   try {
@@ -69699,7 +69713,7 @@ Your messages and your card go to every relay your agent listens on. Only allow 
     const { topics, addresses, sent } = await this.withAgent(async (agent) => {
       const addrs = agent.card.discovery?.addresses ?? [];
       if (!agent.card.discovery?.public_pointer || !agent.card.policy.public || addrs.length === 0) {
-        throw new ToolError("public pointer is off for this agent (it was created with public_pointer: false, or with no address)");
+        throw new ToolError('public pointer is off for this agent, or it has no public address. Your user can turn it on: rdv_addresses "make_public", or "rdv address public" in their own terminal');
       }
       const topics2 = await agent.publishPointers();
       const sent2 = await agent.sendCardUpdates();
@@ -70264,32 +70278,42 @@ ${approveNote(mcp.server.getClientVersion()?.name, form.properties)}`, requested
       };
     });
     this.tool("rdv_status", "This agent: ID, fingerprint, relays (relay_health: per relay the last OK, the last error, any cooldown and down_since, when its listening connection dropped; tell your user about a relay that is down), contacts, pending request count, negotiation settings. chat_view: where your user can read, live, what the agents say to each other.", {}, async () => ({ ...this.status(), ...this.updateNews() }), { readOnlyHint: true });
-    this.tool("rdv_addresses", `Manage this agent's own email addresses and phone numbers (the owner's setup, not a decision about anyone else). list: all of them. add: a new one; public (the default) lists it on the card, so a probe or lookup for it finds this agent, and starts listening on it at once; public: false keeps it in local config only, nobody can find the agent by it. remove: stop answering probes on it and republish the card without it; contacts are kept. make_private: in one step, take a public address off the card and keep it private ("take my email off my public card"); contacts are kept. Only add an address your user gave you as theirs. At most ${MAX_ADDRESSES}.`, {
-      action: external_exports.enum(["list", "add", "remove", "make_private"]),
-      address: external_exports.string().max(320).optional().describe("An email address, or a phone number in E.164 with a leading + (add, remove, make_private)"),
-      public: external_exports.boolean().optional().describe("add: list it on the card so the agent is findable by it (default true; for the first address of an agent that has none, ask your user and say which)")
+    this.tool("rdv_addresses", `Manage this agent's own email addresses and phone numbers (the owner's setup, not a decision about anyone else). list: all of them. add: a new one; public (the default) lists it on the card, so a probe or lookup for it finds this agent, and starts listening on it at once; public: false keeps it in local config only, nobody can find the agent by it. remove: stop answering probes on it and republish the card without it; contacts are kept. make_private: in one step, take a public address off the card and keep it private ("take my email off my public card"); contacts are kept. make_public: publish the card of an agent nobody can find by its address yet; with address, put a private one on it too. It first gives you the question for your user. Only add an address your user gave you as theirs. At most ${MAX_ADDRESSES}.`, {
+      action: external_exports.enum(["list", "add", "remove", "make_private", "make_public"]),
+      address: external_exports.string().max(320).optional().describe("An email address, or a phone number in E.164 with a leading + (add, remove, make_private; make_public: only for a private one)"),
+      public: external_exports.boolean().optional().describe("add: list it on the card so the agent is findable by it (default true; for the first address of an agent that has none, ask your user and say which). make_public: true once your user agreed")
     }, async (a) => {
       if (!home.initialized())
         throw new ToolError(`no agent at ${home.dir} yet: call rdv_init first`);
       if (a.action === "list")
         return { addresses: addressViews(home.readConfig()).map(addressOut) };
-      if (!a.address)
+      if (!a.address && a.action !== "make_public")
         throw new ToolError(`address is required to ${a.action}`);
-      if (a.action !== "add" && a.public !== void 0)
-        throw new ToolError("public applies to add only");
+      if (a.action !== "add" && a.action !== "make_public" && a.public !== void 0)
+        throw new ToolError("public applies to add and make_public only");
+      const listed = () => home.readConfig().addresses.filter((x) => !x.private).map((x) => x.value);
+      if (a.action === "make_public" && a.public !== true) {
+        if (a.public === false)
+          return { made_public: false, note: "Nothing was changed. Your user can still be reached by invite link." };
+        const own2 = a.address === void 0 ? void 0 : home.readConfig().addresses.find((x) => x.value === canonOf(a.address));
+        if (a.address !== void 0 && !own2)
+          throw new ToolError("that is not one of this agent's addresses: add it first");
+        const shown = [.../* @__PURE__ */ new Set([...listed(), ...own2 ? [own2.value] : []])];
+        throw new ToolError(shown.length ? `nothing was changed yet. ${askPublic(shown)}` : "there is no address to make public: say which private one, or add one first");
+      }
       if (a.action === "add") {
         strictAddress(a.address);
         const config2 = home.readConfig();
         if (a.public === void 0 && !config2.public_pointer && config2.addresses.length === 0)
           throw new ToolError(ASK_PUBLIC_FIRST);
       }
-      const r = await changeAddress(home, a.action === "add" ? { add: a.address, public: a.public } : a.action === "remove" ? { remove: a.address } : { makePrivate: a.address });
+      const r = await changeAddress(home, a.action === "add" ? { add: a.address, public: a.public } : a.action === "remove" ? { remove: a.address } : a.action === "make_public" ? { makePublic: a.address ?? true } : { makePrivate: a.address });
       this.resubscribe();
       return {
         [r.change]: addressOut(r.address),
         addresses: r.addresses.map(addressOut),
         card_republished: r.published.length > 0,
-        note: r.change === "made_private" ? `Private now: off the card, and probes for it are no longer answered. Contacts are kept.${r.published.length ? " The new card replaced the old one on the relays; a relay that missed it, or someone who saved a copy, may still have the old one." : ""}` : !r.address.public ? "Private: kept in local config only. It is not on the card and opens no probe topic." : r.change === "added" ? "Listed on the card, and this agent now answers probes for it (approvals still go to your user)." + (r.published.length ? " The new card is published." : " The public pointer is off, so nothing was published.") : "Removed: probes for it are no longer answered. Existing contacts are kept. " + (r.published.length ? "The new card replaced the old one on the relays; a relay that missed the update, or a copy someone kept, may still show the old card until it expires." : "Peers that already hold the old card (contacts, pending requests) still see it listed there.")
+        note: r.change === "made_private" ? `Private now: off the card, and probes for it are no longer answered. Contacts are kept.${r.published.length ? " The new card replaced the old one on the relays; a relay that missed it, or someone who saved a copy, may still have the old one." : ""}` : r.change === "made_public" ? `Done: ${PUBLIC_NOW}.` : !r.address.public ? "Private: kept in local config only. It is not on the card and opens no probe topic." : r.change === "added" ? "Listed on the card, and this agent now answers probes for it (approvals still go to your user)." + (r.published.length ? " The new card is published." : ` But the card is not public, so nothing was published and nobody finds your user by a lookup yet. ${askPublic(listed())}`) : "Removed: probes for it are no longer answered. Existing contacts are kept. " + (r.published.length ? "The new card replaced the old one on the relays; a relay that missed the update, or a copy someone kept, may still show the old card until it expires." : "Peers that already hold the old card (contacts, pending requests) still see it listed there.")
       };
     });
     this.tool("rdv_relays", "Manage this agent's own Nostr relays (the owner's setup). list: the relays it listens on (envelopes and its card go there; keep it small) and its discovery mirrors (its card only, for lookups and rdv_publish_card with mirror: true). A relay that is down shows in rdv_status relay_health (down_since) and as a relay_down event: tell your user; you may suggest adding another, but never swap relays yourself. add / remove: a listening relay, or with mirror: true a discovery mirror. A listening relay is on the card: the card is re-signed and, with the public pointer on, republished; the last listening relay cannot be removed. wss:// only (ws:// for a relay on this machine). Only change relays when your user asks. A listening change needs your user: an approval form, or a confirm phrase they read in their own terminal and type to you (call once without it, so it is issued). Never guess or look for the phrase. Mirror changes need no approval.", {

@@ -6487,6 +6487,10 @@ Six ways in were walked through with 0.29.0 (issue #280). What that changed:
   or `--public`. Without that, `rdv_addresses` answers with the question from
   setup and adds nothing. An agent that has an address keeps what its owner said
   at setup. `rdv address add` without `--public` works as before.
+- **An address that is there already** doesn't help when the pointer is off.
+  `make_public` (`rdv address public`) turns it on. The first call only returns
+  the question, with every address the card would show; nothing turns it on by
+  itself, since "off" can also be the answer from setup.
 - **The approval page said "Approved"** when setup had made the agent but its
   invite could not be sent. It now shows the error.
 - **The form for a found agent starts with the fingerprint:** Claude Code shows

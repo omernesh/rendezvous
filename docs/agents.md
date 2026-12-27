@@ -267,7 +267,8 @@ app yet). ChatGPT on the web or on a phone needs a [gateway](gateway-deploy.md).
   At the start Codex says "Hooks need review". They are the consent guard, the search for agents in your messages and the
   line about what arrived. Choose "Trust all and continue". Tried with Codex CLI 0.180.0.
 
-  To update: `codex plugin marketplace upgrade rendezvous`, then restart Codex.
+  To update: `codex plugin marketplace upgrade rendezvous`, then restart Codex. It asks about the hooks again after every
+  update: choose "Trust all and continue" again. Until then the consent guard and the line about what arrived are off.
 - **Or the installer** above, also for the ChatGPT desktop app; `rdv connect chatgpt` and `rdv connect codex` do the
   same. Then restart the app, or start a new Codex session. Use either the plugin or the installer's entry, not both: they
   start the same server.

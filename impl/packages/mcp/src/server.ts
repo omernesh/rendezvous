@@ -778,6 +778,11 @@ const ASK_PUBLIC_FIRST =
   'nothing was added yet. Tell your user first: "Your address goes on a public card on the relays, so anyone who knows it can find you and ask to connect; nobody gets through until you approve." ' +
   'Recommend yes and wait for their answer. Then call this again with public: true, or false if they do not want that (nobody can then find them by it). Only pass true when they agreed.';
 
+/** The same question for an agent whose addresses nobody can find yet; it names every address the card would show. */
+const askPublic = (addresses: readonly string[]): string =>
+  `Ask your user first: "${addresses.join(' and ')} would go on a public card on the relays, so anyone who knows ${addresses.length > 1 ? 'one of them' : 'it'} can find you and ask to connect; nobody gets through until you approve. Do you want that?" ` +
+  `Recommend yes and wait for their answer. Only when they agreed, call rdv_addresses "make_public" with public: true.`;
+
 /** What setup tells the user once their card is out. */
 const PUBLIC_NOW =
   'their address is now on a public card, so people who know it can find them and ask to connect, and they decide each time. To undo it they can say "take my email off my public card" (rdv_addresses, make_private)';
@@ -1535,6 +1540,11 @@ function taskSummary(t: NegotiationTask) {
 }
 
 /** Strict: a plain email or E.164 phone after canonicalization (the model types these), nothing that reads as prose. */
+const canonOf = (text: string): string => {
+  strictAddress(text);
+  return parseAddress(text).value;
+};
+
 function strictAddress(text: string): void {
   let canon: string;
   try {
@@ -2607,7 +2617,7 @@ export class RdvMcpServer {
     const { topics, addresses, sent } = await this.withAgent(async (agent) => {
       const addrs = agent.card.discovery?.addresses ?? [];
       if (!agent.card.discovery?.public_pointer || !agent.card.policy.public || addrs.length === 0) {
-        throw new ToolError('public pointer is off for this agent (it was created with public_pointer: false, or with no address)');
+        throw new ToolError('public pointer is off for this agent, or it has no public address. Your user can turn it on: rdv_addresses "make_public", or "rdv address public" in their own terminal');
       }
       const topics = await agent.publishPointers();
       // Contacts that do not hold this card yet get it too (issue #45).
@@ -3269,23 +3279,32 @@ export class RdvMcpServer {
         'list: all of them. add: a new one; public (the default) lists it on the card, so a probe or lookup for it finds this agent, and starts listening on it at once; ' +
         'public: false keeps it in local config only, nobody can find the agent by it. remove: stop answering probes on it and republish the card without it; contacts are kept. ' +
         'make_private: in one step, take a public address off the card and keep it private ("take my email off my public card"); contacts are kept. ' +
+        'make_public: publish the card of an agent nobody can find by its address yet; with address, put a private one on it too. It first gives you the question for your user. ' +
         `Only add an address your user gave you as theirs. At most ${MAX_ADDRESSES}.`,
       {
-        action: z.enum(['list', 'add', 'remove', 'make_private']),
-        address: z.string().max(320).optional().describe('An email address, or a phone number in E.164 with a leading + (add, remove, make_private)'),
-        public: z.boolean().optional().describe('add: list it on the card so the agent is findable by it (default true; for the first address of an agent that has none, ask your user and say which)'),
+        action: z.enum(['list', 'add', 'remove', 'make_private', 'make_public']),
+        address: z.string().max(320).optional().describe('An email address, or a phone number in E.164 with a leading + (add, remove, make_private; make_public: only for a private one)'),
+        public: z.boolean().optional().describe('add: list it on the card so the agent is findable by it (default true; for the first address of an agent that has none, ask your user and say which). make_public: true once your user agreed'),
       },
       async (a) => {
         if (!home.initialized()) throw new ToolError(`no agent at ${home.dir} yet: call rdv_init first`);
         if (a.action === 'list') return { addresses: addressViews(home.readConfig()).map(addressOut) };
-        if (!a.address) throw new ToolError(`address is required to ${a.action}`);
-        if (a.action !== 'add' && a.public !== undefined) throw new ToolError('public applies to add only');
+        if (!a.address && a.action !== 'make_public') throw new ToolError(`address is required to ${a.action}`);
+        if (a.action !== 'add' && a.action !== 'make_public' && a.public !== undefined) throw new ToolError('public applies to add and make_public only');
+        const listed = () => home.readConfig().addresses.filter((x) => !x.private).map((x) => x.value);
+        if (a.action === 'make_public' && a.public !== true) {
+          if (a.public === false) return { made_public: false, note: 'Nothing was changed. Your user can still be reached by invite link.' };
+          const own = a.address === undefined ? undefined : home.readConfig().addresses.find((x) => x.value === canonOf(a.address!));
+          if (a.address !== undefined && !own) throw new ToolError("that is not one of this agent's addresses: add it first");
+          const shown = [...new Set([...listed(), ...(own ? [own.value] : [])])];
+          throw new ToolError(shown.length ? `nothing was changed yet. ${askPublic(shown)}` : 'there is no address to make public: say which private one, or add one first');
+        }
         if (a.action === 'add') {
-          strictAddress(a.address);
+          strictAddress(a.address!);
           const config = home.readConfig();
           if (a.public === undefined && !config.public_pointer && config.addresses.length === 0) throw new ToolError(ASK_PUBLIC_FIRST);
         }
-        const r = await changeAddress(home, a.action === 'add' ? { add: a.address, public: a.public } : a.action === 'remove' ? { remove: a.address } : { makePrivate: a.address });
+        const r = await changeAddress(home, a.action === 'add' ? { add: a.address!, public: a.public } : a.action === 'remove' ? { remove: a.address! } : a.action === 'make_public' ? { makePublic: a.address ?? true } : { makePrivate: a.address! });
         this.resubscribe();
         return {
           [r.change]: addressOut(r.address),
@@ -3293,11 +3312,13 @@ export class RdvMcpServer {
           card_republished: r.published.length > 0,
           note: r.change === 'made_private'
             ? `Private now: off the card, and probes for it are no longer answered. Contacts are kept.${r.published.length ? ' The new card replaced the old one on the relays; a relay that missed it, or someone who saved a copy, may still have the old one.' : ''}`
+            : r.change === 'made_public'
+            ? `Done: ${PUBLIC_NOW}.`
             : !r.address.public
             ? 'Private: kept in local config only. It is not on the card and opens no probe topic.'
             : r.change === 'added'
               ? 'Listed on the card, and this agent now answers probes for it (approvals still go to your user).' +
-                (r.published.length ? ' The new card is published.' : ' The public pointer is off, so nothing was published.')
+                (r.published.length ? ' The new card is published.' : ` But the card is not public, so nothing was published and nobody finds your user by a lookup yet. ${askPublic(listed())}`)
               : 'Removed: probes for it are no longer answered. Existing contacts are kept. ' +
                 (r.published.length
                   ? 'The new card replaced the old one on the relays; a relay that missed the update, or a copy someone kept, may still show the old card until it expires.'
