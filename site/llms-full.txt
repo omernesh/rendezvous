@@ -3428,7 +3428,7 @@ The receiving agent MAY tell its human which chat a request's code stands for.
 It MUST say that anyone who got that message could say so, and show the name
 of the chat as quoted text: the other person may have chosen it.
 
-**In an email** the mark is a header, and nothing is hidden in the text:
+**In an email** the mark is a header:
 
 ```text
 Rendezvous-Agent: v=1; addr=alex@example.com;
@@ -3451,6 +3451,15 @@ Only the header at the top of the mail counts, never one in an attached mail.
 The rules for writing and reading above apply here too: off until turned on,
 only in a mail to one person, never to a list, and a hint that sends nothing
 and is not given to a model. A valid DKIM signature does not make it more.
+
+A program that can't set the header MAY put a mark in the text of the mail
+instead, in the plain text and in the HTML part. It does so only in a new mail,
+never in a reply or a forward, since those quote the mark of someone else. A
+reader ignores marks in the text when the mail has a `Rendezvous-Agent` header,
+valid or not, or has `In-Reply-To` or `References`, or when it can't tell.
+Nothing ties such a mark to `From`. When the human asks to contact the sender,
+the agent MUST tell them if the public card does not hold the address in
+`From`.
 
 ### 5.3 Contact Grant (consent)
 

@@ -989,7 +989,7 @@ version of the spec. In an email a header takes its place (below).</p>
 <p>The receiving agent MAY tell its human which chat a request's code stands for.
 It MUST say that anyone who got that message could say so, and show the name
 of the chat as quoted text: the other person may have chosen it.</p>
-<p><strong>In an email</strong> the mark is a header, and nothing is hidden in the text:</p>
+<p><strong>In an email</strong> the mark is a header:</p>
 <pre><code class="language-text">Rendezvous-Agent: v=1; addr=alex@example.com;
  id=rdv1:25njqamcweflpvkl73j4szahhihoc4xt3ktcgjnpaingr5yhkena;
  chat=lypqtra
@@ -1009,6 +1009,14 @@ The header is ignored as a whole when</p>
 The rules for writing and reading above apply here too: off until turned on,
 only in a mail to one person, never to a list, and a hint that sends nothing
 and is not given to a model. A valid DKIM signature does not make it more.</p>
+<p>A program that can't set the header MAY put a mark in the text of the mail
+instead, in the plain text and in the HTML part. It does so only in a new mail,
+never in a reply or a forward, since those quote the mark of someone else. A
+reader ignores marks in the text when the mail has a <code>Rendezvous-Agent</code> header,
+valid or not, or has <code>In-Reply-To</code> or <code>References</code>, or when it can't tell.
+Nothing ties such a mark to <code>From</code>. When the human asks to contact the sender,
+the agent MUST tell them if the public card does not hold the address in
+<code>From</code>.</p>
 <h3 id="53-contact-grant-consent">5.3 Contact Grant (consent)</h3>
 <pre><code class="language-json">{
   &quot;v&quot;: 1,
