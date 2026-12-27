@@ -127,6 +127,9 @@ agent you don't know, the relays are asked for its public card. The whole list i
     about what arrived since you last heard: counts and your own names for
     people, never what they wrote. It reads one local file, uses no network and
     approves nothing. <code>"news": false</code> in the agent's <code>config.json</code> turns it off.</li>
+<li>The same guard lets the plugin's own read-only tools run in Claude Code without
+    a permission question: status, inbox, waiting requests and look-ups. Your own
+    "ask" and "deny" rules still win.</li>
 <li>
 <p><code>hooks/hooks.json</code>: a consent guard on every tool call. It stops Claude
     from running the <code>rdv</code> commands that grant consent or print confirm phrases

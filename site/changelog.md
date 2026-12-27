@@ -6,6 +6,11 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.35.0 - 2026-12-27 {#v0-35-0}
+
+### Changed
+- Claude Code no longer asks for permission when your assistant only looks: at your status, your inbox, waiting requests, or whether someone has an agent. It still asks before anything is sent, approved or changed. If you want to be asked, add your own "ask" rule; it wins.
+
 ## 0.34.0 - 2026-12-27 {#v0-34-0}
 
 ### Changed

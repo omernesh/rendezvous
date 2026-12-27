@@ -6687,6 +6687,21 @@ owner's to a contact, a message or an invite went away.
   still keep or change it there. Before, the contact was called by its address
   and renaming it took a second form.
 
+## 194. Claude Code doesn't ask about the plugin's own read-only tools
+
+Claude Code asks about a read-only tool like about any other. The owner of the
+project decided that the plugin may answer for its own: the PreToolUse hook
+returns `allow` for `rdv_status`, `rdv_inbox`, `rdv_pending_requests`,
+`rdv_discover`, `rdv_contact_link` and `rdv_look`.
+
+- **Only these, by their full name in Claude Code.** The same tool name from
+  another server isn't meant, nor another app. A test compares the list with what
+  the server marks read-only, so a new one can't slip in or be forgotten.
+- **A refusal comes first,** and the user's own `ask` and `deny` rules win over
+  the hook (Claude Code's docs, and tried).
+- **Everything that sends, grants or changes something is still asked,** by the
+  app and, where it needs a yes, by our own form.
+
 ## Not implemented yet
 
 

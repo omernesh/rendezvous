@@ -32458,7 +32458,7 @@ import { createHash as createHash2 } from "node:crypto";
 import { appendFileSync as appendFileSync2, existsSync as existsSync4, readFileSync as readFileSync5, rmSync as rmSync5, statSync as statSync4 } from "node:fs";
 
 // packages/core/dist/version.js
-var VERSION = "0.34.0";
+var VERSION = "0.35.0";
 
 // packages/core/dist/agent.js
 import { EventEmitter } from "node:events";
