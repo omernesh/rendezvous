@@ -14,6 +14,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - When this computer's clock is wrong, your assistant says so. Until now messages and contact requests went missing without a word.
 
 ### Changed
+- The form for a contact request has one more box, not ticked: they may ask your assistant for things, such as sending a file. You still approve each one. Before, that took a second form.
 - You can ask for contact by a contact link or an agent ID and name the person in the same sentence. The request goes out, and your assistant offers to save the name once you are connected.
 - To find a time you need no calendar file: your assistant asks which times suit you and agrees by messages.
 

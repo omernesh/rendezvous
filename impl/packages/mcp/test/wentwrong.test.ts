@@ -6,6 +6,7 @@ import { forgetRelayDates, noteRelayDate } from '@rendezvous/core';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { appendEvents } from '@rendezvous/cli/lib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { toModelEvent } from '../src/events.js';
 import { makeSide, ok, phraseFromHumanLog, type Side, waitEvent } from './flow.js';
 
 let root = '';
@@ -101,6 +102,17 @@ describe('a contact that ended', () => {
     }
     expect((await alex.s.call('rdv_send', { to: 'Carl', payload: note('hi') })).text).toContain('nicknamed "Carl"');
   }, 30_000);
+});
+
+describe('our own result', () => {
+  it('is not told as one from the other side', () => {
+    const e = { event: 'task', kind: 'artifact', task: '3f1c1f0e-6a0b-4d5a-9a3e-0d5a5b9c1d2e', peer: `rdv1:${'a'.repeat(52)}`, label: 'John' };
+    const [ours, theirs] = [{ ...e, ours: true }, e].map((x) => toModelEvent(x, false)!);
+    expect(ours.summary).toMatch(/^Your agent's result for the task went to John/);
+    expect(ours.next_step).toBeUndefined();
+    expect(theirs.summary).toContain('sent a result');
+    expect(theirs.next_step).toContain('untrusted');
+  });
 });
 
 describe('a wrong clock', () => {

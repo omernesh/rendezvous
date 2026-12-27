@@ -463,16 +463,32 @@ describe('the short form for a contact request (NOTES 187)', () => {
     return { forms, john, ...(await requested(john, alex)) };
   };
 
-  it('asks three things, says what they may and may not do, and a plain yes gives just that', async () => {
+  it('asks four things, says what they may and may not do, and a plain yes gives just that', async () => {
     const { forms, john, requestId } = await setup([{ action: 'accept', content: { approve: true, label: 'Alex' } }]);
     const r = await ok(john, 'rdv_grant', { request_id: requestId });
     expect(forms).toHaveLength(1);
-    expect(Object.keys(forms[0].properties)).toEqual(['approve', 'label', 'change_terms']);
-    expect(forms[0].properties.approve).toMatchObject({ default: false, description: 'As stranger: write, propose meetings (you confirm each). Not: ask your assistant for things' });
-    expect(forms[0].message).toContain('may not ask your assistant for other things, up to 100 messages a day');
+    expect(Object.keys(forms[0].properties)).toEqual(['approve', 'label', 'may_send_requests', 'change_terms']);
+    expect(forms[0].properties.approve).toMatchObject({ default: false, description: 'As stranger: write, propose meetings (you confirm each)' });
+    expect(forms[0].properties.may_send_requests.default).toBe(false);
+    expect(forms[0].message).toContain('may not ask your assistant for other things unless you tick that below, up to 100 messages a day');
     expect(r).toMatchObject({ granted: true, tier: 'stranger' });
     expect(Object.keys(r.scope.invoke)).not.toContain(REQUEST_URI);
     expect(r.auto_approve).toBeUndefined();
+  });
+
+  it('with the box ticked they may ask for things, and nothing is approved for later', async () => {
+    const { forms, john, requestId } = await setup([{ action: 'accept', content: { approve: true, label: 'Alex', may_send_requests: true } }]);
+    const r = await ok(john, 'rdv_grant', { request_id: requestId });
+    expect(forms).toHaveLength(1);
+    expect(Object.keys(r.scope.invoke)).toContain(REQUEST_URI);
+    expect(r.auto_approve).toBeUndefined();
+    expect((await ok(john, 'rdv_status')).contacts[0].auto_approve).toBeNull();
+  });
+
+  it('the box ticked without the yes grants nothing', async () => {
+    const { john, requestId } = await setup([{ action: 'accept', content: { approve: false, may_send_requests: true } }]);
+    await ok(john, 'rdv_grant', { request_id: requestId });
+    expect((await ok(john, 'rdv_status')).contacts).toEqual([]);
   });
 
   it('"Change the terms first" grants nothing, even with the yes ticked; the full form does', async () => {

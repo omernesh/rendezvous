@@ -6527,7 +6527,7 @@ export class RdvMcpServer {
       };
       const form = await this.askForm(
         `Rendezvous: approve this contact request?\n\n${describeRequest(pending, chatLine(home, pending))}\n\n` +
-          `If approved: tier "${tier}", ${meetingWords(mayMeet, limits)}${invokeWords(invoke, limits)}, ${offerRequests ? 'may not ask your assistant for other things, ' : ''}up to 100 messages a day, calendar shared as free/busy slots only, ` +
+          `If approved: tier "${tier}", ${meetingWords(mayMeet, limits)}${invokeWords(invoke, limits)}, ${offerRequests ? 'may not ask your assistant for other things unless you tick that below, ' : ''}up to 100 messages a day, calendar shared as free/busy slots only, ` +
           `${describeLabel(label)}${label !== undefined && a.change_terms !== true ? ', as your assistant suggests' : ''}. ` +
           'What you call them is how your assistant finds them later; set, change or clear it below. ' +
           (short
@@ -6537,12 +6537,14 @@ export class RdvMcpServer {
           approve: {
             type: 'boolean',
             title: 'Approve this contact',
-            ...(short ? { description: `As ${tier}: write${mayMeet ? `, propose meetings${limitWords(limits[MEETINGS_CAPABILITY])} (you confirm each)` : ''}${offerRequests ? '. Not: ask your assistant for things' : ''}` } : {}),
+            ...(short ? { description: `As ${tier}: write${mayMeet ? `, propose meetings${limitWords(limits[MEETINGS_CAPABILITY])} (you confirm each)` : ''}` } : {}),
             default: false,
           },
           label: labelField(label),
           ...invokeField(invoke),
-          ...(short ? { [CHANGE_TERMS]: { type: 'boolean', title: 'Change the terms first', description: 'Tier, requests, limits, and whether to ask you again. Opens the full form', default: false } } : rest),
+          // Unticked, and the same box as in the full form: without it a new contact can send no file, and a second, long form is needed (NOTES 191).
+          ...(short && offerRequests ? REQUESTS_FIELD : {}),
+          ...(short ? { [CHANGE_TERMS]: { type: 'boolean', title: 'Change the terms first', description: 'Tier, limits, and whether to ask you again. Opens the full form', default: false } } : rest),
         }, undefined, bindOf(pending), Object.keys(rest),
       );
       const call = this.calls.getStore();

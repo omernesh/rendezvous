@@ -6599,6 +6599,18 @@ strangers from zero, and what a person is told when something fails.
 - **Our own result** (`ours` on the `artifact` event) is not announced to the one
   who sent it as if it came from the other side.
 
+## 191. One more box in the short form for a request (for the owner to decide)
+
+- **Measured.** Two strangers who want to agree on a time and exchange a file:
+  the one who was asked answered four forms. The second, with eight fields, was
+  only there because the short form (NOTES 187) gave no way to let the other side
+  ask for things, and without that no file can be sent.
+- **What.** The box of the full form, "They may ask my assistant for things",
+  stands in the short form too. It starts unticked; leaving it so gives exactly
+  what the form gave before.
+- **Unchanged.** Each request still waits for the owner before it starts, and each
+  answer before it leaves.
+
 ## Not implemented yet
 
 
