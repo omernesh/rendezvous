@@ -48,6 +48,7 @@ export {
 export { cardSyncText, cardUpdateText, cardUpdateView, contactRestoredText, contactRestoredView, restoredSyncText, sendRestoredNotices, syncContactCards } from './cardupdate.js';
 export { auditBackup, type BundleContents, createBackup, describeBackup, readBackupFile, restoreBackup, type RestoreResult, writeBackupFile } from './backup.js';
 export { restoreLine } from './commands.js';
+export { chatLine, forgetChats, type MarkedChat, MARKED_CHATS_MAX, readMarkedChats, rememberChat } from './marks.js';
 export {
   acceptInviteIn,
   type AcceptResult,

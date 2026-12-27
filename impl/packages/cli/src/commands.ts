@@ -121,6 +121,7 @@ import { cardSyncText } from './cardupdate.js';
 import { auditBackup, createBackup, describeBackup, readBackupFile, restoreBackup, writeBackupFile } from './backup.js';
 import { groupTaskEventText, groupTaskEventView } from './grouptasks.js';
 import { listen } from './listen.js';
+import { chatLine } from './marks.js';
 import { checkServiceArgv, SERVICE_NAME_RE, serviceRole } from './service.js';
 import { autoRelaysOf, checkRelayUrl, MAX_MIRROR_RELAYS, MAX_RELAYS, mirrorRelaysOf, relaySets, relayTransport } from './transport.js';
 import {
@@ -1030,7 +1031,7 @@ export async function requestContactTo(
   target: string,
   /** What the owner wrote; none: a default that fits who can read it. */
   greeting: string | undefined,
-  opts: { inPerson?: boolean; allowFile?: boolean; label?: string } = {},
+  opts: { inPerson?: boolean; allowFile?: boolean; label?: string; /** The chat code of the mark that named this agent (marks.ts). */ chat?: string } = {},
 ): Promise<{ id: string; to: string; via: 'topic' | 'card'; binding: 'in-person' | 'claimed'; label?: string; fetched?: boolean }> {
   target = contactTarget(target);
   let to: AddressCard | string;
@@ -1068,7 +1069,7 @@ export async function requestContactTo(
   if (typeof to !== 'string' && to.id === agent.id) throw new CliError('that card is your own');
   const binding = opts.inPerson ? ('in-person' as const) : ('claimed' as const);
   const text = greeting ?? (via === 'topic' ? PROBE_GREETING : defaultGreeting(home.readConfig().profile, cardAgentName(agent.card)));
-  const req = await agent.requestContact(to, text, { binding, label: labelOf(opts.label) });
+  const req = await agent.requestContact(to, text, { binding, label: labelOf(opts.label), chat: opts.chat });
   const label = agent.book.state.outstanding[req.id]?.label;
   return { id: req.id, to: req.to_hint, via, binding, ...(label ? { label } : {}), ...(fetched ? { fetched } : {}) };
 }
@@ -1131,7 +1132,10 @@ export async function contactPending({ home, out }: Ctx): Promise<void> {
     const terms = `\n  it approves: ${clean(describeApproval(s))}`;
     return `\n  confirm phrase (tell it to your MCP client to approve): ${clean(s.phrase)}  (replaces any phrase shown before)${terms}`;
   };
-  for (const p of pending) out.emit(requestView(p), requestText(p) + phraseLine('request', p.request.id));
+  for (const p of pending) {
+    const chat = chatLine(home, p);
+    out.emit(requestView(p), requestText(p) + (chat ? `\n  ${chat}` : '') + phraseLine('request', p.request.id));
+  }
   // Answers to our own topic probes: anyone who saw the probe could have sent one.
   for (const c of candidates) out.emit(candidateView(c), candidateText(c) + phraseLine('candidate', c.grant.id));
   // Text mode only (shown is empty with --json): the assistant asked to let an existing contact do more, e.g. propose meetings.

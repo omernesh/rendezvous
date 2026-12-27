@@ -3052,6 +3052,12 @@ Rules:
   whose `invite` is present but not of that form is invalid. It is covered
   by `sig` like every other field. A receiver that does not know invites
   ignores it, and the request is an ordinary one.
+- `chat` (optional) carries the chat code of a mark (§5.2.5): 4 bytes, not all
+  zero, in base32 (7 characters). It is sent only in an envelope to the agent
+  the mark names, never on a topic, and is covered by `sig`. It is a hint for
+  the receiving human and changes nothing else: a receiver ignores one that is
+  malformed, unknown to it or not from an envelope, and treats the request as
+  an ordinary one.
 
 ### 5.2 Human-channel bootstrap
 
@@ -3355,6 +3361,58 @@ contact link. The part after `#` never reaches a server.
 A contact link cannot be revoked by itself. Taking the address off the card
 stops the email form; the key form leads to the public card, and every
 address on it, for as long as the agent keeps its key and a public card.
+
+### 5.2.5 Marks
+
+A **mark** says "this person's agent is on Rendezvous" inside a chat message,
+in characters that are not shown. It is for chats where only a phone number or
+a name is known. Like a contact link it holds no secret, grants nothing, and
+works only while the agent's card is public. It is a hint: it can be copied or
+forwarded, and proves nothing about who sent the message.
+
+A mark is 40 bytes:
+
+| Bytes | Content |
+|---|---|
+| 0 | version, `0x01` |
+| 1–32 | the agent's Ed25519 public key |
+| 33–36 | chat code: 4 random bytes, or all zero for none |
+| 37–39 | the first 3 bytes of SHA-256 over `"rdv1/mark\0"` ‖ bytes 0–36 |
+
+It is written as a start sign of two characters and then one character for
+every *n* bits, most significant first, from a set of 2ⁿ characters. If *n*
+does not divide 320, the last character is filled with zero bits. **The set and
+the start sign are not fixed yet**, so no mark can be exchanged under this
+version of the spec.
+
+Writing:
+
+- Marks are off until the owner turns them on for an app. The owner is shown
+  what a mark reveals: it is the same agent in every chat, so chats can be
+  linked, and it leads to the public card, with every name and address on it.
+  The names and addresses MUST be shown as they are on the card at that moment.
+- At most once per one-to-one chat, and again when the agent gets a new key.
+  Never in groups, channels or broadcasts, and never on a forwarded message.
+- A mark already in the text is removed first.
+- The program that sends the message adds the mark, after any model wrote the
+  text. The code is random, and what it stands for stays with the owner's
+  agent.
+
+Reading:
+
+- Anything that is not exactly a mark is ignored without a trace: another
+  version, a wrong length or check, a key that is not a valid point or has
+  small order. So is a text with two different marks.
+- The mark is removed before a model sees the text. A model gets the
+  fingerprint in fixed words, never hidden text.
+- Nothing is sent, fetched or asked because a mark was seen. Only when the
+  human wants to contact that person, and says so, does the agent fetch the
+  card (§4.4) and send a request (§5.1), with the mark's chat code in `chat`.
+- A mark never names a contact, approves anything or raises a binding.
+
+The receiving agent MAY tell its human which chat a request's code stands for.
+It MUST say that anyone who got that message could say so, and show the name
+of the chat as quoted text: the other person may have chosen it.
 
 ### 5.3 Contact Grant (consent)
 

@@ -242,6 +242,7 @@ import {
   ACCEPT_GREETING,
   CONTACT_LINK_SHOWS,
   CONTACT_LINK_TAKE_BACK,
+  chatLine,
   contactLinksOf,
   contactTarget,
   type LoggedEvent,
@@ -1207,7 +1208,7 @@ async function guardCalendar<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /** Who asked, and how, in words for the human. Peer-written parts are labeled. */
-function describeRequest(p: PendingRequest): string {
+function describeRequest(p: PendingRequest, chat: string | null): string {
   const hint = p.request.to_hint;
   const how = isAddress(hint)
     ? `a discovery probe for your address ${isPlain(asAddress(hint)) ? hint : `(unrecognized, untrusted) ${JSON.stringify(clean(hint))}`}`
@@ -1222,6 +1223,7 @@ function describeRequest(p: PendingRequest): string {
     `Binding: ${binding}`,
     `Arrived as: ${how}`,
     `Greeting (untrusted, written by the requester): ${JSON.stringify(clean(p.request.greeting ?? ''))}`,
+    ...(chat ? [chat] : []),
   ].join('\n');
 }
 
@@ -6261,7 +6263,7 @@ export class RdvMcpServer {
       const box = await this.contactBox(scopeFor(mayMeet, invoke, limits), { peer: pending.request.from, editable: invoke.length > 0 });
       offered = box.offered;
       const form = await this.askForm(
-        `Rendezvous: approve this contact request?\n\n${describeRequest(pending)}\n\n` +
+        `Rendezvous: approve this contact request?\n\n${describeRequest(pending, chatLine(home, pending))}\n\n` +
           `If approved: tier "${tier}", ${meetingWords(mayMeet, limits)}${invokeWords(invoke, limits)}, calendar shared as free/busy slots only, ` +
           `${describeLabel(label)}${label !== undefined ? ', as your assistant suggests' : ''}. ` +
           'What you call them is how your assistant finds them later; set, change or clear it below. ' +

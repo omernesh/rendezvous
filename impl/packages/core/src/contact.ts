@@ -8,6 +8,7 @@ import { fingerprint, isAgentId } from './identity.js';
 import { canonicalize, isPast, parseTimestamp } from './encoding.js';
 import { type Signed, signDoc, verifyDoc } from './sign.js';
 import { INVITE_BUDGET_WINDOW_MS, INVITE_KEEP_MS, INVITE_TIERS, INVITE_MAX_TTL_MS, INVITES_OPEN_MAX, cleanInviteName, inviteSecretHash, isInviteSecret, newInviteSecret, sameHash } from './invite.js';
+import { isChatCode } from './mark.js';
 
 export type Tier = 'spouse' | 'family' | 'friend' | 'colleague' | 'business' | 'stranger';
 /** The tier enum, closest first. A grant with any other tier is rejected. */
@@ -168,6 +169,13 @@ export interface ContactRequestBody {
    * know invites ignores it (the request is then an ordinary one).
    */
   invite?: string;
+  /**
+   * The chat code of the mark that led here (SPEC §5.2.5, NOTES 180).
+   * Optional, and only a hint: it changes nothing but one line the human may
+   * see. Only ever sent in an envelope to the agent the mark names. One that
+   * is not a chat code is ignored, not refused.
+   */
+  chat?: string;
 }
 export type ContactRequest = Signed<ContactRequestBody>;
 
@@ -301,9 +309,10 @@ export function contactNames(c: Pick<Contact, 'label' | 'aliases'>): string[] {
 export function createContactRequest(
   key: AgentKey,
   card: AddressCard,
-  opts: { toHint: string; greeting: string; capabilities?: string[]; now?: Date; invite?: string },
+  opts: { toHint: string; greeting: string; capabilities?: string[]; now?: Date; invite?: string; chat?: string },
 ): ContactRequest {
   if (opts.invite !== undefined && !isInviteSecret(opts.invite)) throw new Error('not an invite secret');
+  if (opts.chat !== undefined && !isChatCode(opts.chat)) throw new Error('not a chat code');
   return signDoc<ContactRequestBody>(
     {
       v: 1,
@@ -316,6 +325,7 @@ export function createContactRequest(
       capabilities_offered: opts.capabilities ?? ['a2a/0.3'],
       ts: (opts.now ?? new Date()).toISOString(),
       ...(opts.invite !== undefined ? { invite: opts.invite } : {}),
+      ...(opts.chat !== undefined ? { chat: opts.chat } : {}),
     },
     key,
   );

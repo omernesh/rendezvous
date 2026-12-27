@@ -6297,6 +6297,34 @@ A walk with the published 0.28.0 as new people: in an app, one sentence and one 
   No separator joins two commands in cmd, Windows PowerShell and bash alike.
   The first command leaves the second alone when both are pasted.
 
+## 180. Marks: "my agent is on Rendezvous" in a chat message (**spec change**)
+
+SPEC §5.2.5 and the optional `chat` in §5.1; design in
+`docs/design/auto-discovery.md`. This is the part in Rendezvous. **Nothing uses
+it yet**: `MARK_SET` in `core/src/mark.ts` is null until the tests of what the
+apps keep are in, so nothing writes a mark and none is found. No tool, command
+or setting offers it.
+
+- **`writeMark`, `readMark`, `stripMark`** take any set of 2 to 256 characters,
+  so the tests cover all sizes and the choice is one constant. `readMark` says
+  nothing about what it refused.
+- **Two agents in one message name nobody.** Picking the last one would let a
+  copied text decide.
+- **Keys of small order** are refused besides points off the curve: nobody
+  holds such a key.
+- **`chat` is ignored when malformed**, unlike `invite`, which makes a request
+  invalid: a hint must not cost a real request. `requestContact` refuses to put
+  it on a topic.
+- **`marks.json`** (CLI `marks.ts`, mode 600) says which chat a code stands
+  for, at most 5,000. A damaged file counts as empty, so it can't block an
+  approval form. It isn't in the backup: after a restore, requests from old
+  marks come without the line.
+- **The line** is on the approval form and in `rdv contact pending`, only for a
+  request that came in an envelope to us. The assistant isn't given it: the
+  name of a chat may be the other person's text.
+- **Vectors:** `vectors/mark-v1.json`, computed with a separate program. The
+  existing vectors didn't change.
+
 ## Not implemented yet
 
 
