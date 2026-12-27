@@ -2336,6 +2336,7 @@ var MARK_SET = {
 };
 var MARK_TEXT_MAX = 65e3;
 var ROUNDS = 8;
+var CANDIDATES = 4;
 var VERSION = 1;
 var CODE = 4;
 var CHECK = 3;
@@ -2393,65 +2394,64 @@ function parseRun(run, bits) {
     return null;
   return parseMarkBytes(Uint8Array.from({ length: LENGTH }, (_, n) => parseInt(all.slice(n * 8, n * 8 + 8), 2)));
 }
-function marksIn(points, set, checked) {
+function withoutSet(points, set, keepShapes = false) {
+  const chars = new Set(set.chars);
+  const start = new Set(set.start);
+  const kept = (c, i) => !start.has(c) && !/^[\ud800-\udfff]$/.test(c) && (!chars.has(c) || keepShapes && new RegExp("\\p{Script=Han}", "u").test(points[i - 1] ?? ""));
+  return points.filter(kept).join("");
+}
+function takeMarks(text, set) {
+  if (!text.includes(set.start))
+    return { mark: null, rest: text };
   const bits = bitsOf(set);
   const count = Math.ceil(LENGTH * 8 / bits);
   const value = new Map(set.chars.map((c, i) => [c, i]));
   const [a, b] = [...set.start];
-  const found = [];
-  for (let i = 0; i + 2 + count <= points.length; i++) {
-    if (points[i] !== a || points[i + 1] !== b)
-      continue;
-    const to = i + 2 + count;
-    if (to < points.length && value.has(points[to]))
-      continue;
-    const run = points.slice(i + 2, to).map((c) => value.get(c));
-    if (run.includes(void 0))
-      continue;
-    const key = run.join();
-    let mark = checked.get(key);
-    if (mark === void 0) {
-      mark = parseRun(run, bits);
-      checked.set(key, mark);
-    }
-    if (!mark)
-      continue;
-    found.push({ from: i, to, mark });
-    i = to - 1;
-  }
-  return found;
-}
-function takeMarks(text, set) {
-  if (!text.includes(set.start))
-    return { marks: [], rest: text };
-  const marks = [];
   const checked = /* @__PURE__ */ new Map();
+  let mark = null;
   let points = [...text];
   for (let round = 0; text.length <= MARK_TEXT_MAX && round < ROUNDS; round++) {
-    const found = marksIn(points, set, checked);
-    if (found.length === 0)
-      return { marks, rest: points.join("") };
-    marks.push(...found.map((m) => m.mark));
     const rest = [];
-    let at = 0;
-    for (const m of found) {
-      for (; at < m.from; at++)
-        rest.push(points[at]);
-      at = m.to;
+    let found = false;
+    const candidate = (i) => {
+      const to = i + 2 + count;
+      if (points[i] !== a || points[i + 1] !== b || to > points.length || to < points.length && value.has(points[to]))
+        return null;
+      const run = points.slice(i + 2, to).map((c) => value.get(c));
+      return run.includes(void 0) ? null : run;
+    };
+    for (let i = 0; i < points.length; i++) {
+      const run = candidate(i);
+      if (run) {
+        const key = run.join();
+        let read = checked.get(key);
+        if (read === void 0) {
+          if (checked.size >= CANDIDATES)
+            return { mark: null, rest: withoutSet(points, set, true) };
+          read = parseRun(run, bits);
+          checked.set(key, read);
+        }
+        if (read) {
+          if (mark && (mark.agentId !== read.agentId || mark.chat !== read.chat))
+            return { mark: null, rest: withoutSet(points, set, true) };
+          mark ??= read;
+          found = true;
+          i += 1 + count;
+          continue;
+        }
+      }
+      rest.push(points[i]);
     }
-    for (; at < points.length; at++)
-      rest.push(points[at]);
-    points = rest;
+    if (!found)
+      return { mark, rest: points.join("") };
+    points = [...rest.join("")];
   }
-  const chars = /* @__PURE__ */ new Set([...set.chars, ...set.start]);
-  return { marks: [], rest: points.filter((c) => !chars.has(c)).join("") };
+  return { mark: null, rest: withoutSet(points, set) };
 }
 function readMark(text, set = MARK_SET) {
   bitsOf(set);
-  const { marks } = takeMarks(text, set);
-  if (marks.length === 0 || marks.some((m) => m.agentId !== marks[0].agentId || m.chat !== marks[0].chat))
-    return null;
-  return { ...marks[0], verified: false };
+  const { mark } = takeMarks(text, set);
+  return mark && { ...mark, verified: false };
 }
 
 // packages/core/dist/mailmark.js

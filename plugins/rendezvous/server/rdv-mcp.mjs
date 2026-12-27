@@ -32458,7 +32458,7 @@ import { createHash as createHash2 } from "node:crypto";
 import { appendFileSync as appendFileSync2, existsSync as existsSync4, readFileSync as readFileSync5, rmSync as rmSync5, statSync as statSync4 } from "node:fs";
 
 // packages/core/dist/version.js
-var VERSION = "0.29.0";
+var VERSION = "0.29.1";
 
 // packages/core/dist/agent.js
 import { EventEmitter } from "node:events";
@@ -36890,6 +36890,7 @@ var MARK_SET = {
 };
 var MARK_TEXT_MAX = 65e3;
 var ROUNDS = 8;
+var CANDIDATES = 4;
 var VERSION2 = 1;
 var CODE = 4;
 var CHECK2 = 3;
@@ -36948,65 +36949,64 @@ function parseRun(run, bits) {
     return null;
   return parseMarkBytes(Uint8Array.from({ length: LENGTH }, (_, n) => parseInt(all.slice(n * 8, n * 8 + 8), 2)));
 }
-function marksIn(points, set2, checked) {
+function withoutSet(points, set2, keepShapes = false) {
+  const chars = new Set(set2.chars);
+  const start = new Set(set2.start);
+  const kept = (c, i3) => !start.has(c) && !/^[\ud800-\udfff]$/.test(c) && (!chars.has(c) || keepShapes && new RegExp("\\p{Script=Han}", "u").test(points[i3 - 1] ?? ""));
+  return points.filter(kept).join("");
+}
+function takeMarks(text2, set2) {
+  if (!text2.includes(set2.start))
+    return { mark: null, rest: text2 };
   const bits = bitsOf(set2);
   const count2 = Math.ceil(LENGTH * 8 / bits);
   const value = new Map(set2.chars.map((c, i3) => [c, i3]));
   const [a, b] = [...set2.start];
-  const found = [];
-  for (let i3 = 0; i3 + 2 + count2 <= points.length; i3++) {
-    if (points[i3] !== a || points[i3 + 1] !== b)
-      continue;
-    const to = i3 + 2 + count2;
-    if (to < points.length && value.has(points[to]))
-      continue;
-    const run = points.slice(i3 + 2, to).map((c) => value.get(c));
-    if (run.includes(void 0))
-      continue;
-    const key = run.join();
-    let mark = checked.get(key);
-    if (mark === void 0) {
-      mark = parseRun(run, bits);
-      checked.set(key, mark);
-    }
-    if (!mark)
-      continue;
-    found.push({ from: i3, to, mark });
-    i3 = to - 1;
-  }
-  return found;
-}
-function takeMarks(text2, set2) {
-  if (!text2.includes(set2.start))
-    return { marks: [], rest: text2 };
-  const marks = [];
   const checked = /* @__PURE__ */ new Map();
+  let mark = null;
   let points = [...text2];
   for (let round = 0; text2.length <= MARK_TEXT_MAX && round < ROUNDS; round++) {
-    const found = marksIn(points, set2, checked);
-    if (found.length === 0)
-      return { marks, rest: points.join("") };
-    marks.push(...found.map((m) => m.mark));
     const rest = [];
-    let at = 0;
-    for (const m of found) {
-      for (; at < m.from; at++)
-        rest.push(points[at]);
-      at = m.to;
+    let found = false;
+    const candidate = (i3) => {
+      const to = i3 + 2 + count2;
+      if (points[i3] !== a || points[i3 + 1] !== b || to > points.length || to < points.length && value.has(points[to]))
+        return null;
+      const run = points.slice(i3 + 2, to).map((c) => value.get(c));
+      return run.includes(void 0) ? null : run;
+    };
+    for (let i3 = 0; i3 < points.length; i3++) {
+      const run = candidate(i3);
+      if (run) {
+        const key = run.join();
+        let read2 = checked.get(key);
+        if (read2 === void 0) {
+          if (checked.size >= CANDIDATES)
+            return { mark: null, rest: withoutSet(points, set2, true) };
+          read2 = parseRun(run, bits);
+          checked.set(key, read2);
+        }
+        if (read2) {
+          if (mark && (mark.agentId !== read2.agentId || mark.chat !== read2.chat))
+            return { mark: null, rest: withoutSet(points, set2, true) };
+          mark ??= read2;
+          found = true;
+          i3 += 1 + count2;
+          continue;
+        }
+      }
+      rest.push(points[i3]);
     }
-    for (; at < points.length; at++)
-      rest.push(points[at]);
-    points = rest;
+    if (!found)
+      return { mark, rest: points.join("") };
+    points = [...rest.join("")];
   }
-  const chars = /* @__PURE__ */ new Set([...set2.chars, ...set2.start]);
-  return { marks: [], rest: points.filter((c) => !chars.has(c)).join("") };
+  return { mark: null, rest: withoutSet(points, set2) };
 }
 function readMark(text2, set2 = MARK_SET) {
   bitsOf(set2);
-  const { marks } = takeMarks(text2, set2);
-  if (marks.length === 0 || marks.some((m) => m.agentId !== marks[0].agentId || m.chat !== marks[0].chat))
-    return null;
-  return { ...marks[0], verified: false };
+  const { mark } = takeMarks(text2, set2);
+  return mark && { ...mark, verified: false };
 }
 
 // packages/core/dist/contact.js

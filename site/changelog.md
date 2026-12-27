@@ -6,6 +6,11 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.29.1 - 2026-12-27 {#v0-29-1}
+
+### Fixed
+- Looking for agents in a message stays quick when the message names very many of them.
+
 ## 0.29.0 - 2026-12-27 {#v0-29-0}
 
 ### Added
