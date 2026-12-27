@@ -73,7 +73,11 @@ describe('contact by agent ID alone (issue #62)', () => {
     const l = JSON.parse(r.text) as Record<string, string>;
     expect(l.link).toBe(contactLink(johnId));
     expect(l.readable_link).toMatch(/\/to#john\+[0-9a-f]+@doe\.com$/);
-    expect(l.signature).toContain(l.readable_link);
+    // The signature holds the link by key: the one an assistant that reads it recognizes.
+    const named = await ok(john, 'rdv_contact_link', { name: 'John Doe' });
+    expect(named.signature).toMatch(/^John Doe\n/);
+    for (const k of ['signature', 'signature_html', 'profile_line']) expect(named[k]).toContain(l.link);
+    expect(Object.keys(named.signature_how_to)).toEqual(expect.arrayContaining(['gmail', 'outlook', 'apple_mail']));
     const sent = await ok(alex, 'rdv_request_contact', { target: `Message my AI agent: ${l.link}` });
     expect(sent).toMatchObject({ to: johnId, via: 'direct to card' });
     const req = await waitEvent(john, (e) => e.type === 'contact_request', 'the request', 10_000);

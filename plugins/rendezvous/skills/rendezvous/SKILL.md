@@ -420,11 +420,18 @@ neither turn it on nor change it. When it is off, `create` returns an
 
 When the user wants their agent's address, link or QR code for a business
 card, an email signature, a website or a profile, call `rdv_contact_link`.
-Give them `readable_link` for text and the QR picture for the code; for print,
+For a card, give them `readable_link` for text and the QR picture for the code; for print,
 `qr_url` saves it as an SVG file. Say that anyone who opens it can only ask to
 connect, and that they decide each time. If they are printing it, suggest a
 backup first. It needs a public card; without one, offer an invite instead.
 Never use an invite link for this: it works once and connects at once.
+
+For a signature ("make me an email signature", "put my agent on my website"),
+pass `name` as the user signs. Give them `signature_page` first: it shows the
+signature with a button that copies it with its formatting. Add the steps for
+their mail program from `signature_how_to`. For a website give
+`signature_html`, for a profile `profile_line`. Only when they ask, and never
+put it into their mail, website or profile yourself.
 
 When the user pastes someone's contact link (`https://rendezvous.nesher.co/to#…`)
 or says "ask for contact with <link>": with no agent yet, load `rdv-onboarding`

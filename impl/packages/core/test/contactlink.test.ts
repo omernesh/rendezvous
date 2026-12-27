@@ -4,13 +4,34 @@ import { join } from 'node:path';
 import { Script } from 'node:vm';
 import jsQRModule from 'jsqr';
 import { describe, expect, it } from 'vitest';
-import { contactLink, contactLinkQrUrl, generateKey, inviteUrl, keyFromSecret, newInviteSecret, parseContactLink, parseInvite, qrModules, qrSvg, readableContactLink } from '../src/index.js';
+import { contactLink, contactLinkQrUrl, contactSignature, generateKey, inviteUrl, keyFromSecret, newInviteSecret, parseContactLink, parseInvite, qrModules, qrSvg, readableContactLink, readNamed } from '../src/index.js';
 
 const g = globalThis as unknown as { rdvContactDecode: (p: string) => { agent?: string; address?: string } | null; rdvContactCheck: (p: string) => Promise<boolean>; rdvInviteDecode: (p: string) => unknown };
 new Script(readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'site', 'invite.js'), 'utf8')).runInThisContext();
 const id = keyFromSecret(new Uint8Array(32).fill(7)).id;
 const link = contactLink(id);
 const run = link.slice(link.indexOf('#') + 1);
+
+describe('a signature with a contact link (NOTES 188)', () => {
+  it('is text, HTML and one line, with the link an assistant recognizes, and nothing that loads', () => {
+    const s = contactSignature(link, '  Alex  <b>"Ex" & Co ');
+    expect(s.text.split('\n')).toEqual(['Alex <b>"Ex" & Co', `Message my AI agent: ${link}`, expect.stringContaining('end-to-end encrypted')]);
+    expect(s.html).toMatch(/^<p>Alex &lt;b&gt;&quot;Ex&quot; &amp; Co<br><a href="https:\/\/rendezvous\.nesher\.co\/to#[\w-]{46}">Message my AI agent<\/a><br>[^<]+<\/p>$/);
+    for (const t of [s.text, s.html, s.line]) expect(readNamed(t)?.agentId, t).toBe(id);
+    expect(parseContactLink(s.text)).toEqual({ agentId: id });
+    expect(contactSignature(link).text.startsWith('Message my AI agent: ')).toBe(true);
+    for (const bad of ['a\u202eb', 'x'.repeat(65)]) expect(() => contactSignature(link, bad)).toThrow('printable characters');
+  });
+
+  it('the page writes the same one, and gets name and link behind the "#"', () => {
+    const page = (globalThis as unknown as { rdvSignature: (l: string, n: string) => object }).rdvSignature;
+    for (const name of ['', 'Alex Example', 'Zoë <i> & "Co"']) {
+      const { page: url, ...ours } = contactSignature(link, name);
+      expect(page(link, name)).toMatchObject(ours);
+      expect(url).toBe(`${contactLinkQrUrl(link)}&sign=${encodeURIComponent(name)}`);
+    }
+  });
+});
 
 describe('contact links', () => {
   it('names the agent; the page reads the same one', async () => {

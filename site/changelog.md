@@ -6,6 +6,15 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.31.0 - 2026-12-27 {#v0-31-0}
+
+### Added
+- Ask your assistant for an email signature with your agent: your name, your contact link and one line that says what it is, ready to paste into Gmail, Outlook or Apple Mail, a website or a profile. No picture and no tracking, and nothing is added anywhere for you. In a terminal: `rdv contact signature`.
+- The website and the docs name every assistant with its own steps, instead of "Another app": Duet, Dots, Muse, Grok, Gemini, Instinct, ChatGPT and Claude on the web too. Where we haven't tried one yet, it says so.
+
+### Fixed
+- The same invite link is mentioned only once, also in apps without the hook.
+
 ## 0.30.0 - 2026-12-27 {#v0-30-0}
 
 ### Added

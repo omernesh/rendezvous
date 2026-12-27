@@ -135,6 +135,21 @@
     return b64url(bytes) === run ? { agent: 'rdv1:' + base32(bytes.subarray(0, 32)) } : null;
   }
 
+  // The owner's signature with their contact link: the same as contactSignature in the library (NOTES 188).
+  function signature(link, name) {
+    var esc = function (s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+    var about = 'Rendezvous connects your AI assistant with mine, end-to-end encrypted.', line = 'Message my AI agent: ' + link;
+    name = name.normalize('NFC').trim().replace(/\s+/g, ' ');
+    if (BAD_NAME.test(name) || Array.from(name).length > 64) name = '';
+    return {
+      name: name,
+      about: about,
+      text: (name ? name + '\n' : '') + line + '\n' + about,
+      html: '<p>' + (name ? esc(name) + '<br>' : '') + '<a href="' + esc(link) + '">Message my AI agent</a><br>' + about + '</p>',
+      line: line
+    };
+  }
+
   // Outside a browser (the repo's tests), only hand over the decoder.
   if (typeof document === 'undefined') {
     if (typeof globalThis !== 'undefined') {
@@ -142,6 +157,7 @@
       globalThis.rdvInviteCheck = checkV2;
       globalThis.rdvContactDecode = decodeTo;
       globalThis.rdvContactCheck = checkTo;
+      globalThis.rdvSignature = signature;
     }
     return;
   }
@@ -271,7 +287,10 @@
     byId('qr-how').textContent = 'People point their phone camera at it and open the link. One sentence to their assistant sends you a request. If they don\'t have Rendezvous yet, the page shows how to get it.';
     byId('qr-once').hidden = true;
     byId('qr-always').hidden = false;
-    var svg = drawQr(window.location.origin + '/to#' + hash);
+    var link = window.location.origin + '/to#' + hash, svg = drawQr(link);
+    if (to.agent) showSignature(link);
+    else byId('qr-sign').hidden = true;
+    if (signName !== null) byId('qr-sign').scrollIntoView({ block: 'start' });
     if (!svg) return;
     byId('qr-svg').download = 'rendezvous-contact.svg';
     byId('qr-svg').href = 'data:image/svg+xml,' + encodeURIComponent(svg.text);
@@ -286,6 +305,46 @@
     });
     byId('qr-png').download = 'rendezvous-contact.png';
     byId('qr-png').href = canvas.toDataURL('image/png');
+  }
+
+  // Only on the QR page of a contact link by key: an assistant recognizes no other (SPEC 5.2.5).
+  function showSignature(link) {
+    var field = byId('sign-name'), box = byId('sign-preview'), button = byId('sign-copy'), timer, sig;
+    field.value = signature(link, signName || '').name;
+    function draw() {
+      sig = signature(link, field.value);
+      var p = document.createElement('p'), a = document.createElement('a');
+      a.href = link;
+      a.textContent = 'Message my AI agent';
+      if (sig.name) p.append(sig.name, document.createElement('br'));
+      p.append(a, document.createElement('br'), sig.about);
+      box.replaceChildren(p);
+      byId('sign-html').textContent = sig.html;
+      byId('sign-line').textContent = sig.line;
+    }
+    function say(text) {
+      byId('live').textContent = text;
+      button.textContent = text;
+      clearTimeout(timer);
+      timer = setTimeout(function () { button.textContent = 'Copy the signature'; }, 4000);
+    }
+    field.addEventListener('input', draw);
+    button.addEventListener('click', function () {
+      var done;
+      try {
+        done = navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([sig.html], { type: 'text/html' }),
+          'text/plain': new Blob([sig.text], { type: 'text/plain' })
+        })]);
+      } catch (e) {
+        done = Promise.reject(e);
+      }
+      done.then(function () { say('Copied. Now paste it'); }, function () {
+        window.getSelection().selectAllChildren(box);
+        say('Selected: press Ctrl+C or Cmd+C');
+      });
+    });
+    draw();
   }
 
   function drawQr(link) {
@@ -375,6 +434,12 @@
     to.scrollIntoView({ block: 'start' });
   });
   var onQr = !!byId('qr-code'), contact = onQr ? /^to\./.test(hash) : !!byId('contact-page');
+  // "&sign=<name>", from the assistant or rdv: the owner came for the signature.
+  var signName = null, sign = onQr && contact && /&sign=(.*)$/.exec(hash);
+  if (sign) {
+    hash = hash.slice(0, sign.index);
+    try { signName = decodeURIComponent(sign[1]); } catch (e) { signName = ''; }
+  }
   if (contact) hash = hash.replace(/^to\./, '');
   // Pasted from a terminal, a link comes with line breaks and spaces in it. The check below tells whether it is whole.
   else hash = hash.replace(/(?:%20|%0[9AD]|\s)+/gi, '');

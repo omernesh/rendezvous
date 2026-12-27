@@ -104,8 +104,12 @@ describe('the hook with rdv-mcp', () => {
     for (const f of [join('found', found()[0]), 'events.jsonl']) expect(readFileSync(join(john.home.dir, f), 'utf8')).not.toContain(secret);
     expect((await ok(john, 'rdv_status')).contacts).toEqual([]);
     expect((await ok(alex, 'rdv_invite', { action: 'list' })).invites[0].status).toBe('open');
-    // Apps without the hook: the same from rdv_mark. The maker's own agent says nothing.
+    // Told already: rdv_mark, for apps without the hook, says nothing of it again.
+    expect(await ok(john, 'rdv_mark', { action: 'look', texts: [url] })).not.toHaveProperty('invite_links');
+    rmSync(join(john.home.dir, 'found'), { recursive: true });
     expect(await ok(john, 'rdv_mark', { action: 'look', texts: [url] })).toMatchObject({ agents: [], invite_links: 1 });
+    expect(await ok(john, 'rdv_mark', { action: 'look', texts: [url, 'and more'] })).not.toHaveProperty('invite_links');
+    // The maker's own agent says nothing.
     expect(await ok(alex, 'rdv_mark', { action: 'look', texts: [url] })).not.toHaveProperty('invite_links');
   });
 

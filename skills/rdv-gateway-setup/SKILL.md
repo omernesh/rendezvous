@@ -194,8 +194,10 @@ own page with their PIN.
 Give the MCP address (`<public address>/mcp`) and the steps for the
 assistants they use:
 
-- **claude.ai**: Settings, Connectors, Add custom connector; paste the
-  address; leave the client ID and secret empty.
+- **claude.ai**: Customize, Connectors, + Add, Add custom connector; paste the
+  address; under OAuth client choose "Register automatically". **Duet** uses it too.
+- **Dots, Muse, Grok, Gemini, Instinct**: the steps are in
+  https://rendezvous.nesher.co/docs/agents.html, "Assistants in the cloud".
 - **ChatGPT** on the web: Plugins, the plus button, Add custom MCP server;
   paste the address, authentication OAuth, tick the box under the risk
   warning, Create as a plugin. (The desktop app needs no gateway: `rdv connect chatgpt`.)

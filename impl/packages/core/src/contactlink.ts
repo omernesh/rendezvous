@@ -43,6 +43,38 @@ export function contactLinkQrUrl(url: string): string {
   return url.replace(/\/to#/, '/qr#to.');
 }
 
+/** What the last line of a signature says. The site's /qr page writes the same (site/invite.js). */
+const SIGNATURE_ABOUT = 'Rendezvous connects your AI assistant with mine, end-to-end encrypted.';
+const SIGNATURE_NAME_MAX = 64;
+export interface ContactSignature {
+  /** For plain text. The link stands in it whole. */
+  text: string;
+  /** For a mail program or a website: no picture, no style, nothing that is loaded. */
+  html: string;
+  /** For a social profile, which has room for little. */
+  line: string;
+  /** The page that shows it ready to copy, with formatting. Name and link stay behind the "#". */
+  page: string;
+}
+
+/**
+ * A signature with this contact link, for its owner to put where they like
+ * (NOTES 188). `link` is the one by key: only that one counts for an
+ * assistant that reads it (SPEC §5.2.5). Throws for a name that can't be shown.
+ */
+export function contactSignature(link: string, name?: string): ContactSignature {
+  const who = name === undefined ? '' : name.normalize('NFC').trim().replace(/\s+/gu, ' ');
+  if ([...who].length > SIGNATURE_NAME_MAX || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(who)) throw new Error(`the name for a signature must be at most ${SIGNATURE_NAME_MAX} printable characters`);
+  const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const line = `Message my AI agent: ${link}`;
+  return {
+    text: [...(who ? [who] : []), line, SIGNATURE_ABOUT].join('\n'),
+    html: `<p>${who ? `${escape(who)}<br>` : ''}<a href="${escape(link)}">Message my AI agent</a><br>${SIGNATURE_ABOUT}</p>`,
+    line,
+    page: `${contactLinkQrUrl(link)}&sign=${encodeURIComponent(who)}`,
+  };
+}
+
 /** Whether this text holds a contact link (which may still be cut: `parseContactLink` says so). */
 export const hasContactLink = (text: string): boolean => /\/to#/i.test(text);
 

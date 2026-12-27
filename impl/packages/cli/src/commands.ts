@@ -5,7 +5,7 @@ import { type ChatEntry, chatNames, chatOn, chatStamp, chatText, clearChat, conv
 import { setMarks } from './news.js';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
-import { contactLink, contactLinkQrUrl, hasContactLink, parseContactLink, qrPng, qrSvg, readableContactLink } from '@rendezvous/core';
+import { contactLink, contactLinkQrUrl, type ContactSignature, contactSignature, hasContactLink, parseContactLink, qrPng, qrSvg, readableContactLink } from '@rendezvous/core';
 import {
   type CardUpdateReport,
   type AddressCard,
@@ -957,8 +957,20 @@ export const CONTACT_LINK_TAKE_BACK =
   'Blocking a sender stops that one agent, through either. ' +
   'Only a new agent, with a new key, ends the QR code; the email link then leads to the new agent if it has the address, and all contacts must be made again.';
 
+/** Where a signature goes (NOTES 188). The site's /qr page says the same. */
+export const SIGNATURE_HOW_TO = {
+  gmail: 'On a computer: the gear, See all settings, General, Signature, Create new. Paste it, choose it under "Signature defaults", then Save Changes at the bottom.',
+  outlook: 'New Outlook and Outlook on the web: the gear, Accounts, Signatures, Add signature. Paste it, tick new messages, then Save. Classic Outlook: File, Options, Mail, Signatures.',
+  apple_mail: 'On a Mac: Mail, Settings, Signatures, pick the account, +. Paste it, then pick it under "Choose Signature". On an iPhone or iPad: Settings, Apps, Mail, Signature, with the plain text.',
+  website: 'Put the HTML in the page, for example in the footer or on the contact page.',
+  social_profile: 'Put the one line in the bio, or only the link in the field for a website.',
+};
+
 /** This agent's own contact links (NOTES 130). They work only while its card is public, so there are none before that. */
-export function contactLinksOf(agent: Agent): { link: string; readable_link?: string; qr_url: string; signature: string } {
+export function contactLinksOf(
+  agent: Agent,
+  name?: string,
+): { link: string; readable_link?: string; qr_url: string; signature: string; signature_html: string; profile_line: string; signature_page: string } {
   const addrs = agent.card.discovery?.addresses ?? [];
   if (!agent.card.discovery?.public_pointer || !agent.card.policy.public || addrs.length === 0) {
     throw new CliError(
@@ -968,7 +980,47 @@ export function contactLinksOf(agent: Agent): { link: string; readable_link?: st
   }
   const link = contactLink(agent.id);
   const readable = addrs.map((a) => readableContactLink(a.value)).find((x) => x !== null) ?? undefined;
-  return { link, ...(readable ? { readable_link: readable } : {}), qr_url: contactLinkQrUrl(link), signature: `Message my AI agent: ${readable ?? link}` };
+  let s: ContactSignature;
+  try {
+    s = contactSignature(link, name);
+  } catch (err) {
+    throw new CliError((err as Error).message, 2);
+  }
+  return { link, ...(readable ? { readable_link: readable } : {}), qr_url: contactLinkQrUrl(link), signature: s.text, signature_html: s.html, profile_line: s.line, signature_page: s.page };
+}
+
+/** `rdv contact signature`: ready text for the owner to put where they like. It puts nothing anywhere itself (NOTES 188). */
+export async function contactSignatureCmd({ home, out, values }: Ctx): Promise<void> {
+  const { signature, signature_html, profile_line, signature_page } = await withAgent(home, async (agent) => contactLinksOf(agent, str(values.name)), { save: false });
+  const h = SIGNATURE_HOW_TO;
+  out.emit(
+    { event: 'contact-signature', signature, signature_html, profile_line, signature_page, how_to: h },
+    [
+      'Open this page and press "Copy the signature", then paste it into your mail program:',
+      signature_page,
+      '',
+      'As plain text:',
+      '',
+      signature,
+      '',
+      'For a website:',
+      '',
+      signature_html,
+      '',
+      'For a social profile:',
+      '',
+      profile_line,
+      '',
+      `Gmail: ${h.gmail}`,
+      `Outlook: ${h.outlook}`,
+      `Apple Mail: ${h.apple_mail}`,
+      '',
+      'Whoever opens the link can only ask to connect; you decide each time.',
+      CONTACT_LINK_SHOWS,
+      CONTACT_LINK_TAKE_BACK,
+      'The link names this agent\'s key. Back the agent up ("rdv backup") first: a new agent has a new key.',
+    ].join('\n'),
+  );
 }
 
 export async function contactLinkCmd({ home, out, values }: Ctx): Promise<void> {

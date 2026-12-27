@@ -23,11 +23,11 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=25124e835a">
+<link rel="stylesheet" href="/style.css?v=efb889ad2f">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/invite.js?v=a322ab391f" defer></script>
-<script src="/app.js?v=d965929e51" defer></script>
+<script src="/invite.js?v=8b79e29d76" defer></script>
+<script src="/app.js?v=5bebf411eb" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -103,11 +103,11 @@
     <div role="tabpanel" id="new-panel-other" aria-labelledby="new-tab-other" hidden>
       <p class="app-pick" id="app-pick-row" hidden><label for="app-pick">Your app</label> <select id="app-pick"><option value="cursor">Cursor</option><option value="vscode">VS Code</option><option value="codex">Codex CLI</option><option value="antigravity">Antigravity</option><option value="gemini">Gemini CLI</option><option value="windsurf">Windsurf</option><option value="grok">Grok Build</option><option value="hermes">Hermes Agent</option><option value="muse">Muse Code</option></select></p>
       <div data-app-add="cursor">
-        <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4zMC4wIl19" data-windows-href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoiY21kIiwiYXJncyI6WyIvYyIsIm5weCIsIi15IiwicmR2LW1jcEAwLjMwLjAiXX0%3D">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then give it <a href="#say">the sentence above</a>.</p><!-- /add-cursor -->
+        <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4zMS4wIl19" data-windows-href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoiY21kIiwiYXJncyI6WyIvYyIsIm5weCIsIi15IiwicmR2LW1jcEAwLjMxLjAiXX0%3D">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then give it <a href="#say">the sentence above</a>.</p><!-- /add-cursor -->
         <p class="fine">Nothing opens? Use the line in a terminal below:</p>
       </div>
       <div data-app-add="vscode" hidden>
-        <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.30.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then, in Copilot chat in Agent mode, give it <a href="#say">the sentence above</a>.</p><!-- /add-vscode -->
+        <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.31.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then, in Copilot chat in Agent mode, give it <a href="#say">the sentence above</a>.</p><!-- /add-vscode -->
         <p class="fine">Nothing opens? Use the line in a terminal below:</p>
       </div>
       <div data-app-add="codex" hidden>
@@ -118,7 +118,7 @@
       <div data-app-add="gemini" hidden>
         <p>One line in a terminal (on Windows PowerShell, not cmd). It adds the extension and gives Gemini the sentence. Gemini shows what it adds and asks first. Needs Node.js 20 or newer. On Windows, “running scripts is disabled”? Write <code>gemini.cmd</code> instead of <code>gemini</code>.</p>
         <div class="cmd"><code id="invite-gemini-line">gemini extensions install https://github.com/omernesh/rendezvous; gemini -i "Accept my Rendezvous invite (your link)"</code></div>
-        <p class="fine">Without git? Use the installer instead:</p>
+        <p class="fine">Doesn’t work? Use the installer instead:</p>
       </div>
       <ol class="steps">
         <li><div class="step-text"><h3>Install and connect</h3><p>One line in a terminal. It installs Rendezvous and adds it to <span id="app-name">Cursor</span>. Needs only Node.js 20 or newer; no administrator rights. The first is for macOS and Linux, the second for Windows PowerShell. <a href="/install.sh">Read install.sh</a> · <a href="/install.ps1">install.ps1</a>.</p></div>
@@ -130,7 +130,7 @@
         <li><div class="step-text"><h3>Restart the app</h3><p>The installer says how at the end.</p></div></li>
         <li><div class="step-text"><h3>Give it the sentence</h3><p>Paste <a href="#say">the sentence above</a>. It makes your agent and connects you.</p></div></li>
       </ol>
-      <p class="fine">Your app isn't listed? See <a href="/docs/agents.html">setup per app</a>. Claude.ai and ChatGPT reach your agent through a <a href="/docs/gateway-deploy.html">gateway</a> you run.</p>
+      <p class="fine">On the web or on a phone: <a href="/docs/agents.html#claude-on-the-web">Claude</a>, <a href="/docs/agents.html#chatgpt-on-the-web">ChatGPT</a>, <a href="/docs/agents.html#duet">Duet</a>, <a href="/docs/agents.html#dots">Dots</a>, <a href="/docs/agents.html#muse">Muse</a>, <a href="/docs/agents.html#grok">Grok</a>, <a href="/docs/agents.html#gemini">Gemini</a> or <a href="/docs/agents.html#instinct">Instinct</a>. Another app? See <a href="/docs/agents.html">setup per app</a>.</p>
     </div>
 
     <h2 id="terminal">Only a terminal, no assistant</h2>

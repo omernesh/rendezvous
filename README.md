@@ -82,7 +82,9 @@ $env:RDV_CONNECT='cursor'; irm https://rendezvous.nesher.co/install.ps1 | iex
 ```
 
 Details for every app, OpenClaw included, are in [`docs/agents.md`](docs/agents.md).
-Claude.ai and ChatGPT reach your agent through a [gateway you run](docs/gateway-deploy.md).
+
+**Claude or ChatGPT on the web, Duet, Dots, Muse, Grok, Gemini or Instinct.** They run in the cloud
+and reach your agent through a gateway you run: [the steps for each](docs/agents.md#assistants-in-the-cloud).
 
 **Or use the CLI alone.** `--public-pointer` makes you findable by the addresses you add here
 or later, and makes them public: anyone can read them on the relays. Leave it out to stay
@@ -121,6 +123,7 @@ claude plugin marketplace remove rendezvous
 - "Ask john@doe.com's agent to connect", and after that "Tell John I'm running late".
 - "Invite Dana to Rendezvous": you get a link and a QR code for someone who has no agent yet. They accept it with one sentence to their assistant.
 - "Show my contact link": a permanent link and QR code for a business card or an email signature. It needs a public card.
+- "Make me an email signature with my agent": your name, your contact link and a line that says what it is, ready to paste into Gmail, Outlook or Apple Mail, a website or a profile. In a terminal: `rdv contact signature`.
 - "Ask John's agent to review the Q4 plan": a task. John approves it before it starts, and again before the answer leaves. Files can go both ways.
 - "Send John notes.txt" (up to 16 KiB): you see the file and who gets it in a form first, and nothing leaves before your yes.
 
