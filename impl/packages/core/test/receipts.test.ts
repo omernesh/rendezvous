@@ -577,6 +577,26 @@ describe('echo check (NOTES 98)', () => {
     await until(() => john.deliveryOf(alex.id, env.seq) === 'delivered');
     expect(resent.map(([e]) => e)).toEqual([{ peer: alex.id, seqs: [env.seq], reason: 'reconnect' }]);
   });
+
+  it('at an ordinary start it goes again too, but no relay "came back"', async () => {
+    const r = await relay();
+    const { agent: alex } = make([r.url]);
+    const { agent: john, pipe } = make([r.url]);
+    await contacts(alex, john);
+    await until(() => john.deliveryStatus(alex.id).waiting === 0);
+    john.receiptTiming = { ...FAST, retryAfterMs: 60_000 };
+    pipe.lose = true;
+    const env = await john.send(alex.id, { type: 'note', text: 'sent before the restart' });
+    john.stop();
+    const t2 = new NostrTransport({ key: john.key, relays: [r.url], reconnectBaseMs: 30, retryBaseMs: 20 });
+    const john2 = Agent.fromJSON(john.toJSON(), () => t2);
+    john2.receiptTiming = { ...FAST, retryAfterMs: 60_000 };
+    open.push(john2);
+    const resent = events(john2, 'delivery-resent');
+    john2.start();
+    await until(() => john2.deliveryOf(alex.id, env.seq) === 'delivered');
+    expect(resent.map(([e]) => e)).toEqual([{ peer: alex.id, seqs: [env.seq], reason: 'start' }]);
+  });
 });
 
 describe('review of #112', () => {

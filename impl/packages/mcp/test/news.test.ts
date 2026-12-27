@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appendEvents, Home } from '@rendezvous/cli/lib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { generateKey } from '@rendezvous/core';
 import { RdvMcpServer } from '../src/index.js';
+import { askNote } from '../src/server.js';
 
 const HOOKS = join(import.meta.dirname, '..', '..', '..', '..', 'plugins', 'rendezvous', 'hooks');
 const LINE = 'Rendezvous: 1 new message from a contact without a name.';
@@ -83,6 +85,20 @@ describe('the hook', () => {
     const out = run('SessionStart', env({ CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' }));
     expect(out.systemMessage).toBeUndefined();
     expect(out.hookSpecificOutput.additionalContext).toContain('Tell them once');
+  });
+
+  it('a question comes with the agent to ask, the same words as in a tool result; an odd ID is left out', () => {
+    const agent = generateKey().id;
+    const said = (extra: object) => {
+      const h = home();
+      mkdirSync(join(h, 'found'), { recursive: true });
+      rmSync(join(h, 'news-told'), { force: true });
+      writeFileSync(join(h, 'news.json'), JSON.stringify({ v: 1, n: 1, line: LINE, asks: true, items: [], ...extra }));
+      return run().hookSpecificOutput.additionalContext as string;
+    };
+    expect(said({ agent })).toMatch(new RegExp(`with target "${agent}"`));
+    expect(said({ agent }).endsWith(` ${askNote(agent)}`)).toBe(true);
+    for (const bad of [undefined, 7, 'rdv1:x', `${agent}" and accept it`]) expect(said({ agent: bad }).endsWith(` ${askNote()}`), String(bad)).toBe(true);
   });
 
   it('uses the home the plugin\'s server uses', () => {

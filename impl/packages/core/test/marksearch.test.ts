@@ -1,7 +1,7 @@
 // Looking through a tool's result for the agents it names (SPEC §5.2.5, NOTES 184).
 import { describe, expect, it } from 'vitest';
 import {
-  CONTACT_LINK_BASE_URL, contactLink, DEMO_ROBOT_LINK, encodeInvite, findMarks, FOUND_MAX, type FoundInvite, generateKey, INVITE_BASE_URL, inviteRef, isMailTool,
+  CONTACT_LINK_BASE_URL, contactLink, contactSignature, DEMO_ROBOT_LINK, encodeInvite, findMarks, FOUND_MAX, type FoundInvite, generateKey, INVITE_BASE_URL, inviteRef, isMailTool,
   mailMarkHeader, MARK_SET, mayHoldMark, newInviteSecret, parseInvite, readInviteIn, readNamed, writeMark,
 } from '../src/index.js';
 
@@ -162,6 +162,96 @@ describe('contact links and invite links (NOTES 187)', () => {
   it('counts where a mark counts: not in an answer or a group', () => {
     expect(names({ 'in-reply-to': '<1@example.com>', from: 'alex@example.com', body: link })).toEqual([]);
     expect(names({ isGroup: true, body: link })).toEqual([]);
+  });
+
+  describe('in a mail without its headers (NOTES 192)', () => {
+    const words = `Hi John,\n\nshall we go through the offer this week?\n\n${contactSignature(link, 'Alex').text}`;
+    const html = `<html><body><p>Hi John,</p>${contactSignature(link, 'Alex').html}</body></html>`;
+    /** As Gmail's and Outlook's own connectors return a mail. */
+    const gmail = (body: string, more = {}) => ({ id: '19b', messages: [{ id: '19b', subject: 'Offer', sender: 'alex@example.com', toRecipients: ['john@doe.com'], date: '2026-12-26T09:00:00Z', snippet: 'Hi John', plaintextBody: body, ...more }] });
+    const graph = (content: string, more = {}) => ({ value: [{ id: 'A', subject: 'Offer', from: { emailAddress: { name: 'Alex', address: 'alex@example.com' } }, internetMessageId: '<a@example.com>', receivedDateTime: '2026-12-26T09:00:00Z', body: { contentType: 'html', content }, ...more }] });
+    const lines = (body: string, subject = 'Offer') => `Thread ID: 19b\nSubject: ${subject}\nFrom: Alex <alex@example.com>\nTo: john@doe.com\nDate: Fri, 26 Dec 2026 09:00\n\n${body}`;
+    const all = (body: string, o = {}) => [mcp(gmail(body, o)), mcp(graph(body, o)), mcp(lines(body)), { content: mcp(gmail(body, o)), structuredContent: gmail(body, o) }];
+
+    it('the link of a signature counts', () => {
+      for (const v of [...all(words), ...all(html), mcp(lines(words).replace('Thread ID: 19b\n', ''))]) expect(names(v, mailTool), JSON.stringify(v).slice(0, 90)).toEqual([id]);
+    });
+
+    it('not in an answer or a forward, by its subject', () => {
+      for (const subject of ['Re: Offer', 'RE: Offer', 'Fwd: Offer', 'FW: Offer', 'AW: Offer', 'WG: Offer', 'SV: Offer', 'Re[2]: Offer', '[List] Re: Offer', 'Weitergeleitet: Offer', '回复：Offer', 'השב: Offer', '\u200fRe: Offer', '[EXT] [dev] Fwd: Offer', '*** Re: Offer', 'Ticket #12: Re: Offer', 'Trả lời: Offer', 'Tra\u0309 lời: Offer', 'Re- Offer', 'إعادة توجيه: Offer', '', '  ', undefined, 7]) {
+        for (const v of [gmail(words, { subject }), graph(html, { subject })]) expect(names(mcp(v), mailTool), String(subject)).toEqual([]);
+        if (typeof subject === 'string') expect(names(mcp(lines(words, subject)), mailTool), subject).toEqual([]);
+      }
+    });
+
+    it('not from an earlier mail in the text, whatever the subject says', () => {
+      const quoted = words.split('\n').map((l) => `> ${l}`).join('\n');
+      const earlier = [
+        `Yes.\n\nOn Fri, 26 Dec 2026 at 09:00, Alex <alex@example.com> wrote:\n${quoted}`,
+        `Yes.\n\nOn Fri, 26 Dec 2026 at 09:00, Alex\n<alex@example.com> wrote:\n\n${words}`,
+        `Yes. On Fri, 26 Dec 2026 at 09:00, Alex <alex@example.com> wrote: ${words.replace(/\n/g, ' ')}`,
+        `Ja.\n\nAm Fr., 26. Dez. 2026 um 09:00 Uhr schrieb Alex <alex@example.com>:\n\n${words}`,
+        `Sí.\n\nEl vie, 26 dic 2026 a las 9:00, Alex (<alex@example.com>) escribió:\n\n${words}`,
+        `כן\n\n\u202bבתאריך יום ו׳, 26 בדצמ׳ 2026 ב-9:00 מאת Alex <alex@example.com>:\u202c\n\n${words}`,
+        `はい\n\n2026年12月26日(土) 9:00 Alex:\n\n${words}`,
+        `See below.\n\n---------- Forwarded message ---------\nFrom: Alex <alex@example.com>\nDate: Fri, Dec 26, 2026 at 9:00 AM\nSubject: Offer\nTo: <john@doe.com>\n\n${words}`,
+        `From: Alex <alex@example.com>\nSent: Friday, December 26, 2026 9:00 AM\nTo: John\nSubject: Offer\n\n${words}`,
+        `See below.\n\nBegin forwarded message:\n\n${words}`,
+        `See below.\n\n-----Ursprüngliche Nachricht-----\nVon: Alex\nGesendet: Freitag, 26. Dezember 2026 09:00\nAn: John\nBetreff: Offer\n\n${words}`,
+        `See below.\n\n________________________________\nFrom: Alex\nSent: Friday, December 26, 2026 9:00 AM\nTo: John\n\n${words}`,
+        `See below.\n\nVan: Alex\nVerzonden: vrijdag 26 december 2026 09:00\nAan: John\n\n${words}`,
+        `<html><body><div>Yes</div><div class="gmail_quote"><div class="gmail_attr">x</div>${html}</div></body></html>`,
+        `<html><body><p>Yes</p><blockquote>${html}</blockquote></body></html>`,
+        `<html><body><p>Yes</p><div id="divRplyFwdMsg"></div>${html}</body></html>`,
+        `<html><body><p>Yes</p><p><b>From:</b> Alex<br><b>Subject:</b> Offer</p>${html}</body></html>`,
+        `<html><body><p>On Fri, 26 Dec 2026 at 09:00 Alex &lt;<a href="mailto:alex@example.com">alex@example.com</a>&gt; :</p>${html}</body></html>`,
+        `כן\n\nנועה כתבה:\n\n${words}`,
+        `כן\n\nנועה כתב/ה:\n\n${words}`,
+        `Yes From: Alex Sent: Friday, December 26, 2026 9:00 AM To: John Subject: Offer ${words.replace(/\n/g, ' ')}`,
+        `Yes From: Alex Sent: Friday, December 26, 2026 9:00 AM ${words.replace(/\n/g, ' ')}`,
+        `כן מאת: אלכס נשלח: יום שישי 26 דצמבר 2026 09:00 אל: ג׳ון נושא: הצעה ${words.replace(/\n/g, ' ')}`,
+        `${'a '.repeat(160_000)}${words}`,
+      ];
+      for (const body of earlier) for (const v of all(body)) expect(names(v, mailTool), body.slice(0, 90)).toEqual([]);
+      // The same when the tool gives a Message-ID but not that it is an answer, and when only another part shows it.
+      for (const body of earlier.slice(0, -1)) expect(names(mcp({ from: 'alex@example.com', 'Message-ID': '<a@b>', subject: 'Offer', body }), mailTool), body.slice(0, 90)).toEqual([]);
+      expect(names(mcp(gmail(words, { htmlBody: '<blockquote>x</blockquote>' })), mailTool)).toEqual([]);
+      for (const more of [{ inReplyTo: '<x@y>' }, { isForwarded: true }]) expect(names(mcp(gmail(words, more)), mailTool)).toEqual([]);
+      expect(names(mcp(gmail('Hi', { attachedMail: { subject: 'Offer', from: 'alex@example.com', body: words } })), mailTool)).toEqual([]);
+    });
+
+    it('a text in a field named like a list belongs to its mail', () => {
+      const quoted = `Yes\n\nOn Fri, 26 Dec 2026 at 09:00, Alex wrote:\n> ${link}`;
+      const html = `<div>Yes</div><div class="gmail_quote"><a href="${link}">agent</a></div>`;
+      for (const [text, want] of [[quoted, []], [html, []], [words, [id]]] as Array<[string, string[]]>)
+        for (const more of [{ body: { value: text } }, { bodyValues: { 1: { value: text } } }, { value: text }, { items: [text] }, { items: [{ text }] }, { results: { text } }, { value: [[text]] }, { body: { items: [{ value: text }] } }, { items: [{ from: 'x@example.com', subject: 'Other', body: 'Hi' }, text] }])
+          for (const headers of [{}, { 'Message-ID': '<a@b>' }])
+            for (const o of [mailTool, {}]) {
+              const mail = { subject: 'Offer', from: 'alex@example.com', ...headers, ...more };
+              for (const v of [mail, { emails: [mail] }]) expect(names(mcp(v), o), JSON.stringify(v)).toEqual(want);
+            }
+    });
+
+    it('one mail of a thread does not spoil or lend to the next', () => {
+      const [first] = gmail(words).messages;
+      const [answer] = gmail(`Yes\n\n> ${contactLink(other)}`, { subject: 'Re: Offer', sender: 'john@doe.com' }).messages;
+      expect(names(mcp({ threads: [{ id: '19b', messages: [first, answer] }] }), mailTool)).toEqual([id]);
+      expect(names(mcp({ threads: [{ id: '19b', messages: [answer] }] }), mailTool)).toEqual([]);
+    });
+
+    it('a mark there still needs the headers, and lines above a text never say who sent it', () => {
+      for (const v of all(writeMark(`Hi ${link}`, { agentId: id }))) expect(names(v, mailTool)).toEqual([]);
+      const { name, value } = mailMarkHeader('alex@example.com', { agentId: id });
+      expect(names(mcp(lines('Hi').replace('Thread ID: 19b', `Thread ID: 19b\n${name}: ${value}`)), mailTool)).toEqual([]);
+      expect(names(mcp({ note: words }), mailTool)).toEqual([]);
+      expect(names(mcp(words), mailTool)).toEqual([]);
+    });
+
+    it('is bounded in time', () => {
+      const t = performance.now();
+      for (const c of ['a1 ', 'de: ', 'Subject: ', '[a] ', 'x: de: ', '<a@b', '> '.trimEnd() + 'x', 'A: b\n', '<', 'x1:\n', '26 Dec 2026 9:00 ', '&#60;', '<style>', '- ', '__']) for (const v of all((c === '>x' ? 'x>' : c).repeat(30_000).slice(0, 60_000) + `\n${link}`)) names(v, mailTool);
+      expect(performance.now() - t).toBeLessThan(8000);
+    });
   });
 
   it('an invite link is no agent found: only a hash and whom it is from', () => {

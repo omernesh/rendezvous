@@ -60,6 +60,8 @@ export interface NewsItem {
   used?: string;
   /** `found` only: the sentence about an agent named in a message. */
   said?: string;
+  /** `found` only: the agent asked about; absent for an invite link. */
+  agent?: string;
   /** `found` only: not told yet, because the owner was asked about another one within a day. */
   held?: true;
 }
@@ -70,6 +72,8 @@ interface NewsFile {
   line: string;
   /** The line asks about a found agent. */
   asks?: true;
+  /** That agent, so that a yes needs no look into the inbox. */
+  agent?: string;
   items: NewsItem[];
 }
 interface Logged {
@@ -140,7 +144,7 @@ function foundSaid(e: Record<string, unknown>): string {
 }
 
 /** The news in one event, if it is any. */
-function kindOf({ obj: e, negotiated }: Logged): { kind: Kind; peer?: unknown; used?: string; said?: string } | undefined {
+function kindOf({ obj: e, negotiated }: Logged): { kind: Kind; peer?: unknown; used?: string; said?: string; agent?: string } | undefined {
   switch (e.event) {
     case 'invite-redeemed':
       return { kind: 'accepted', peer: e.peer };
@@ -168,7 +172,7 @@ function kindOf({ obj: e, negotiated }: Logged): { kind: Kind; peer?: unknown; u
     case 'relay-replaced':
       return { kind: 'relay' };
     case 'agent-found':
-      return { kind: 'found', said: foundSaid(e) };
+      return { kind: 'found', said: foundSaid(e), agent: String(e.agent) };
     // Once for each version (UpdateCheck, NOTES 190).
     case 'update-available':
       return { kind: 'update', used: String(e.latest) };
@@ -191,7 +195,7 @@ function list(items: NewsItem[], one: string, many: (n: number) => string): stri
 }
 
 /** The line for these items; empty for none. */
-function compose(items: NewsItem[]): { line: string; asks?: true } {
+function compose(items: NewsItem[]): { line: string; asks?: true; agent?: string } {
   const of = (k: Kind) => items.filter((i) => i.kind === k);
   const accepted = of('accepted');
   const known = new Set(accepted.map((i) => i.peer));
@@ -224,12 +228,12 @@ function compose(items: NewsItem[]): { line: string; asks?: true } {
     if (line.length + s.length > LINE_CHARS) return { line: `Rendezvous:${line} ${MORE}` };
     line += ` ${s}`;
   }
-  return line ? { line: `Rendezvous:${line}`, ...(ask ? { asks: true } : {}) } : { line: '' };
+  return line ? { line: `Rendezvous:${line}`, ...(ask ? { asks: true, ...(ask.agent ? { agent: ask.agent } : {}) } : {}) } : { line: '' };
 }
 export const newsLine = (items: NewsItem[]): string => compose(items).line;
 
 const isItem = (i: Partial<NewsItem> | null): i is NewsItem =>
-  typeof i === 'object' && i !== null && Number.isSafeInteger(i.n) && KINDS.includes(i.kind as Kind) && [i.peer, i.name, i.used, i.said].every((x) => x === undefined || typeof x === 'string') && (i.held === undefined || i.held === true);
+  typeof i === 'object' && i !== null && Number.isSafeInteger(i.n) && KINDS.includes(i.kind as Kind) && [i.peer, i.name, i.used, i.said, i.agent].every((x) => x === undefined || typeof x === 'string') && (i.held === undefined || i.held === true);
 
 /** The items waiting; a broken file or entry is none. */
 function readNews(home: Home): NewsItem[] {
@@ -289,8 +293,8 @@ export function noteNews(home: Home, events: Logged[]): void {
       home.dropNewsClaims();
     }
     const contacts = found.some((f) => typeof f.peer === 'string') ? (home.readAgentState()?.book.contacts ?? {}) : {};
-    const items = found.map(({ e, kind, peer, used, said }): NewsItem => {
-      if (typeof peer !== 'string') return { n: e.n, kind, ...(used ? { used } : {}), ...(said ? { said, held: true } : {}) }; // pickAsk decides
+    const items = found.map(({ e, kind, peer, used, said, agent }): NewsItem => {
+      if (typeof peer !== 'string') return { n: e.n, kind, ...(used ? { used } : {}), ...(said ? { said, ...(agent ? { agent } : {}), held: true } : {}) }; // pickAsk decides
       const label = Object.hasOwn(contacts, peer) ? contacts[peer].label : undefined;
       const name = label ? [...clean(label)] : [];
       return { n: e.n, kind, peer, ...(used ? { used } : {}), ...(name.length ? { name: name.length > NAME_CHARS ? `${name.slice(0, NAME_CHARS).join('')}…` : name.join('') } : {}) };
@@ -303,12 +307,12 @@ export function noteNews(home: Home, events: Logged[]): void {
 }
 
 /** What was not told yet, as one line, and the event number to mark once it is. */
-export function pendingNews(home: Home): { line: string; n: number; asks?: true } | undefined {
+export function pendingNews(home: Home): { line: string; n: number; asks?: true; agent?: string } | undefined {
   if (!existsSync(home.newsPath) || !newsOn(home)) return undefined;
   const told = readTold(home);
   const items = readNews(home).filter(waits(told));
-  const { line, asks } = compose(items);
-  return line ? { line, n: lastTold(items), ...(asks ? { asks } : {}) } : undefined;
+  const { line, ...rest } = compose(items);
+  return line ? { line, n: lastTold(items), ...rest } : undefined;
 }
 
 /**

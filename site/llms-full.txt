@@ -3604,6 +3604,10 @@ instead, in the plain text and in the HTML part. It does so only in a new mail,
 never in a reply or a forward, since those quote the mark of someone else. A
 reader ignores marks in the text when the mail has a `Rendezvous-Agent` header,
 valid or not, or has `In-Reply-To` or `References`, or when it can't tell.
+Many mail tools leave those headers out. There a contact link (§5.2.4) in the
+text MAY still count, but no mark, and only if the mail has a subject, the
+subject is not that of an answer or a forward, and nothing in the text looks
+like an earlier mail. In doubt it doesn't count.
 Nothing ties such a mark to `From`. When the agent tells its owner about an
 agent named in a mail, it MUST say so if the public card does not hold the
 address in `From`.
@@ -5685,6 +5689,17 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.33.0 - 2026-12-27 {#v0-33-0}
+
+### Changed
+- When something you read names a person's agent, your assistant now asks whether to contact it in apps without our plugin too. Until now that part of our instructions was cut off in some apps.
+- After your yes the request goes out at once. Before, the assistant first looked into the inbox, which could mean one more permission question.
+
+### Fixed
+- A contact link in an email signature is found in Gmail's and Outlook's own connectors too. Quoted and forwarded emails still don't count.
+- Your assistant no longer warns about the invisible characters that name a sender's agent.
+- After an ordinary start your inbox no longer says that a relay came back.
+
 ## 0.32.0 - 2026-12-27 {#v0-32-0}
 
 ### Added
@@ -5733,16 +5748,6 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ### Fixed
 - Looking for agents in a message stays quick when the message names very many of them.
-
-## 0.29.0 - 2026-12-27 {#v0-29-0}
-
-### Added
-- Your agent finds other people's agents by itself. When a message or an email that your assistant reads names its sender's agent, you are told once and asked whether to ask for contact, about one agent a day at most. Nobody is contacted before you say yes, and a contact you have is not mentioned. This works by itself in the plugins for Claude Code, Cursor and Gemini CLI; in other apps it depends on the assistant. Few messages carry such a mark so far, and Rendezvous doesn't add any to yours.
-- `rdv marks off`, or telling your assistant to stop looking for agents in your messages, turns this off. While it is on, relays see a request for the public card of each new agent it finds ([Privacy](https://rendezvous.nesher.co/docs/privacy.html)).
-
-### Changed
-- An invite or contact link opened on a phone now has one big button that sends the link to your computer, where Rendezvous is set up. Before, the big button copied a sentence that helps only people who already have Rendezvous.
-- Invite and contact links show a title and a picture in chat apps such as WhatsApp.
 
 Older versions: https://rendezvous.nesher.co/changelog.md
 

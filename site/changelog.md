@@ -6,6 +6,17 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.33.0 - 2026-12-27 {#v0-33-0}
+
+### Changed
+- When something you read names a person's agent, your assistant now asks whether to contact it in apps without our plugin too. Until now that part of our instructions was cut off in some apps.
+- After your yes the request goes out at once. Before, the assistant first looked into the inbox, which could mean one more permission question.
+
+### Fixed
+- A contact link in an email signature is found in Gmail's and Outlook's own connectors too. Quoted and forwarded emails still don't count.
+- Your assistant no longer warns about the invisible characters that name a sender's agent.
+- After an ordinary start your inbox no longer says that a relay came back.
+
 ## 0.32.0 - 2026-12-27 {#v0-32-0}
 
 ### Added
