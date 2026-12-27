@@ -6447,6 +6447,22 @@ to the assistant (`rdv_mark` `off`), turns it off. **Nothing writes marks.**
   65,000 characters. `WebFetch` often returns a summary, which has no marks.
 - Not here yet: the chat code going along with the contact request.
 
+## 185. A bound on the checks in one text (**spec change**)
+
+Checking a key is the slow part of reading a mark. `takeMarks` goes through a
+text once per round, stops at the second different mark, and checks at most four
+different candidates. Whatever is left then goes unchecked, by its characters.
+
+- **What changes for an ordinary message:** nothing. A text with two agents
+  named nobody before. New is that its damaged marks and stray characters of
+  the set go too, and all of a text with five or more damaged ones. A selector
+  right after a Han character stays: it is part of how a name is written.
+- **Half characters** go in that case, and after each round the text is split
+  into characters again. Two halves could otherwise meet and form a new mark.
+- **The test counts key checks,** not time. The other programs that read marks
+  have the same rule; `texts` in `vectors/mark-v1.json` got four cases for it,
+  and the existing ones didn't change.
+
 ## Not implemented yet
 
 

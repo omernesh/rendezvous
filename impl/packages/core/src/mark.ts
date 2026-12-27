@@ -37,6 +37,8 @@ export const MARK_POSITION: MarkPosition = 'end';
 export const MARK_TEXT_MAX = 65_000;
 /** Taking marks out can join the halves of another one. Nobody writes that by accident, so few rounds are enough. */
 const ROUNDS = 8;
+/** An ordinary message holds one mark. This many different candidates in a text are checked, no more. */
+const CANDIDATES = 4;
 
 export interface Mark {
   agentId: string;
@@ -132,61 +134,69 @@ function parseRun(run: readonly number[], bits: number): Mark | null {
 }
 
 /**
- * Every valid mark in the text, with where it stands (in code points).
- * `checked` keeps what each run of characters turned out to be, from round to
- * round: DO NOT drop it, or a text full of bad marks is checked again each time.
+ * The text without any character of the set or the start sign, unchecked. Half
+ * characters go too: two could join into one of the set. `keepShapes`: one
+ * character of the set right after a Han character stays, it shapes that
+ * character. Not for a text that is too long or nested too deep.
  */
-function marksIn(points: readonly string[], set: MarkSet, checked: Map<string, Mark | null>): Array<{ from: number; to: number; mark: Mark }> {
+function withoutSet(points: readonly string[], set: MarkSet, keepShapes = false): string {
+  const chars = new Set(set.chars);
+  const start = new Set(set.start);
+  const kept = (c: string, i: number) => !start.has(c) && !/^[\ud800-\udfff]$/.test(c) && (!chars.has(c) || (keepShapes && /\p{Script=Han}/u.test(points[i - 1] ?? '')));
+  return points.filter(kept).join('');
+}
+
+/**
+ * The one mark in the text and the text without any, those that appear once
+ * others are taken out too. Checking a key is slow, so at most CANDIDATES
+ * different ones are: at the second different mark, or one candidate more, the
+ * text names nobody and every character of the set goes unchecked, as in a text
+ * that is too long or nested too deep. No mark is ever left.
+ * DO NOT drop `checked`: each candidate is checked once, whatever the round.
+ */
+function takeMarks(text: string, set: MarkSet): { mark: Mark | null; rest: string } {
+  if (!text.includes(set.start)) return { mark: null, rest: text };
   const bits = bitsOf(set);
   const count = Math.ceil((LENGTH * 8) / bits);
   const value = new Map(set.chars.map((c, i) => [c, i]));
   const [a, b] = [...set.start];
-  const found: Array<{ from: number; to: number; mark: Mark }> = [];
-  for (let i = 0; i + 2 + count <= points.length; i++) {
-    if (points[i] !== a || points[i + 1] !== b) continue;
-    const to = i + 2 + count;
-    // Exactly this many: one more character of the set means it is something else.
-    if (to < points.length && value.has(points[to])) continue;
-    const run = points.slice(i + 2, to).map((c) => value.get(c));
-    if (run.includes(undefined)) continue;
-    const key = run.join();
-    let mark = checked.get(key);
-    if (mark === undefined) {
-      mark = parseRun(run as number[], bits);
-      checked.set(key, mark);
-    }
-    if (!mark) continue;
-    found.push({ from: i, to, mark });
-    i = to - 1;
-  }
-  return found;
-}
-
-/**
- * All marks in the text, those that appear once others are taken out too, and
- * the text without any. A text that is too long or nested too deep loses every
- * character of the set and the start sign instead, so that no mark is ever left.
- */
-function takeMarks(text: string, set: MarkSet): { marks: Mark[]; rest: string } {
-  if (!text.includes(set.start)) return { marks: [], rest: text };
-  const marks: Mark[] = [];
   const checked = new Map<string, Mark | null>();
+  let mark: Mark | null = null;
   let points = [...text];
   for (let round = 0; text.length <= MARK_TEXT_MAX && round < ROUNDS; round++) {
-    const found = marksIn(points, set, checked);
-    if (found.length === 0) return { marks, rest: points.join('') };
-    marks.push(...found.map((m) => m.mark));
     const rest: string[] = [];
-    let at = 0;
-    for (const m of found) {
-      for (; at < m.from; at++) rest.push(points[at]);
-      at = m.to;
+    let found = false;
+    /** The candidate at `i`: exactly `count` characters of the set. One more means it is something else. */
+    const candidate = (i: number): number[] | null => {
+      const to = i + 2 + count;
+      if (points[i] !== a || points[i + 1] !== b || to > points.length || (to < points.length && value.has(points[to]))) return null;
+      const run = points.slice(i + 2, to).map((c) => value.get(c));
+      return run.includes(undefined) ? null : (run as number[]);
+    };
+    for (let i = 0; i < points.length; i++) {
+      const run = candidate(i);
+      if (run) {
+        const key = run.join();
+        let read = checked.get(key);
+        if (read === undefined) {
+          if (checked.size >= CANDIDATES) return { mark: null, rest: withoutSet(points, set, true) };
+          read = parseRun(run, bits);
+          checked.set(key, read);
+        }
+        if (read) {
+          if (mark && (mark.agentId !== read.agentId || mark.chat !== read.chat)) return { mark: null, rest: withoutSet(points, set, true) };
+          mark ??= read;
+          found = true;
+          i += 1 + count;
+          continue;
+        }
+      }
+      rest.push(points[i]);
     }
-    for (; at < points.length; at++) rest.push(points[at]);
-    points = rest;
+    if (!found) return { mark, rest: points.join('') };
+    points = [...rest.join('')]; // from the text again: halves of a character may have met
   }
-  const chars = new Set([...set.chars, ...set.start]);
-  return { marks: [], rest: points.filter((c) => !chars.has(c)).join('') };
+  return { mark: null, rest: withoutSet(points, set) };
 }
 
 /** The text without the marks in it. Other invisible characters stay: they are the app's own matter. */
@@ -226,7 +236,6 @@ export function writeMark(text: string, mark: Mark, set: MarkSet = MARK_SET, pos
 /** The one agent the text is marked with. Null for no mark, a damaged one, two that differ, or a text longer than MARK_TEXT_MAX. */
 export function readMark(text: string, set: MarkSet = MARK_SET): ReadMark | null {
   bitsOf(set);
-  const { marks } = takeMarks(text, set);
-  if (marks.length === 0 || marks.some((m) => m.agentId !== marks[0].agentId || m.chat !== marks[0].chat)) return null;
-  return { ...marks[0], verified: false };
+  const { mark } = takeMarks(text, set);
+  return mark && { ...mark, verified: false };
 }

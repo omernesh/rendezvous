@@ -2,7 +2,8 @@
 // character set, and the chat code on a contact request.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { ed25519 } from '@noble/curves/ed25519';
+import { describe, expect, it, vi } from 'vitest';
 import {
   Agent,
   bytesToHex,
@@ -156,8 +157,19 @@ describe('marks inside marks', () => {
 describe('the length limit', () => {
   const set = SETS.four;
 
-  it('a text full of bad marks is checked once, however many rounds it takes', () => {
-    // The right version and checksum, but no key on the curve: the most expensive ones to refuse. All different.
+  /** How many keys `work` checks: the slow part of reading a mark. */
+  const keysChecked = (work: () => void): number => {
+    const spy = vi.spyOn(ed25519.ExtendedPoint, 'fromHex');
+    try {
+      work();
+      return spy.mock.calls.length;
+    } finally {
+      spy.mockRestore();
+    }
+  };
+
+  it('at most four keys are checked, however many marks a text holds', () => {
+    // The right version and checksum, but no key on the curve: they are refused only after the check. All different.
     const bad: string[] = [];
     for (let n = 0; bad.length < 380; n++) {
       const body = Uint8Array.from([1, ...createHash('sha256').update(`bad ${n}`).digest(), 0, 0, 0, 0]);
@@ -166,25 +178,39 @@ describe('the length limit', () => {
       const hex = Buffer.from(bytes).toString('hex');
       bad.push(MARK_SET.start + [...hex].map((c) => MARK_SET.chars[parseInt(c, 16)]).join(''));
     }
-    const run = writeMark('', { agentId: id });
+    const good = Array.from({ length: 380 }, () => writeMark('', { agentId: generateKey().id }));
+    const one = keysChecked(() => readMark(good[0]));
+    expect(one).toBeGreaterThan(0);
+    // Seven rounds: one inside another, all the same.
     const [a, b] = [...MARK_SET.start];
-    let nested = run;
-    for (let i = 1; i < 7; i++) nested = a + nested + b + [...run].slice(2).join('');
-    const once = bad.join('.');
-    const often = `${nested}.${once}`;
-    expect(often.length).toBeLessThanOrEqual(MARK_TEXT_MAX);
-    const fastest = (text: string) => Math.min(...Array.from({ length: 5 }, () => {
-      const t = performance.now();
-      stripMark(text);
-      return performance.now() - t;
-    }));
-    expect(stripMark(once)).toBe(once);
-    expect(stripMark(often)).toBe(`.${once}`);
-    expect(readMark(often)).toEqual({ agentId: id, verified: false });
-    fastest(once); // warm up
-    const [one, eight] = [fastest(once), fastest(often)];
-    // Eight rounds that each check again take about eight times as long.
-    expect(eight).toBeLessThan(3 * one);
+    let nested = good[0];
+    for (let i = 1; i < 7; i++) nested = a + nested + b + [...good[0]].slice(2).join('');
+
+    for (const [name, text, most] of [
+      ['all valid', good.join('.'), 2],
+      ['none valid', bad.join('.'), 4],
+      ['one valid, then none', [good[0], ...bad.slice(0, 379)].join('.'), 4],
+      ['the same one many times', `${good[0]}.`.repeat(380), 1],
+      ['the same one nested', nested, 1],
+    ] as const) {
+      expect(text.length, name).toBeLessThanOrEqual(MARK_TEXT_MAX);
+      expect(keysChecked(() => readMark(text)), name).toBeLessThanOrEqual(most * one);
+      expect(keysChecked(() => stripMark(text)), name).toBeLessThanOrEqual(most * one);
+      expect(/[\u{e0100}-\u{e0111}]/u.test(stripMark(text)), name).toBe(false);
+    }
+    expect(readMark(good[0])).not.toBeNull();
+    expect(readMark(nested)).toEqual(readMark(good[0]));
+    expect(readMark(good.join('.'))).toBeNull();
+    expect(stripMark(good.join('.'))).toBe('.'.repeat(379));
+  });
+
+  it('halves of a character that meet when a mark goes leave no mark', () => {
+    const [first, second] = [writeMark('', { agentId: id }), writeMark('', { agentId: generateKey().id })];
+    // `second` stands between the two halves of the first character of `first`.
+    for (const text of [first[0] + second + first.slice(1), first[0] + first + first.slice(1), `${first[0]}${second}${first}${second.slice(1)}`]) {
+      const left = stripMark(text);
+      expect([readMark(left), stripMark(left) === left, left.includes(MARK_SET.start)]).toEqual([null, true, false]);
+    }
   });
 
   it('a longer text has no mark, gets none, and still loses the ones in it', () => {

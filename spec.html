@@ -982,6 +982,11 @@ order, and the start sign is U+E0110 U+E0111. A mark is 82 characters long, and
   in a row each found one, or the text is longer than 65,000 and has a start
   sign, every character of the set and of the start sign goes instead, and the
   text names nobody. The test vectors hold whole texts for this.</li>
+<li>At most four different candidates in a text are checked: start signs with the
+  right number of characters after them, valid or not. At the second different
+  mark, or a fifth different candidate, the search ends and the text names
+  nobody. Every character of the set and of the start sign goes there too,
+  except one of the set right after a Han character, whose shape it sets.</li>
 <li>A program that passes the text on to a model removes the mark first. One that
   only looks along, such as a hook in the owner's app, may leave the text as it
   is. A model is told of the agent in fixed words, never with hidden text.</li>
