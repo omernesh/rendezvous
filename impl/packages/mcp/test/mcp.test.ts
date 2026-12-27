@@ -958,6 +958,7 @@ describe('rdv-mcp over stdio', () => {
           'rdv_init',
           'rdv_invite',
           'rdv_label',
+          'rdv_mark',
           'rdv_negotiate',
           'rdv_owner_passphrase',
           'rdv_pending_requests',

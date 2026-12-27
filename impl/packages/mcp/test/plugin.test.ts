@@ -108,7 +108,7 @@ describe('plugin manifests', () => {
     const [entry] = json(join(REPO, '.cursor-plugin', 'marketplace.json')).plugins;
     expect(existsSync(join(REPO, entry.source, '.cursor-plugin', 'plugin.json'))).toBe(true);
     // No matcher: every tool. Cursor starts a plugin's hooks in the plugin's folder.
-    expect(json(join(PLUGIN, cursor.hooks))).toEqual({ version: 1, hooks: { preToolUse: [{ command: 'node ./hooks/consent-guard.mjs', timeout: 10 }] } });
+    expect(json(join(PLUGIN, cursor.hooks))).toEqual({ version: 1, hooks: { preToolUse: [{ command: 'node ./hooks/consent-guard.mjs', timeout: 10 }], postToolUse: [{ command: 'node ./hooks/marks.mjs', matcher: '^(MCP:.*|WebFetch|WebSearch)$', timeout: 10 }] } });
 
     const gemini = json(join(REPO, 'gemini-extension.json'));
     expect(gemini).toMatchObject({ name: 'rendezvous', version });

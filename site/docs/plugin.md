@@ -46,7 +46,8 @@ never want this agent back.
 What leaves your computer: encrypted messages, and your address card if you
 publish one, go to Nostr relays (used only to carry them; nothing here
 involves coins or payments). Once a day the server asks rendezvous.nesher.co
-for the newest version number. The whole list is in
+for the newest version number. When a message your assistant reads names an
+agent you don't know, the relays are asked for its public card. The whole list is in
 [Privacy](https://rendezvous.nesher.co/docs/privacy.html).
 
 What it contains:
@@ -72,6 +73,10 @@ What it contains:
   reachable while Claude Code is closed. The server uses the profile
   `rdv` uses: `$RDV_HOME`, else `~/.rendezvous/$RDV_PROFILE`, else
   `~/.rendezvous/default`.
+- `hooks/marks.mjs`: after a mail, chat or web tool, looks on your computer
+  whether what it returned names another person's agent, so that you hear of it.
+  It has no network, keeps no text and never changes the result. `rdv marks off`
+  turns it off.
 - `hooks/news.mjs`: when a session starts or you write something, one line
   about what arrived since you last heard: counts and your own names for
   people, never what they wrote. It reads one local file, uses no network and

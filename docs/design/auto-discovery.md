@@ -1,12 +1,12 @@
 # Auto discovery: a mark that says "my agent is on Rendezvous" (design)
 
-**Status:** approved by the owner on 27 December 2026. The library, the chat code and its line on the approval form are built (SPEC §5.2.5); nothing is switched on. Which invisible characters are used, and where the mark stands, is still open (§1.2). · **Date:** 2026-12-27 · **Base:** SPEC.md at 0.28.2
+**Status:** approved by the owner on 27 December 2026. The library, the email header, the chat code, its line on the approval form and the reading side are built (SPEC §5.2.5). Nothing writes marks yet. The characters are chosen: set B, at the end of the text (§1.2). · **Date:** 2026-12-27 · **Base:** SPEC.md at 0.28.2
 
 ## The idea
 
 Alex's assistant writes to John on WhatsApp. The message carries a small mark with the public ID of Alex's agent. John's assistant reads the message and now knows that Alex has an agent on Rendezvous, although John only has a phone number. If John wants to arrange something, his assistant can offer to ask Alex's agent for contact. Alex and John both still approve.
 
-The mark is a hint. It proves nothing, and seeing one never causes anything to be sent or asked.
+The mark is a hint. It proves nothing, and seeing one never sends anything to the other agent. **Since 0.29.0 the agent looks for marks by itself and fetches the public card of an unknown agent, once,** by the owner's order to make discovery automatic. This replaces what sections 3, 6 and 7 said first.
 
 ## Decisions at a glance
 
@@ -15,8 +15,8 @@ The mark is a hint. It proves nothing, and seeing one never causes anything to b
 | Default | Off. The owner turns it on per app |
 | What it holds | A version, the full public key, a 4-byte chat code and a checksum: **40 bytes** |
 | Full key or short form | Full key. The short form would tell a relay about every mark that is checked |
-| Email | A header, `Rendezvous-Agent`. Nothing hidden in the text |
-| WhatsApp, Telegram | Invisible characters, once per chat. **Which characters: open until the survival tests are in** |
+| Email | A header, `Rendezvous-Agent`. Where a program can't set it, a mark in the text (1.3) |
+| WhatsApp, Telegram | Invisible characters, once per chat: set B, at the end of the text (1.2) |
 | The visible line | An equal choice from the first version on, in every app: the contact link that exists today (SPEC §5.2.4). The only one that works for messages people type themselves |
 | Groups | No mark is written or read in the first version |
 | Who reads and writes it | The program that sends or receives the message, never the language model |
@@ -43,7 +43,7 @@ There is no signature. It would add 64 bytes and still not help: a signed mark c
 
 ### 1.2 In a chat message
 
-The bytes are written most significant bit first, in invisible characters, after a two-character start sign. The set of characters is **open**. Its size decides the length:
+The bytes are written most significant bit first, in invisible characters, after a two-character start sign. **The set is B below:** U+E0100 to U+E010F, start sign U+E0110 U+E0111, 82 characters, at the end of the text. The size of a set decides the length:
 
 | Characters in the set | Bits each | Mark | With start sign | Size in UTF-8 at 3 bytes each |
 |---|---|---|---|---|
@@ -58,21 +58,54 @@ A set must pass all of these, in this order:
 2. It shows nothing at all: no box, no gap, no extra line, in left-to-right and right-to-left text. That rules out direction marks.
 3. It doesn't change an emoji or a word next to it. Joiners and variation selectors do so in some places.
 4. It isn't a set that security filters look for. The Unicode tag characters are the best-known way to hide instructions for AI models, and [AWS advises filtering them](https://aws.amazon.com/blogs/security/defending-llm-applications-against-unicode-character-smuggling), so they are out.
-5. The smallest number of characters wins among those left.
+5. The shortest mark wins among those left: 82 characters with a set of 16, 322 with a set of 2.
 
-**Results so far** (27 December, 32 bytes in each set, in the middle of a line):
+Rules for the single characters, from the review:
 
-| Set | Telegram, sent and forwarded through its bot API | Gmail through the connector AI apps use | WhatsApp |
+- **Not U+2063 or U+2064.** Other software already uses them as marks of its own.
+- **The start sign** is two characters that are not in the set and never stand together in ordinary text.
+- **No spaces, no line breaks, no U+FEFF:** programs trim them.
+- **Unchanged by Unicode normalisation** (NFC, NFD, NFKC, NFKD).
+- **No direction marks.**
+- **Better none that ordinary text uses:** U+FE0F (emoji), U+200D (joined emoji), U+200C (Persian), tag characters (flags). U+200B is a weaker case of this: it comes along in text copied from web pages, and in Thai.
+
+**First results** (27 December, 32 bytes in each set, in the middle of a line):
+
+| Set | Telegram, sent and forwarded through its bot API | Sent by the Gmail connector AI apps use | WhatsApp |
 |---|---|---|---|
-| 256 variation selectors | complete | removed | to be tested |
-| 16 basic variation selectors | complete | removed | to be tested |
-| 4 zero width characters | complete | removed | to be tested |
-| 4 invisible operators | complete | removed | to be tested |
-| Tag characters | complete | removed | to be tested |
+| 256 variation selectors | complete | removed | not tested |
+| 16 basic variation selectors | complete | removed | not tested |
+| 4 zero width characters | complete | removed | not tested |
+| 4 invisible operators | complete | removed | not tested |
+| Tag characters | complete | removed | not tested |
 
-So hidden characters are no way into email for an assistant, and the header (1.3) is the right one there.
+**None of these five can be used as it is.** The results still say what a family of characters does in an app, but each set breaks a rule: both sets of variation selectors contain U+FE0F, the zero width set needs U+200C and U+200D or U+FEFF, the invisible operators include U+2063 and U+2064, and tag characters are out. Sets that keep the rules, to test in full length:
 
-The tests should also try two positions, at the end of the text and after the first word, because apps may trim the end. A screen reader should be tried once too. If no set passes for an app, that app gets the visible line only.
+| | Set | Start sign | Length | Watch for |
+|---|---|---|---|---|
+| A | U+E0100 to U+E017F (128 variation selectors, supplement) | U+E0180 U+E0181 | 48 | Filters may look for long runs of variation selectors; a Han character before the mark |
+| B | U+E0100 to U+E010F (16 of the same) | U+E0110 U+E0111 | 82 | The same |
+| C | U+200B, U+2060, U+2061, U+2062 | U+034F U+034F | 162 | U+200B in ordinary text; U+034F after an accented letter |
+| D | U+2061, U+2062 | U+2060 U+2060 | 322 | The length |
+
+All of them are unchanged by the four forms of normalisation, and JavaScript's `trim` leaves them alone. A and B are one family.
+
+**Results in WhatsApp** (27 December, full length, sent through a server from one number to a group and read back on both sides): A, B, C and D arrive complete, at the end and in the middle, B and D also with Hebrew and emoji. Telegram keeps them too. **Not tested:** what the phone apps do when a person copies, forwards or quotes, and how old phones show it.
+
+**Chosen: B, at the end.** It arrives complete in WhatsApp, Telegram and Gmail. (Mail sent by the Gmail connector loses every set.) D is four times as long. C loses U+200B in Gmail's plain text and scored worst in the spam tests. A is shorter, but it takes 130 different characters where B takes 18. After a Han character (as in Chinese and Japanese) a space goes before the mark, since these selectors can change its shape. After kana there is none: Unicode registers no such shapes for them.
+
+**Results for A to D by email** (27 December, full length, sent by a mail service to a Gmail inbox and read through the Gmail API):
+
+| Set | Raw mail | Plain text from the API | HTML part from the API |
+|---|---|---|---|
+| A | complete | complete | complete |
+| B | complete | complete | complete |
+| C | complete | U+200B is lost | complete |
+| D | complete | complete | complete |
+
+So Gmail keeps the characters when it receives a mail. In the first test the connector that sent the mail had removed them. For email the header (1.3) comes first.
+
+Before the switch is offered, a screen reader and an old phone should be tried once. An app that doesn't keep the set gets the visible line only.
 
 ### 1.3 In an email
 
@@ -88,7 +121,30 @@ Rendezvous-Agent: v=1; addr=alex@example.com;
 - The header has no checksum of its own, since mail doesn't lose single characters. The key must be valid.
 - A mail provider may or may not cover this header with its DKIM signature. Nobody may rely on it.
 
-**Apps that can't set headers.** The web and phone apps of Gmail and Outlook give their users no field for it, and many assistant connectors take only recipient, subject and text. There, nothing is hidden in the text instead. The owner can put the visible line in their signature, or have no mark. Programs that hand over a complete mail (SMTP, or raw mail through an API) can set the header. Whether Gmail keeps it needs a test.
+**Apps that can't set headers.** The web and phone apps of Gmail and Outlook give their users no field for it, and many assistant connectors take only recipient, subject and text. There a mark can stand in the text (below), if the program keeps it. Or the owner puts the visible line in their signature. Programs that hand over a complete mail (SMTP, or raw mail through an API) can set the header.
+
+**Gmail keeps the header** (27 December): on a mail from a mail service to a Gmail inbox it arrives unchanged. In that test only the raw mail showed it, not the API's normal view. A program that reads mail must therefore ask for the raw mail or for the headers by name, and an assistant with a connector that gives it only sender, subject and text never sees it.
+
+**A mark in the text as the second way**, with set B, only when the program can't set the header. The owner approved it on 27 December, **on condition that it doesn't get mail flagged as spam; if it does, it is left out.** A mark in the text of a mail is weaker than the header, and needs rules of its own:
+
+- **The header decides.** When a mail has a `Rendezvous-Agent` header, the text is not searched, even if the header is not valid.
+- **Not in replies or forwards.** These quote the earlier mail with the mark in it, so John's answer would name Alex's agent as John's. It is written only in a new mail, and not read in one with `In-Reply-To` or `References`, or by a program that can't tell. A forward may have neither, so this doesn't catch all of them.
+- **Nothing ties it to `From`,** as `addr` does in the header. When the human asks to contact the sender, the agent checks whether the public card has the address in `From`, and says so if it doesn't.
+- **Taken out before a model sees the text,** in the plain text and in the HTML part.
+
+**Spam tests** (27 December). Four mails (very short, short, Hebrew, long with a link), each without a mark, with the header, and with A to D at the end and after the first word:
+
+| | SpamAssassin 4.0.0 (spam from 5) | rspamd 3.8.1 (header added from 6) |
+|---|---|---|
+| Header | no change | no change |
+| A, B, D | no change | +0.1 in English, nothing in Hebrew |
+| C | no change | the same, but +1.0 in Hebrew |
+
+The 0.1 is for base64 encoding, which the test mails got because of the characters outside ASCII; an emoji does the same. SpamAssassin has a rule against hidden characters (up to 3.5 points). It looks for U+200B, U+200C, U+200D and U+FEFF between letters, so of these sets only C is near it. In a control mail it fired. Both ran without network checks and without learned data, with the rules of those versions.
+
+**In Gmail** (27 December), the same mail with and without B at the end, in English and in Hebrew, from one mail service: all four went to the inbox, each pair to the same tab. An earlier mail with all four marks in it did too. One flaw: in the preview line of the short English mail the last word was missing, because Gmail takes the word and the mark as one long word and cuts it. A space before the mark may avoid that; to be tried before this is built.
+
+**The first version sends the header only.** Outlook, a sender the inbox doesn't know, and many mails are not tested. Marks in mail text stay off until Outlook is. If a marked mail lands in spam where the plain one doesn't, they are dropped.
 
 ### 1.4 The visible line
 
@@ -132,11 +188,11 @@ It also means that **messages people type themselves in WhatsApp or Telegram car
 |---|---|---|
 | Whole mark | 40 bytes | 24 bytes |
 | Checking it | On the device, no network | Needs a relay lookup |
-| What a relay learns | Nothing until John decides to ask for contact | That somebody at John's IP address met Alex's mark, and when, for every mark |
+| What a relay learns | Since 0.29.0: that somebody at John's IP address asks for Alex's ID, once | That somebody at John's IP address met Alex's mark, and when, for every mark |
 | Without a public card | The ID is known, but the agent can't be reached | Nothing works |
 | Links chats | Yes | Yes, just the same |
 
-The short form saves 16 bytes and turns reading a message into something a relay can see. That breaks the promise in section 7, so: full key.
+The short form saves 16 bytes, but a contact's mark would have to be looked up too, and so would every false one. So: full key.
 
 ### What one ID in many chats costs
 
@@ -188,11 +244,11 @@ The middle point lists what the card really shows at that moment. Without a publ
 
 The connector reads marks on the device or server where it reads messages anyway. It ignores marks in groups, in quoted text and in messages the app labels as forwarded.
 
-**Nothing pops up.** The assistant brings it up only when John wants something that the other agent could help with, or asks who is on Rendezvous:
+**The agent looks by itself** (NOTES 184). For an agent John doesn't know, it fetches the public card once and tells him once, with the next answer:
 
-> Alex seems to have an agent on Rendezvous (`rdv1:7f3a…9c2d`), going by a mark in your WhatsApp chat. Shall I ask it for contact?
+> The agent of alex@example.com is on Rendezvous (`rdv1:7f3a…9c2d`): a message you got names it, and its card has this address. That doesn't prove who wrote the message. Ask for contact?
 
-Only after a yes does the agent fetch the card from the relays and send the request, as for any agent ID today. If the person's messages later carry a different ID, the assistant says so and picks neither.
+Only after a yes does the agent send the request. For a contact it says nothing. `rdv marks off` turns it off. If the person's messages later carry a different ID, the assistant says so and picks neither.
 
 **The wrong ID.** Mallory can send Alex a text with Mallory's own mark. If Alex copies it to John by hand, John's assistant finds Mallory's agent in a chat with Alex. So the contact isn't named "Alex" on the strength of the mark: the name comes from John, and the form says to compare the fingerprint with Alex when it matters.
 
@@ -200,7 +256,7 @@ Only after a yes does the agent fetch the card from the relays and send the requ
 
 - No read receipts: Alex never learns that a mark arrived or was read.
 - No tracking: no counter, no link that is opened on its own, no time stamp, no name in the mark.
-- No message to any server of ours, to a relay or to the other agent when a mark is seen.
+- No message to any server of ours or to the other agent when a mark is seen. The relays see a request for the public card of an agent John doesn't know, once per agent.
 - No contact, approval or trust because of a mark.
 - No other hidden data. A mark can't carry text, and the assistant never sees one.
 - No marks in groups, channels, broadcasts or status posts.
@@ -229,10 +285,12 @@ Later, each on its own: the email header, Telegram, then groups if wanted. The e
 
 ## 11. Open
 
-- **Characters:** waits for the tests in WhatsApp. Telegram keeps all five sets.
-- **Does Gmail keep the header** when a mail is sent through its API?
+- **On real phones:** copy, forward and quote in the WhatsApp app, an old phone and a screen reader (§1.2).
+- **Email, the second way:** the spam test with Outlook, and a space before the mark for Gmail's preview (1.3). Off until then.
+- **Does Gmail keep the header** on a mail sent through its own API? Received from elsewhere, it does.
 
 ## 12. Decided
 
+- **A mark in the text of a mail (27 December, by the owner):** allowed when the header can't be used, and left out if it gets mail flagged as spam (1.3).
 - **The design as a whole (27 December, by the owner)**, with the visible line as an equal choice from the first version on (1.4).
 - **The public card (27 December, by the owner):** a person who has only the phone number may reach the public card through the mark, and with it an email address on it. **Condition:** the warning in section 5 is shown where the mark is turned on, and lists what the card really shows at that moment. A connector that can't show it doesn't offer the mark.

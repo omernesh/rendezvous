@@ -7,14 +7,16 @@
 // which puts it in a tool result. `news-told` holds the event number told
 // last, so a piece of news is told once, whoever tells it.
 //
-// Only counts and the owner's own names for contacts: never a word, a name or
-// an address that another agent wrote.
+// Only counts and the owner's own names for contacts: never a word or a name
+// that another agent wrote. One exception: an agent named in a message
+// (NOTES 184) is told by its fingerprint and an address in strict form.
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isA2APayload } from '@rendezvous/a2a';
 import { sendLimitWords } from './delivery.js';
 import { acquireLock, writeAtomic } from './fsutil.js';
 import type { Home } from './home.js';
+import { fingerprint, topicForHint } from '@rendezvous/core';
 import { clean } from './output.js';
 
 /** Told unless config.json says `"news": false`. The one place the default is set. */
@@ -23,10 +25,12 @@ export const NEWS_DEFAULT = true;
 const ITEMS_MAX = 500;
 const NAMES_MAX = 3;
 const NAME_CHARS = 40;
+/** Sentences about found agents in one line. */
+const FOUND_TOLD = 2;
 /** A claim older than this was left behind: telling a line takes no time. */
 const CLAIM_MS = 60_000;
 
-const KINDS = ['accepted', 'contact', 'request', 'message', 'group', 'limit', 'held', 'relay'] as const;
+const KINDS = ['accepted', 'contact', 'request', 'message', 'group', 'limit', 'held', 'relay', 'found'] as const;
 type Kind = (typeof KINDS)[number];
 export interface NewsItem {
   n: number;
@@ -36,6 +40,8 @@ export interface NewsItem {
   name?: string;
   /** `limit` only: "80 of 100 messages a day, 20 left; going over ends the contact". */
   used?: string;
+  /** `found` only: the sentence about an agent named in a message. */
+  said?: string;
 }
 interface NewsFile {
   v: 1;
@@ -48,6 +54,22 @@ interface Logged {
   n: number;
   negotiated?: boolean;
   obj: { event: string } & Record<string, unknown>;
+}
+
+/** Whether what the assistant reads is looked through for agents (NOTES 184): on unless config.json says `"marks": false`. */
+export function marksOn(home: Home): boolean {
+  try {
+    return home.readConfig().marks !== false;
+  } catch {
+    return false;
+  }
+}
+
+export async function setMarks(home: Home, on: boolean): Promise<void> {
+  await home.locked(async () => {
+    const { marks: _, ...config } = home.readConfig();
+    home.writeConfig(on ? config : { ...config, marks: false });
+  });
 }
 
 export function newsOn(home: Home): boolean {
@@ -63,8 +85,24 @@ const limitUsed = (e: Record<string, unknown>): string => {
   return `${w.used}, ${w.means}`;
 };
 
+/** An address that holds nothing but an address; anything unusual is left out. */
+const PLAIN_ADDRESS = /^(?:[a-z0-9][a-z0-9._%+-]{0,63}@[a-z0-9][a-z0-9.-]{0,99}|\+\d{6,15})$/;
+
+/** One sentence for an agent named in something the assistant read. What the card proves and what not is part of it. */
+function foundSaid(e: Record<string, unknown>): string {
+  const fp = fingerprint(String(e.agent));
+  const a = String(e.address ?? '').toLowerCase();
+  const address = PLAIN_ADDRESS.test(a) && topicForHint(a) !== null ? a : undefined;
+  if (e.address_on_card === false) {
+    return `An email${address ? ` from ${address}` : ''} names the agent ${fp}, but that agent's card doesn't have this address, so be careful. Ask it for contact anyway?`;
+  }
+  return address
+    ? `The agent of ${address} is on Rendezvous (${fp}): a message you got names it, and its card has this address. That doesn't prove who wrote the message. Ask for contact?`
+    : `A message you got names an agent on Rendezvous (${fp}). That doesn't prove who wrote the message. Ask it for contact?`;
+}
+
 /** The news in one event, if it is any. */
-function kindOf({ obj: e, negotiated }: Logged): { kind: Kind; peer?: unknown; used?: string } | undefined {
+function kindOf({ obj: e, negotiated }: Logged): { kind: Kind; peer?: unknown; used?: string; said?: string } | undefined {
   switch (e.event) {
     case 'invite-redeemed':
       return { kind: 'accepted', peer: e.peer };
@@ -91,6 +129,8 @@ function kindOf({ obj: e, negotiated }: Logged): { kind: Kind; peer?: unknown; u
       return { kind: 'held', peer: e.peer };
     case 'relay-replaced':
       return { kind: 'relay' };
+    case 'agent-found':
+      return { kind: 'found', said: foundSaid(e) };
     default:
       return undefined;
   }
@@ -129,11 +169,13 @@ export function newsLine(items: NewsItem[]): string {
     ...(held.length ? [`What you wrote to ${list(held, 'a contact without a name', (n) => `${n} contacts`)} waits: one more message now would end the contact.`] : []),
     ...(of('relay').length ? ['A relay your agent used has been down for a day, so it now uses another one. Your contacts are told; you need to do nothing.'] : []),
   ];
+  const found = of('found').flatMap((i) => i.said ?? []);
+  if (found.length) out.push(...found.slice(0, FOUND_TOLD), ...(found.length > FOUND_TOLD ? [`Messages you got name ${found.length - FOUND_TOLD} more.`] : []));
   return out.length ? `Rendezvous: ${out.join(' ')}` : '';
 }
 
 const isItem = (i: Partial<NewsItem> | null): i is NewsItem =>
-  typeof i === 'object' && i !== null && Number.isSafeInteger(i.n) && KINDS.includes(i.kind as Kind) && [i.peer, i.name, i.used].every((x) => x === undefined || typeof x === 'string');
+  typeof i === 'object' && i !== null && Number.isSafeInteger(i.n) && KINDS.includes(i.kind as Kind) && [i.peer, i.name, i.used, i.said].every((x) => x === undefined || typeof x === 'string');
 
 /** The items waiting; a broken file or entry is none. */
 function readNews(home: Home): NewsItem[] {
@@ -178,8 +220,8 @@ export function noteNews(home: Home, events: Logged[]): void {
       home.dropNewsClaims();
     }
     const contacts = found.some((f) => typeof f.peer === 'string') ? (home.readAgentState()?.book.contacts ?? {}) : {};
-    const items = found.map(({ e, kind, peer, used }): NewsItem => {
-      if (typeof peer !== 'string') return { n: e.n, kind };
+    const items = found.map(({ e, kind, peer, used, said }): NewsItem => {
+      if (typeof peer !== 'string') return { n: e.n, kind, ...(said ? { said } : {}) };
       const label = Object.hasOwn(contacts, peer) ? contacts[peer].label : undefined;
       const name = label ? [...clean(label)] : [];
       return { n: e.n, kind, peer, ...(used ? { used } : {}), ...(name.length ? { name: name.length > NAME_CHARS ? `${name.slice(0, NAME_CHARS).join('')}…` : name.join('') } : {}) };

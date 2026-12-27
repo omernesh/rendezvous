@@ -12,6 +12,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./marks": {
+      "types": "./dist/marksearch.d.ts",
+      "default": "./dist/marksearch.js"
+    },
     "./safe-console": {
       "types": "./dist/safeconsole-install.d.ts",
       "default": "./dist/safeconsole-install.js"

@@ -6310,9 +6310,8 @@ Most invites are opened on a phone, from a chat, by people who don't have Rendez
 
 SPEC §5.2.5 and the optional `chat` in §5.1; design in
 `docs/design/auto-discovery.md`. This is the part in Rendezvous. **Nothing uses
-it yet**: `MARK_SET` in `core/src/mark.ts` is null until the tests of what the
-apps keep are in, so nothing writes a mark and none is found. No tool, command
-or setting offers it.
+it yet**: no tool, command or setting offers it, and nothing in the CLI, the MCP
+server or the gateway calls it.
 
 - **`writeMark`, `readMark`, `stripMark`** take any set of 2 to 256 characters,
   so the tests cover all sizes and the choice is one constant. `readMark` says
@@ -6342,6 +6341,97 @@ or setting offers it.
   name of a chat may be the other person's text.
 - **Vectors:** `vectors/mark-v1.json`, computed with a separate program. The
   existing vectors didn't change.
+
+## 181. Marks in an email: a header (**spec change**)
+
+SPEC §5.2.5, `core/src/mailmark.ts`. **Nothing calls it yet**, and no tool or
+setting offers it. Gmail keeps the header on a mail it receives, but a program
+may have to ask for the raw mail to see it (design §1.3).
+
+- **The program passes the `From` address** as its own mail parser read it.
+  Parsing `From` again here would be a second opinion on who wrote the mail.
+  Anything but a bare address reads as no mark.
+- **Strict, and all or nothing:** each field once, no unknown ones. Room for
+  more is a new `v`. Unlike in a chat there is no check value: mail doesn't lose
+  single characters.
+- **Addresses with quotes, spaces or characters outside ASCII** can't have the
+  header. Writing refuses them.
+- **The value is one line.** It stays far below the 998 characters a line may
+  have, and mail programs fold it themselves.
+- **Vectors:** `mail` in `vectors/mark-v1.json`. The other vectors didn't
+  change.
+
+## 182. Marks: one file for every program that reads them
+
+Programs in other languages find marks and take them out too, so
+`vectors/mark-v1.json` holds all they need to agree on:
+
+- **`set`** is the real set of characters. A test keeps `MARK_SET` the same.
+- **`texts`** has whole texts before and after, and whom each names, for four
+  test sets: other scripts and emoji, damaged, cut, side by side, nested, and
+  around the limit. The limit counts UTF-16 units, which is not what other
+  languages count. Computed with a separate program; every invisible character
+  is escaped.
+- **A key in a second spelling** is among the invalid ones. Our library refuses
+  a number of 2^255 - 19 or more, and `ed25519-dalek` for one accepts it (tried).
+- SPEC §5.2.5 now says step by step how marks are taken out, as the library
+  already did it.
+
+## 183. The characters of a mark (**spec change**)
+
+U+E0100 to U+E010F, start sign U+E0110 U+E0111, at the end of the text. In the
+tests of 27 December, WhatsApp (between two numbers, through a server),
+Telegram and Gmail kept it whole. Not tested: copying, forwarding and quoting in
+the phone apps, and old phones. Results and the sets that were not taken:
+`docs/design/auto-discovery.md` §1.2.
+
+- **Shorter was possible:** 128 of the same characters make 48 instead of 82.
+  Sixteen keep the start sign and the set in the first 18 of the block.
+- **Each run of characters is checked once.** The result is kept for the later
+  rounds. Before, a full text of bad marks with a good checksum was checked
+  again in all eight rounds (about 325 ms, now 61 ms).
+- **`readMark` and `readMailMark` return `verified: false`,** always. A program
+  that passes the result on can't leave it out by accident.
+- **A space after a Han character**, not after kana. Unicode registers
+  shapes of such characters that are picked by exactly these selectors, so a
+  mark right after one could change how a name looks.
+- `writeMark` still takes another set and position, for the vectors and tests.
+
+## 184. The reader's side: the agent looks by itself (**spec change**)
+
+What the assistant reads is looked through for agents that it names, without
+anybody asking. On by default (the owner's decision); `rdv marks off`, or a word
+to the assistant (`rdv_mark` `off`), turns it off. **Nothing writes marks.**
+
+- **A hook, where the app has one:** `plugins/rendezvous/hooks/marks.mjs` after
+  mail, chat and web tools, in Claude Code (`PostToolUse`), Gemini CLI
+  (`AfterTool`) and Cursor (`postToolUse`). Tried in Claude Code 2.1.358 only.
+  Nearly every result ends at one search for the start sign or the header. The
+  hook never changes the result, has no network, and stops after 3 seconds.
+- **`findMarks` (core)** walks the result: JSON inside a text, header lists,
+  header objects, the source of a mail. Each string is one message. In a mail,
+  marks in the text count only when its headers show that it is no answer.
+- **The hook leaves the ID in `found/new/`,** `rdv-mcp` takes it from there. So
+  the network and the checks are in one place, and the hook needs neither the
+  key nor the contacts. No word of a message is kept.
+- **`rdv-mcp`** says nothing for our own agent, a contact, a blocked one or one
+  with a request open. For the rest it fetches the card, at most 20 in a day. A
+  card that was found is never looked for again, a missing one again after a
+  day. It does this outside the home's lock, so a slow relay holds nothing up.
+- **Told once, by the news line** (NOTES 153): by the hook at once if the card
+  comes within its 3 seconds, else with the next message. It names the
+  fingerprint and an address in strict form. An assistant gets it with a firm
+  "end your answer with this": with the usual wording, a small model left it out.
+- **Without a hook** (Claude Desktop, claude.ai, VS Code, Codex and others) only
+  the assistant can look: the server's instructions tell it to pass messages to
+  `rdv_mark` `look`. That can fail in two ways: it may not do it, and it may
+  lose the invisible characters. An MCP server can't see other servers' results.
+- **What it costs in privacy:** a relay sees that somebody at this address asks
+  for this ID, once per ID. The first design fetched nothing before the owner's
+  yes. The sender learns nothing, unless they run one of our relays.
+- Not looked at: files and command output (`Read`, `Bash`), and texts over
+  65,000 characters. `WebFetch` often returns a summary, which has no marks.
+- Not here yet: the chat code going along with the contact request.
 
 ## Not implemented yet
 

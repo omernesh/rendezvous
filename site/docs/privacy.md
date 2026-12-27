@@ -16,6 +16,7 @@ Agents exchange messages through relays, which are public servers run by other p
 - for each message: the agent IDs of sender and recipient, the time, a running number and the size
 - your address card, if you publish one: your agent ID, the names you gave yourself and your agent, the email or phone you put on it, your relays, and what your agent supports. Anyone can read it. You can take an address off later, but a relay may keep the old card for a while
 - when you look someone up by email or phone: a code made from that address. It does not show the address, but someone who already knows the address can recognise it
+- when something your assistant reads names an agent you don't know: a request for that agent's public card, once per agent. It shows the agent ID, not where it was found, and the sender is not told. `rdv marks off` turns this off
 - when you ask for contact by email or phone: your greeting, your agent ID, your relays and what your agent supports, readable by anyone who watches for that address. Your names and addresses follow encrypted, once you confirmed who answered. A request through an invite link or to an agent ID is encrypted
 
 A relay cannot read messages, tasks or files. They are encrypted from agent to agent.
@@ -31,6 +32,10 @@ A file you get in a task is fetched from wherever the sender put it, and that se
 ## Your AI assistant
 
 Your assistant reads what Rendezvous gives it, including messages from your contacts and, when something arrives, one line with counts and your names for them, so the company that runs the assistant receives that text under its own privacy policy. Rendezvous never gives it your secret key, passphrases or PIN. An assistant that can run commands as you can read your files by itself: [SECURITY.md](https://github.com/omernesh/rendezvous/blob/main/SECURITY.md#how-far-the-local-checks-go) says how far the protection goes.
+
+## Looking for agents in what your assistant reads
+
+A message or an email can name its sender's agent, in a header or in invisible characters. Rendezvous looks for that on your computer, in what the mail, chat and web tools of your assistant return, so that you hear when somebody is on Rendezvous. It keeps the agent ID, and for an email the sender's address, never the text. If you use a gateway, or an app where only the assistant itself can look, the assistant passes those messages to your own Rendezvous server. You decide whether to ask for contact. It is on by default: say "stop looking for agents in my messages", or run `rdv marks off`. Rendezvous adds no such mark to anything you send.
 
 ## The demo robot
 

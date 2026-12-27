@@ -6,7 +6,11 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
-## 0.28.3 - 2026-12-27 {#v0-28-3}
+## 0.29.0 - 2026-12-27 {#v0-29-0}
+
+### Added
+- Your agent finds other people's agents by itself. When a message or an email that your assistant reads names its sender's agent, you are told once and asked whether to ask for contact. Nobody is contacted before you say yes, and a contact you have is not mentioned. This works by itself in the plugins for Claude Code, Cursor and Gemini CLI; in other apps it depends on the assistant. Few messages carry such a mark so far, and Rendezvous doesn't add any to yours.
+- `rdv marks off`, or telling your assistant to stop looking for agents in your messages, turns this off. While it is on, relays see a request for the public card of each new agent it finds ([Privacy](https://rendezvous.nesher.co/docs/privacy.html)).
 
 ### Changed
 - An invite or contact link opened on a phone now has one big button that sends the link to your computer, where Rendezvous is set up. Before, the big button copied a sentence that helps only people who already have Rendezvous.

@@ -64,7 +64,8 @@ export { RelayLinkMonitor, allDown, connectFailure, noConnection, noConnectionTe
 export { awaitsAnswer, dropWaiting, keepMessage, sendWaiting, unanswered, type WaitingResult, WAITING_PER_PEER } from './waiting.js';
 export { collectSendLimits, heldDroppedWhy, holdPolicy, sendOrHold, confirmedText, confirmedView, contactFilter, DeliveryClock, lostNext, lostWords, receiptTiming, resentText, resentView, sendLimitWords, unconfirmedText, unconfirmedView } from './delivery.js';
 export { type ChatEntry, chatNames, chatOn, chatStamp, clearChat, type Conversation, conversations, readChat, recordChat, setChat, speaker } from './chat.js';
-export { claimNews, dropNews, NEWS_DEFAULT, newsLine, pendingNews } from './news.js';
+export { claimNews, dropNews, marksOn, NEWS_DEFAULT, newsLine, pendingNews, setMarks } from './news.js';
+export { type Looked, looked, mayLook, settle, take } from './foundfiles.js';
 export { appendEvents, EVENTS_FILE_KEPT, eventsStamp, isNoise, type LoggedEvent, readEvents, STRANGER_DROPS } from './events.js';
 export { acquireLock, LockTimeoutError, type LongLock, tryLongLock, writeAtomic } from './fsutil.js';
 export {

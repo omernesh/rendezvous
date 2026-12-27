@@ -1,5 +1,5 @@
 {
-  "description": "For the Gemini CLI extension (gemini-extension.json): the consent guard of plugins/rendezvous, which the assistant's tools pass first.",
+  "description": "For the Gemini CLI extension (gemini-extension.json): the consent guard of plugins/rendezvous, which the assistant's tools pass first, and the search for agents named in what mail, chat and web tools return.",
   "hooks": {
     "BeforeTool": [
       {
@@ -9,6 +9,19 @@
             "type": "command",
             "name": "rendezvous-consent-guard",
             "command": "node \"${extensionPath}/plugins/rendezvous/hooks/consent-guard.mjs\"",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "AfterTool": [
+      {
+        "matcher": "^(mcp_.*|web_fetch|google_web_search)$",
+        "hooks": [
+          {
+            "type": "command",
+            "name": "rendezvous-marks",
+            "command": "node \"${extensionPath}/plugins/rendezvous/hooks/marks.mjs\"",
             "timeout": 10000
           }
         ]
