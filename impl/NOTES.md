@@ -6599,7 +6599,7 @@ strangers from zero, and what a person is told when something fails.
 - **Our own result** (`ours` on the `artifact` event) is not announced to the one
   who sent it as if it came from the other side.
 
-## 191. One more box in the short form for a request (for the owner to decide)
+## 191. One more box in the short form for a request
 
 - **Measured.** Two strangers who want to agree on a time and exchange a file:
   the one who was asked answered four forms. The second, with eight fields, was
