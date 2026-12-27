@@ -6346,8 +6346,8 @@ or setting offers it.
 ## 181. Marks in an email: a header (**spec change**)
 
 SPEC §5.2.5, `core/src/mailmark.ts`. **Nothing calls it yet**, and no tool or
-setting offers it: whether mail providers keep the header is still being
-tested.
+setting offers it. Gmail keeps the header on a mail it receives, but a program
+may have to ask for the raw mail to see it (design §1.3).
 
 - **The program passes the `From` address** as its own mail parser read it.
   Parsing `From` again here would be a second opinion on who wrote the mail.

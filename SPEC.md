@@ -860,9 +860,9 @@ Reading:
 - Anything that is not exactly a mark is ignored without a trace: another
   version, a wrong length or check, a key that is not a valid point or has
   small order. A key has one spelling: the number in it (without the sign bit)
-  MUST be below 2^255 − 19. Many Ed25519 libraries accept larger ones. So is a text with two different marks, and a text longer than
-  65,000 characters (UTF-16 code units). Marks in a longer text are still
-  removed.
+  MUST be below 2^255 − 19. Many Ed25519 libraries accept larger ones.
+- A text with two different marks names nobody, and neither does a text longer
+  than 65,000 characters (UTF-16 code units). Marks in it are still removed.
 - Taking marks out works from the start of the text to its end: a start sign,
   then exactly as many characters of the set as a mark has, and no further
   character of the set after them. If that is a valid mark it goes; otherwise

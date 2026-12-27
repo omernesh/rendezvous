@@ -15,7 +15,7 @@ The mark is a hint. It proves nothing, and seeing one never causes anything to b
 | Default | Off. The owner turns it on per app |
 | What it holds | A version, the full public key, a 4-byte chat code and a checksum: **40 bytes** |
 | Full key or short form | Full key. The short form would tell a relay about every mark that is checked |
-| Email | A header, `Rendezvous-Agent`. Nothing hidden in the text |
+| Email | A header, `Rendezvous-Agent`. Nothing hidden in the text (a second way is proposed in 1.3) |
 | WhatsApp, Telegram | Invisible characters, once per chat. **Which characters: open until the survival tests are in** |
 | The visible line | An equal choice from the first version on, in every app: the contact link that exists today (SPEC §5.2.4). The only one that works for messages people type themselves |
 | Groups | No mark is written or read in the first version |
@@ -71,7 +71,7 @@ Rules for the single characters, from the review:
 
 **Results so far** (27 December, 32 bytes in each set, in the middle of a line):
 
-| Set | Telegram, sent and forwarded through its bot API | Gmail through the connector AI apps use | WhatsApp |
+| Set | Telegram, sent and forwarded through its bot API | Sent by the Gmail connector AI apps use | WhatsApp |
 |---|---|---|---|
 | 256 variation selectors | complete | removed | to be tested |
 | 16 basic variation selectors | complete | removed | to be tested |
@@ -90,7 +90,16 @@ Rules for the single characters, from the review:
 
 All of them are unchanged by the four forms of normalisation, and JavaScript's `trim` leaves them alone. A and B stand or fall together, as they are one family. B is the safer choice of the two, A the shorter one.
 
-So hidden characters are no way into email for an assistant, and the header (1.3) is the right one there.
+**Results for A to D by email** (27 December, full length, sent by a mail service to a Gmail inbox and read through the Gmail API):
+
+| Set | Raw mail | Plain text from the API | HTML part from the API |
+|---|---|---|---|
+| A | complete | complete | complete |
+| B | complete | complete | complete |
+| C | complete | U+200B is lost | complete |
+| D | complete | complete | complete |
+
+So Gmail keeps the characters when it receives a mail. In the first test the connector that sent the mail had removed them. For email the header (1.3) comes first.
 
 The tests should also try two positions, at the end of the text and after the first word, because apps may trim the end. A screen reader should be tried once too. If no set passes for an app, that app gets the visible line only.
 
@@ -108,7 +117,16 @@ Rendezvous-Agent: v=1; addr=alex@example.com;
 - The header has no checksum of its own, since mail doesn't lose single characters. The key must be valid.
 - A mail provider may or may not cover this header with its DKIM signature. Nobody may rely on it.
 
-**Apps that can't set headers.** The web and phone apps of Gmail and Outlook give their users no field for it, and many assistant connectors take only recipient, subject and text. There, nothing is hidden in the text instead. The owner can put the visible line in their signature, or have no mark. Programs that hand over a complete mail (SMTP, or raw mail through an API) can set the header. Whether Gmail keeps it needs a test.
+**Apps that can't set headers.** The web and phone apps of Gmail and Outlook give their users no field for it, and many assistant connectors take only recipient, subject and text. There, nothing is hidden in the text instead. The owner can put the visible line in their signature, or have no mark. Programs that hand over a complete mail (SMTP, or raw mail through an API) can set the header.
+
+**Gmail keeps the header** (27 December): on a mail from a mail service to a Gmail inbox it arrives unchanged. In that test only the raw mail showed it, not the API's normal view. A program that reads mail must therefore ask for the raw mail or for the headers by name, and an assistant with a connector that gives it only sender, subject and text never sees it.
+
+**Proposed: a mark in the text as the second way**, with set B, for programs that can't set the header or readers that can't see it. This is new. The owner approved email with nothing hidden in the text, so it needs their yes first. A mark in the text of a mail is weaker than the header, and needs rules of its own:
+
+- **The header decides.** When a mail has a `Rendezvous-Agent` header, the text is not searched, even if the header is not valid.
+- **Not in replies or forwards.** These quote the earlier mail with the mark in it, so John's answer would name Alex's agent as John's. It is written only in a new mail, and not read in one with `In-Reply-To` or `References`, or by a program that can't tell. A forward may have neither, so this doesn't catch all of them.
+- **Nothing ties it to `From`,** as `addr` does in the header. When the human asks to contact the sender, the agent checks whether the public card has the address in `From`, and says so if it doesn't.
+- **Taken out before a model sees the text,** in the plain text and in the HTML part.
 
 ### 1.4 The visible line
 
@@ -250,7 +268,8 @@ Later, each on its own: the email header, Telegram, then groups if wanted. The e
 ## 11. Open
 
 - **Characters and position:** wait for the tests in WhatsApp, with the sets A to D (§1.2). Telegram kept all five families.
-- **Does Gmail keep the header** when a mail is sent through its API?
+- **Email, the second way:** may a mark also stand in the text of a mail (1.3)? For the owner.
+- **Does Gmail keep the header** on a mail sent through its own API? Received from elsewhere, it does.
 
 ## 12. Decided
 
