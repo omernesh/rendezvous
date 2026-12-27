@@ -65,6 +65,7 @@ section). Where a setup could not be run here, the section says so.
    `openclaw` it prints their own command. `--dry-run` only shows the entry.
 
    Without the installer, npm can do this step too: `npx -y -p rdv-mcp rdv connect codex`.
+   To update later, run it again as `npx -y -p rdv-mcp@latest rdv connect codex` (from version 0.32.0).
 
    By hand instead: add the config in your agent's section, then restart the
    agent or reload its MCP servers.

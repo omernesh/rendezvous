@@ -1,0 +1,125 @@
+// When something goes wrong, the user gets a sentence they can act on, and nothing is lost (NOTES 190).
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { forgetRelayDates, noteRelayDate } from '@rendezvous/core';
+import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
+import { appendEvents } from '@rendezvous/cli/lib';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { makeSide, ok, phraseFromHumanLog, type Side, waitEvent } from './flow.js';
+
+let root = '';
+const sides: Side[] = [];
+const relays: TestRelay[] = [];
+const saved = process.env.RDV_RECEIPT_RETRY_MS;
+beforeEach(() => {
+  process.env.RDV_RECEIPT_RETRY_MS = '2000'; // a minute in real life
+});
+afterEach(async () => {
+  if (saved === undefined) delete process.env.RDV_RECEIPT_RETRY_MS;
+  else process.env.RDV_RECEIPT_RETRY_MS = saved;
+  forgetRelayDates();
+  for (const s of sides.splice(0)) await s.close();
+  for (const r of relays.splice(0)) await r.close();
+  if (root) rmSync(root, { recursive: true, force: true });
+});
+
+async function side(name: string, relay: string, open = true) {
+  root ||= mkdtempSync(join(tmpdir(), 'rdv-wrong-'));
+  const s = await makeSide(name, join(root, name));
+  sides.push(s);
+  const init = await ok(s, 'rdv_init', { profile: name, email: `${name}@example.com`, relays: [relay], public_pointer: open });
+  return { s, init, id: init.agent_id as string };
+}
+const relayOn = async (port?: number) => {
+  const r = await startTestRelay(port);
+  relays.push(r);
+  return r;
+};
+const note = (text: string) => ({ type: 'note', text });
+
+describe('no relay', () => {
+  it('a message that no relay took is kept, arrives once, and is not called lost', async () => {
+    const r = await relayOn();
+    const port = Number(new URL(r.url).port);
+    const alex = await side('alex', r.url);
+    const john = await side('john', r.url);
+    await ok(alex.s, 'rdv_request_contact', { target: john.id });
+    const req = await waitEvent(john.s, (e) => e.type === 'contact_request', 'the request', 10_000);
+    await ok(john.s, 'rdv_grant', { request_id: req.request_id, confirm_phrase: phraseFromHumanLog(john.s, req.request_id) });
+    await waitEvent(alex.s, (e) => e.type === 'contact', 'the contact', 10_000);
+
+    await r.close();
+    const sent = await ok(alex.s, 'rdv_send', { agent_id: john.id, payload: note('while the relay is away') });
+    expect(sent).toMatchObject({ sent: false, kept: true });
+    expect(sent.note).toContain('leaves by itself');
+    expect(sent.note).toContain('do not send it again');
+    await relayOn(port);
+    await waitEvent(john.s, (e) => JSON.stringify(e).includes('while the relay is away'), 'the message', 30_000);
+  }, 60_000);
+
+  it('the card that setup could not publish goes out once a relay is there', async () => {
+    const r = await relayOn();
+    const port = Number(new URL(r.url).port);
+    await r.close();
+    const alex = await side('alex', r.url);
+    expect(alex.init.card).toMatchObject({ published: false, note: expect.stringContaining('goes out by itself') });
+    expect(alex.s.home.cardDue()).toBe(true);
+    await relayOn(port);
+    const until = Date.now() + 30_000;
+    while (alex.s.home.cardDue() && Date.now() < until) await new Promise((done) => setTimeout(done, 200));
+    expect(alex.s.home.cardDue()).toBe(false);
+    const john = await side('john', r.url);
+    expect((await ok(john.s, 'rdv_discover', { address: 'alex@example.com' })).found).toBe(1);
+  }, 60_000);
+});
+
+describe('a card that is not public any more', () => {
+  it('does not go out, and nothing stays due', async () => {
+    const r = await relayOn();
+    const alex = await side('alex', r.url, false);
+    alex.s.home.setCardDue(true);
+    const until = Date.now() + 20_000;
+    while (alex.s.home.cardDue() && Date.now() < until) await new Promise((done) => setTimeout(done, 200));
+    expect(alex.s.home.cardDue()).toBe(false);
+    const john = await side('john', r.url);
+    expect((await ok(john.s, 'rdv_discover', { address: 'alex@example.com' })).found).toBe(0);
+  }, 30_000);
+});
+
+describe('a contact that ended', () => {
+  it('is named as such, also as "John\'s agent", and never as a missing nickname', async () => {
+    const r = await relayOn();
+    const alex = await side('alex', r.url);
+    const john = await side('john', r.url);
+    await appendEvents(alex.s.home, [{ event: 'revoked', peer: john.id, label: 'John' }]);
+    for (const to of ['John', "john's agent"]) {
+      const res = await alex.s.call('rdv_send', { to, payload: note('hi') });
+      expect(res.isError).toBe(true);
+      expect(res.text).toContain('they ended the contact on');
+      expect(res.text).not.toContain('nickname');
+    }
+    expect((await alex.s.call('rdv_send', { to: 'Carl', payload: note('hi') })).text).toContain('nicknamed "Carl"');
+  }, 30_000);
+});
+
+describe('a wrong clock', () => {
+  it('is said in rdv_status every time and once elsewhere', async () => {
+    const r = await relayOn();
+    const { s } = await side('alex', r.url);
+    expect(await ok(s, 'rdv_status')).not.toHaveProperty('clock_wrong');
+    for (const h of ['a.example', 'b.example']) noteRelayDate(h, new Date(Date.now() - 3_600_000).toUTCString());
+    for (let i = 0; i < 2; i++) expect((await ok(s, 'rdv_status')).clock_wrong).toContain('about 1 hour ahead');
+    expect(await ok(s, 'rdv_inbox', {})).not.toHaveProperty('clock_wrong');
+  }, 30_000);
+});
+
+describe('no calendar', () => {
+  it('says how to find a time without one', async () => {
+    const r = await relayOn();
+    const { s } = await side('alex', r.url);
+    const res = await s.call('rdv_negotiate', { action: 'propose', agent_id: `rdv1:${'a'.repeat(52)}` });
+    expect(res.isError).toBe(true);
+    expect(res.text).toContain('agree by messages (rdv_send');
+  }, 30_000);
+});

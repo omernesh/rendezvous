@@ -17,6 +17,7 @@ import { bytesToHex, canonicalize } from '../encoding.js';
 import type { Envelope } from '../envelope.js';
 import { envelopeHash, openEnvelope, sealEnvelope } from '../envelope.js';
 import { type AgentKey, publicKeyFromAgentId } from '../identity.js';
+import { noteRelayDate } from './clock.js';
 import { proxyOptions } from './proxy.js';
 import type {
   MirrorOptions,
@@ -101,6 +102,8 @@ class QuietWebSocket extends WebSocket {
   constructor(address: string | URL, protocols?: string | string[], options?: ClientOptions) {
     super(address, protocols ?? [], { ...proxyOptions(address), ...options, maxPayload: MAX_RELAY_FRAME_BYTES });
     this.on('error', () => {});
+    // Not from relays somebody else named (sendEnvelopeIsolated).
+    if (!(options as { lookup?: unknown } | undefined)?.lookup) this.on('upgrade', (res) => noteRelayDate(new URL(this.url).host, res.headers.date));
   }
 }
 useWebSocketImplementation(QuietWebSocket);

@@ -6,6 +6,23 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.32.0 - 2026-12-27 {#v0-32-0}
+
+### Added
+- You hear once, in the line about what arrived, when a new version is out. Before, only an assistant that looked into its inbox told you.
+- Apps that start Rendezvous with npx are updated with one command, `npx -y -p rdv-mcp@latest rdv connect <app>`. It changes only the version in the app's settings and keeps a copy.
+- When this computer's clock is wrong, your assistant says so. Until now messages and contact requests went missing without a word.
+
+### Changed
+- You can ask for contact by a contact link or an agent ID and name the person in the same sentence. The request goes out, and your assistant offers to save the name once you are connected.
+- To find a time you need no calendar file: your assistant asks which times suit you and agrees by messages.
+
+### Fixed
+- A message written while no relay can be reached is no longer called failed. It is kept and leaves by itself, so it isn't sent twice.
+- If the internet is away while your agent is set up, your public card goes out by itself later.
+- When a contact has ended the contact and you write to them again, your assistant says that, instead of suggesting a nickname.
+- After you send a result, your own inbox no longer says that the other side sent one.
+
 ## 0.31.0 - 2026-12-27 {#v0-31-0}
 
 ### Added

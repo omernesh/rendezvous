@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { addEntry, CLIENTS, serverEntry, snippet } from '../src/connect.js';
+import { VERSION } from '@rendezvous/core';
+import { addEntry, CLIENTS, raiseEntry, serverEntry, snippet } from '../src/connect.js';
 
 const RDV = fileURLToPath(new URL('../dist/src/bin.js', import.meta.url));
 const SERVER = fileURLToPath(new URL('../../mcp/dist/src/bin.js', import.meta.url));
@@ -176,6 +177,40 @@ describe('rdv connect', () => {
     expect(again.out).toContain('already has Rendezvous');
     expect(readFileSync(file, 'utf8')).toBe(was);
     expect(readdirSync(dirname(file))).toEqual(['mcp.json']);
+  });
+
+  it('raises the version in an entry of ours that npx starts, and changes nothing else', () => {
+    const npx = { command: 'npx', args: ['-y', 'rdv-mcp@0.27.0', '--profile', 'work'] };
+    for (const name of ['cursor', 'codex', 'hermes', 'vscode']) {
+      const c = client(name);
+      const r = addEntry(c, '', npx);
+      if (!('text' in r)) throw new Error(name);
+      expect(raiseEntry(c, r.text, '0.32.0'), name).toEqual({ from: '0.27.0', text: r.text.replace('@0.27.0', '@0.32.0') });
+      expect(raiseEntry(c, r.text, '0.27.0'), name).toBeUndefined();
+      expect(raiseEntry(c, r.text, '0.26.9'), name).toBeUndefined();
+    }
+    const c = client('cursor');
+    const servers = (o: object) => JSON.stringify({ mcpServers: o });
+    // Another entry's version, one in two places, a tag, and an entry that starts something else.
+    for (const t of [
+      servers({ rendezvous: { command: '/usr/bin/node', args: ['/x/packages/mcp/dist/src/bin.js'] }, other: npx }),
+      servers({ rendezvous: npx, other: npx }),
+      servers({ rendezvous: { command: 'npx', args: ['-y', 'rdv-mcp@latest'] } }),
+      servers({ rendezvous: { command: 'npx', args: ['-y', 'rdv-mcp@0.27.0-beta.1'] } }),
+      servers({ rendezvous: { command: 'x' }, other: npx }),
+    ]) expect(raiseEntry(c, t, '0.32.0'), t).toBeUndefined();
+
+    const home = temp();
+    const file = join(home, '.cursor', 'mcp.json');
+    mkdirSync(dirname(file));
+    const before = servers({ a: { command: 'b' }, rendezvous: npx });
+    writeFileSync(file, before);
+    expect(rdv(home, 'cursor', '--dry-run').out).toContain(`Would update Rendezvous in Cursor from 0.27.0 to ${VERSION}`);
+    expect(readFileSync(file, 'utf8')).toBe(before);
+    const r = JSON.parse(rdv(home, 'cursor', '--json').out);
+    expect(r).toMatchObject({ changed: true, from: '0.27.0', to: VERSION });
+    expect(readFileSync(file, 'utf8')).toBe(before.replace('0.27.0', VERSION));
+    expect(readFileSync(r.backup, 'utf8')).toBe(before);
   });
 
   it('keeps a copy of the file, its permissions and a link to it', () => {

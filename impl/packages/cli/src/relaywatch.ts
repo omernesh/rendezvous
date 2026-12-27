@@ -8,7 +8,7 @@
 //   relays-degraded  fewer than 2 listening relays are healthy; re-armed only
 //                    after recovery
 // The events carry our own relay URLs and timestamps only: never relay text.
-import { NoRelayAcceptedError, proxyProblem, type RelayStatus } from '@rendezvous/core';
+import { clockSkew, NoRelayAcceptedError, proxyProblem, type RelayStatus } from '@rendezvous/core';
 
 /** How long a relay must stay unreachable before the user is told. Default 10 minutes. */
 export const RELAY_DOWN_AFTER_MS = 10 * 60_000;
@@ -46,6 +46,18 @@ export function noConnectionText(
   return (
     `${start}Check the internet connection first. If other sites work, ${opts.invited ? 'those relays may be down for a while, or ' : ''}this network ${opts.invited ? 'may block' : 'probably blocks'} outgoing WebSocket connections (wss, port 443): ` +
     'try again later or on another network, such as a phone hotspot. If this network needs a proxy, set HTTPS_PROXY for the app that starts Rendezvous.'
+  );
+}
+
+/** What to tell a person whose computer's clock is wrong (NOTES 190): messages and requests then go missing without a word. */
+export function clockText(skew = clockSkew()): string | undefined {
+  if (skew === undefined) return undefined;
+  const min = Math.round(Math.abs(skew) / 60_000);
+  const h = Math.round(min / 60);
+  const by = min < 90 && !(min >= 55 && min <= 65) ? `${min} minutes` : h < 48 ? `${h} hour${h === 1 ? '' : 's'}` : `${Math.round(h / 24)} days`;
+  return (
+    `The clock of this computer is about ${by} ${skew > 0 ? 'ahead' : 'behind'}. With a wrong clock, messages and contact requests are thrown away, here or at the other side, and nobody is told. ` +
+    'Turn on the automatic time in the system settings, and check the date and the time zone there. After that, send again what got no answer.'
   );
 }
 

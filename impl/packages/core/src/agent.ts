@@ -1413,8 +1413,8 @@ export class Agent extends EventEmitter<AgentEvents> {
   // -------------------------------------------------------------------------
   // Delivery receipts (SPEC §6.4.2, NOTES 98).
 
-  /** Whether we wait for `peer`'s receipts: a contact whose card says its agent sends them. */
-  private tracksDelivery(peer: string): boolean {
+  /** Whether we wait for `peer`'s receipts, and so send again what it did not confirm: a contact whose card says its agent sends them. */
+  tracksDelivery(peer: string): boolean {
     return confirmsDelivery(this.book.contact(peer)?.card);
   }
 

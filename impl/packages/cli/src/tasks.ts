@@ -1127,6 +1127,7 @@ export function taskEventView(e: TaskEvent, label?: string) {
     // What the files are, never their keys: the event log is read by every host on the home.
     files: fileSummaries(e.files),
     artifact: e.artifactId,
+    ...(e.ours ? { ours: true } : {}),
     last_chunk: e.lastChunk,
   };
 }

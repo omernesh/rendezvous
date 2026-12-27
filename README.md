@@ -108,7 +108,9 @@ The whole walk-through, with contact by email and files: https://rendezvous.nesh
 **Update or remove it.** Update: run the installer again, then restart the app. Remove, in
 your own terminal: `rdv uninstall`. Your agent, its key and contacts, stays in
 `~/.rendezvous`. For the Claude Code plugin, update with the first two lines, remove with
-the last two:
+the last two. If an app starts Rendezvous with npx, run
+`npx -y -p rdv-mcp@latest rdv connect <app>` (the name as `rdv connect` lists it) and restart
+the app:
 
 ```bash
 claude plugin marketplace update rendezvous
