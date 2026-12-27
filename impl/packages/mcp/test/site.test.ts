@@ -208,7 +208,7 @@ describe('site CSP', () => {
   it('the front page offers its other apps by names the installer knows', () => {
     const known = text(join(SITE, '..', 'impl', 'packages', 'cli', 'src', 'connect.ts'));
     const top = /id="start"[\s\S]*?class="card-stage"/.exec(text(join(SITE, 'index.html')))![0];
-    const apps = [...top.matchAll(/data-os="agent-([a-z-]+)">(?!OpenClaw)|sh -s -- (?:<span class="app-arg">)?([a-z-]+)|RDV_CONNECT='(?:<span class="app-arg">)?([a-z-]+)/g)].map((m) => m[1] ?? m[2] ?? m[3]);
+    const apps = [...top.matchAll(/<option value="([a-z-]+)">|sh -s -- (?:<span class="app-arg">)?([a-z-]+)|RDV_CONNECT='(?:<span class="app-arg">)?([a-z-]+)/g)].map((m) => m[1] ?? m[2] ?? m[3]);
     expect(apps.length).toBeGreaterThan(10);
     for (const app of apps) expect(known.includes(`name: '${app}'`) || known.includes(`  ${app}: {`), app).toBe(true); // or one of its other names
   });

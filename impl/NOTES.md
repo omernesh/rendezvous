@@ -6545,8 +6545,9 @@ easy way to put one where assistants read.
 
 ## 189. Every assistant by its name
 
-People look for the app they use, and not for "Another app". The front page has a
-button for each, and `docs/agents.md` a section.
+People look for the app they use, not for "Another app". So the best-known ones have
+a button on the front page; the rest stay in the list under "Another app".
+`docs/agents.md` has a section for each.
 
 - **In the cloud** (Claude and ChatGPT on the web, Duet, Dots, Muse, Grok, Gemini,
   Instinct) the way in is a gateway of the user's own. The page says so first.

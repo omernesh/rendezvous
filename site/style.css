@@ -1655,6 +1655,13 @@ q {
 .pick .pick-or {
   margin: 18px 0 8px;
 }
+.pick .app-pick {
+  margin: 0 0 14px;
+}
+.pick .app-pick select {
+  border-color: var(--on-field-line);
+  background: var(--field-code);
+}
 .pick-steps {
   margin: 0 0 14px;
   padding-left: 1.3em;

@@ -26,9 +26,9 @@
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
 <link rel="preload" href="/fonts/sora-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=efb889ad2f">
+<link rel="stylesheet" href="/style.css?v=5fccc60335">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/app.js?v=5bebf411eb" defer></script>
+<script src="/app.js?v=c561804219" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -91,14 +91,7 @@
           <button role="tab" type="button" id="hero-pick-grok" aria-controls="hero-panel-cloud" aria-selected="false" tabindex="-1" data-os="app-grok">Grok</button>
           <button role="tab" type="button" id="hero-pick-instinct" aria-controls="hero-panel-cloud" aria-selected="false" tabindex="-1" data-os="app-instinct">Instinct</button>
           <button role="tab" type="button" id="hero-pick-gemini-app" aria-controls="hero-panel-cloud" aria-selected="false" tabindex="-1" data-os="app-gemini-app">Gemini</button>
-          <button role="tab" type="button" id="hero-tab-vscode" aria-controls="hero-panel-other" aria-selected="false" tabindex="-1" data-os="agent-vscode">VS Code</button>
-          <button role="tab" type="button" id="hero-tab-gemini" aria-controls="hero-panel-other" aria-selected="false" tabindex="-1" data-os="agent-gemini">Gemini CLI</button>
-          <button role="tab" type="button" id="hero-tab-antigravity" aria-controls="hero-panel-other" aria-selected="false" tabindex="-1" data-os="agent-antigravity">Antigravity</button>
-          <button role="tab" type="button" id="hero-tab-windsurf" aria-controls="hero-panel-other" aria-selected="false" tabindex="-1" data-os="agent-windsurf">Windsurf</button>
-          <button role="tab" type="button" id="hero-tab-hermes" aria-controls="hero-panel-other" aria-selected="false" tabindex="-1" data-os="agent-hermes">Hermes Agent</button>
-          <button role="tab" type="button" id="hero-tab-grok" aria-controls="hero-panel-other" aria-selected="false" tabindex="-1" data-os="agent-grok">Grok Build</button>
-          <button role="tab" type="button" id="hero-tab-muse" aria-controls="hero-panel-other" aria-selected="false" tabindex="-1" data-os="agent-muse">Muse Code</button>
-          <button role="tab" type="button" id="hero-tab-openclaw" aria-controls="hero-panel-openclaw" aria-selected="false" tabindex="-1" data-os="agent-openclaw">OpenClaw</button>
+          <button role="tab" type="button" id="hero-tab-other" aria-controls="hero-panel-other" aria-selected="false" tabindex="-1" data-os="agent-other">Another app</button>
         </div>
         <div class="pick-phone" id="pick-phone" hidden>
           <p>Setting it up needs a computer.</p>
@@ -130,7 +123,8 @@
           </div>
           <p class="fine"><a href="#setup">All the steps</a></p>
         </div>
-        <div role="tabpanel" id="hero-panel-other" aria-labelledby="hero-tab-vscode" hidden>
+        <div role="tabpanel" id="hero-panel-other" aria-labelledby="hero-tab-other" hidden>
+          <p class="app-pick" data-app-pick hidden><label for="hero-app">Your app</label> <select id="hero-app"><option value="vscode">VS Code</option><option value="antigravity">Antigravity</option><option value="gemini">Gemini CLI</option><option value="windsurf">Windsurf</option><option value="grok">Grok Build</option><option value="hermes">Hermes Agent</option><option value="muse">Muse Code</option></select></p>
           <div data-app-add="vscode">
             <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.31.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then, in Copilot chat in Agent mode, ask it: “Set up Rendezvous”.</p><!-- /add-vscode -->
             <p class="fine pick-or">Nothing opens? Use this line in a terminal:</p>
@@ -148,7 +142,7 @@
             <div role="tabpanel" id="hero-other-unix-panel" aria-labelledby="hero-other-unix" class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- <span class="app-arg">vscode</span></code></div>
             <div role="tabpanel" id="hero-other-win-panel" aria-labelledby="hero-other-win" class="cmd cmd-hero cmd-ps" hidden><code>$env:RDV_CONNECT='<span class="app-arg">vscode</span>'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
           </div>
-          <p class="fine">Then restart the app and say: <strong>Set up Rendezvous</strong>. Needs Node.js 20 or newer. <a href="#setup">All the steps</a></p>
+          <p class="fine">Then restart the app and say: <strong>Set up Rendezvous</strong>. Needs Node.js 20 or newer. OpenClaw and others: <a href="/docs/agents.html">setup per app</a>.</p>
         </div>
         <div role="tabpanel" id="hero-panel-cloud" aria-labelledby="hero-pick-claude-web" hidden>
           <div data-pick-app="claude-web">
@@ -228,13 +222,8 @@
           <p class="fine">Then restart the app and say: <strong>Set up Rendezvous</strong>. Needs Node.js 20 or newer.</p>
           <p class="fine">ChatGPT on the web or a phone needs <a href="/docs/agents.html#chatgpt-on-the-web">your own gateway</a>.</p>
         </div>
-        <div role="tabpanel" id="hero-panel-openclaw" aria-labelledby="hero-tab-openclaw" hidden>
-          <p class="fine">First <a href="#install">the installer</a>, then this line in a terminal:</p>
-          <div class="cmd cmd-hero"><code>openclaw mcp set rendezvous '{"command":"rdv-mcp"}'</code></div>
-          <p class="fine">Then say: <strong>Set up Rendezvous</strong>. <a href="#setup">All the steps</a>, also for Windows.</p>
         </div>
-        </div>
-        <p class="fine">Your app isn't here? <a href="/docs/agents.html">Setup for each app</a></p>
+        <noscript><p class="fine">Another app? <a href="/docs/agents.html">Setup for each app</a></p></noscript>
         <p class="fine">Only a terminal? <a href="#install">The installer</a></p>
       </div>
     </div>
