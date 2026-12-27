@@ -835,8 +835,8 @@ A mark is 40 bytes:
 
 It is written as a start sign of two characters and then one character for
 every *n* bits, most significant first, from a set of 2ⁿ characters. If *n*
-does not divide 320, the last character is filled with zero bits. **The set and
-the start sign are not fixed yet**, so no mark can be exchanged under this
+does not divide 320, the last character is filled with zero bits. **The set,
+the start sign and the position are not fixed yet**, so no mark can be exchanged under this
 version of the spec.
 
 Writing:
@@ -847,7 +847,10 @@ Writing:
   The names and addresses MUST be shown as they are on the card at that moment.
 - At most once per one-to-one chat, and again when the agent gets a new key.
   Never in groups, channels or broadcasts, and never on a forwarded message.
-- A mark already in the text is removed first.
+- Every mark already in the text is removed first, and again until none is
+  left: taking one out can join the halves of another.
+- The mark stands at the end of the text or after its first word (which one is
+  not fixed yet), never directly after a link or an address.
 - The program that sends the message adds the mark, after any model wrote the
   text. The code is random, and what it stands for stays with the owner's
   agent.
@@ -856,7 +859,9 @@ Reading:
 
 - Anything that is not exactly a mark is ignored without a trace: another
   version, a wrong length or check, a key that is not a valid point or has
-  small order. So is a text with two different marks.
+  small order. So is a text with two different marks, and a text longer than
+  65,000 characters (UTF-16 code units). Marks in a longer text are still
+  removed.
 - The mark is removed before a model sees the text. A model gets the
   fingerprint in fixed words, never hidden text.
 - Nothing is sent, fetched or asked because a mark was seen. Only when the

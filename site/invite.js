@@ -195,40 +195,63 @@
     openIn(sentence, link);
   }
 
+  // A phone or tablet: Rendezvous runs on a computer, so nothing can be set up here (as on the front page, app.js).
+  function isPhone() {
+    return /android|iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1);
+  }
+
   // The apps' own links and the phone's share sheet: they fill in the sentence, and the person still sends it. The
   // invite goes only to the app they pick. claude: and claude-cli: are documented for computers only.
   function openIn(sentence, link) {
-    var q = encodeURIComponent(sentence), any = false;
-    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    var q = encodeURIComponent(sentence);
+    if (isPhone()) {
+      moveToComputer(link);
+      byId('open-label').textContent = 'Rendezvous already connected? Give your assistant the sentence:';
+      byId('open-copy').hidden = false;
+      byId('open-copy').addEventListener('click', copySentence);
+      if (navigator.share) {
+        byId('open-share').hidden = false;
+        byId('open-share').addEventListener('click', function () {
+          navigator.share({ text: sentence }).catch(function () {}); // closed without choosing
+        });
+      }
+    } else if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
       byId('open-claude').href = byId('new-open-claude').href = 'claude://claude.ai/new?q=' + q;
       byId('new-open').hidden = false;
       byId('open-claude-code').href = 'claude-cli://open?q=' + q;
       byId('open-claude').hidden = byId('open-claude-code').hidden = false;
-      any = true;
     } else {
-      moveToComputer(link);
+      return;
     }
-    if (!any && navigator.share) {
-      byId('open-share').hidden = false;
-      byId('open-share').addEventListener('click', function () {
-        navigator.share({ text: sentence }).catch(function () {}); // closed without choosing
-      });
-      any = true;
-    }
-    byId('invite-open').hidden = !any;
+    byId('invite-open').hidden = false;
   }
 
-  // Setup needs a computer, and most links arrive on a phone (issue #193). The whole link goes where the person sends it:
-  // the share sheet, or the clipboard where there is none.
+  // Most links arrive on a phone (issue #193), and most people who get one are new. So the big button there sends the
+  // whole link to where they can go on: the share sheet, or the clipboard where there is none. The steps for a computer
+  // are left out; they are on the same page when it is opened there.
   function moveToComputer(link) {
-    var button = byId('phone-send'), clip = navigator.clipboard;
-    if (!navigator.share && !(clip && clip.writeText)) button.hidden = true;
-    else if (!navigator.share) button.textContent = 'Copy the link';
+    var button = byId('phone-send'), hint = byId('phone-hint'), clip = navigator.clipboard;
+    var there = 'Now open the link on your computer. This page shows the steps there.';
+    if (!navigator.share) {
+      button.textContent = 'Copy the link for my computer';
+      hint.textContent = 'Setting it up needs a computer. Copy the link, send it to yourself and open it there.';
+    }
     button.addEventListener('click', function () {
-      if (navigator.share) navigator.share({ url: link }).catch(function () {}); // closed without choosing
-      else clip.writeText(link).then(function () { button.textContent = 'Copied'; }, function () { button.textContent = 'Copy it from the address bar'; });
+      if (navigator.share) {
+        navigator.share({ url: link }).then(function () { hint.textContent = there; }, function () {}); // closed without choosing
+      } else if (clip && clip.writeText) {
+        clip.writeText(link).then(function () { button.textContent = 'Copied'; hint.textContent = 'Send it to yourself and open it on your computer. This page shows the steps there.'; }, byHand);
+      } else byHand();
     });
+    function byHand() { hint.textContent = 'Copy the link from the message you got or from the address bar, and open it on your computer.'; }
     byId('invite-phone').hidden = false;
+    byId('invite-button').hidden = byId('invite-hint').hidden = byId('setup-steps').hidden = true;
+  }
+
+  function copySentence() {
+    var copy = document.querySelector('.invite-sentence .copy');
+    if (copy) copy.click();
+    byId('say').scrollIntoView({ block: 'start' });
   }
 
   // The QR page (/qr#<payload>): the same link, for someone next to you to scan. Drawn here, dark on white in both themes.
@@ -312,22 +335,18 @@
   function connectButton() {
     byId('invite-connect').hidden = false;
     byId('invite-button').addEventListener('click', function () {
-      var copy = document.querySelector('.invite-sentence .copy');
-      if (copy) copy.click();
+      copySentence();
       byId('invite-hint').textContent = 'Now paste it to your AI assistant. New to Rendezvous? Pick your app below first.';
-      byId('say').scrollIntoView({ block: 'start' });
     });
   }
 
   // "Another app": the picked app's name goes into both install lines (`rdv connect` knows the names).
   var pick = byId('app-pick');
   if (pick) {
-    // The Add buttons open an app on this computer: none on a phone, as on the front page (app.js).
-    var onPhone = /android|iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1);
     var fillApp = function () {
       byId('app-name').textContent = pick.options[pick.selectedIndex].text;
       document.querySelectorAll('.app-arg').forEach(function (el) { el.textContent = pick.value; });
-      document.querySelectorAll('[data-app-add]').forEach(function (el) { el.hidden = onPhone || el.getAttribute('data-app-add') !== pick.value; });
+      document.querySelectorAll('[data-app-add]').forEach(function (el) { el.hidden = isPhone() || el.getAttribute('data-app-add') !== pick.value; });
     };
     pick.addEventListener('change', fillApp);
     byId('app-pick-row').hidden = false;

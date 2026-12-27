@@ -25,6 +25,16 @@ export interface MarkSet {
  */
 export const MARK_SET: MarkSet | null = null;
 
+/** Where a mark goes: at the end of the text, or after its first word. */
+export type MarkPosition = 'end' | 'first-word';
+/** Not final either: apps may trim one of the two places (the same tests decide). Reading and removing find a mark anywhere. */
+export const MARK_POSITION: MarkPosition = 'end';
+
+/** Longer texts are never searched for a mark: no chat app sends one, and a search has a cost. */
+export const MARK_TEXT_MAX = 65_000;
+/** Taking marks out can join the halves of another one. Nobody writes that by accident, so few rounds are enough. */
+const ROUNDS = 8;
+
 export interface Mark {
   agentId: string;
   /** Which chat the mark was put in, in the writer's own table (`newChatCode`). It means nothing to anyone else. */
@@ -130,24 +140,60 @@ function marksIn(points: readonly string[], set: MarkSet): Array<{ from: number;
   return found;
 }
 
+/**
+ * All marks in the text, those that appear once others are taken out too, and
+ * the text without any. A text that is too long or nested too deep loses every
+ * character of the set and the start sign instead, so that no mark is ever left.
+ */
+function takeMarks(text: string, set: MarkSet): { marks: Mark[]; rest: string } {
+  if (!text.includes(set.start)) return { marks: [], rest: text };
+  const marks: Mark[] = [];
+  let points = [...text];
+  for (let round = 0; text.length <= MARK_TEXT_MAX && round < ROUNDS; round++) {
+    const found = marksIn(points, set);
+    if (found.length === 0) return { marks, rest: points.join('') };
+    marks.push(...found.map((m) => m.mark));
+    const rest: string[] = [];
+    let at = 0;
+    for (const m of found) {
+      for (; at < m.from; at++) rest.push(points[at]);
+      at = m.to;
+    }
+    for (; at < points.length; at++) rest.push(points[at]);
+    points = rest;
+  }
+  const chars = new Set([...set.chars, ...set.start]);
+  return { marks: [], rest: points.filter((c) => !chars.has(c)).join('') };
+}
+
 /** The text without the marks in it. Other invisible characters stay: they are the app's own matter. */
 export function stripMark(text: string, set: MarkSet | null = MARK_SET): string {
-  if (!set) return text;
-  const points = [...text];
-  for (const m of marksIn(points, set).reverse()) points.splice(m.from, m.to - m.from);
-  return points.join('');
+  return set ? takeMarks(text, set).rest : text;
 }
 
-/** The text with this mark at its end, and without any mark it already had (it may have been copied from someone else). */
-export function writeMark(text: string, mark: Mark, set: MarkSet | null = MARK_SET): string {
+/** A word an app may turn into a link: characters put right after it would become part of it. */
+const linkLike = (word: string): boolean => /[^\s][.:/@][^\s]/.test(word);
+
+/**
+ * The text with this mark, and without any mark it already had (it may have
+ * been copied from someone else). Throws when the text would be longer than
+ * MARK_TEXT_MAX. After a link the mark stands behind a space.
+ */
+export function writeMark(text: string, mark: Mark, set: MarkSet | null = MARK_SET, position: MarkPosition = MARK_POSITION): string {
   if (!set) throw new Error('marks are not available yet: their characters are not chosen');
-  return stripMark(text, set) + encode(markBytes(mark), set);
+  const plain = stripMark(text, set);
+  const run = encode(markBytes(mark), set);
+  if (plain.length + run.length + 1 > MARK_TEXT_MAX) throw new Error('the text is too long for a mark');
+  const first = position === 'first-word' ? /^\s*\S+(?=\s)/.exec(plain)?.[0] : undefined;
+  if (first !== undefined && !linkLike(first)) return first + run + plain.slice(first.length);
+  return plain + (linkLike(/\S*$/.exec(plain)![0]) ? ' ' : '') + run;
 }
 
-/** The one agent the text is marked with. Null for no mark, a damaged one, or two that differ. */
+/** The one agent the text is marked with. Null for no mark, a damaged one, two that differ, or a text longer than MARK_TEXT_MAX. */
 export function readMark(text: string, set: MarkSet | null = MARK_SET): Mark | null {
   if (!set) return null;
-  const all = marksIn([...text], set).map((m) => m.mark);
-  if (all.length === 0 || all.some((m) => m.agentId !== all[0].agentId || m.chat !== all[0].chat)) return null;
-  return all[0];
+  bitsOf(set);
+  const { marks } = takeMarks(text, set);
+  if (marks.length === 0 || marks.some((m) => m.agentId !== marks[0].agentId || m.chat !== marks[0].chat)) return null;
+  return marks[0];
 }

@@ -6297,6 +6297,15 @@ A walk with the published 0.28.0 as new people: in an app, one sentence and one 
   No separator joins two commands in cmd, Windows PowerShell and bash alike.
   The first command leaves the second alone when both are pasted.
 
+## 179. The invite page on a phone
+
+Most invites are opened on a phone, from a chat, by people who don't have Rendezvous. The big Connect button copied a sentence that their assistant there can't use, and "send the link to myself" came after it as a small button.
+
+- **On a phone or tablet** (the test the front page uses) the big button is "Connect on my computer". It opens the share sheet with the whole link, or copies it where there is none, as in some apps' own browsers. The steps for a computer are left out: they are on the same page when it is opened there.
+- **Who already has Rendezvous** (a gateway) gets "Share to my assistant" and "Copy the sentence" below.
+- **Nothing else changes on a computer.** The link stays in the browser: the page sends it nowhere, the person picks where it goes.
+- **Preview in chats:** `/i` and `/to` have a title, a line and the site's picture. They are the same for every link. A chat app that builds the preview asks for the page without the part after `#`, as a browser does.
+
 ## 180. Marks: "my agent is on Rendezvous" in a chat message (**spec change**)
 
 SPEC §5.2.5 and the optional `chat` in §5.1; design in
@@ -6308,6 +6317,13 @@ or setting offers it.
 - **`writeMark`, `readMark`, `stripMark`** take any set of 2 to 256 characters,
   so the tests cover all sizes and the choice is one constant. `readMark` says
   nothing about what it refused.
+- **Taking marks out repeats until none is left.** One put between the two
+  start characters of another completes it when it goes. After 8 rounds, or in
+  a text over 65,000 characters, every character of the set is dropped instead:
+  that is never an accident, and no mark may stay. Such a text is not searched,
+  so a packed one can't cost seconds.
+- **The position is a constant** (`MARK_POSITION`), like the set. After a link
+  the mark stands behind a space, or the app would make it part of the link.
 - **Two agents in one message name nobody.** Picking the last one would let a
   copied text decide.
 - **Keys of small order** are refused besides points off the curve: nobody

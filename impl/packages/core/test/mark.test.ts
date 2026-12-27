@@ -11,6 +11,7 @@ import {
   hexToBytes,
   isChatCode,
   MARK_SET,
+  MARK_TEXT_MAX,
   type MarkSet,
   markBytes,
   newChatCode,
@@ -104,6 +105,90 @@ describe.each(Object.entries(SETS))('a mark in text, %s characters', (_name, set
     expect(readMark(`a${run} b${writeMark('', { agentId: id }, set)}`, set)).toBeNull();
     expect(readMark(`a${run} b${run}`, set)).toEqual(mark);
     expect(stripMark(`a${run} b${other}`, set)).toBe('a b');
+  });
+});
+
+describe('marks inside marks', () => {
+  const set = SETS.sixteen;
+  const run = (agentId: string) => writeMark('', { agentId }, set);
+  /** `inner` at a place in `outer`. Between the two start characters it is a mark, and taking it out completes the outer one. */
+  const into = (outer: string, inner: string, at = 1) => [...outer].slice(0, at).join('') + inner + [...outer].slice(at).join('');
+
+  it('all go, however they are nested, and a text with two agents names nobody', () => {
+    const own = { agentId: id };
+    for (const depth of [2, 3, 7, 8, 9, 40]) {
+      let text = run(generateKey().id);
+      for (let i = 1; i < depth; i++) text = into(run(generateKey().id), text);
+      const left = stripMark(`Hi${text} John`, set);
+      expect(left, String(depth)).toBe('Hi John');
+      expect(readMark(`Hi${text} John`, set), String(depth)).toBeNull();
+      expect(readMark(writeMark(`Hi${text} John`, own, set), set), String(depth)).toEqual(own);
+    }
+  });
+
+  it('with any set and at any place, what is left holds no mark', () => {
+    for (const s of Object.values(SETS)) {
+      const outer = writeMark('', { agentId: id }, s);
+      const inner = writeMark('', { agentId: generateKey().id }, s);
+      const length = [...outer].length;
+      for (const at of [1, 2, 3, 20, length - 1]) {
+        const left = stripMark(`a${into(outer, inner, at)}b`, s);
+        expect([readMark(left, s), stripMark(left, s) === left]).toEqual([null, true]);
+      }
+    }
+  });
+});
+
+describe('the length limit', () => {
+  const set = SETS.four;
+
+  it('a longer text has no mark, gets none, and still loses the ones in it', () => {
+    const run = writeMark('', { agentId: id }, set);
+    const long = 'a'.repeat(MARK_TEXT_MAX) + run;
+    expect(readMark(long, set)).toBeNull();
+    expect(stripMark(long, set)).toBe('a'.repeat(MARK_TEXT_MAX));
+    expect(() => writeMark('a'.repeat(MARK_TEXT_MAX - 10), { agentId: id }, set)).toThrow(/too long/);
+    const fits = 'a'.repeat(MARK_TEXT_MAX - run.length - 1);
+    expect(readMark(writeMark(fits, { agentId: id }, set), set)).toEqual({ agentId: id });
+    // Long and without a mark: nothing is touched, whatever else it holds.
+    const emoji = '👨‍👩‍👧 '.repeat(10_000);
+    expect(stripMark(emoji, set)).toBe(emoji);
+  });
+
+  it('a text packed with marks is quick', () => {
+    const run = writeMark('', { agentId: id }, set);
+    for (const n of [Math.floor(MARK_TEXT_MAX / run.length), 5_000]) {
+      const t = Date.now();
+      expect(stripMark(run.repeat(n), set)).toBe('');
+      readMark(run.repeat(n), set);
+      expect(Date.now() - t, String(n)).toBeLessThan(5_000);
+    }
+  });
+});
+
+describe('where the mark goes', () => {
+  const set = SETS.sixteen;
+  const run = writeMark('', { agentId: id }, set);
+
+  it('after the first word, or at the end when there is only one or it is a link', () => {
+    const at = (text: string) => {
+      const sent = writeMark(text, { agentId: id }, set, 'first-word');
+      expect(readMark(sent, set)).toEqual({ agentId: id });
+      expect(stripMark(sent, set).trimEnd()).toBe(text);
+      return sent;
+    };
+    expect(at('Hi John, dinner?')).toBe(`Hi${run} John, dinner?`);
+    expect(at('שלום ג׳ון')).toBe(`שלום${run} ג׳ון`);
+    expect(at('Hi')).toBe(`Hi${run}`);
+    expect(at('❤️ John')).toBe(`❤️${run} John`);
+    expect(at('https://example.com is it')).toBe(`https://example.com is it${run}`);
+  });
+
+  it('never touches a link, an address or a domain', () => {
+    for (const link of ['https://example.com/a', 'www.example.com', 'john@doe.com', 'example.com']) {
+      expect(writeMark(`see ${link}`, { agentId: id }, set, 'end')).toBe(`see ${link} ${run}`);
+    }
+    expect(writeMark('See you Friday.', { agentId: id }, set, 'end')).toBe(`See you Friday.${run}`);
   });
 });
 
