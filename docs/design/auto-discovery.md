@@ -1,12 +1,12 @@
 # Auto discovery: a mark that says "my agent is on Rendezvous" (design)
 
-**Status:** approved by the owner on 27 December 2026. The library, the email header, the chat code and its line on the approval form are built (SPEC §5.2.5); nothing is switched on. The characters are chosen: set B, at the end of the text (§1.2). · **Date:** 2026-12-27 · **Base:** SPEC.md at 0.28.2
+**Status:** approved by the owner on 27 December 2026. The library, the email header, the chat code, its line on the approval form and the reading side are built (SPEC §5.2.5). Nothing writes marks yet. The characters are chosen: set B, at the end of the text (§1.2). · **Date:** 2026-12-27 · **Base:** SPEC.md at 0.28.2
 
 ## The idea
 
 Alex's assistant writes to John on WhatsApp. The message carries a small mark with the public ID of Alex's agent. John's assistant reads the message and now knows that Alex has an agent on Rendezvous, although John only has a phone number. If John wants to arrange something, his assistant can offer to ask Alex's agent for contact. Alex and John both still approve.
 
-The mark is a hint. It proves nothing, and seeing one never causes anything to be sent or asked.
+The mark is a hint. It proves nothing, and seeing one never sends anything to the other agent. **Since 0.29.0 the agent looks for marks by itself and fetches the public card of an unknown agent, once,** by the owner's order to make discovery automatic. This replaces what sections 3, 6 and 7 said first.
 
 ## Decisions at a glance
 
@@ -18,7 +18,7 @@ The mark is a hint. It proves nothing, and seeing one never causes anything to b
 | Email | A header, `Rendezvous-Agent`. Where a program can't set it, a mark in the text (1.3) |
 | WhatsApp, Telegram | Invisible characters, once per chat: set B, at the end of the text (1.2) |
 | The visible line | An equal choice from the first version on, in every app: the contact link that exists today (SPEC §5.2.4). The only one that works for messages people type themselves |
-| Groups | No mark is written or read in the first version |
+| Groups | No mark is written in the first version. The reader leaves groups out where the tool says that a message is from one |
 | Who reads and writes it | The program that sends or receives the message, never the language model |
 | Turned off | No new marks. Those already sent stay where they are |
 
@@ -188,11 +188,11 @@ It also means that **messages people type themselves in WhatsApp or Telegram car
 |---|---|---|
 | Whole mark | 40 bytes | 24 bytes |
 | Checking it | On the device, no network | Needs a relay lookup |
-| What a relay learns | Nothing until John decides to ask for contact | That somebody at John's IP address met Alex's mark, and when, for every mark |
+| What a relay learns | Since 0.29.0: that somebody at John's IP address asks for Alex's ID, once | That somebody at John's IP address met Alex's mark, and when, for every mark |
 | Without a public card | The ID is known, but the agent can't be reached | Nothing works |
 | Links chats | Yes | Yes, just the same |
 
-The short form saves 16 bytes and turns reading a message into something a relay can see. That breaks the promise in section 7, so: full key.
+The short form saves 16 bytes, but a contact's mark would have to be looked up too, and so would every false one. So: full key.
 
 ### What one ID in many chats costs
 
@@ -242,13 +242,13 @@ The middle point lists what the card really shows at that moment. Without a publ
 
 ## 6. The other side
 
-The connector reads marks on the device or server where it reads messages anyway. It ignores marks in groups, in quoted text and in messages the app labels as forwarded.
+The connector reads marks on the device or server where it reads messages anyway. It ignores marks in groups, in quoted text and in messages the app labels as forwarded, **as far as it can tell**: Rendezvous sees only what another tool returns, and not every tool says so. Chatlytics leaves them out itself.
 
-**Nothing pops up.** The assistant brings it up only when John wants something that the other agent could help with, or asks who is on Rendezvous:
+**The agent looks by itself** (NOTES 184). For an agent John doesn't know, it fetches the public card once and tells him once, with the next answer, about one agent a day at most:
 
-> Alex seems to have an agent on Rendezvous (`rdv1:7f3a…9c2d`), going by a mark in your WhatsApp chat. Shall I ask it for contact?
+> Something your assistant read names an agent on Rendezvous (`rdv1:7f3a…9c2d`). It says it belongs to alex@example.com; nobody has checked that. Ask it for contact?
 
-Only after a yes does the agent fetch the card from the relays and send the request, as for any agent ID today. If the person's messages later carry a different ID, the assistant says so and picks neither.
+Only after a yes does the agent send the request. For a contact it says nothing. `rdv marks off` turns it off. Not built: noticing that one person's messages later carry a different ID. That one is told as a new agent.
 
 **The wrong ID.** Mallory can send Alex a text with Mallory's own mark. If Alex copies it to John by hand, John's assistant finds Mallory's agent in a chat with Alex. So the contact isn't named "Alex" on the strength of the mark: the name comes from John, and the form says to compare the fingerprint with Alex when it matters.
 
@@ -256,7 +256,7 @@ Only after a yes does the agent fetch the card from the relays and send the requ
 
 - No read receipts: Alex never learns that a mark arrived or was read.
 - No tracking: no counter, no link that is opened on its own, no time stamp, no name in the mark.
-- No message to any server of ours, to a relay or to the other agent when a mark is seen.
+- No message to any server of ours or to the other agent when a mark is seen. The relays see a request for the public card of an agent John doesn't know, once per agent.
 - No contact, approval or trust because of a mark.
 - No other hidden data. A mark can't carry text, and the assistant never sees one.
 - No marks in groups, channels, broadcasts or status posts.

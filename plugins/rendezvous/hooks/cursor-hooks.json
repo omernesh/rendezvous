@@ -6,6 +6,13 @@
         "command": "node ./hooks/consent-guard.mjs",
         "timeout": 10
       }
+    ],
+    "postToolUse": [
+      {
+        "command": "node ./hooks/marks.mjs",
+        "matcher": "^(MCP:.*|WebFetch|WebSearch)$",
+        "timeout": 10
+      }
     ]
   }
 }

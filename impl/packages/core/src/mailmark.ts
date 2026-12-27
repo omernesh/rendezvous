@@ -1,6 +1,6 @@
 // The mark in an email (SPEC §5.2.5, NOTES 181): a header instead of hidden
-// characters. Like the mark in a chat it is only a hint, and reading it sends
-// nothing. Nothing in Rendezvous calls this yet.
+// characters. Like the mark in a chat it is only a hint. Nothing in Rendezvous
+// writes it yet.
 //
 // The program that sends or receives the mail calls these, never a language
 // model.

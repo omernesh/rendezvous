@@ -548,7 +548,8 @@ never want this agent back.
 What leaves your computer: encrypted messages, and your address card if you
 publish one, go to Nostr relays (used only to carry them; nothing here
 involves coins or payments). Once a day the server asks rendezvous.nesher.co
-for the newest version number. The whole list is in
+for the newest version number. When a message your assistant reads names an
+agent you don't know, the relays are asked for its public card. The whole list is in
 [Privacy](https://rendezvous.nesher.co/docs/privacy.html).
 
 What it contains:
@@ -574,6 +575,11 @@ What it contains:
   reachable while Claude Code is closed. The server uses the profile
   `rdv` uses: `$RDV_HOME`, else `~/.rendezvous/$RDV_PROFILE`, else
   `~/.rendezvous/default`.
+- `hooks/marks.mjs`: after a mail, chat or web tool, looks on your computer
+  whether what it returned names another person's agent, so that you hear of it.
+  It has no network, keeps no text and never changes the result. `rdv marks off`
+  turns it off. In Cursor it looks at MCP tools; whether Cursor runs it for its
+  own web tools isn't documented.
 - `hooks/news.mjs`: when a session starts or you write something, one line
   about what arrived since you last heard: counts and your own names for
   people, never what they wrote. It reads one local file, uses no network and
@@ -1908,7 +1914,7 @@ through is removed.
 
 ## rdv-mcp (the MCP server)
 
-PLAN §6.1. Tools `rdv_init`, `rdv_status`, `rdv_addresses`, `rdv_relays`, `rdv_publish_card`, `rdv_discover`,
+PLAN §6.1. Tools `rdv_init`, `rdv_status`, `rdv_addresses`, `rdv_relays`, `rdv_publish_card`, `rdv_discover`, `rdv_mark`,
 `rdv_request_contact`, `rdv_pending_requests`, `rdv_grant`, `rdv_revoke`,
 `rdv_auto_approve`, `rdv_backup`, `rdv_send`, `rdv_inbox`, `rdv_negotiate`,
 `rdv_task`, `rdv_file`, `rdv_group`, and the `rdv://inbox` resource
@@ -2189,6 +2195,7 @@ does not take back relays that agents already added.
 | `rdv_relays` | action `list` / `add` / `remove`, url (add, remove), mirror (add / remove a discovery mirror instead), confirm_phrase | the listening relays (envelopes and the card) and the discovery mirrors (the card only); `add` / `remove` of a listening relay re-signs and (pointer on) republishes the card, and the server moves its subscriptions at once, like `rdv relays`. `wss://` only (`ws://` on localhost); the last listening relay cannot be removed. A listening change needs the human, like `rdv_grant`: an approval form, or a confirm phrase bound to the change, the URL and the current relays (shown by `rdv relays list` in their terminal); a mirror change needs none. A publish that no relay took fails with our own message and each relay's reason as `untrusted_peer_text` |
 | `rdv_publish_card` | mirror (optional) | topics published (each public address, then the agent ID's topic, NOTES 83), `on_relays`: per public address, whether the relays now serve this card (read back), and `by_agent_id_on_relays`, the same for the agent ID. With `mirror: true`: the card goes to our relays and each discovery mirror one at a time (paced, one try each), and `relays` lists per relay `accepted` / `rejected` / `timeout` / `skipped`, the relay's reason as `untrusted_peer_text`, and `served` (read back) (NOTES 81) |
 | `rdv_discover` | address (email, +phone, or agent ID) | cards found (agent ID, fingerprint, claimed addresses, relays), from our relays and the discovery mirrors; never a label (anyone can publish a card for any address), never our own card (for our own address: `own_card_on_relays`). With an agent ID: the one card signed by that ID, fetched from its ID topic (NOTES 83); its claimed addresses still prove nothing |
+| `rdv_mark` | action `look`: texts, or mail_headers with mail_from; `off` / `on` | the agents that messages or an email name and the user doesn't know yet (SPEC §5.2.5, NOTES 184), each with its card, fetched once. Contacts nobody. For apps without the plugin's hook, which does this by itself |
 | `rdv_contact_link` | none | the user's own permanent contact link for a business card or signature (NOTES 130): `link` (names the key; also as a QR code image), `readable_link` (names a public email), `qr_url` (a page that saves it for print), `signature`. It grants nothing; refused without a public card |
 | `rdv_request_contact` | target (email, +phone, agent ID, or a contact link), greeting, label (probes only) | request ID, fingerprint (by agent ID), local_label (a probe: the address probed, applied only when the human confirms the answer; by agent ID: none, and a `label` is refused). An agent ID whose card is not known yet (no contact, pending request or earlier `rdv_discover`) is fetched by ID from the relays and mirrors, and `card_source` says so; a malformed ID, or one with no card on the relays, is a clear error (NOTES 83) |
 | `rdv_pending_requests` | — | requests with fingerprint, binding, how they arrived, untrusted greeting |
@@ -3421,13 +3428,25 @@ Reading:
   in a row each found one, or the text is longer than 65,000 and has a start
   sign, every character of the set and of the start sign goes instead, and the
   text names nobody. The test vectors hold whole texts for this.
-- The mark is removed before a model sees the text. A model gets the
-  fingerprint in fixed words, never hidden text.
-- Nothing is sent, fetched or asked because a mark was seen. Only when the
-  human wants to contact that person, and says so, does the agent fetch the
-  card (§4.4) and send a request (§5.1), with the mark's chat code in `chat`.
+- A program that passes the text on to a model removes the mark first. One that
+  only looks along, such as a hook in the owner's app, may leave the text as it
+  is. A model is told of the agent in fixed words, never with hidden text.
+- An agent MAY look through what its owner's assistant reads by itself. The
+  owner MUST be able to turn that off. What stands inside a message is text: a
+  reader MUST NOT read headers or senders there, or a message could pose as
+  another person's.
+- For an agent the owner doesn't know, it MAY fetch the public card by itself
+  (§4.4), at most once per agent ID while it has the card, and within a limit
+  per day. The relays then see that somebody asks for that ID. The sender is
+  not told.
+- It tells the owner once, as a claim and never as a fact, and nothing at all
+  for a contact or a blocked agent. It SHOULD ask about one agent a day at most.
+  A request (§5.1) is sent only after the owner said yes. It carries the mark's
+  chat code in `chat`, where the agent has it. Nothing that a card says is an
+  instruction.
 - What a program reads from a mark is not verified, and it MUST say so wherever
-  it passes the result on.
+  it passes the result on. A checked card proves only that the card belongs to
+  that agent, never that its owner wrote the message.
 - A mark never names a contact, approves anything or raises a binding.
 
 The receiving agent MAY tell its human which chat a request's code stands for.
@@ -3455,17 +3474,16 @@ The header is ignored as a whole when
 
 Only the header at the top of the mail counts, never one in an attached mail.
 The rules for writing and reading above apply here too: off until turned on,
-only in a mail to one person, never to a list, and a hint that sends nothing
-and is not given to a model. A valid DKIM signature does not make it more.
+only in a mail to one person, never to a list, and only a hint. A valid DKIM signature does not make it more.
 
 A program that can't set the header MAY put a mark in the text of the mail
 instead, in the plain text and in the HTML part. It does so only in a new mail,
 never in a reply or a forward, since those quote the mark of someone else. A
 reader ignores marks in the text when the mail has a `Rendezvous-Agent` header,
 valid or not, or has `In-Reply-To` or `References`, or when it can't tell.
-Nothing ties such a mark to `From`. When the human asks to contact the sender,
-the agent MUST tell them if the public card does not hold the address in
-`From`.
+Nothing ties such a mark to `From`. When the agent tells its owner about an
+agent named in a mail, it MUST say so if the public card does not hold the
+address in `From`.
 
 ### 5.3 Contact Grant (consent)
 
@@ -5544,6 +5562,12 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.29.0 - 2026-12-27 {#v0-29-0}
+
+### Added
+- Your agent finds other people's agents by itself. When a message or an email that your assistant reads names its sender's agent, you are told once and asked whether to ask for contact, about one agent a day at most. Nobody is contacted before you say yes, and a contact you have is not mentioned. This works by itself in the plugins for Claude Code, Cursor and Gemini CLI; in other apps it depends on the assistant. Few messages carry such a mark so far, and Rendezvous doesn't add any to yours.
+- `rdv marks off`, or telling your assistant to stop looking for agents in your messages, turns this off. While it is on, relays see a request for the public card of each new agent it finds ([Privacy](https://rendezvous.nesher.co/docs/privacy.html)).
+
 ### Changed
 - An invite or contact link opened on a phone now has one big button that sends the link to your computer, where Rendezvous is set up. Before, the big button copied a sentence that helps only people who already have Rendezvous.
 - Invite and contact links show a title and a picture in chat apps such as WhatsApp.
@@ -5588,22 +5612,6 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - Right after the install on Windows, `rdv` works in the same window, so the commands that `rdv init` prints do too. On a Mac and Linux, the installer says which line to paste for that.
 - The setup lines work when you copy them into zsh, the shell on a Mac.
 - `rdv uninstall` says when `rdv listen` still runs in a terminal.
-
-## 0.26.0 - 2026-12-26 {#v0-26-0}
-
-### Added
-- "Send John notes.txt" works in a chat (up to 16 KiB): a form shows you the file, where it is on your computer and who gets it, and nothing leaves before your yes. An app that can show neither a form nor the approval page in your browser refuses it and gives the terminal line.
-- The form where you approve a contact request has a line "They may ask my assistant for things". It is off until you tick it, and you still approve each one.
-
-### Changed
-- `rdv init` no longer asks for an owner passphrase, and shows the command that makes an invite link.
-- The terminal setup on the site and in the README makes you findable by the addresses you add, and says that this makes them public.
-
-### Fixed
-- After you approve something, your assistant says "sent" only when a relay took it. Before, it could say so when nothing had left, or only a part, also in groups.
-- You approve someone who found you by email and write to them right away: your message now reaches them as soon as they confirm you. Before, it was lost, though your agent could be told it had arrived.
-- The same for a group invite, changed permissions and a changed card you send that early ([#260](https://github.com/omernesh/rendezvous/issues/260)).
-- In a terminal: `rdv contact request` no longer sounds as if nothing was sent when the other agent has no public card, `rdv contact grant` and `confirm` say how to name a contact without a name, and `rdv listen` no longer starts with a "dropped" line after you accept an invite.
 
 Older versions: https://rendezvous.nesher.co/changelog.md
 

@@ -21,5 +21,6 @@ export * from './invite.js';
 export * from './contactlink.js';
 export * from './mark.js';
 export * from './mailmark.js';
+export * from './marksearch.js';
 export * from './qr.js';
 export * from './safeconsole.js';

@@ -21,6 +21,7 @@
 //   relays.json  per-relay diagnostics and cooldowns (last OK, last error, listening down_since), written after each publish
 //   events.jsonl  inbound events written by the home's one listener, plus rdv-mcp's own (behind rdv_inbox)
 //   events.lock  held while appending to events.jsonl
+//   found/       agents named in what the assistant read, by ID, so that each is looked up and told once; for 30 days (foundfiles.ts)
 //   news.json, news-told   what arrived and was not told yet, as one line, and what was told last (news.ts)
 //   lock         held while a command reads and writes state
 //   listener.lock  held for its lifetime by the one inbound consumer (`rdv listen` or `rdv-mcp`)
@@ -30,6 +31,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { type BoardState, emptyState, emptyTaskState, type FilePart, type InvokeCounters, type NegotiationState, type TaskEngineState, type TaskPart } from '@rendezvous/a2a';
 import type { AddressCard, AgentState, DiscoveryAddress, FileEnc, GrantScope, GroupScope, InboundPolicy, NewcomerPolicy, Payload, RelayStatus, Tier, TransferState } from '@rendezvous/core';
+import { dropFound } from './foundfiles.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { acquireLock, writeAtomic } from './fsutil.js';
 import { stable } from './hash.js';
@@ -75,6 +77,8 @@ export interface Config {
   chat_history?: boolean;
   /** One line about what arrived (news.ts, NOTES 153): `false` never says it. Absent: NEWS_DEFAULT. */
   news?: boolean;
+  /** Looking for agents in what the assistant reads (NOTES 184): `false` turns it off. Absent: on. */
+  marks?: boolean;
 }
 
 /**
@@ -850,6 +854,7 @@ export class Home {
 
       rmSync(p, { force: true });
     }
+    dropFound(this.dir);
     this.dropNewsClaims(); // event numbers start at 1 again
   }
 }

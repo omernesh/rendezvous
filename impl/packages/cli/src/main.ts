@@ -670,6 +670,8 @@ const COMMANDS: Record<string, Command> = {
   },
   'chat clear': { usage: 'rdv chat clear', summary: 'Delete the chat history on this machine', args: 0, run: cmd.chatClear },
   'chat off': { usage: 'rdv chat off', summary: 'Stop keeping a chat history (the default)', args: 0, run: cmd.chatOffCmd },
+  'marks on': { usage: 'rdv marks on', summary: "Look through the messages and emails your assistant reads for their sender's agent (the default)", args: 0, run: cmd.marksOnCmd },
+  'marks off': { usage: 'rdv marks off', summary: 'Stop looking through what your assistant reads', args: 0, run: cmd.marksOffCmd },
   'chat on': { usage: 'rdv chat on', summary: 'Keep a chat history on this machine from now on, unencrypted', args: 0, run: cmd.chatOnCmd },
 };
 

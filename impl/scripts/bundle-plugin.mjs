@@ -12,9 +12,13 @@ import { bundle, impl, licenses } from './bundle.mjs';
 const out = join(impl, '..', 'plugins', 'rendezvous', 'server');
 const server = await bundle('packages/mcp/dist/src/bin.js', 'bundle-plugin.mjs');
 
+// What the hook on tool results loads once a result may hold a mark (NOTES 184).
+const marks = await bundle('packages/cli/dist/src/markhook.js', 'bundle-plugin.mjs');
+
 const files = {
   'rdv-mcp.mjs': server.text,
-  'THIRD-PARTY-LICENSES.txt': licenses('rdv-mcp.mjs', server.packages),
+  '../hooks/marks-search.mjs': marks.text,
+  'THIRD-PARTY-LICENSES.txt': licenses('rdv-mcp.mjs', [...server.packages, ...marks.packages]),
 };
 const check = process.argv.includes('--check');
 let stale = false;

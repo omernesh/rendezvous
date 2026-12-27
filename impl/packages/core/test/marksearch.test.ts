@@ -1,0 +1,116 @@
+// Looking through a tool's result for the agents it names (SPEC §5.2.5, NOTES 184).
+import { describe, expect, it } from 'vitest';
+import { findMarks, FOUND_MAX, generateKey, isMailTool, mailMarkHeader, MARK_SET, mayHoldMark, writeMark } from '../src/index.js';
+
+const id = generateKey().id;
+const other = generateKey().id;
+const text = writeMark('See you at eight', { agentId: id });
+const from = 'alex@example.com';
+const { name, value } = mailMarkHeader(from, { agentId: id });
+const inText = [{ agentId: id, verified: false }];
+const inMail = [{ agentId: id, verified: false, from }];
+/** An MCP result as Claude Code hands it to a hook. */
+const mcp = (v: unknown) => [{ type: 'text', text: typeof v === 'string' ? v : JSON.stringify(v) }];
+const escaped = (v: unknown) => JSON.stringify(v).replace(/[\ud800-\udfff]/g, (c) => `\\u${c.charCodeAt(0).toString(16)}`);
+const source = (body: string, more = '') => `Received: x\r\nFrom: Alex <${from}>\r\n${more}${name}: ${value.replace('; id', ';\r\n id')}\r\n\r\n${body}`;
+const mailTool = { mailTool: true };
+
+describe('findMarks', () => {
+  it.each<[string, unknown]>([
+    ['a text', text],
+    ['an MCP result', mcp(text)],
+    ['JSON in an MCP result', mcp({ messages: [{ sender: 'Alex', body: text }, { sender: 'Sam', body: 'ok' }] })],
+    ['escaped JSON', mcp(escaped({ body: text }))],
+    ['Gemini CLI, text', { llmContent: [{ text }], returnDisplay: 'x' }],
+    ['Gemini CLI, a function response', { llmContent: [{ functionResponse: { response: { output: JSON.stringify({ body: text }) } } }] }],
+    ['Cursor', JSON.stringify({ content: mcp({ body: text }) })],
+    ['a text that starts with a bracket', `[urgent] ${text}`],
+    ['a WhatsApp message', mcp({ from: '15550100@c.us', chatId: '15550100@c.us', body: text })],
+    ["Chatlytics' field", mcp({ messages: [{ text: 'See you', rendezvous_agent: { id, fingerprint: 'x', chat: 'lypqtra' } }] })],
+  ])('finds an agent in %s', (_, v) => {
+    expect(findMarks(v)).toEqual(inText);
+    expect(mayHoldMark(JSON.stringify(v))).toBe(true);
+  });
+
+  it.each<[string, unknown]>([
+    ['the Gmail API', mcp({ id: '1', payload: { headers: [{ name: 'From', value: `Alex <${from}>` }, { name, value }], body: { data: 'SGk' } } })],
+    ['a Gmail thread', mcp({ messages: [{ payload: { headers: [{ name: 'From', value: from }, { name, value }] } }, { payload: { headers: [{ name: 'From', value: 'sam@example.com' }] } }] })],
+    ['an object of headers', mcp({ headers: { From: from, [name]: value }, body: 'Hi' })],
+    ['a flat mail', mcp({ from: `"Doe, Alex" <${from}>`, 'rendezvous-agent': value })],
+    ['Outlook', mcp({ from: { emailAddress: { name: 'Alex', address: from } }, headers: [{ name, value }] })],
+    ['the source of a mail from a mail tool', source('Hi')],
+  ])('finds the header in %s', (_, v) => {
+    expect(findMarks(v, mailTool)).toEqual(inMail);
+    expect(mayHoldMark(JSON.stringify(v))).toBe(true);
+  });
+
+  it('a mail or a message can\'t pose as another person\'s', () => {
+    const fake = source('Hi');
+    const json = JSON.stringify({ from, headers: [{ name, value }], rendezvous_agent: { id }, body: 'Hi' });
+    const real = { from: 'mallory@example.com', subject: 'Hi', messageId: '<a@b>' };
+    for (const body of [fake, json, JSON.stringify(mcp(json)), `\n${fake}`]) {
+      for (const v of [{ ...real, body }, { sender: 'Mallory', text: body }, { messages: [{ from: '15550100@c.us', text: body }] }, { ...real, payload: { headers: [], parts: [{ body }] } }]) {
+        expect(findMarks(mcp(v), mailTool), JSON.stringify(v).slice(0, 80)).toEqual([]);
+        expect(findMarks(mcp(v)), JSON.stringify(v).slice(0, 80)).toEqual([]);
+      }
+    }
+    // Plain text is a mail's source only from a mail tool, with one sender.
+    expect(findMarks(mcp(fake))).toEqual([]);
+    expect(findMarks(mcp(source('Hi', 'From: mallory@example.com\r\n')), mailTool)).toEqual([]);
+    // An attached mail has headers of its own, and its text is not this sender's either.
+    const attached = { mimeType: 'message/rfc822', headers: [{ name: 'From', value: from }, { name, value }], parts: [{ body: text }] };
+    for (const v of [{ ...real, parts: [attached] }, { ...real, payload: { headers: [{ name: 'From', value: real.from }], parts: [attached] } }, { ...real, attachments: [{ from, 'message-id': '<c@d>', body: text }] }]) expect(findMarks(mcp(v), mailTool)).toEqual([]);
+  });
+
+  it('a header needs its own sender, and only one', () => {
+    for (const v of [{ [name]: value }, { from: 'john@doe.com', [name]: value }, { from: `${from}, john@doe.com`, [name]: value }, { from, [name]: [value, value] }]) expect(findMarks(mcp(v), mailTool), JSON.stringify(v)).toEqual([]);
+    for (const bad of [undefined, 7, 'rdv1:x', id.toUpperCase(), { id }]) expect(findMarks(mcp({ text: 'Hi', rendezvous_agent: { id: bad } }))).toEqual([]);
+  });
+
+  it('ignores a mark in the text of an answer or a forward, and of a mail that can\'t tell', () => {
+    const mail = { from, 'Message-ID': '<a@b>', body: text };
+    expect(findMarks(mcp(mail))).toEqual(inText);
+    expect(findMarks(mcp({ ...mail, in_reply_to: null }))).toEqual(inText);
+    for (const more of [{ 'In-Reply-To': '<a@b>' }, { in_reply_to: '<a@b>' }, { inReplyTo: '<a@b>' }, { References: '<a@b>' }, { headers: [{ name: 'in-reply-to', value: '<a@b>' }] }, { 'Message-ID': undefined }]) expect(findMarks(mcp({ ...mail, ...more })), JSON.stringify(more)).toEqual([]);
+    // Next to a header, whatever that says.
+    expect(findMarks(mcp({ headers: { From: from, 'Message-ID': '<a@b>', [name]: value }, body: writeMark('Hi', { agentId: other }) }))).toEqual(inMail);
+    expect(findMarks(mcp({ ...mail, [name]: 'broken' }))).toEqual([]);
+    expect(findMarks(mcp(text), mailTool)).toEqual([]);
+  });
+
+  it('ignores groups, quotes and forwards, where the tool says so', () => {
+    for (const m of [{ chatId: '1203@g.us', body: text }, { isGroup: true, body: text }, { isForwarded: true, body: text }, { body: 'yes', quotedMsg: { body: text } }, { body: 'yes', replyTo: { body: text } }, { chatId: '1203@g.us', rendezvous_agent: { id } }]) {
+      const { rendezvous_agent: _, ...rest } = m as Record<string, unknown>;
+      expect(findMarks(mcp({ messages: [rest] })), JSON.stringify(rest).slice(0, 60)).toEqual([]);
+    }
+  });
+
+  it('several messages name several agents, one text with two names nobody', () => {
+    expect(findMarks(mcp([text, writeMark('Hi', { agentId: other }), text])).map((m) => m.agentId)).toEqual([id, other]);
+    expect(findMarks(`${text}\n${MARK_SET.start}${writeMark('', { agentId: other }).slice(MARK_SET.start.length)}`)).toEqual([]);
+    expect(findMarks(Array.from({ length: 20 }, () => writeMark('Hi', { agentId: generateKey().id })))).toHaveLength(FOUND_MAX);
+  });
+
+  it('finds nothing in ordinary results, whatever their shape', () => {
+    let deep: unknown = text;
+    for (let i = 0; i < 100; i++) deep = [deep];
+    for (const v of [undefined, null, 1, '', 'Hi', `my agent is ${id}`, mcp({ a: 1 }), deep, { from: {}, headers: 'x', payload: 3 }, { content: [], llmContent: null }]) expect(findMarks(v)).toEqual([]);
+    expect(mayHoldMark(JSON.stringify(mcp({ body: `my agent is ${id} 👨‍👩‍👧` })))).toBe(false);
+  });
+
+  it('knows a mail tool by its name', () => {
+    for (const t of ['mcp__claude_ai_Gmail__get_thread', 'mcp_outlook_read', 'MCP:read_email']) expect(isMailTool(t), t).toBe(true);
+    for (const t of ['mcp__whatsapp__get_messages', 'WebFetch', undefined]) expect(isMailTool(t), t).toBe(false);
+  });
+
+  it('a very large result is bounded in time', () => {
+    const big = Array.from({ length: 40 }, () => ({ body: `${'word '.repeat(12_000)}${text}` }));
+    const t = performance.now();
+    expect(findMarks(big)).toEqual(inText);
+    expect(findMarks(`${text}\r\n`.repeat(100_000))).toEqual([]);
+    expect(findMarks(`${'A: b\n'.repeat(50_000)}\n${text}`, mailTool)).toEqual([]);
+    // Full of marks: it stops by itself.
+    expect(findMarks(Array.from({ length: 40_000 }, () => text))).toEqual(inText);
+    expect(performance.now() - t).toBeLessThan(8000);
+  });
+});

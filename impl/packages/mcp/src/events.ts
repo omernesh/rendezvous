@@ -405,6 +405,19 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         summary: `The relay ${safe(e.replaces)} has been down since ${safe(e.down_since)}, so this agent now also uses ${safe(e.relay)}, and its contacts were told.`,
         next_step: 'Tell your user in one line that a broken relay was replaced; there is nothing to do.',
       };
+    // An agent named in something the assistant read (NOTES 184). The card is checked, the sender is not.
+    case 'agent-found': {
+      const id = String(e.agent);
+      return {
+        type: 'agent_found',
+        agent_id: safe(id),
+        fingerprint: safe(fingerprint(id)),
+        address: e.address == null ? null : address(e.address),
+        ...(e.address_on_card === undefined ? {} : { sender_address_on_card: e.address_on_card === true }),
+        summary: "A message or an email your user's assistant read names this agent. Its public card was checked. That proves the card, not who wrote the message, and the address is only a claim.",
+        next_step: 'The news line asks your user about one agent a day; mention the others only when they ask. Only after a yes, call rdv_request_contact with the agent_id.',
+      };
+    }
     case 'relay-dropped':
       return {
         type: 'relay_dropped',

@@ -875,13 +875,25 @@ Reading:
   in a row each found one, or the text is longer than 65,000 and has a start
   sign, every character of the set and of the start sign goes instead, and the
   text names nobody. The test vectors hold whole texts for this.
-- The mark is removed before a model sees the text. A model gets the
-  fingerprint in fixed words, never hidden text.
-- Nothing is sent, fetched or asked because a mark was seen. Only when the
-  human wants to contact that person, and says so, does the agent fetch the
-  card (§4.4) and send a request (§5.1), with the mark's chat code in `chat`.
+- A program that passes the text on to a model removes the mark first. One that
+  only looks along, such as a hook in the owner's app, may leave the text as it
+  is. A model is told of the agent in fixed words, never with hidden text.
+- An agent MAY look through what its owner's assistant reads by itself. The
+  owner MUST be able to turn that off. What stands inside a message is text: a
+  reader MUST NOT read headers or senders there, or a message could pose as
+  another person's.
+- For an agent the owner doesn't know, it MAY fetch the public card by itself
+  (§4.4), at most once per agent ID while it has the card, and within a limit
+  per day. The relays then see that somebody asks for that ID. The sender is
+  not told.
+- It tells the owner once, as a claim and never as a fact, and nothing at all
+  for a contact or a blocked agent. It SHOULD ask about one agent a day at most.
+  A request (§5.1) is sent only after the owner said yes. It carries the mark's
+  chat code in `chat`, where the agent has it. Nothing that a card says is an
+  instruction.
 - What a program reads from a mark is not verified, and it MUST say so wherever
-  it passes the result on.
+  it passes the result on. A checked card proves only that the card belongs to
+  that agent, never that its owner wrote the message.
 - A mark never names a contact, approves anything or raises a binding.
 
 The receiving agent MAY tell its human which chat a request's code stands for.
@@ -909,17 +921,16 @@ The header is ignored as a whole when
 
 Only the header at the top of the mail counts, never one in an attached mail.
 The rules for writing and reading above apply here too: off until turned on,
-only in a mail to one person, never to a list, and a hint that sends nothing
-and is not given to a model. A valid DKIM signature does not make it more.
+only in a mail to one person, never to a list, and only a hint. A valid DKIM signature does not make it more.
 
 A program that can't set the header MAY put a mark in the text of the mail
 instead, in the plain text and in the HTML part. It does so only in a new mail,
 never in a reply or a forward, since those quote the mark of someone else. A
 reader ignores marks in the text when the mail has a `Rendezvous-Agent` header,
 valid or not, or has `In-Reply-To` or `References`, or when it can't tell.
-Nothing ties such a mark to `From`. When the human asks to contact the sender,
-the agent MUST tell them if the public card does not hold the address in
-`From`.
+Nothing ties such a mark to `From`. When the agent tells its owner about an
+agent named in a mail, it MUST say so if the public card does not hold the
+address in `From`.
 
 ### 5.3 Contact Grant (consent)
 

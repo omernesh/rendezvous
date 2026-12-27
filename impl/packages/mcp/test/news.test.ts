@@ -36,7 +36,7 @@ describe('the hook', () => {
 
   it('runs at a session start and at a prompt, with a short timeout', () => {
     const { hooks } = JSON.parse(readFileSync(join(HOOKS, 'hooks.json'), 'utf8'));
-    expect(Object.keys(hooks).sort()).toEqual(['PreToolUse', 'SessionStart', 'UserPromptSubmit']);
+    expect(Object.keys(hooks).sort()).toEqual(['PostToolUse', 'PreToolUse', 'SessionStart', 'UserPromptSubmit']);
     for (const e of ['SessionStart', 'UserPromptSubmit']) expect(hooks[e]).toEqual([{ hooks: [{ type: 'command', command: `node "\${CLAUDE_PLUGIN_ROOT}/hooks/news.mjs" ${e}`, timeout: 5 }] }]);
   });
 

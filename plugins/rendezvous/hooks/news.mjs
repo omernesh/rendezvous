@@ -4,9 +4,9 @@
 // (impl/NOTES.md 153). Runs when a session starts and when the user writes.
 //
 // The agent's listener wrote the finished line (impl/packages/cli/src/news.ts):
-// counts and the user's own names for their contacts, nothing another agent
-// wrote. This only prints it, once, and notes that it did. It approves, sends
-// and opens nothing, uses no network, and says nothing when anything is wrong.
+// counts and the user's own names for their contacts, and for an agent named in
+// a message (NOTES 184) its fingerprint and an address in strict form. This only prints it, once, and
+// notes that it did. It approves, sends and opens nothing, uses no network, and says nothing when anything is wrong.
 import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -18,16 +18,21 @@ function read(path) {
   return s.isFile() && s.size <= MAX_BYTES ? readFileSync(path, 'utf8') : '';
 }
 
+/** The same home as the plugin's server and `rdv`. */
+export function homeDir(env = process.env) {
+  if (env.RDV_HOME) return resolve(env.RDV_HOME);
+  const profile = env.RDV_PROFILE ?? 'default';
+  return /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(profile) ? join(homedir(), '.rendezvous', profile) : undefined;
+}
+
 /** What to print for this hook event, or undefined. */
 export function news(event, env = process.env) {
   // A script's run (claude -p, the Agent SDK) has nobody to tell.
   const app = env.CLAUDE_CODE_ENTRYPOINT ?? '';
   if (app.startsWith('sdk')) return undefined;
-  // The same home as the plugin's server and `rdv`.
-  const profile = env.RDV_PROFILE ?? 'default';
-  if (!env.RDV_HOME && !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(profile)) return undefined;
-  const home = env.RDV_HOME ? resolve(env.RDV_HOME) : join(homedir(), '.rendezvous', profile);
-  const { n, line } = JSON.parse(read(join(home, 'news.json')));
+  const home = homeDir(env);
+  if (!home) return undefined;
+  const { n, line, asks } = JSON.parse(read(join(home, 'news.json')));
   if (!Number.isSafeInteger(n) || typeof line !== 'string' || !line || line.length > 1000) return undefined;
   // Turned off with a line still waiting. No config.json is no agent.
   if (JSON.parse(read(join(home, 'config.json'))).news === false) return undefined;
@@ -47,6 +52,8 @@ export function news(event, env = process.env) {
   try {
     if (n <= told()) return undefined;
     renameSync(claim, mark);
+    // Asked about a found agent: not again for a day (noteAsked in foundfiles.ts, with the same file).
+    if (asks === true) writeFileSync(join(home, 'found', 'asked'), `${Date.now()}\n`, { mode: 0o600 });
   } finally {
     try {
       rmSync(claim, { force: true });
@@ -56,12 +63,14 @@ export function news(event, env = process.env) {
   }
   // A terminal shows systemMessage. For the other apps that is not documented, so there the assistant says it.
   const shown = app === 'cli';
+  // An agent named in a message (NOTES 184): the line holds a question to the owner.
   const context = shown
     ? `News from Rendezvous, already shown to the user, so don't repeat it: "${line}"`
-    : `News from Rendezvous for the user: "${line}" Tell them once, in one line, next to your answer.`;
+    : `News from Rendezvous for the user: "${line}" Tell them once, ${asks ? 'with its question' : 'in one line'}, next to your answer.`;
+  const then = asks ? 'Ask that agent for contact only if they say yes: rdv_inbox has the agent_id for rdv_request_contact.' : 'It asks nothing of you; rdv_inbox has the details if they want them.';
   return {
     ...(shown ? { systemMessage: line } : {}),
-    hookSpecificOutput: { hookEventName: event, additionalContext: `${context} It asks nothing of you; rdv_inbox has the details if they want them.` },
+    hookSpecificOutput: { hookEventName: event, additionalContext: `${context} ${then}` },
   };
 }
 

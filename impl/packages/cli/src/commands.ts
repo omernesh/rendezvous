@@ -2,6 +2,7 @@
 // except `listen` and `inbox --follow` loads state under the lock, runs,
 // saves, and exits.
 import { type ChatEntry, chatNames, chatOn, chatStamp, chatText, clearChat, conversations, findConversation, readChat, recordChat, setChat } from './chat.js';
+import { setMarks } from './news.js';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { contactLink, contactLinkQrUrl, hasContactLink, parseContactLink, qrPng, qrSvg, readableContactLink } from '@rendezvous/core';
@@ -2001,6 +2002,14 @@ const chatSwitch = (on: boolean) => async ({ home, out }: Ctx): Promise<void> =>
   await setChat(home, on);
   out.emit({ event: 'chat-history', on }, on ? `The chat history is on: from now on, what both sides say is kept in ${home.chatPath}, unencrypted.` : 'The chat history is off: nothing new is kept. "rdv chat clear" deletes what is there.');
 };
+const marksSwitch = (on: boolean) => async ({ home, out }: Ctx): Promise<void> => {
+  home.requireInit();
+  await setMarks(home, on);
+  out.emit({ event: 'marks', on }, on ? "On: the messages and emails your assistant reads are looked through for their sender's agent." : 'Off: what your assistant reads is no longer looked through.');
+};
+export const marksOnCmd = marksSwitch(true);
+export const marksOffCmd = marksSwitch(false);
+
 export const chatOnCmd = chatSwitch(true);
 export const chatOffCmd = chatSwitch(false);
 
