@@ -6,6 +6,8 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.28.3 - 2026-12-27 {#v0-28-3}
+
 ### Changed
 - An invite or contact link opened on a phone now has one big button that sends the link to your computer, where Rendezvous is set up. Before, the big button copied a sentence that helps only people who already have Rendezvous.
 - Invite and contact links show a title and a picture in chat apps such as WhatsApp.
