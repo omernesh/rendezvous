@@ -211,25 +211,37 @@ describe('where the mark goes', () => {
     expect(at('https://example.com is it')).toBe(`https://example.com is it${run}`);
   });
 
-  it('never touches a link, an address or a domain', () => {
+  it('never touches a link, an address, a domain or a Chinese or Japanese character', () => {
     for (const link of ['https://example.com/a', 'www.example.com', 'john@doe.com', 'example.com']) {
       expect(writeMark(`see ${link}`, { agentId: id }, set, 'end')).toBe(`see ${link} ${run}`);
     }
+    // With a variation selector after it such a character can look different.
+    expect(writeMark('渡邉', { agentId: id }, set, 'end')).toBe(`渡邉 ${run}`);
+    expect(writeMark('渡邉 さん', { agentId: id }, set, 'first-word')).toBe(`渡邉 さん${run}`);
     expect(writeMark('See you Friday.', { agentId: id }, set, 'end')).toBe(`See you Friday.${run}`);
   });
 });
 
 describe('the set of characters', () => {
   it('is the one in the vectors, which other programs read', () => {
-    expect(MARK_SET && { start: MARK_SET.start, chars: MARK_SET.chars.join('') }).toEqual(V.set);
+    expect({ start: MARK_SET.start, chars: MARK_SET.chars.join('') }).toEqual(V.set);
   });
 
-  it('is not chosen yet: nothing is written, nothing is found', () => {
-    expect(MARK_SET).toBeNull();
-    expect(() => writeMark('hi', { agentId: id })).toThrow(/not chosen/);
-    const sent = writeMark('hi', { agentId: id }, SETS.two);
-    expect(readMark(sent)).toBeNull();
-    expect(stripMark(sent)).toBe(sent);
+  it('is used when none is given: 82 invisible characters at the end', () => {
+    const sent = writeMark('Hi John', { agentId: id });
+    expect(sent.startsWith('Hi John') && [...sent].length === 7 + 82).toBe(true);
+    expect([...sent].slice(7).every((c) => /\p{Default_Ignorable_Code_Point}/u.test(c))).toBe(true);
+    expect(readMark(sent)).toEqual({ agentId: id });
+    expect(stripMark(sent)).toBe('Hi John');
+  });
+
+  it('keeps the rules of the design', () => {
+    const all = [...MARK_SET.chars, ...MARK_SET.start];
+    expect(new Set(all).size).toBe(18); // the start sign is not in the set
+    for (const c of all) {
+      expect(/[\s\ufeff\u2063\u2064\u200c\u200d\ufe0f]|\p{Bidi_Control}/u.test(c)).toBe(false);
+      for (const form of ['NFC', 'NFD', 'NFKC', 'NFKD']) expect(`\u00e9${c}x`.normalize(form).endsWith(`${c}x`)).toBe(true);
+    }
   });
 
   it('refuses one that cannot work', () => {

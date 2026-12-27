@@ -835,9 +835,11 @@ A mark is 40 bytes:
 
 It is written as a start sign of two characters and then one character for
 every *n* bits, most significant first, from a set of 2ⁿ characters. If *n*
-does not divide 320, the last character is filled with zero bits. **The set,
-the start sign and the position are not fixed yet**, so no mark can be exchanged under this
-version of the spec. In an email a header takes its place (below).
+does not divide 320, the last character is filled with zero bits.
+
+The set is U+E0100 to U+E010F (16 variation selectors, so *n* is 4), in this
+order, and the start sign is U+E0110 U+E0111. A mark is 82 characters long, and
+164 UTF-16 units. In an email a header takes its place (below).
 
 Writing:
 
@@ -849,8 +851,9 @@ Writing:
   Never in groups, channels or broadcasts, and never on a forwarded message.
 - Every mark already in the text is removed first, and again until none is
   left: taking one out can join the halves of another.
-- The mark stands at the end of the text or after its first word (which one is
-  not fixed yet), never directly after a link or an address.
+- The mark stands at the end of the text. A space goes before it when the last
+  word is a link or an address, which an app could extend over it, or ends in
+  a Chinese or Japanese character, which could change its shape.
 - The program that sends the message adds the mark, after any model wrote the
   text. The code is random, and what it stands for stays with the owner's
   agent.

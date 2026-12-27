@@ -944,9 +944,10 @@ forwarded, and proves nothing about who sent the message.</p>
 </table></div>
 <p>It is written as a start sign of two characters and then one character for
 every <em>n</em> bits, most significant first, from a set of 2ⁿ characters. If <em>n</em>
-does not divide 320, the last character is filled with zero bits. <strong>The set,
-the start sign and the position are not fixed yet</strong>, so no mark can be exchanged under this
-version of the spec. In an email a header takes its place (below).</p>
+does not divide 320, the last character is filled with zero bits.</p>
+<p>The set is U+E0100 to U+E010F (16 variation selectors, so <em>n</em> is 4), in this
+order, and the start sign is U+E0110 U+E0111. A mark is 82 characters long, and
+164 UTF-16 units. In an email a header takes its place (below).</p>
 <p>Writing:</p>
 <ul>
 <li>Marks are off until the owner turns them on for an app. The owner is shown
@@ -957,8 +958,9 @@ version of the spec. In an email a header takes its place (below).</p>
     Never in groups, channels or broadcasts, and never on a forwarded message.</li>
 <li>Every mark already in the text is removed first, and again until none is
     left: taking one out can join the halves of another.</li>
-<li>The mark stands at the end of the text or after its first word (which one is
-    not fixed yet), never directly after a link or an address.</li>
+<li>The mark stands at the end of the text. A space goes before it when the last
+    word is a link or an address, which an app could extend over it, or ends in
+    a Chinese or Japanese character, which could change its shape.</li>
 <li>The program that sends the message adds the mark, after any model wrote the
     text. The code is random, and what it stands for stays with the owner's
     agent.</li>

@@ -6310,9 +6310,8 @@ Most invites are opened on a phone, from a chat, by people who don't have Rendez
 
 SPEC §5.2.5 and the optional `chat` in §5.1; design in
 `docs/design/auto-discovery.md`. This is the part in Rendezvous. **Nothing uses
-it yet**: `MARK_SET` in `core/src/mark.ts` is null until the tests of what the
-apps keep are in, so nothing writes a mark and none is found. No tool, command
-or setting offers it.
+it yet**: no tool, command or setting offers it, and nothing in the CLI, the MCP
+server or the gateway calls it.
 
 - **`writeMark`, `readMark`, `stripMark`** take any set of 2 to 256 characters,
   so the tests cover all sizes and the choice is one constant. `readMark` says
@@ -6367,8 +6366,7 @@ may have to ask for the raw mail to see it (design §1.3).
 Programs in other languages find marks and take them out too, so
 `vectors/mark-v1.json` holds all they need to agree on:
 
-- **`set`** is the real set of characters, null until it is chosen. A test
-  keeps `MARK_SET` the same.
+- **`set`** is the real set of characters. A test keeps `MARK_SET` the same.
 - **`texts`** has whole texts before and after, and whom each names, for four
   test sets: other scripts and emoji, damaged, cut, side by side, nested, and
   around the limit. The limit counts UTF-16 units, which is not what other
@@ -6378,6 +6376,21 @@ Programs in other languages find marks and take them out too, so
   a number of 2^255 - 19 or more, and `ed25519-dalek` for one accepts it (tried).
 - SPEC §5.2.5 now says step by step how marks are taken out, as the library
   already did it.
+
+## 183. The characters of a mark (**spec change**)
+
+U+E0100 to U+E010F, start sign U+E0110 U+E0111, at the end of the text. In the
+tests of 27 December, WhatsApp (between two numbers, through a server),
+Telegram and Gmail kept it whole. Not tested: copying, forwarding and quoting in
+the phone apps, and old phones. Results and the sets that were not taken:
+`docs/design/auto-discovery.md` §1.2.
+
+- **Shorter was possible:** 128 of the same characters make 48 instead of 82.
+  Sixteen keep the start sign and the set in the first 18 of the block.
+- **A space after a Chinese or Japanese character.** Unicode registers
+  shapes of such characters that are picked by exactly these selectors, so a
+  mark right after one could change how a name looks.
+- `writeMark` still takes another set and position, for the vectors and tests.
 
 ## Not implemented yet
 

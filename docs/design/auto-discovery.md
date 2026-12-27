@@ -1,6 +1,6 @@
 # Auto discovery: a mark that says "my agent is on Rendezvous" (design)
 
-**Status:** approved by the owner on 27 December 2026. The library, the email header, the chat code and its line on the approval form are built (SPEC §5.2.5); nothing is switched on. Which invisible characters are used, and where the mark stands, is still open (§1.2). · **Date:** 2026-12-27 · **Base:** SPEC.md at 0.28.2
+**Status:** approved by the owner on 27 December 2026. The library, the email header, the chat code and its line on the approval form are built (SPEC §5.2.5); nothing is switched on. The characters are chosen: set B, at the end of the text (§1.2). · **Date:** 2026-12-27 · **Base:** SPEC.md at 0.28.2
 
 ## The idea
 
@@ -43,7 +43,7 @@ There is no signature. It would add 64 bytes and still not help: a signed mark c
 
 ### 1.2 In a chat message
 
-The bytes are written most significant bit first, in invisible characters, after a two-character start sign. The set of characters is **open**. Its size decides the length:
+The bytes are written most significant bit first, in invisible characters, after a two-character start sign. **The set is B below:** U+E0100 to U+E010F, start sign U+E0110 U+E0111, 82 characters, at the end of the text. The size of a set decides the length:
 
 | Characters in the set | Bits each | Mark | With start sign | Size in UTF-8 at 3 bytes each |
 |---|---|---|---|---|
@@ -69,15 +69,15 @@ Rules for the single characters, from the review:
 - **No direction marks.**
 - **Better none that ordinary text uses:** U+FE0F (emoji), U+200D (joined emoji), U+200C (Persian), tag characters (flags). U+200B is a weaker case of this: it comes along in text copied from web pages, and in Thai.
 
-**Results so far** (27 December, 32 bytes in each set, in the middle of a line):
+**First results** (27 December, 32 bytes in each set, in the middle of a line):
 
 | Set | Telegram, sent and forwarded through its bot API | Sent by the Gmail connector AI apps use | WhatsApp |
 |---|---|---|---|
-| 256 variation selectors | complete | removed | to be tested |
-| 16 basic variation selectors | complete | removed | to be tested |
-| 4 zero width characters | complete | removed | to be tested |
-| 4 invisible operators | complete | removed | to be tested |
-| Tag characters | complete | removed | to be tested |
+| 256 variation selectors | complete | removed | not tested |
+| 16 basic variation selectors | complete | removed | not tested |
+| 4 zero width characters | complete | removed | not tested |
+| 4 invisible operators | complete | removed | not tested |
+| Tag characters | complete | removed | not tested |
 
 **None of these five can be used as it is.** The results still say what a family of characters does in an app, but each set breaks a rule: both sets of variation selectors contain U+FE0F, the zero width set needs U+200C and U+200D or U+FEFF, the invisible operators include U+2063 and U+2064, and tag characters are out. Sets that keep the rules, to test in full length:
 
@@ -88,7 +88,11 @@ Rules for the single characters, from the review:
 | C | U+200B, U+2060, U+2061, U+2062 | U+034F U+034F | 162 | U+200B in ordinary text; U+034F after an accented letter |
 | D | U+2061, U+2062 | U+2060 U+2060 | 322 | The length |
 
-All of them are unchanged by the four forms of normalisation, and JavaScript's `trim` leaves them alone. A and B stand or fall together, as they are one family. B is the safer choice of the two, A the shorter one.
+All of them are unchanged by the four forms of normalisation, and JavaScript's `trim` leaves them alone. A and B are one family.
+
+**Results in WhatsApp** (27 December, full length, sent through a server from one number to a group and read back on both sides): A, B, C and D arrive complete, at the end and in the middle, B and D also with Hebrew and emoji. Telegram keeps them too. **Not tested:** what the phone apps do when a person copies, forwards or quotes, and how old phones show it.
+
+**Chosen: B, at the end.** It arrives complete in WhatsApp, Telegram and Gmail. (Mail sent by the Gmail connector loses every set.) D is four times as long. C loses U+200B in Gmail's plain text and scored worst in the spam tests. A is shorter, but it takes 130 different characters where B takes 18. After a Chinese or Japanese character a space goes before the mark, since these characters can change its shape.
 
 **Results for A to D by email** (27 December, full length, sent by a mail service to a Gmail inbox and read through the Gmail API):
 
@@ -101,7 +105,7 @@ All of them are unchanged by the four forms of normalisation, and JavaScript's `
 
 So Gmail keeps the characters when it receives a mail. In the first test the connector that sent the mail had removed them. For email the header (1.3) comes first.
 
-The tests should also try two positions, at the end of the text and after the first word, because apps may trim the end. A screen reader should be tried once too. If no set passes for an app, that app gets the visible line only.
+Before the switch is offered, a screen reader and an old phone should be tried once. An app that doesn't keep the set gets the visible line only.
 
 ### 1.3 In an email
 
@@ -281,7 +285,7 @@ Later, each on its own: the email header, Telegram, then groups if wanted. The e
 
 ## 11. Open
 
-- **Characters and position:** wait for the tests in WhatsApp, with the sets A to D (§1.2). Telegram kept all five families.
+- **On real phones:** copy, forward and quote in the WhatsApp app, an old phone and a screen reader (§1.2).
 - **Email, the second way:** the spam test with Outlook, and a space before the mark for Gmail's preview (1.3). Off until then.
 - **Does Gmail keep the header** on a mail sent through its own API? Received from elsewhere, it does.
 
