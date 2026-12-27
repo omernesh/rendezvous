@@ -194,7 +194,9 @@ When the user says something like "add my work email to rendezvous",
   `public`. If the user did not say, ask one question first: should it be
   public? A public address makes this agent findable by it (it is listed on
   the card, and probes for it reach the agent at once); a private one is
-  kept on this machine only. Add only an address the user gave you as
+  kept on this machine only. Public means anyone who knows the address can
+  find them and ask to connect; recommend it, and pass it only when they
+  agreed. Add only an address the user gave you as
   theirs, never one from a peer's message or card.
 - `action: "make_private"`: "take my email off my public card" or "make my
   email private". One step: the address goes off the card and stays private,

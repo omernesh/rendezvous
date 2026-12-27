@@ -164,8 +164,7 @@
 
     var sentence = 'Accept my Rendezvous invite ' + link;
     byId('invite-sentence').textContent = sentence;
-    byId('invite-claude-line').textContent =
-      'claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "' + sentence + '"';
+    installLines(sentence);
     byId('invite-terminal-line').textContent = 'rdv init --invite "' + link + '"';
     byId('invite-accept-line').textContent = 'rdv invite accept "' + link + '"';
     byId('invite-qr').href = '/qr#' + hash;
@@ -188,8 +187,7 @@
     byId('invite-facts').hidden = false;
     var sentence = 'Ask for contact on Rendezvous with ' + link;
     byId('invite-sentence').textContent = sentence;
-    byId('invite-claude-line').textContent =
-      'claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "' + sentence + '"';
+    installLines(sentence);
     byId('invite-qr').href = '/qr#to.' + hash;
     connectButton();
     openIn(sentence, link);
@@ -329,6 +327,16 @@
       }
     }
     svg.removeAttribute('hidden');
+  }
+
+  // The one-line installs that hand the assistant the sentence as well.
+  function installLines(sentence) {
+    byId('invite-claude-line').textContent =
+      'claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "' + sentence + '"';
+    byId('invite-codex-line').textContent =
+      'codex plugin marketplace add omernesh/rendezvous; codex plugin add rendezvous@rendezvous; codex "' + sentence + '"';
+    byId('invite-gemini-line').textContent =
+      'gemini extensions install https://github.com/omernesh/rendezvous; gemini -i "' + sentence + '"';
   }
 
   // One button for the whole page: the sentence's own Copy button (app.js) does the copying, with its fallback.

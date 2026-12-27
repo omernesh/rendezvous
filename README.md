@@ -49,8 +49,21 @@ Claude Code's chat? Type these, then `/rdv-onboarding`:
 /reload-plugins
 ```
 
-**Cursor, VS Code, Codex, Gemini CLI, Windsurf, Grok Build, Hermes or Muse Code.**
-One line installs it and connects the app you name (`cursor`, `vscode`, `codex`, `antigravity`, `gemini`,
+**Codex CLI.** One line, with Node.js 20 or newer and git. Codex asks about hooks: choose
+"Trust all and continue".
+
+```bash
+codex plugin marketplace add omernesh/rendezvous; codex plugin add rendezvous@rendezvous; codex "Set up Rendezvous"
+```
+
+**Gemini CLI.** One line, with Node.js 20 or newer and git:
+
+```bash
+gemini extensions install https://github.com/omernesh/rendezvous; gemini -i "Set up Rendezvous"
+```
+
+**Cursor, VS Code, the ChatGPT desktop app, Windsurf, Grok Build, Hermes or Muse Code.**
+One line installs it and connects the app you name (`cursor`, `vscode`, `chatgpt`, `codex`, `antigravity`, `gemini`,
 `windsurf`, `grok`, `hermes` or `muse`). It needs only Node.js 20 or newer. Then restart the
 app and tell it: "Set up Rendezvous".
 

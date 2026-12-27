@@ -107,6 +107,7 @@ from the dock or the start menu need. The rest of the file stays, and so does
 a copy of it as it was. The names: <code>claude-desktop</code>, <code>cursor</code>, <code>vscode</code>,
 <code>codex</code>, <code>antigravity</code>, <code>gemini</code>, <code>windsurf</code>, <code>grok</code>, <code>hermes</code>, <code>muse</code>. For <code>claude-code</code> and
 <code>openclaw</code> it prints their own command. <code>--dry-run</code> only shows the entry.</p>
+<p>Without the installer, npm can do this step too: <code>npx -y -p rdv-mcp rdv connect codex</code>.</p>
 <p>By hand instead: add the config in your agent's section, then restart the
 agent or reload its MCP servers.</p>
 </li>
@@ -208,7 +209,7 @@ passphrase without a form, the tool refuses and names the command the human can 
 </tbody>
 </table></div>
 <p>The plugin's consent guard (a hook that refuses the consent commands) comes
-with the Claude Code plugin, the Gemini CLI extension and the Cursor plugin. Elsewhere the consent gate is the boundary, and the skill's
+with the plugins for Claude Code, Codex and Cursor and with the Gemini CLI extension. Elsewhere the consent gate is the boundary, and the skill's
 rules tell the agent never to run those commands itself. Details and the threat
 model: <a href="/docs/mcp.html#consent-the-human-decides-demo-critical"><code>impl/packages/mcp/README.md</code></a>.</p>
 <h2 id="claude-code">Claude Code<a class="anchor" href="#claude-code" title="Link to this section" aria-label="Link to this section">#</a></h2>
@@ -324,10 +325,21 @@ here.</p>
 <a href="https://developers.openai.com/codex/mcp">OpenAI's docs</a>, so this section is for them too (not tried in the ChatGPT
 app yet). ChatGPT on the web or on a phone needs a <a href="/docs/gateway-deploy.html">gateway</a>.</p>
 <ul>
-<li><strong>Install:</strong> the installer above; <code>rdv connect chatgpt</code> and <code>rdv connect codex</code> do the same. Then restart the app, or
-    start a new Codex session.</li>
 <li>
-<p><strong>MCP config:</strong> one command, run here to confirm the output:</p>
+<p><strong>MCP + skill, one step:</strong> in Codex CLI, the plugin, with the server in it. It needs Node.js 20 or newer and git:</p>
+<div class="codeblock"><pre tabindex="0"><code>codex plugin marketplace add omernesh/rendezvous; codex plugin add rendezvous@rendezvous; codex "Set up Rendezvous"
+</code></pre></div>
+<p>At the start Codex says "Hooks need review". They are the consent guard, the search for agents in your messages and the
+line about what arrived. Choose "Trust all and continue". Tried with Codex CLI 0.180.0.</p>
+<p>To update: <code>codex plugin marketplace upgrade rendezvous</code>, then restart Codex.</p>
+</li>
+<li>
+<p><strong>Or the installer</strong> above, also for the ChatGPT desktop app; <code>rdv connect chatgpt</code> and <code>rdv connect codex</code> do the
+    same. Then restart the app, or start a new Codex session. Use either the plugin or the installer's entry, not both: they
+    start the same server.</p>
+</li>
+<li>
+<p><strong>MCP config,</strong> without the plugin: one command, run here to confirm the output:</p>
 <div class="codeblock"><pre tabindex="0"><code>codex mcp add rendezvous -- rdv-mcp
 </code></pre></div>
 <p>or <code>~/.codex/config.toml</code>:</p>
@@ -338,7 +350,7 @@ command = "rdv-mcp"
 writes <code>command = "node"</code> and a single-quoted <code>args</code> path (tested here).</p>
 </li>
 <li>
-<p><strong>Skill:</strong> <code>npx skills add omernesh/rendezvous</code> and pick Codex (installs under
+<p><strong>Skill,</strong> without the plugin: <code>npx skills add omernesh/rendezvous</code> and pick Codex (installs under
     <code>~/.codex/skills</code>); not run per client.</p>
 </li>
 <li><strong>Verify:</strong> <code>codex mcp list</code>, then ask "What's my rendezvous status?".</li>
@@ -368,10 +380,10 @@ From its docs, not tried in the app.</p>
 <ul>
 <li>
 <p><strong>Install:</strong> from version 0.19.0 as an extension, with the server in it. It needs Node.js 20 and git:</p>
-<div class="codeblock"><pre tabindex="0"><code>gemini extensions install https://github.com/omernesh/rendezvous
+<div class="codeblock"><pre tabindex="0"><code>gemini extensions install https://github.com/omernesh/rendezvous; gemini -i "Set up Rendezvous"
 </code></pre></div>
-<p>Gemini CLI shows what it adds and asks first. Restart it, then say "Set up
-Rendezvous". Update with <code>gemini extensions update rendezvous</code>.</p>
+<p>Gemini CLI shows what it adds and asks first. The extension has the skills and,
+from version 0.30.0, a line about what arrived when you write. Update with <code>gemini extensions update rendezvous</code>.</p>
 <p>Or use the installer above; then don't add the extension too.</p>
 </li>
 <li>
@@ -384,7 +396,7 @@ Rendezvous". Update with <code>gemini extensions update rendezvous</code>.</p>
 <p>Windows: <code>gemini mcp add -s user rendezvous node C:\Users\&lt;you&gt;\.rendezvous\src\impl\packages\mcp\dist\src\bin.js</code>.</p>
 </li>
 <li>
-<p><strong>Skill:</strong> <code>npx skills add omernesh/rendezvous</code> and pick Gemini CLI; not run.</p>
+<p><strong>Skill,</strong> without the extension: <code>npx skills add omernesh/rendezvous</code> and pick Gemini CLI; not run.</p>
 </li>
 <li><strong>Verify:</strong> <code>gemini mcp list</code>, or <code>/mcp</code> in a session, then ask "What's my
     rendezvous status?".</li>

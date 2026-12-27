@@ -254,7 +254,7 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 </tr>
 <tr>
 <td><code>rdv address add &lt;email\|+phone&gt; [--public\|--private]</code></td>
-<td>Add one (default public). A public one re-signs the card with a later <code>created</code>, republishes it if the public pointer is on, and a running <code>listen</code> / <code>rdv-mcp</code> starts answering probes on it within a second. Duplicates (in any spelling) and a ninth address are refused</td>
+<td>Add one (default public). <code>--public</code> with the first address of an agent that has none also turns the public pointer on, so people find it (NOTES 186). A public one re-signs the card with a later <code>created</code>, republishes it if the public pointer is on, and a running <code>listen</code> / <code>rdv-mcp</code> starts answering probes on it within a second. Duplicates (in any spelling) and a ninth address are refused</td>
 </tr>
 <tr>
 <td><code>rdv address remove &lt;email\|+phone&gt;</code></td>

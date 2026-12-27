@@ -64,6 +64,29 @@ describe('the public card at setup', () => {
     expect((await ok(other, 'rdv_discover', { address: at })).found).toBe(0);
   });
 
+  it('started from an invite, so without an address: the first one is public only after the user was asked, and then found (NOTES 186)', async () => {
+    const at = 'alex.later@example.com';
+    const { s, r } = await init('later', {});
+    expect(r.public_pointer).toBe(false);
+    const { s: other } = await init('later-looker', {});
+    const asked = await s.call('rdv_addresses', { action: 'add', address: at });
+    expect([asked.isError, asked.text]).toEqual([true, expect.stringContaining('Tell your user first')]);
+    expect((await ok(s, 'rdv_addresses', { action: 'list' })).addresses).toEqual([]);
+    expect(await ok(s, 'rdv_addresses', { action: 'add', address: at, public: true })).toMatchObject({ added: { address: at, public: true }, card_republished: true });
+    expect((await ok(s, 'rdv_status')).public_pointer).toBe(true);
+    expect((await ok(other, 'rdv_discover', { address: at })).found).toBe(1);
+    // Said no: kept here, and nothing is published.
+    const { s: no } = await init('later-no', {});
+    expect(await ok(no, 'rdv_addresses', { action: 'add', address: 'alex.no@example.com', public: false })).toMatchObject({ added: { public: false }, card_republished: false });
+    expect((await ok(no, 'rdv_status')).public_pointer).toBe(false);
+  });
+
+  it('a user who said no to a public card at setup keeps that when an address is added', async () => {
+    const { s } = await init('said-no', { emails: ['alex.said-no@example.com'], public_pointer: false });
+    expect(await ok(s, 'rdv_addresses', { action: 'add', address: 'alex.second@example.com', public: true })).toMatchObject({ card_republished: false });
+    expect((await ok(s, 'rdv_status')).public_pointer).toBe(false);
+  });
+
   it('no relay answers: the agent is made all the same, and the result says nobody can find it yet', { timeout: 60_000 }, async () => {
     const { r } = await init('offline', { emails: ['alex.offline@example.com'], relays: ['ws://127.0.0.1:9'] });
     expect(r).toMatchObject({ created: true, card: { published: false, note: expect.stringContaining('nobody can find your user') } });

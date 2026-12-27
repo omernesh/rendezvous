@@ -60,7 +60,12 @@ export async function decide(d: Decision): Promise<{ status: number; html: strin
     d.log('it no longer needed you; the call ran as your assistant asked');
     return page(200, pages.donePage({ agent, title: 'No longer needed you', text: 'This changed so that it no longer needed your decision: it ran as your assistant asked, and your answer decided nothing. Your assistant sees the result in its inbox.', csrf }));
   }
-  const v = out.value as { approved?: boolean; answer?: string } | undefined;
+  const v = out.value as { approved?: boolean; answer?: string; invite?: { accepted?: boolean; error?: string } } | undefined;
+  // rdv_init made the agent, but its invite could not be sent (no relay reachable): that is not done (NOTES 186).
+  if (decision === 'approve' && v?.invite?.accepted === false && v.invite.error) {
+    d.log('approved on the approval page, but the invite could not be sent');
+    return page(200, pages.donePage({ agent, title: 'Not connected', text: v.invite.error.replace(/^rdv_init failed: /, ''), csrf, bad: true }));
+  }
   const no = decision === 'decline' || v?.approved === false;
   d.log(`${no ? 'declined' : 'approved'} on the approval page`);
   return page(

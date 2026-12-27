@@ -141,6 +141,8 @@ export function reissueCard(
 ): AddressCard {
   return resignCard(key, card, {
     discovery: discovery.addresses.length || discovery.public_pointer ? { addresses: discovery.addresses.map((a) => ({ ...a })), public_pointer: discovery.public_pointer } : undefined,
+    // Turning the pointer on makes the card a public one, as at setup (NOTES 186).
+    ...(discovery.public_pointer && !card.discovery?.public_pointer ? { policy: { ...card.policy, public: true } } : {}),
   }, now);
 }
 
@@ -176,7 +178,7 @@ export function reissueCardAgentName(key: AgentKey, card: AddressCard, name: str
   return resignCard(key, card, { agent_name: name === null ? undefined : cleanAgentName(name) }, now);
 }
 
-function resignCard(key: AgentKey, card: AddressCard, change: Partial<Pick<CardBody, 'discovery' | 'capabilities' | 'rendezvous' | 'agent_name'>>, now: Date): AddressCard {
+function resignCard(key: AgentKey, card: AddressCard, change: Partial<Pick<CardBody, 'discovery' | 'capabilities' | 'rendezvous' | 'agent_name' | 'policy'>>, now: Date): AddressCard {
   if (card.id !== key.id) throw new Error('card belongs to another key');
   const prev = parseTimestamp(card.created) ?? 0;
   const created = new Date(Math.max(now.getTime(), prev) + 1000);

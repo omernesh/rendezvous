@@ -12,6 +12,7 @@ import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { groupTaskKey, newcomerKey } from '@rendezvous/cli/lib';
 import { browserLikely, openerFor } from '../src/page/index.js';
+import { decide } from '../src/page/decide.js';
 import { phraseOf } from '../src/server.js';
 import { makeSide, ok, phraseFromHumanLog, type Side, waitEvent } from './flow.js';
 
@@ -128,6 +129,15 @@ async function asked(page: { now?: () => number; ttlMs?: number; lingerMs?: numb
 const choosePin = (b: Browser, page: Res) => b.submit(page, { pin: PIN, again: PIN });
 
 describe('the approval page on this computer (issue #169)', () => {
+  it('an invite that could not be sent is not shown as done (NOTES 186)', async () => {
+    const item = { form: { digest: 'd', message: 'm', properties: { approve: { type: 'boolean', title: 'Connect' } }, required: ['approve'] }, busy: false } as never;
+    const shown: Record<string, unknown>[] = [];
+    const pages = { donePage: (p: Record<string, unknown>) => (shown.push(p), ''), approvalPage: () => '' } as never;
+    const value = { created: true, invite: { accepted: false, error: 'rdv_init failed: The relays named in the invite link could not be reached.' } };
+    await decide({ pages, item, agent: {} as never, form: new URLSearchParams({ decision: 'approve', digest: 'd' }), csrf: '', answer: async () => ({ kind: 'done', value }), replaceForm: () => item, drop: () => {}, log: () => {} } as never);
+    expect(shown).toEqual([expect.objectContaining({ title: 'Not connected', text: 'The relays named in the invite link could not be reached.', bad: true })]);
+  });
+
   it('opens in the browser, takes a new PIN once, approves, and never asks this browser for the PIN again', async () => {
     const c = await asked();
     expect((await ok(c.john, 'rdv_status')).approval).toContain('approval page');

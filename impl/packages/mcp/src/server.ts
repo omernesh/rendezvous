@@ -773,6 +773,11 @@ const ASK_PUBLIC =
   'nothing was created yet. Tell your user first: "Your address goes on a public card on the relays, so anyone who knows it can find you and ask to connect; nobody gets through until you approve." ' +
   'Recommend yes and wait for their answer. Then call rdv_init again with public_pointer: true, or false if they do not want that (they are then reachable by invite link). Only pass true when they agreed.';
 
+/** The same question for the first address of an agent made without one, from an invite link (NOTES 186). */
+const ASK_PUBLIC_FIRST =
+  'nothing was added yet. Tell your user first: "Your address goes on a public card on the relays, so anyone who knows it can find you and ask to connect; nobody gets through until you approve." ' +
+  'Recommend yes and wait for their answer. Then call this again with public: true, or false if they do not want that (nobody can then find them by it). Only pass true when they agreed.';
+
 /** What setup tells the user once their card is out. */
 const PUBLIC_NOW =
   'their address is now on a public card, so people who know it can find them and ask to connect, and they decide each time. To undo it they can say "take my email off my public card" (rdv_addresses, make_private)';
@@ -1431,9 +1436,9 @@ const invokeWords = (uris: readonly string[], limits: CapabilityLimits = {}): st
 /** A probe answer, in words for the human. The grantor wrote its card; its address claim proves nothing. */
 function describeCandidate(c: GrantCandidate): string {
   return [
-    `Answer to your discovery probe for: ${isPlain(asAddress(c.to_hint)) ? c.to_hint : '(unrecognized address)'}`,
+    // One line: Claude Code folds a form after it, and the fingerprint is what the human compares (NOTES 186).
+    `Fingerprint: ${safe(fingerprint(c.grant.from))}, answering your discovery probe for: ${isPlain(asAddress(c.to_hint)) ? c.to_hint : '(unrecognized address)'}`,
     `From agent: ${safe(c.grant.from)}`,
-    `Fingerprint: ${safe(fingerprint(c.grant.from))}`,
     `Its card claims that address (self-asserted; anyone who saw the probe can answer, so compare the fingerprint with the person through another channel).`,
   ].join('\n');
 }
@@ -3268,14 +3273,18 @@ export class RdvMcpServer {
       {
         action: z.enum(['list', 'add', 'remove', 'make_private']),
         address: z.string().max(320).optional().describe('An email address, or a phone number in E.164 with a leading + (add, remove, make_private)'),
-        public: z.boolean().optional().describe('add: list it on the card so the agent is findable by it (default true)'),
+        public: z.boolean().optional().describe('add: list it on the card so the agent is findable by it (default true; for the first address of an agent that has none, ask your user and say which)'),
       },
       async (a) => {
         if (!home.initialized()) throw new ToolError(`no agent at ${home.dir} yet: call rdv_init first`);
         if (a.action === 'list') return { addresses: addressViews(home.readConfig()).map(addressOut) };
         if (!a.address) throw new ToolError(`address is required to ${a.action}`);
         if (a.action !== 'add' && a.public !== undefined) throw new ToolError('public applies to add only');
-        if (a.action === 'add') strictAddress(a.address);
+        if (a.action === 'add') {
+          strictAddress(a.address);
+          const config = home.readConfig();
+          if (a.public === undefined && !config.public_pointer && config.addresses.length === 0) throw new ToolError(ASK_PUBLIC_FIRST);
+        }
         const r = await changeAddress(home, a.action === 'add' ? { add: a.address, public: a.public } : a.action === 'remove' ? { remove: a.address } : { makePrivate: a.address });
         this.resubscribe();
         return {

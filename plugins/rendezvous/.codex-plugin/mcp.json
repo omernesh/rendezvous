@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "rendezvous": {
+      "command": "node",
+      "args": ["./server/start.mjs"],
+      "cwd": "."
+    }
+  }
+}

@@ -520,6 +520,10 @@ export interface AddressChange {
  * a relay failure changes nothing (try again). A private address changes
  * config.json only. A running `rdv listen` / rdv-mcp re-subscribes when it
  * sees the new card (watchTopics). Contacts are never touched.
+ *
+ * The first address of an agent made without one (from an invite link), added
+ * as public in so many words, turns the public pointer on: nobody was asked at
+ * setup, and without it no lookup would ever find them (NOTES 186).
  */
 export async function changeAddress(
   home: Home,
@@ -536,6 +540,7 @@ export async function changeAddress(
     const had = config.addresses.find(same);
     let next: ConfigAddress[];
     let entry: ConfigAddress;
+    const publicPointer = config.public_pointer || ('add' in op && op.public === true && config.addresses.length === 0);
     if ('add' in op) {
       if (had) throw new CliError(`${addr.value} is already one of this agent's addresses (${had.private ? 'private' : 'public'}); ${had.private ? 'to make it public, remove it and add it again' : 'to take it off the card, make it private'}`);
       if (config.addresses.length >= MAX_ADDRESSES) throw new CliError(`this agent already has ${config.addresses.length} addresses, the most it may hold; remove one first`);
@@ -553,7 +558,7 @@ export async function changeAddress(
       published: [],
     };
     if (!entry.private) {
-      const { removed } = agent.setAddresses(next.filter((a) => !a.private), { publicPointer: config.public_pointer });
+      const { removed } = agent.setAddresses(next.filter((a) => !a.private), { publicPointer });
       result.card_created = agent.card.created;
       try {
         result.published = await agent.publishPointers(removed);
@@ -563,7 +568,7 @@ export async function changeAddress(
     }
     // The card, then the config, both under the lock: a listener follows the card (watchTopics).
     home.writeAgentState(agent.toJSON());
-    home.writeConfig({ ...config, addresses: next });
+    home.writeConfig({ ...config, addresses: next, public_pointer: publicPointer, ...(publicPointer ? { policy: { ...config.policy, public: true } } : {}) });
     // Then the contacts, which keep the old card until they get this one (issue #45).
     if (!entry.private) withCardSent(result, await agent.sendCardUpdates());
     return result;
@@ -583,7 +588,7 @@ export async function addressList({ home, out }: Ctx): Promise<void> {
 
 function visibility(values: Ctx['values']): boolean | undefined {
   if (values.public === true && values.private === true) throw new CliError('give --public or --private, not both', 2);
-  return values.private === true ? false : true;
+  return values.private === true ? false : values.public === true ? true : undefined;
 }
 
 export async function addressAdd({ home, out, values, positionals }: Ctx): Promise<void> {

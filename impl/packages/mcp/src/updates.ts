@@ -41,6 +41,7 @@ const PLUGIN_UPDATE = 'first "claude plugin marketplace update rendezvous", then
 const HOW: Record<InstallKind, string> = {
   plugin:
     `With the Claude Code plugin they run in their own terminal: ${PLUGIN_UPDATE}; then they restart Claude Code. ` +
+    'In Codex they run: codex plugin marketplace upgrade rendezvous, then codex plugin add rendezvous@rendezvous, and restart it. ' +
     'In Cursor they update the plugin under Customize. In Gemini CLI they run in their own terminal: gemini extensions update rendezvous, then restart it.',
   full:
     'They run the installer again in their own terminal (the one-line command at https://rendezvous.nesher.co/#install), then restart this app. ' +

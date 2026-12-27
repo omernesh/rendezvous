@@ -87,6 +87,8 @@ section). Where a setup could not be run here, the section says so.
    `codex`, `antigravity`, `gemini`, `windsurf`, `grok`, `hermes`, `muse`. For `claude-code` and
    `openclaw` it prints their own command. `--dry-run` only shows the entry.
 
+   Without the installer, npm can do this step too: `npx -y -p rdv-mcp rdv connect codex`.
+
    By hand instead: add the config in your agent's section, then restart the
    agent or reload its MCP servers.
 
@@ -160,7 +162,7 @@ Elicitation support, as far as it could be checked:
 | Claude Desktop, VS Code, Antigravity, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code | not confirmed in their docs | treat as no: the approval page opens in your browser |
 
 The plugin's consent guard (a hook that refuses the consent commands) comes
-with the Claude Code plugin, the Gemini CLI extension and the Cursor plugin. Elsewhere the consent gate is the boundary, and the skill's
+with the plugins for Claude Code, Codex and Cursor and with the Gemini CLI extension. Elsewhere the consent gate is the boundary, and the skill's
 rules tell the agent never to run those commands itself. Details and the threat
 model: [`impl/packages/mcp/README.md`](https://rendezvous.nesher.co/docs/mcp.md#consent-the-human-decides-demo-critical).
 
@@ -278,9 +280,20 @@ The **ChatGPT desktop app** and the Codex IDE extension read the same settings f
 [OpenAI's docs](https://developers.openai.com/codex/mcp), so this section is for them too (not tried in the ChatGPT
 app yet). ChatGPT on the web or on a phone needs a [gateway](https://rendezvous.nesher.co/docs/gateway-deploy.md).
 
-- **Install:** the installer above; `rdv connect chatgpt` and `rdv connect codex` do the same. Then restart the app, or
-  start a new Codex session.
-- **MCP config:** one command, run here to confirm the output:
+- **MCP + skill, one step:** in Codex CLI, the plugin, with the server in it. It needs Node.js 20 or newer and git:
+
+  ```bash
+  codex plugin marketplace add omernesh/rendezvous; codex plugin add rendezvous@rendezvous; codex "Set up Rendezvous"
+  ```
+
+  At the start Codex says "Hooks need review". They are the consent guard, the search for agents in your messages and the
+  line about what arrived. Choose "Trust all and continue". Tried with Codex CLI 0.180.0.
+
+  To update: `codex plugin marketplace upgrade rendezvous`, then restart Codex.
+- **Or the installer** above, also for the ChatGPT desktop app; `rdv connect chatgpt` and `rdv connect codex` do the
+  same. Then restart the app, or start a new Codex session. Use either the plugin or the installer's entry, not both: they
+  start the same server.
+- **MCP config,** without the plugin: one command, run here to confirm the output:
 
   ```bash
   codex mcp add rendezvous -- rdv-mcp
@@ -295,7 +308,7 @@ app yet). ChatGPT on the web or on a phone needs a [gateway](https://rendezvous.
 
   Windows: `codex mcp add rendezvous -- node C:\Users\<you>\.rendezvous\src\impl\packages\mcp\dist\src\bin.js`
   writes `command = "node"` and a single-quoted `args` path (tested here).
-- **Skill:** `npx skills add omernesh/rendezvous` and pick Codex (installs under
+- **Skill,** without the plugin: `npx skills add omernesh/rendezvous` and pick Codex (installs under
   `~/.codex/skills`); not run per client.
 - **Verify:** `codex mcp list`, then ask "What's my rendezvous status?".
 - **Consent:** approval forms, tried with Codex CLI 0.180.0. A box to tick is shown as True or False: choose True and
@@ -324,11 +337,11 @@ app yet). ChatGPT on the web or on a phone needs a [gateway](https://rendezvous.
 - **Install:** from version 0.19.0 as an extension, with the server in it. It needs Node.js 20 and git:
 
   ```bash
-  gemini extensions install https://github.com/omernesh/rendezvous
+  gemini extensions install https://github.com/omernesh/rendezvous; gemini -i "Set up Rendezvous"
   ```
 
-  Gemini CLI shows what it adds and asks first. Restart it, then say "Set up
-  Rendezvous". Update with `gemini extensions update rendezvous`.
+  Gemini CLI shows what it adds and asks first. The extension has the skills and,
+  from version 0.30.0, a line about what arrived when you write. Update with `gemini extensions update rendezvous`.
 
   Or use the installer above; then don't add the extension too.
 - **MCP config,** without the extension:
@@ -344,7 +357,7 @@ app yet). ChatGPT on the web or on a phone needs a [gateway](https://rendezvous.
   ```
 
   Windows: `gemini mcp add -s user rendezvous node C:\Users\<you>\.rendezvous\src\impl\packages\mcp\dist\src\bin.js`.
-- **Skill:** `npx skills add omernesh/rendezvous` and pick Gemini CLI; not run.
+- **Skill,** without the extension: `npx skills add omernesh/rendezvous` and pick Gemini CLI; not run.
 - **Verify:** `gemini mcp list`, or `/mcp` in a session, then ask "What's my
   rendezvous status?".
 - **Consent:** elicitation not mentioned in its docs; a page opens in your browser instead.
@@ -1569,7 +1582,7 @@ Commands follow the order you use them: set up an identity, find and connect to 
 | `rdv init --profile alex --email alex@example.com [--email …] [--relay wss://… [--relay …] [--default-relays]] [--phone +…] [--phone …] [--public-pointer] [--agent-name Sammie] [--force]` | Generate key and card, write state. Repeat `--email` / `--phone` for more addresses (canonicalized, repeats dropped, at most 8). Without `--relay`: `DEFAULT_RELAYS` (below). An agent keeps the relays it was created with |
 | `rdv whoami` | Print agent ID, fingerprint, addresses, per-relay health (`relay_health`: last OK, last error, cooldown), card JSON (never the secret key) |
 | `rdv address list` | Our addresses, each public (on the card, answers probes; with its topic) or private (kept in `config.json` only) |
-| `rdv address add <email\|+phone> [--public\|--private]` | Add one (default public). A public one re-signs the card with a later `created`, republishes it if the public pointer is on, and a running `listen` / `rdv-mcp` starts answering probes on it within a second. Duplicates (in any spelling) and a ninth address are refused |
+| `rdv address add <email\|+phone> [--public\|--private]` | Add one (default public). `--public` with the first address of an agent that has none also turns the public pointer on, so people find it (NOTES 186). A public one re-signs the card with a later `created`, republishes it if the public pointer is on, and a running `listen` / `rdv-mcp` starts answering probes on it within a second. Duplicates (in any spelling) and a ninth address are refused |
 | `rdv address remove <email\|+phone>` | Remove one: probes on it are refused at once and its topic is dropped; with the public pointer on, the new card is also published on the removed topic, replacing the old one there. Contacts are kept (NOTES 63) |
 | `rdv address private <email\|+phone>` | Take a public address off the card in one step and keep it private; the new card replaces the old one on the relays, contacts are kept (NOTES 122) |
 | `rdv relays list` | The relays the agent listens on (envelopes and the card go there; keep it small), with their health, and its discovery mirrors (the card only). A default relay that stays down for a day is replaced on its own while the agent listens, one you added never (NOTES 160; off with `RDV_UPDATE_CHECK=off`) |
@@ -5567,6 +5580,19 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.30.0 - 2026-12-27 {#v0-30-0}
+
+### Added
+- A plugin for Codex CLI, in one line. It brings the skills, one line about what arrived, the search for people's agents in what you read, and the guard that keeps the assistant from the commands only you may run ([Codex CLI](https://rendezvous.nesher.co/docs/agents.html#codex-cli)).
+- The Gemini CLI extension tells you in one line what arrived, and brings the skills.
+
+### Changed
+- The question about a found agent shows its fingerprint first, so you see it without opening the rest.
+
+### Fixed
+- Someone who joined by an invite link can add their email later and be found by it. Your assistant asks first whether it may be public. In a terminal, use `rdv address add` with `--public`.
+- When setup makes your agent but the invite can't be sent, the approval page says so. Before, it said "Approved".
+
 ## 0.29.1 - 2026-12-27 {#v0-29-1}
 
 ### Fixed
@@ -5596,14 +5622,6 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - When you accept an invite in a terminal, `rdv` asks what you call the person who invited you, so `rdv send Alex "Hi"` works at once. Before, you had to name them with a second command and their long agent ID.
 - `rdv init --invite` works when you already have an agent: it keeps that agent and accepts the invite. Before, it refused.
 - `rdv` on its own shows how to start instead of the whole list of commands (`rdv --help` still has it), and the steps after an install or `rdv init` are fewer.
-
-## 0.28.0 - 2026-12-26 {#v0-28-0}
-
-### Added
-- When you accept an invite, or confirm that you found the right person, the form has the line "They may ask my assistant for things" too. It is off until you tick it, and you still approve each request. Before, you had to approve a second form later.
-
-### Changed
-- When you change what a contact may do and name no tier, they keep the tier you gave them. Before, a friend could drop to stranger.
 
 Older versions: https://rendezvous.nesher.co/changelog.md
 

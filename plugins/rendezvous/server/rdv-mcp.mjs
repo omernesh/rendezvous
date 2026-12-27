@@ -32458,7 +32458,7 @@ import { createHash as createHash2 } from "node:crypto";
 import { appendFileSync as appendFileSync2, existsSync as existsSync4, readFileSync as readFileSync5, rmSync as rmSync5, statSync as statSync4 } from "node:fs";
 
 // packages/core/dist/version.js
-var VERSION = "0.29.1";
+var VERSION = "0.30.0";
 
 // packages/core/dist/agent.js
 import { EventEmitter } from "node:events";
@@ -35128,7 +35128,9 @@ function probeCard(key, card) {
 }
 function reissueCard(key, card, discovery, now = /* @__PURE__ */ new Date()) {
   return resignCard(key, card, {
-    discovery: discovery.addresses.length || discovery.public_pointer ? { addresses: discovery.addresses.map((a) => ({ ...a })), public_pointer: discovery.public_pointer } : void 0
+    discovery: discovery.addresses.length || discovery.public_pointer ? { addresses: discovery.addresses.map((a) => ({ ...a })), public_pointer: discovery.public_pointer } : void 0,
+    // Turning the pointer on makes the card a public one, as at setup (NOTES 186).
+    ...discovery.public_pointer && !card.discovery?.public_pointer ? { policy: { ...card.policy, public: true } } : {}
   }, now);
 }
 function reissueCardCapabilities(key, card, capabilities, now = /* @__PURE__ */ new Date()) {
@@ -57775,6 +57777,7 @@ async function changeAddress(home, op) {
     const had = config2.addresses.find(same);
     let next;
     let entry;
+    const publicPointer = config2.public_pointer || "add" in op && op.public === true && config2.addresses.length === 0;
     if ("add" in op) {
       if (had)
         throw new CliError(`${addr.value} is already one of this agent's addresses (${had.private ? "private" : "public"}); ${had.private ? "to make it public, remove it and add it again" : "to take it off the card, make it private"}`);
@@ -57795,7 +57798,7 @@ async function changeAddress(home, op) {
       published: []
     };
     if (!entry.private) {
-      const { removed } = agent.setAddresses(next.filter((a) => !a.private), { publicPointer: config2.public_pointer });
+      const { removed } = agent.setAddresses(next.filter((a) => !a.private), { publicPointer });
       result2.card_created = agent.card.created;
       try {
         result2.published = await agent.publishPointers(removed);
@@ -57804,7 +57807,7 @@ async function changeAddress(home, op) {
       }
     }
     home.writeAgentState(agent.toJSON());
-    home.writeConfig({ ...config2, addresses: next });
+    home.writeConfig({ ...config2, addresses: next, public_pointer: publicPointer, ...publicPointer ? { policy: { ...config2.policy, public: true } } : {} });
     if (!entry.private)
       withCardSent(result2, await agent.sendCardUpdates());
     return result2;
@@ -66487,6 +66490,10 @@ async function decide(d) {
     return page(200, pages.donePage({ agent, title: "No longer needed you", text: "This changed so that it no longer needed your decision: it ran as your assistant asked, and your answer decided nothing. Your assistant sees the result in its inbox.", csrf }));
   }
   const v = out.value;
+  if (decision === "approve" && v?.invite?.accepted === false && v.invite.error) {
+    d.log("approved on the approval page, but the invite could not be sent");
+    return page(200, pages.donePage({ agent, title: "Not connected", text: v.invite.error.replace(/^rdv_init failed: /, ""), csrf, bad: true }));
+  }
   const no = decision === "decline" || v?.approved === false;
   d.log(`${no ? "declined" : "approved"} on the approval page`);
   return page(200, pages.donePage({
@@ -68041,7 +68048,7 @@ function isNewer(a, b) {
 }
 var PLUGIN_UPDATE = 'first "claude plugin marketplace update rendezvous", then "claude plugin update rendezvous@rendezvous"';
 var HOW = {
-  plugin: `With the Claude Code plugin they run in their own terminal: ${PLUGIN_UPDATE}; then they restart Claude Code. In Cursor they update the plugin under Customize. In Gemini CLI they run in their own terminal: gemini extensions update rendezvous, then restart it.`,
+  plugin: `With the Claude Code plugin they run in their own terminal: ${PLUGIN_UPDATE}; then they restart Claude Code. In Codex they run: codex plugin marketplace upgrade rendezvous, then codex plugin add rendezvous@rendezvous, and restart it. In Cursor they update the plugin under Customize. In Gemini CLI they run in their own terminal: gemini extensions update rendezvous, then restart it.`,
   full: `They run the installer again in their own terminal (the one-line command at https://rendezvous.nesher.co/#install), then restart this app. With the Claude Code plugin they also run: ${PLUGIN_UPDATE}.`,
   extension: "They download the new extension from https://rendezvous.nesher.co/#install and open it, as they did the first time, then restart this app.",
   npm: "They run in their own terminal: npm install -g rdv-mcp@latest, then restart this app.",
@@ -68249,6 +68256,7 @@ var SERVICE_FULL_MS = 5 * 6e4;
 var FULL_ONLY_PREFIXES = ["what the OS runs", "it runs with", "the task has", "the unit runs", "a drop-in"];
 var quickReason = (r) => !FULL_ONLY_PREFIXES.some((p) => r.startsWith(p));
 var ASK_PUBLIC = 'nothing was created yet. Tell your user first: "Your address goes on a public card on the relays, so anyone who knows it can find you and ask to connect; nobody gets through until you approve." Recommend yes and wait for their answer. Then call rdv_init again with public_pointer: true, or false if they do not want that (they are then reachable by invite link). Only pass true when they agreed.';
+var ASK_PUBLIC_FIRST = 'nothing was added yet. Tell your user first: "Your address goes on a public card on the relays, so anyone who knows it can find you and ask to connect; nobody gets through until you approve." Recommend yes and wait for their answer. Then call this again with public: true, or false if they do not want that (nobody can then find them by it). Only pass true when they agreed.';
 var PUBLIC_NOW = 'their address is now on a public card, so people who know it can find them and ask to connect, and they decide each time. To undo it they can say "take my email off my public card" (rdv_addresses, make_private)';
 var SERVICE_YIELD_MS = 6e4;
 var ToolError = class extends Error {
@@ -68676,9 +68684,9 @@ var otherCapabilities = (scope) => allowedCapabilities(scope).filter((u) => !MEE
 var invokeWords = (uris, limits = {}) => uris.length ? `, may also invoke: ${uris.map((u) => `${safe4(u)}${limitWords(limits[u])}`).join(", ")}` : "";
 function describeCandidate(c) {
   return [
-    `Answer to your discovery probe for: ${isPlain(address(c.to_hint)) ? c.to_hint : "(unrecognized address)"}`,
+    // One line: Claude Code folds a form after it, and the fingerprint is what the human compares (NOTES 186).
+    `Fingerprint: ${safe4(fingerprint(c.grant.from))}, answering your discovery probe for: ${isPlain(address(c.to_hint)) ? c.to_hint : "(unrecognized address)"}`,
     `From agent: ${safe4(c.grant.from)}`,
-    `Fingerprint: ${safe4(fingerprint(c.grant.from))}`,
     `Its card claims that address (self-asserted; anyone who saw the probe can answer, so compare the fingerprint with the person through another channel).`
   ].join("\n");
 }
@@ -70259,7 +70267,7 @@ ${approveNote(mcp.server.getClientVersion()?.name, form.properties)}`, requested
     this.tool("rdv_addresses", `Manage this agent's own email addresses and phone numbers (the owner's setup, not a decision about anyone else). list: all of them. add: a new one; public (the default) lists it on the card, so a probe or lookup for it finds this agent, and starts listening on it at once; public: false keeps it in local config only, nobody can find the agent by it. remove: stop answering probes on it and republish the card without it; contacts are kept. make_private: in one step, take a public address off the card and keep it private ("take my email off my public card"); contacts are kept. Only add an address your user gave you as theirs. At most ${MAX_ADDRESSES}.`, {
       action: external_exports.enum(["list", "add", "remove", "make_private"]),
       address: external_exports.string().max(320).optional().describe("An email address, or a phone number in E.164 with a leading + (add, remove, make_private)"),
-      public: external_exports.boolean().optional().describe("add: list it on the card so the agent is findable by it (default true)")
+      public: external_exports.boolean().optional().describe("add: list it on the card so the agent is findable by it (default true; for the first address of an agent that has none, ask your user and say which)")
     }, async (a) => {
       if (!home.initialized())
         throw new ToolError(`no agent at ${home.dir} yet: call rdv_init first`);
@@ -70269,8 +70277,12 @@ ${approveNote(mcp.server.getClientVersion()?.name, form.properties)}`, requested
         throw new ToolError(`address is required to ${a.action}`);
       if (a.action !== "add" && a.public !== void 0)
         throw new ToolError("public applies to add only");
-      if (a.action === "add")
+      if (a.action === "add") {
         strictAddress(a.address);
+        const config2 = home.readConfig();
+        if (a.public === void 0 && !config2.public_pointer && config2.addresses.length === 0)
+          throw new ToolError(ASK_PUBLIC_FIRST);
+      }
       const r = await changeAddress(home, a.action === "add" ? { add: a.address, public: a.public } : a.action === "remove" ? { remove: a.address } : { makePrivate: a.address });
       this.resubscribe();
       return {

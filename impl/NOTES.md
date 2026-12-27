@@ -6463,6 +6463,35 @@ different candidates. Whatever is left then goes unchecked, by its characters.
   have the same rule; `texts` in `vectors/mark-v1.json` got four cases for it,
   and the existing ones didn't change.
 
+## 186. The first ten minutes: Codex, Gemini and people who came by an invite
+
+Six ways in were walked through with 0.29.0 (issue #280). What that changed:
+
+- **Codex reads our Claude Code plugin,** but not its server: it fills in no
+  `${CLAUDE_PLUGIN_ROOT}` there. `.codex-plugin/` names the same skills and
+  hooks, and has a server entry with paths relative to `cwd`, which Codex sets
+  to the plugin's folder. With the plugin, Codex gets the consent guard, the
+  search for agents and the news line. With the installer it gets none of them.
+  Codex asks once at the start whether to trust the hooks.
+- **The plugin and the installer's entry don't go together.** Both would start a
+  server named `rendezvous`.
+- **Gemini CLI reads skills only from `skills/` in the extension's top folder,**
+  which is this repository's, and has no setting for another place. So
+  `npm run bundle` copies them there, and a test compares the two. A link would
+  become a text file on many Windows checkouts. The skills installer
+  (`npx skills add`) shows each skill once. Edit `plugins/rendezvous/skills`.
+- **The news line in Gemini** comes with the user's message (`BeforeAgent`).
+- **An agent made from an invite has no address,** and with it the public pointer
+  was off for good: an email added later was found by nobody. The first address
+  now turns it on, when it is added as public in so many words: `public: true`,
+  or `--public`. Without that, `rdv_addresses` answers with the question from
+  setup and adds nothing. An agent that has an address keeps what its owner said
+  at setup. `rdv address add` without `--public` works as before.
+- **The approval page said "Approved"** when setup had made the agent but its
+  invite could not be sent. It now shows the error.
+- **The form for a found agent starts with the fingerprint:** Claude Code shows
+  only the first line after the title and folds the rest.
+
 ## Not implemented yet
 
 

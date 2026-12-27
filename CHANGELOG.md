@@ -6,6 +6,19 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.30.0 - 2026-12-27 {#v0-30-0}
+
+### Added
+- A plugin for Codex CLI, in one line. It brings the skills, one line about what arrived, the search for people's agents in what you read, and the guard that keeps the assistant from the commands only you may run ([Codex CLI](https://rendezvous.nesher.co/docs/agents.html#codex-cli)).
+- The Gemini CLI extension tells you in one line what arrived, and brings the skills.
+
+### Changed
+- The question about a found agent shows its fingerprint first, so you see it without opening the rest.
+
+### Fixed
+- Someone who joined by an invite link can add their email later and be found by it. Your assistant asks first whether it may be public. In a terminal, use `rdv address add` with `--public`.
+- When setup makes your agent but the invite can't be sent, the approval page says so. Before, it said "Approved".
+
 ## 0.29.1 - 2026-12-27 {#v0-29-1}
 
 ### Fixed

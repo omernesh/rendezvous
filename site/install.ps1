@@ -34,9 +34,9 @@
 
   # The release to download and the SHA-256 of its files. Written by impl/scripts/release.mjs, never by hand.
   # Without a release here, the installer builds from source.
-  $Release = '0.29.1'
-  $ShaRdv = 'b241af1668ddcdc092b125b68253bcfdc630f296bc2d977a2d9913bc853c0e45'
-  $ShaRdvMcp = 'da5d5991f14666322766e02e7e434e414125ee7516d9a810b16eb86f15296321'
+  $Release = '0.30.0'
+  $ShaRdv = '49d111787a6ab858d04fa6ec5f7b5bee421641012ad4e8bb5aba529fb8a42977'
+  $ShaRdvMcp = '01286fc3c126d1a1a6a6d8f0dd49993ef5e24bf7be655bc2d26e03d77e767509'
   $ShaLicenses = '24d2c07f789bcb1ed409a9aeab37fc256bd68b35cab87b5b932c41ec5c7524cd'
   $ReleaseUrl = 'https://github.com/omernesh/rendezvous/releases/download'
   # A folder holding this file was filled by this installer from a release.
