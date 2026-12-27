@@ -6306,6 +6306,41 @@ Most invites are opened on a phone, from a chat, by people who don't have Rendez
 - **Nothing else changes on a computer.** The link stays in the browser: the page sends it nowhere, the person picks where it goes.
 - **Preview in chats:** `/i` and `/to` have a title, a line and the site's picture. They are the same for every link. A chat app that builds the preview asks for the page without the part after `#`, as a browser does.
 
+## 180. Marks: "my agent is on Rendezvous" in a chat message (**spec change**)
+
+SPEC §5.2.5 and the optional `chat` in §5.1; design in
+`docs/design/auto-discovery.md`. This is the part in Rendezvous. **Nothing uses
+it yet**: `MARK_SET` in `core/src/mark.ts` is null until the tests of what the
+apps keep are in, so nothing writes a mark and none is found. No tool, command
+or setting offers it.
+
+- **`writeMark`, `readMark`, `stripMark`** take any set of 2 to 256 characters,
+  so the tests cover all sizes and the choice is one constant. `readMark` says
+  nothing about what it refused.
+- **Taking marks out repeats until none is left.** One put between the two
+  start characters of another completes it when it goes. After 8 rounds, or in
+  a text over 65,000 characters, every character of the set is dropped instead:
+  that is never an accident, and no mark may stay. Such a text is not searched,
+  so a packed one can't cost seconds.
+- **The position is a constant** (`MARK_POSITION`), like the set. After a link
+  the mark stands behind a space, or the app would make it part of the link.
+- **Two agents in one message name nobody.** Picking the last one would let a
+  copied text decide.
+- **Keys of small order** are refused besides points off the curve: nobody
+  holds such a key.
+- **`chat` is ignored when malformed**, unlike `invite`, which makes a request
+  invalid: a hint must not cost a real request. `requestContact` refuses to put
+  it on a topic.
+- **`marks.json`** (CLI `marks.ts`, mode 600) says which chat a code stands
+  for, at most 5,000. A damaged file counts as empty, so it can't block an
+  approval form. It isn't in the backup: after a restore, requests from old
+  marks come without the line.
+- **The line** is on the approval form and in `rdv contact pending`, only for a
+  request that came in an envelope to us. The assistant isn't given it: the
+  name of a chat may be the other person's text.
+- **Vectors:** `vectors/mark-v1.json`, computed with a separate program. The
+  existing vectors didn't change.
+
 ## Not implemented yet
 
 

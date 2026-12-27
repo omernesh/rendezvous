@@ -36883,6 +36883,23 @@ function inviteShareText(url2, opts = { expires: "" }) {
 ${url2}`;
 }
 
+// packages/core/dist/mark.js
+var CODE = 4;
+var CHECK2 = 3;
+var LENGTH = 1 + 32 + CODE + CHECK2;
+var TAG = utf8ToBytes("rdv1/mark\0");
+function codeBytes(s2) {
+  if (typeof s2 !== "string" || !/^[a-z2-7]{7}$/.test(s2))
+    return null;
+  try {
+    const b = b32decode(s2);
+    return b.length === CODE && b32encode(b) === s2 && b.some((x) => x !== 0) ? b : null;
+  } catch {
+    return null;
+  }
+}
+var isChatCode = (s2) => codeBytes(s2) !== null;
+
 // packages/core/dist/contact.js
 var TIERS = ["spouse", "family", "friend", "colleague", "business", "stranger"];
 var isTier = (t) => typeof t === "string" && TIERS.includes(t);
@@ -37027,6 +37044,8 @@ function contactNames(c) {
 function createContactRequest(key, card, opts) {
   if (opts.invite !== void 0 && !isInviteSecret(opts.invite))
     throw new Error("not an invite secret");
+  if (opts.chat !== void 0 && !isChatCode(opts.chat))
+    throw new Error("not a chat code");
   return signDoc({
     v: 1,
     type: "rdv/contact-request",
@@ -37037,7 +37056,8 @@ function createContactRequest(key, card, opts) {
     greeting: opts.greeting,
     capabilities_offered: opts.capabilities ?? ["a2a/0.3"],
     ts: (opts.now ?? /* @__PURE__ */ new Date()).toISOString(),
-    ...opts.invite !== void 0 ? { invite: opts.invite } : {}
+    ...opts.invite !== void 0 ? { invite: opts.invite } : {},
+    ...opts.chat !== void 0 ? { chat: opts.chat } : {}
   }, key);
 }
 function createGrant(key, card, request, opts) {
@@ -38973,13 +38993,13 @@ var GroupBook = class {
       ts: ts(now)
     });
     const scope = groupScope(opts.scope);
-    const join11 = createGroupJoin(key, { group, to: key.id, inviteRef: null, state: state2, card, scope, now });
+    const join12 = createGroupJoin(key, { group, to: key.id, inviteRef: null, state: state2, card, scope, now });
     const record2 = {
       group,
       status: "active",
       state: state2,
       history: [{ epoch: 0, hash: docHash(state2), from: key.id }],
-      joins: { [key.id]: join11 },
+      joins: { [key.id]: join12 },
       approved: [],
       newcomers: {},
       policy: opts.policy ?? "ask",
@@ -39104,13 +39124,13 @@ var GroupBook = class {
     if (!this.makeRoom())
       throw new Error(`already in ${GROUP_LIMITS.groups} groups`);
     const scope = groupScope(opts.scope);
-    const join11 = createGroupJoin(key, { group: inv.group, to: inv.from, inviteRef: inv.id, state: inv.state, card, scope, now });
+    const join12 = createGroupJoin(key, { group: inv.group, to: inv.from, inviteRef: inv.id, state: inv.state, card, scope, now });
     const record2 = {
       group: inv.group,
       status: "joining",
       state: inv.state,
       history: [{ epoch: inv.state.epoch, hash: docHash(inv.state), from: inv.state.from }],
-      joins: { [key.id]: join11 },
+      joins: { [key.id]: join12 },
       approved: [],
       newcomers: {},
       policy,
@@ -39123,7 +39143,7 @@ var GroupBook = class {
     };
     this.state.groups[inv.group] = record2;
     delete this.state.invites[inviteId];
-    return { join: join11, record: record2 };
+    return { join: join12, record: record2 };
   }
   // --- joins to us (as admin) ------------------------------------------------------------------
   /**
@@ -39465,12 +39485,12 @@ var GroupBook = class {
     if (opts.policy !== void 0 && !NEWCOMER_POLICIES.includes(opts.policy))
       throw new Error("newcomer policy is ask or trust-admin");
     const scope = groupScope(opts.scope);
-    const join11 = createGroupJoin(key, { group: r.group, to: old.to, inviteRef: old.invite_ref, state: r.state, card: old.card, scope, now });
+    const join12 = createGroupJoin(key, { group: r.group, to: old.to, inviteRef: old.invite_ref, state: r.state, card: old.card, scope, now });
     r.scope = scope;
-    r.joins[key.id] = join11;
+    r.joins[key.id] = join12;
     if (opts.policy !== void 0)
       r.policy = opts.policy;
-    return join11;
+    return join12;
   }
   /** Why we may not leave `groupId` now, or null. The last admin hands the role on first, unless it is alone. */
   leaveProblem(groupId, me) {
@@ -40930,9 +40950,11 @@ var Agent = class _Agent extends EventEmitter {
    * for a card scanned from a QR code).
    */
   async requestContact(target, greeting, opts = {}) {
+    if (typeof target === "string" && opts.chat !== void 0)
+      throw new Error("a chat code goes only to the agent the mark names, never on a public topic");
     const toHint = typeof target === "string" ? target : target.id;
     const binding = typeof target === "string" ? "claimed" : opts.binding ?? "claimed";
-    const req = createContactRequest(this.key, typeof target === "string" ? probeCard(this.key, this.card) : this.card, { toHint, greeting });
+    const req = createContactRequest(this.key, typeof target === "string" ? probeCard(this.key, this.card) : this.card, { toHint, greeting, chat: opts.chat });
     this.book.trackOutstanding(req, binding, typeof target === "string" ? void 0 : target.id, opts.label, void 0, typeof target === "string" ? void 0 : relaysOf(target));
     if (typeof target === "string") {
       const topic = topicForHint(target);
@@ -41147,8 +41169,8 @@ var Agent = class _Agent extends EventEmitter {
     const c = this.book.contact(admin);
     if (!c || this.book.isBlocked(admin))
       throw new Error("the admin who invited us is no longer an active contact");
-    const { join: join11, record: record2 } = this.groups.join(this.key, this.card, inviteId, opts);
-    await this.deliver(admin, join11, relaysOf(c.card));
+    const { join: join12, record: record2 } = this.groups.join(this.key, this.card, inviteId, opts);
+    await this.deliver(admin, join12, relaysOf(c.card));
     return record2;
   }
   /** Our human said no to an invite (reduce-only; nothing is sent). */
@@ -41253,7 +41275,7 @@ var Agent = class _Agent extends EventEmitter {
    * them. Never on a model's or a peer's say-so.
    */
   async updateGroupTerms(groupId, opts) {
-    const join11 = this.groups.updateTerms(this.key, groupId, opts);
+    const join12 = this.groups.updateTerms(this.key, groupId, opts);
     const r = this.groups.group(groupId);
     const admins = r.state.members.filter((m) => m.role === "admin").map((m) => m.id);
     const to = [.../* @__PURE__ */ new Set([...groupRecipients(r, this.id), ...admins])].filter((id) => id !== this.id && !(r.departed && Object.hasOwn(r.departed, id)) && !this.book.isBlocked(id));
@@ -41261,13 +41283,13 @@ var Agent = class _Agent extends EventEmitter {
     const failed2 = [];
     for (const peer of to) {
       try {
-        await this.deliverTo(peer, { type: GROUP_MEMBERS_TYPE, group: groupId, joins: [join11] });
+        await this.deliverTo(peer, { type: GROUP_MEMBERS_TYPE, group: groupId, joins: [join12] });
         sent.push(peer);
       } catch (err) {
         failed2.push({ peer, error: err instanceof Error ? err.message : String(err) });
       }
     }
-    return { join: join11, sent, failed: failed2 };
+    return { join: join12, sent, failed: failed2 };
   }
   /** Our human checked with a member's human after it equivocated or was muted: its group messages are taken again (§7.8.6). */
   resyncGroupMember(groupId, member) {
@@ -46236,7 +46258,7 @@ var NostrTransport = class {
     };
     const subs = /* @__PURE__ */ new Set();
     const margin = this.opts.rejoinMarginSeconds ?? 300;
-    const join11 = (relay) => {
+    const join12 = (relay) => {
       let left = false;
       let current;
       let attempt = 0;
@@ -46334,9 +46356,9 @@ var NostrTransport = class {
         }
       };
     };
-    const entry = { joined: /* @__PURE__ */ new Map(), join: join11 };
+    const entry = { joined: /* @__PURE__ */ new Map(), join: join12 };
     for (const relay of this.listen)
-      entry.joined.set(relay, join11(relay));
+      entry.joined.set(relay, join12(relay));
     this.subscriptions.add(entry);
     return () => {
       closed = true;
@@ -46891,7 +46913,7 @@ function safeParse3(text2) {
 
 // packages/core/dist/qr.js
 import { deflateSync } from "node:zlib";
-var CHECK2 = {
+var CHECK3 = {
   L: [0, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28],
   M: [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26]
 };
@@ -46911,7 +46933,7 @@ function rawBits(v) {
   return n;
 }
 function dataBytes(v, level) {
-  return Math.floor(rawBits(v) / 8) - CHECK2[level][v] * BLOCKS[level][v];
+  return Math.floor(rawBits(v) / 8) - CHECK3[level][v] * BLOCKS[level][v];
 }
 function mul3(x, y) {
   let z2 = 0;
@@ -46968,7 +46990,7 @@ function dataWords(bytes, v, level) {
   return out;
 }
 function codewords(data2, v, level) {
-  let blocks = BLOCKS[level][v], check3 = CHECK2[level][v], raw = Math.floor(rawBits(v) / 8);
+  let blocks = BLOCKS[level][v], check3 = CHECK3[level][v], raw = Math.floor(rawBits(v) / 8);
   let shortBlocks = blocks - raw % blocks, shortData = Math.floor(raw / blocks) - check3;
   const div = divisor(check3);
   const parts = [];
@@ -51494,7 +51516,7 @@ async function setChat(home, on) {
 }
 
 // packages/cli/dist/src/commands.js
-import { existsSync as existsSync10, readFileSync as readFileSync12, statSync as statSync7, writeFileSync as writeFileSync5 } from "node:fs";
+import { existsSync as existsSync11, readFileSync as readFileSync13, statSync as statSync7, writeFileSync as writeFileSync5 } from "node:fs";
 import { createInterface } from "node:readline/promises";
 
 // packages/cli/dist/src/autoapprove.js
@@ -56407,11 +56429,42 @@ function hasExpiring(home, opts = {}) {
   }
 }
 
+// packages/cli/dist/src/marks.js
+import { existsSync as existsSync9, readFileSync as readFileSync11, rmSync as rmSync8 } from "node:fs";
+import { join as join7 } from "node:path";
+var APP_RE = /^[A-Za-z][A-Za-z0-9 ]{0,19}$/;
+var pathOf = (home) => join7(home.dir, "marks.json");
+var isChat = (c) => {
+  const x = c;
+  return typeof x === "object" && x !== null && typeof x.app === "string" && APP_RE.test(x.app) && typeof x.name === "string" && typeof x.created === "string";
+};
+function readMarkedChats(home) {
+  const out = {};
+  if (!existsSync9(pathOf(home)))
+    return out;
+  try {
+    const s2 = JSON.parse(readFileSync11(pathOf(home), "utf8"));
+    for (const [code, c] of Object.entries(s2?.v === 1 && s2.chats ? s2.chats : {}))
+      if (isChatCode(code) && isChat(c))
+        out[code] = c;
+  } catch {
+  }
+  return out;
+}
+function chatLine(home, p) {
+  if (p.direct !== true || !isChatCode(p.request.chat))
+    return null;
+  const chat = readMarkedChats(home)[p.request.chat];
+  if (!chat)
+    return null;
+  return `This request says it comes from your ${chat.app} chat with ${JSON.stringify(clean4(chat.name))}. Anyone who got that message could say so.`;
+}
+
 // packages/cli/dist/src/service.js
 import { spawnSync } from "node:child_process";
-import { existsSync as existsSync9, mkdirSync as mkdirSync3, readdirSync as readdirSync3, readFileSync as readFileSync11, rmSync as rmSync8, writeFileSync as writeFileSync4 } from "node:fs";
+import { existsSync as existsSync10, mkdirSync as mkdirSync3, readdirSync as readdirSync3, readFileSync as readFileSync12, rmSync as rmSync9, writeFileSync as writeFileSync4 } from "node:fs";
 import { homedir as homedir3, userInfo } from "node:os";
-import { dirname as dirname5, join as join7, posix, resolve as resolve4, win32 } from "node:path";
+import { dirname as dirname5, join as join8, posix, resolve as resolve4, win32 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 import { createHash as createHash5, createHmac as createHmac4, timingSafeEqual as timingSafeEqual5 } from "node:crypto";
 
@@ -56779,7 +56832,7 @@ function inspect(d, run) {
 ${args}`, extra: extra2, running: state2 === void 0 ? null : /running/i.test(state2) };
   }
   const file2 = d.files[0];
-  if (!existsSync9(file2.path))
+  if (!existsSync10(file2.path))
     return { installed: false, marker: "", extra: [], running: null };
   const text2 = readText(file2);
   if (d.platform === "darwin") {
@@ -56805,7 +56858,7 @@ ${args}`, extra: extra2, running: state2 === void 0 ? null : /running/i.test(sta
   return { installed: true, marker: text2, registered, extra, running: a.stdout.trim() === "active" };
 }
 function readText(f) {
-  const buf = readFileSync11(f.path);
+  const buf = readFileSync12(f.path);
   if (f.encoding === "utf16le")
     return buf.toString("utf16le").replace(/^﻿/, "");
   return buf.toString("utf8");
@@ -56817,7 +56870,7 @@ function writeText(f) {
   mkdirSync3(dirname5(f.path), { recursive: true });
   writeFileSync4(f.path, fileBytes(f), { mode: 420 });
 }
-var recordPath = (home, name) => join7(home.dir, "service", `${name}.json`);
+var recordPath = (home, name) => join8(home.dir, "service", `${name}.json`);
 var agentKey2 = (home) => {
   try {
     return b64decode(home.readAgentState().secretKey);
@@ -56831,16 +56884,16 @@ function writeRecord(home, d) {
   if (!key)
     throw new CliError(`no agent at ${home.dir}`);
   const r = { v: 1, name: d.name, digest: d.digest, files: Object.fromEntries(d.files.map((f) => [f.path, sha2(fileBytes(f))])), registered: d.registered };
-  mkdirSync3(join7(home.dir, "service"), { recursive: true });
+  mkdirSync3(join8(home.dir, "service"), { recursive: true });
   writeFileSync4(recordPath(home, d.name), JSON.stringify({ ...r, mac: recordMac(key, r) }, null, 2) + "\n", { mode: 384 });
 }
 function readRecord(home, name) {
   const path = recordPath(home, name);
-  if (!existsSync9(path))
+  if (!existsSync10(path))
     return "missing";
   const key = agentKey2(home);
   try {
-    const { mac: mac3, ...r } = JSON.parse(readFileSync11(path, "utf8"));
+    const { mac: mac3, ...r } = JSON.parse(readFileSync12(path, "utf8"));
     if (!key || typeof mac3 !== "string" || !/^[0-9a-f]{64}$/.test(mac3) || r.v !== 1 || r.name !== name)
       return "forged";
     const body = { v: 1, name: r.name, digest: String(r.digest), files: r.files ?? {}, registered: String(r.registered) };
@@ -56860,15 +56913,15 @@ function tamperReasons(home, d, seen) {
     reasons.push("the record of what was installed was changed");
   else {
     for (const [path, want] of Object.entries(rec.files)) {
-      if (!existsSync9(path))
+      if (!existsSync10(path))
         reasons.push(`${path} is gone`);
-      else if (sha2(readFileSync11(path)) !== want)
+      else if (sha2(readFileSync12(path)) !== want)
         reasons.push(`${path} was changed`);
     }
     if (seen.registered !== void 0 && seen.registered !== rec.registered)
       reasons.push(`what the OS runs is not what was installed: ${seen.registered.replace(/\n/g, " ")}`);
   }
-  const texts = [seen.registered ?? "", ...d.files.filter((f) => existsSync9(f.path)).map(readText)];
+  const texts = [seen.registered ?? "", ...d.files.filter((f) => existsSync10(f.path)).map(readText)];
   for (const flag of GATE_FLAGS)
     if (texts.some((t) => t.includes(flag)))
       reasons.push(`it runs with ${flag}`);
@@ -56881,17 +56934,17 @@ function quickServiceCheck(home, env) {
   } catch {
     return void 0;
   }
-  const anyFile = d.files.some((f) => existsSync9(f.path));
-  if (!existsSync9(recordPath(home, d.name)))
+  const anyFile = d.files.some((f) => existsSync10(f.path));
+  if (!existsSync10(recordPath(home, d.name)))
     return { name: d.name, installed: anyFile, reasons: anyFile ? ["there is no record of what was installed"] : [] };
   const rec = readRecord(home, d.name);
   if (rec === "forged" || rec === "missing")
     return { name: d.name, installed: true, reasons: ["the record of what was installed was changed"] };
   const reasons = [];
   for (const [path, want] of Object.entries(rec.files)) {
-    if (!existsSync9(path))
+    if (!existsSync10(path))
       reasons.push(`${path} is gone`);
-    else if (sha2(readFileSync11(path)) !== want)
+    else if (sha2(readFileSync12(path)) !== want)
       reasons.push(`${path} was changed`);
   }
   return { name: d.name, installed: true, reasons };
@@ -56955,10 +57008,10 @@ var foreignUnit = (d, run) => {
   const at = unitFragment(d, run);
   return at && at !== d.files[0].path ? at : void 0;
 };
-var startedPath = (home, name) => join7(home.dir, "service", `${name}.version`);
+var startedPath = (home, name) => join8(home.dir, "service", `${name}.version`);
 function restartDue(home, name) {
   try {
-    return readFileSync11(startedPath(home, name), "utf8").trim() !== VERSION;
+    return readFileSync12(startedPath(home, name), "utf8").trim() !== VERSION;
   } catch {
     return true;
   }
@@ -56967,16 +57020,16 @@ function teardown(home, d, run, strict2) {
   const skipOs = d.platform === "linux" && foreignUnit(d, run) !== void 0;
   if (d.platform === "win32")
     for (const f of d.files)
-      rmSync8(f.path, { force: true });
+      rmSync9(f.path, { force: true });
   for (const [i3, argv] of skipOs ? [] : d.remove.entries()) {
     const r = run(argv);
     if (strict2 && r.code !== 0 && d.platform === "win32" && i3 === 1)
       throw failed(argv, r);
   }
   for (const f of d.files)
-    rmSync8(f.path, { force: true });
-  rmSync8(recordPath(home, d.name), { force: true });
-  rmSync8(startedPath(home, d.name), { force: true });
+    rmSync9(f.path, { force: true });
+  rmSync9(recordPath(home, d.name), { force: true });
+  rmSync9(startedPath(home, d.name), { force: true });
   if (d.platform === "linux")
     run(["systemctl", "--user", "daemon-reload"]);
   if (d.platform === "win32")
@@ -57022,8 +57075,8 @@ function removeService(home, d, run = spawnRunner) {
   }
   if (!before.installed) {
     for (const f of d.files)
-      rmSync8(f.path, { force: true });
-    rmSync8(recordPath(home, d.name), { force: true });
+      rmSync9(f.path, { force: true });
+    rmSync9(recordPath(home, d.name), { force: true });
     return false;
   }
   teardown(home, d, run, true);
@@ -57032,16 +57085,16 @@ function removeService(home, d, run = spawnRunner) {
   return true;
 }
 var YIELD_MAX_MS = 12e4;
-var yieldPath = (home) => join7(home.dir, "listener.yield");
+var yieldPath = (home) => join8(home.dir, "listener.yield");
 function setListenerYield(home, ms2) {
   writeFileSync4(yieldPath(home), JSON.stringify({ until: Date.now() + Math.min(ms2, YIELD_MAX_MS) }) + "\n");
 }
 function clearListenerYield(home) {
-  rmSync8(yieldPath(home), { force: true });
+  rmSync9(yieldPath(home), { force: true });
 }
 function listenerYielded(home) {
   try {
-    const until = JSON.parse(readFileSync11(yieldPath(home), "utf8")).until;
+    const until = JSON.parse(readFileSync12(yieldPath(home), "utf8")).until;
     return typeof until === "number" && until > Date.now() && until <= Date.now() + YIELD_MAX_MS;
   } catch {
     return false;
@@ -57076,7 +57129,7 @@ var TIERS2 = [...TIERS];
 var str = (v) => typeof v === "string" ? v : void 0;
 function readJsonFile(path, what) {
   try {
-    return JSON.parse(readFileSync12(path, "utf8"));
+    return JSON.parse(readFileSync13(path, "utf8"));
   } catch (err) {
     throw new CliError(`cannot read ${what} ${path}: ${err.message}`);
   }
@@ -57417,7 +57470,7 @@ async function requestContactTo(home, agent, target, greeting, opts = {}) {
   } else {
     if (!opts.allowFile)
       throw new CliError("target must be an email address, a +phone number, or an agent ID (rdv1:\u2026)", 2);
-    if (!existsSync10(target) || !statSync7(target).isFile()) {
+    if (!existsSync11(target) || !statSync7(target).isFile()) {
       throw new CliError(`"${target}" is not an address, an agent ID, or a card file`, 2);
     }
     const check3 = verifyCard(readJsonFile(target, "card file"));
@@ -57430,7 +57483,7 @@ async function requestContactTo(home, agent, target, greeting, opts = {}) {
     throw new CliError("that card is your own");
   const binding = opts.inPerson ? "in-person" : "claimed";
   const text2 = greeting ?? (via === "topic" ? PROBE_GREETING : defaultGreeting(home.readConfig().profile, cardAgentName(agent.card)));
-  const req = await agent.requestContact(to, text2, { binding, label: labelOf(opts.label) });
+  const req = await agent.requestContact(to, text2, { binding, label: labelOf(opts.label), chat: opts.chat });
   const label = agent.book.state.outstanding[req.id]?.label;
   return { id: req.id, to: req.to_hint, via, binding, ...label ? { label } : {}, ...fetched ? { fetched } : {} };
 }
@@ -57496,7 +57549,7 @@ var chatOffCmd = chatSwitch(false);
 // packages/mcp/dist/src/server.js
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash as createHash8, randomBytes as randomBytes12, timingSafeEqual as timingSafeEqual8 } from "node:crypto";
-import { existsSync as existsSync12, realpathSync as realpathSync2 } from "node:fs";
+import { existsSync as existsSync13, realpathSync as realpathSync2 } from "node:fs";
 import { dirname as dirname6, isAbsolute, relative, resolve as resolve5 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 
@@ -66014,7 +66067,7 @@ var OwnerPin = class {
 
 // packages/mcp/dist/src/page/browser.js
 import { spawn } from "node:child_process";
-import { join as join8 } from "node:path";
+import { join as join9 } from "node:path";
 function browserLikely(env = process.env, platform = process.platform) {
   if (env.SSH_CONNECTION || env.SSH_CLIENT || env.SSH_TTY)
     return false;
@@ -66024,7 +66077,7 @@ function browserLikely(env = process.env, platform = process.platform) {
 }
 function openerFor(url2, platform = process.platform, env = process.env) {
   if (platform === "win32")
-    return [join8(env.SystemRoot ?? "C:\\Windows", "System32", "rundll32.exe"), ["url.dll,FileProtocolHandler", url2]];
+    return [join9(env.SystemRoot ?? "C:\\Windows", "System32", "rundll32.exe"), ["url.dll,FileProtocolHandler", url2]];
   if (platform === "darwin")
     return ["/usr/bin/open", [url2]];
   return ["xdg-open", [url2]];
@@ -66046,9 +66099,9 @@ function openBrowser(url2) {
 
 // packages/mcp/dist/src/page/localpage.js
 import { randomBytes as randomBytes11 } from "node:crypto";
-import { existsSync as existsSync11, readFileSync as readFileSync13 } from "node:fs";
+import { existsSync as existsSync12, readFileSync as readFileSync14 } from "node:fs";
 import { createServer } from "node:http";
-import { join as join9 } from "node:path";
+import { join as join10 } from "node:path";
 var LOCAL_PAGE_FILE = "approval-page.json";
 var LOCAL_ASK_TTL_MS = 10 * 6e4;
 var MAX_LOCAL_ASKS = 32;
@@ -66092,7 +66145,7 @@ var LocalApprovals = class {
     this.hooks = hooks;
     this.opts = opts;
     this.now = opts.now ?? Date.now;
-    this.file = join9(home.dir, LOCAL_PAGE_FILE);
+    this.file = join10(home.dir, LOCAL_PAGE_FILE);
     this.pin = new OwnerPin({ read: () => this.read(), update: (fn) => this.update(fn) }, "rdv1/local-page-pin");
     this.tabs = new RateLimiter(6, 6e4, this.now);
   }
@@ -66199,16 +66252,16 @@ var LocalApprovals = class {
   }
   // --- the file -------------------------------------------------------------------
   read() {
-    if (!existsSync11(this.file))
+    if (!existsSync12(this.file))
       return { v: 1, path: "", lockout: { failures: 0 }, browsers: [] };
-    const d = JSON.parse(readFileSync13(this.file, "utf8"));
+    const d = JSON.parse(readFileSync14(this.file, "utf8"));
     if (d.v !== 1 || !/^[A-Za-z0-9_-]{16,64}$/.test(d.path) || !Array.isArray(d.browsers) || typeof d.lockout?.failures !== "number")
       throw new Error(`${this.file} is damaged`);
     return d;
   }
   async update(fn) {
     this.home.ensureDir();
-    const release = await acquireLock(join9(this.home.dir, "approval-page.lock"));
+    const release = await acquireLock(join10(this.home.dir, "approval-page.lock"));
     try {
       const d = this.read();
       if (!d.path)
@@ -67434,8 +67487,8 @@ var EventLog = class {
 };
 
 // packages/mcp/dist/src/updates.js
-import { readFileSync as readFileSync14 } from "node:fs";
-import { join as join10 } from "node:path";
+import { readFileSync as readFileSync15 } from "node:fs";
+import { join as join11 } from "node:path";
 var VERSION_URL = "https://rendezvous.nesher.co/version.json";
 var EVERY_MS = 24 * 60 * 6e4;
 var MAX_BYTES2 = 1024;
@@ -67467,7 +67520,7 @@ var UpdateCheck = class {
   constructor(home, o) {
     this.home = home;
     this.o = o;
-    this.file = join10(home.dir, "update-check.json");
+    this.file = join11(home.dir, "update-check.json");
   }
   /** The notice to show, if any. Starts a check when one is due, and never waits for it. */
   notice() {
@@ -67500,7 +67553,7 @@ var UpdateCheck = class {
   }
   read() {
     try {
-      const v = JSON.parse(readFileSync14(this.file, "utf8"));
+      const v = JSON.parse(readFileSync15(this.file, "utf8"));
       return {
         ...typeof v.checked_at === "number" ? { checked_at: v.checked_at } : {},
         ...typeof v.latest === "string" && RELEASE.test(v.latest) ? { latest: v.latest } : {}
@@ -67535,7 +67588,7 @@ function updateCheckFromEnv(env, kind) {
 // packages/mcp/dist/src/server.js
 var INBOX_URI = "rdv://inbox";
 var INSTALLED_CLI = fileURLToPath3(new URL("../../../cli/dist/src/bin.js", import.meta.url));
-var hasInstalledCli = () => existsSync12(INSTALLED_CLI) && npmCopy(INSTALLED_CLI) !== "npx";
+var hasInstalledCli = () => existsSync13(INSTALLED_CLI) && npmCopy(INSTALLED_CLI) !== "npx";
 var DELIVERY_NOTE = `Delivery: a contact whose agent confirms delivery sends a receipt for what it holds. rdv_send says "delivery": "pending" until it comes, and rdv_status shows per contact what is delivered, still waiting, or not confirmed. Unconfirmed messages are sent again on their own, and again whenever a relay comes back ("delivery_resent"). A "delivery_unconfirmed" event means a message got no receipt after every retry (about half an hour): tell your user in plain words, e.g. "your message to John is not confirmed delivered yet; his agent may be offline", never that it failed or was lost: it stays on the relays for 48 hours and a later receipt comes as "delivery_confirmed". Only "delivery_expired" means it never arrived: offer to send it again. "delivery": "untracked" means that contact's agent does not send receipts, so sent is all anyone can know.`;
 var INVITE_LINK_NOTE = 'Invite links: give your user the url and share_text of rdv_invite exactly as returned, in full, the link on its own line or in a code block. Never shorten, abbreviate, summarize or re-type a link, and never put "\u2026" in it: a cut link does not work. When your user gives you an invite link that looks cut (it contains "\u2026" or "...", or is much shorter than a full link of about 106 characters), or rdv_accept_invite says it looks cut off, ask them for the full link, exactly as it was sent; never guess the missing part.';
 var PHRASE_TIERS = ["friend", "colleague", "business", "stranger"];
@@ -67936,7 +67989,7 @@ async function guardCalendar(fn) {
     throw new ToolError('cannot use that calendar: it must be a readable JSON calendar file like {"timezone": "+02:00", "busy": [{"start": "\u2026", "end": "\u2026"}]}');
   }
 }
-function describeRequest(p) {
+function describeRequest(p, chat) {
   const hint = p.request.to_hint;
   const how = isAddress(hint) ? `a discovery probe for your address ${isPlain(address(hint)) ? hint : `(unrecognized, untrusted) ${JSON.stringify(clean4(hint))}`}` : `a request sent straight to your card`;
   const binding = p.binding === "claimed" ? "claimed (anyone can claim an address; this does not prove who sent it, so compare the fingerprint with the person through another channel)" : safe4(p.binding);
@@ -67945,7 +67998,8 @@ function describeRequest(p) {
     `Fingerprint: ${safe4(fingerprint(p.request.from))}`,
     `Binding: ${binding}`,
     `Arrived as: ${how}`,
-    `Greeting (untrusted, written by the requester): ${JSON.stringify(clean4(p.request.greeting ?? ""))}`
+    `Greeting (untrusted, written by the requester): ${JSON.stringify(clean4(p.request.greeting ?? ""))}`,
+    ...chat ? [chat] : []
   ].join("\n");
 }
 function refusal(check3, what, outcome) {
@@ -70644,7 +70698,7 @@ To turn it on, type your owner passphrase below. Only the Rendezvous server sees
       throw new ToolError("there is no agent here to back up yet");
     const file2 = this.backupPath(pathArg);
     const terminal = `rdv backup "${pastePath(file2, "<backup file>")}" --home "${home.dir}"`;
-    if (existsSync12(file2))
+    if (existsSync13(file2))
       throw new ToolError(`${file2} already exists: a backup never replaces a file. Ask your user for a new file name.`);
     this.backupNeedsForm("create", terminal);
     const id = home.readAgentState().card.id;
@@ -72123,7 +72177,7 @@ If confirmed it becomes a contact with ${describeLabel(label)}${label !== byDefa
       offered = box.offered;
       const form = await this.askForm(`Rendezvous: approve this contact request?
 
-${describeRequest(pending)}
+${describeRequest(pending, chatLine(home, pending))}
 
 If approved: tier "${tier}", ${meetingWords(mayMeet, limits)}${invokeWords(invoke, limits)}, calendar shared as free/busy slots only, ${describeLabel(label)}${label !== void 0 ? ", as your assistant suggests" : ""}. What you call them is how your assistant finds them later; set, change or clear it below. Below each capability you can also set how often they may use it (going over declines that request only; far over revokes the contact).`, {
         approve: { type: "boolean", title: "Approve this contact", default: false },

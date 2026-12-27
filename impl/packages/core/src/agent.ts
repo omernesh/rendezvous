@@ -957,12 +957,13 @@ export class Agent extends EventEmitter<AgentEvents> {
   async requestContact(
     target: AddressCard | string,
     greeting: string,
-    opts: { binding?: Binding; label?: string } = {},
+    opts: { binding?: Binding; label?: string; /** The chat code of the mark that named this agent: with a card only. */ chat?: string } = {},
   ): Promise<ContactRequest> {
+    if (typeof target === 'string' && opts.chat !== undefined) throw new Error('a chat code goes only to the agent the mark names, never on a public topic');
     const toHint = typeof target === 'string' ? target : target.id;
     const binding: Binding = typeof target === 'string' ? 'claimed' : (opts.binding ?? 'claimed');
     // A topic is public: only the short card goes there. An envelope is sealed and carries the whole one.
-    const req = createContactRequest(this.key, typeof target === 'string' ? probeCard(this.key, this.card) : this.card, { toHint, greeting });
+    const req = createContactRequest(this.key, typeof target === 'string' ? probeCard(this.key, this.card) : this.card, { toHint, greeting, chat: opts.chat });
     this.book.trackOutstanding(req, binding, typeof target === 'string' ? undefined : target.id, opts.label, undefined, typeof target === 'string' ? undefined : relaysOf(target));
     if (typeof target === 'string') {
       const topic = topicForHint(target);

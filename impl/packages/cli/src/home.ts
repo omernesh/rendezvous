@@ -6,6 +6,7 @@
 //   waiting.json messages kept until someone we asked for contact answers (waiting.ts, mode 600)
 //   chat.jsonl   what both sides said, in words, for the owner to read (chat.ts, mode 600)
 //   cards.json   cards found by `rdv lookup` (so `contact request <agent-id>` works)
+//   marks.json   which chat each code in our marks stands for (marks.ts, mode 600)
 //   negotiations.json  dinner negotiations (@rendezvous/a2a engine state)
 //   tasks.json   general tasks (tasks/v1 engine state) and results waiting for release (mode 600)
 //   audit.jsonl  gates passed without asking the human (an `auto` start, a `notify`, auto-approve), every approval,
