@@ -138,7 +138,9 @@ Rendezvous-Agent: v=1; addr=alex@example.com;
 
 The 0.1 is for base64 encoding, which the test mails got because of the characters outside ASCII; an emoji does the same. SpamAssassin has a rule against hidden characters (up to 3.5 points). It looks for U+200B, U+200C, U+200D and U+FEFF between letters, so of these sets only C is near it. In a control mail it fired. Both ran without network checks and without learned data, with the rules of those versions.
 
-In Gmail, one mail with all four marks in it, from a known sender, went to the inbox. **Not tested:** Outlook, a new sender, and many mails. Before this is turned on for anyone, the same mail with and without B goes to Gmail and Outlook from more than one sender. If a marked one lands in spam where the plain one doesn't, marks in mail text are dropped and the header stays.
+**In Gmail** (27 December), the same mail with and without B at the end, in English and in Hebrew, from one mail service: all four went to the inbox, each pair to the same tab. An earlier mail with all four marks in it did too. One flaw: in the preview line of the short English mail the last word was missing, because Gmail takes the word and the mark as one long word and cuts it. A space before the mark may avoid that; to be tried before this is built.
+
+**The first version sends the header only.** Outlook, a sender the inbox doesn't know, and many mails are not tested. Marks in mail text stay off until Outlook is. If a marked mail lands in spam where the plain one doesn't, they are dropped.
 
 ### 1.4 The visible line
 
@@ -280,7 +282,7 @@ Later, each on its own: the email header, Telegram, then groups if wanted. The e
 ## 11. Open
 
 - **Characters and position:** wait for the tests in WhatsApp, with the sets A to D (§1.2). Telegram kept all five families.
-- **Email, the second way:** the spam test with Gmail and Outlook, with and without a mark (1.3).
+- **Email, the second way:** the spam test with Outlook, and a space before the mark for Gmail's preview (1.3). Off until then.
 - **Does Gmail keep the header** on a mail sent through its own API? Received from elsewhere, it does.
 
 ## 12. Decided
