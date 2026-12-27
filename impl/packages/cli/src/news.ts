@@ -155,6 +155,9 @@ function kindOf({ obj: e, negotiated }: Logged): { kind: Kind; peer?: unknown; u
       return { kind: 'relay' };
     case 'agent-found':
       return { kind: 'found', said: foundSaid(e) };
+    // Not a question: only that it is there (NOTES 187).
+    case 'invite-found':
+      return { kind: 'found', said: `Something your assistant read has a Rendezvous invite link, from an agent you don't know (${fingerprint(String(e.agent))}). If you know who sent it, tell your assistant to accept it.` };
     default:
       return undefined;
   }

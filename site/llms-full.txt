@@ -590,7 +590,8 @@ What it contains:
   `rdv` uses: `$RDV_HOME`, else `~/.rendezvous/$RDV_PROFILE`, else
   `~/.rendezvous/default`.
 - `hooks/marks.mjs`: after a mail, chat or web tool, looks on your computer
-  whether what it returned names another person's agent, so that you hear of it.
+  whether what it returned names another person's agent, by a hidden mark or a
+  contact link, or has an invite link, so that you hear of it.
   It has no network, keeps no text and never changes the result. `rdv marks off`
   turns it off. In Cursor it looks at MCP tools; whether Cursor runs it for its
   own web tools isn't documented.
@@ -3380,6 +3381,9 @@ cut, fails its check or contains "…", and a text with links to different
 targets. It never treats a contact link as an invite, nor an invite as a
 contact link. The part after `#` never reaches a server.
 
+A contact link of the first form that an agent finds in what its owner's
+assistant reads counts like a mark (§5.2.5). One by address does not.
+
 A contact link cannot be revoked by itself. Taking the address off the card
 stops the email form; the key form leads to the public card, and every
 address on it, for as long as the agent keeps its key and a public card.
@@ -3455,6 +3459,13 @@ Reading:
   owner MUST be able to turn that off. What stands inside a message is text: a
   reader MUST NOT read headers or senders there, or a message could pose as
   another person's.
+- A whole contact link by key (§5.2.4) in such a text counts like a mark, and
+  the rules here hold for it too: two different agents in a text, by mark or by
+  link, or more than four different links, and it names nobody. The link is
+  read, never opened. Links the implementation itself offers MAY be left out.
+- Of an invite link (§5.2.3) in such a text, the agent MAY tell its owner that
+  there is one and which agent it says it is from. It MUST NOT accept it, fetch
+  anything for it or keep its secret. Accepting takes the owner's own request.
 - For an agent the owner doesn't know, it MAY fetch the public card by itself
   (§4.4), at most once per agent ID while it has the card, and within a limit
   per day. The relays then see that somebody asks for that ID. The sender is
@@ -5587,8 +5598,10 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ### Added
 - A plugin for Codex CLI, in one line. It brings the skills, one line about what arrived, the search for people's agents in what you read, and the guard that keeps the assistant from the commands only you may run ([Codex CLI](https://rendezvous.nesher.co/docs/agents.html#codex-cli)).
 - The Gemini CLI extension tells you in one line what arrived, and brings the skills.
+- A Rendezvous contact link in a message or on a page that your assistant reads now counts like a mark: you hear once that this person's agent is there, and are asked whether to ask for contact. The link is read, never opened. Of an invite link you only hear that there is one; it is accepted only when you say so.
 
 ### Changed
+- When somebody asks for contact, the form in your app asks three things instead of seven: yes or no, the name, and whether to change the terms first. What a yes allows stands under it. Everything else is in the full form behind "Change the terms first", and nothing is granted before you answer that one.
 - The question about a found agent shows its fingerprint first, so you see it without opening the rest.
 
 ### Fixed

@@ -6496,6 +6496,32 @@ Six ways in were walked through with 0.29.0 (issue #280). What that changed:
 - **The form for a found agent starts with the fingerprint:** Claude Code shows
   only the first line after the title and folds the rest.
 
+## 187. Contact links in what the assistant reads, and a short form for a request
+
+**Spec change** (§5.2.4, §5.2.5), issue #280.
+
+- **A contact link found by the search counts like a mark** (`readNamed`), with
+  the bounds of a mark. A link by address is skipped: it names no key, only an
+  address that anybody can claim. With a mark of the same agent the mark is
+  taken, since it has the chat code. Our demo robot's link is left out: it
+  stands on our own pages and would use up the day's one question.
+- **Of an invite link only its being there is told.** The hook leaves
+  `inviteRef` (part of a hash) and the agent ID the link says it is from, never
+  the link or its secret, which would accept it. No card is fetched. Nothing is
+  said when the inviter is the user's own agent, a contact or blocked. The line
+  is a news line of kind `found`, so it shares the limit of one a day.
+- **The form for a contact request starts short,** like the one for an invite
+  (NOTES 159): the yes with what it allows under it, the name, and "Change the
+  terms first". That answer grants nothing, whatever the yes says, and opens the
+  full form. What the short form leaves out keeps its default: no requests, no
+  "Don't ask again", the tier and limits as shown. Capabilities the assistant
+  asks for are never left out. The approval page folds the same fields.
+- **Hermes** (1.0.6) has a countdown, 90 seconds by default
+  (`agent.clarify_timeout`, 0 for none). In the terminal, up to five questions
+  share one; in a chat app each question has its own, and the whole form has five
+  minutes. When it runs out, nothing is granted and the request stays open. The
+  full form has seven questions, so the terminal shows it in two rounds.
+
 ## Not implemented yet
 
 

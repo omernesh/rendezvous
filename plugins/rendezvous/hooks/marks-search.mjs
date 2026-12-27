@@ -4,7 +4,7 @@ const require = __createRequire(import.meta.url);
 
 // node_modules/@noble/hashes/esm/cryptoNode.js
 import * as nc from "node:crypto";
-var crypto = nc && typeof nc === "object" && "webcrypto" in nc ? nc.webcrypto : nc && typeof nc === "object" && "randomBytes" in nc ? nc : void 0;
+var crypto2 = nc && typeof nc === "object" && "webcrypto" in nc ? nc.webcrypto : nc && typeof nc === "object" && "randomBytes" in nc ? nc : void 0;
 
 // node_modules/@noble/hashes/esm/utils.js
 function isBytes(a) {
@@ -127,11 +127,11 @@ function createHasher(hashCons) {
   return hashC;
 }
 function randomBytes(bytesLength = 32) {
-  if (crypto && typeof crypto.getRandomValues === "function") {
-    return crypto.getRandomValues(new Uint8Array(bytesLength));
+  if (crypto2 && typeof crypto2.getRandomValues === "function") {
+    return crypto2.getRandomValues(new Uint8Array(bytesLength));
   }
-  if (crypto && typeof crypto.randomBytes === "function") {
-    return Uint8Array.from(crypto.randomBytes(bytesLength));
+  if (crypto2 && typeof crypto2.randomBytes === "function") {
+    return Uint8Array.from(crypto2.randomBytes(bytesLength));
   }
   throw new Error("crypto.getRandomValues must be defined");
 }
@@ -646,6 +646,206 @@ var SHA512 = class extends HashMD {
 };
 var sha256 = /* @__PURE__ */ createHasher(() => new SHA256());
 var sha512 = /* @__PURE__ */ createHasher(() => new SHA512());
+
+// node_modules/@noble/hashes/esm/sha256.js
+var sha2562 = sha256;
+
+// node_modules/@scure/base/lib/esm/index.js
+function isBytes2(a) {
+  return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array";
+}
+function isArrayOf(isString, arr) {
+  if (!Array.isArray(arr))
+    return false;
+  if (arr.length === 0)
+    return true;
+  if (isString) {
+    return arr.every((item) => typeof item === "string");
+  } else {
+    return arr.every((item) => Number.isSafeInteger(item));
+  }
+}
+function astr(label, input) {
+  if (typeof input !== "string")
+    throw new Error(`${label}: string expected`);
+  return true;
+}
+function anumber2(n) {
+  if (!Number.isSafeInteger(n))
+    throw new Error(`invalid integer: ${n}`);
+}
+function aArr(input) {
+  if (!Array.isArray(input))
+    throw new Error("array expected");
+}
+function astrArr(label, input) {
+  if (!isArrayOf(true, input))
+    throw new Error(`${label}: array of strings expected`);
+}
+function anumArr(label, input) {
+  if (!isArrayOf(false, input))
+    throw new Error(`${label}: array of numbers expected`);
+}
+// @__NO_SIDE_EFFECTS__
+function chain(...args) {
+  const id = (a) => a;
+  const wrap = (a, b) => (c) => a(b(c));
+  const encode = args.map((x) => x.encode).reduceRight(wrap, id);
+  const decode = args.map((x) => x.decode).reduce(wrap, id);
+  return { encode, decode };
+}
+// @__NO_SIDE_EFFECTS__
+function alphabet(letters) {
+  const lettersA = typeof letters === "string" ? letters.split("") : letters;
+  const len = lettersA.length;
+  astrArr("alphabet", lettersA);
+  const indexes = new Map(lettersA.map((l, i) => [l, i]));
+  return {
+    encode: (digits) => {
+      aArr(digits);
+      return digits.map((i) => {
+        if (!Number.isSafeInteger(i) || i < 0 || i >= len)
+          throw new Error(`alphabet.encode: digit index outside alphabet "${i}". Allowed: ${letters}`);
+        return lettersA[i];
+      });
+    },
+    decode: (input) => {
+      aArr(input);
+      return input.map((letter) => {
+        astr("alphabet.decode", letter);
+        const i = indexes.get(letter);
+        if (i === void 0)
+          throw new Error(`Unknown letter: "${letter}". Allowed: ${letters}`);
+        return i;
+      });
+    }
+  };
+}
+// @__NO_SIDE_EFFECTS__
+function join(separator = "") {
+  astr("join", separator);
+  return {
+    encode: (from) => {
+      astrArr("join.decode", from);
+      return from.join(separator);
+    },
+    decode: (to) => {
+      astr("join.decode", to);
+      return to.split(separator);
+    }
+  };
+}
+var gcd = (a, b) => b === 0 ? a : gcd(b, a % b);
+var radix2carry = /* @__NO_SIDE_EFFECTS__ */ (from, to) => from + (to - gcd(from, to));
+var powers = /* @__PURE__ */ (() => {
+  let res = [];
+  for (let i = 0; i < 40; i++)
+    res.push(2 ** i);
+  return res;
+})();
+function convertRadix2(data, from, to, padding) {
+  aArr(data);
+  if (from <= 0 || from > 32)
+    throw new Error(`convertRadix2: wrong from=${from}`);
+  if (to <= 0 || to > 32)
+    throw new Error(`convertRadix2: wrong to=${to}`);
+  if (/* @__PURE__ */ radix2carry(from, to) > 32) {
+    throw new Error(`convertRadix2: carry overflow from=${from} to=${to} carryBits=${/* @__PURE__ */ radix2carry(from, to)}`);
+  }
+  let carry = 0;
+  let pos = 0;
+  const max = powers[from];
+  const mask = powers[to] - 1;
+  const res = [];
+  for (const n of data) {
+    anumber2(n);
+    if (n >= max)
+      throw new Error(`convertRadix2: invalid data word=${n} from=${from}`);
+    carry = carry << from | n;
+    if (pos + from > 32)
+      throw new Error(`convertRadix2: carry overflow pos=${pos} from=${from}`);
+    pos += from;
+    for (; pos >= to; pos -= to)
+      res.push((carry >> pos - to & mask) >>> 0);
+    const pow = powers[pos];
+    if (pow === void 0)
+      throw new Error("invalid carry");
+    carry &= pow - 1;
+  }
+  carry = carry << to - pos & mask;
+  if (!padding && pos >= from)
+    throw new Error("Excess padding");
+  if (!padding && carry > 0)
+    throw new Error(`Non-zero padding: ${carry}`);
+  if (padding && pos > 0)
+    res.push(carry >>> 0);
+  return res;
+}
+// @__NO_SIDE_EFFECTS__
+function radix2(bits, revPadding = false) {
+  anumber2(bits);
+  if (bits <= 0 || bits > 32)
+    throw new Error("radix2: bits should be in (0..32]");
+  if (/* @__PURE__ */ radix2carry(8, bits) > 32 || /* @__PURE__ */ radix2carry(bits, 8) > 32)
+    throw new Error("radix2: carry overflow");
+  return {
+    encode: (bytes) => {
+      if (!isBytes2(bytes))
+        throw new Error("radix2.encode input should be Uint8Array");
+      return convertRadix2(Array.from(bytes), 8, bits, !revPadding);
+    },
+    decode: (digits) => {
+      anumArr("radix2.decode", digits);
+      return Uint8Array.from(convertRadix2(digits, bits, 8, revPadding));
+    }
+  };
+}
+var base32nopad = /* @__PURE__ */ chain(/* @__PURE__ */ radix2(5), /* @__PURE__ */ alphabet("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"), /* @__PURE__ */ join(""));
+var base64urlnopad = /* @__PURE__ */ chain(/* @__PURE__ */ radix2(6), /* @__PURE__ */ alphabet("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"), /* @__PURE__ */ join(""));
+
+// packages/core/dist/encoding.js
+function b32encode(bytes) {
+  return base32nopad.encode(bytes).toLowerCase();
+}
+function b32decode(text) {
+  return base32nopad.decode(text.toUpperCase());
+}
+function canonicalize(value) {
+  if (value === null || typeof value === "boolean" || typeof value === "string") {
+    return JSON.stringify(value);
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value))
+      throw new Error("canonicalize: non-finite number");
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return "[" + value.map((v) => canonicalize(v === void 0 ? null : v)).join(",") + "]";
+  }
+  if (typeof value === "object") {
+    const obj = value;
+    const keys = Object.keys(obj).filter((k) => obj[k] !== void 0).sort();
+    return "{" + keys.map((k) => JSON.stringify(k) + ":" + canonicalize(obj[k])).join(",") + "}";
+  }
+  throw new Error(`canonicalize: unsupported type ${typeof value}`);
+}
+var RFC3339 = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|([+-])(\d{2}):(\d{2}))$/;
+function parseTimestamp(s) {
+  if (typeof s !== "string" || s.length > 40)
+    return null;
+  const m = RFC3339.exec(s);
+  if (!m)
+    return null;
+  const [y, mo, d, h, mi, sec] = [m[1], m[2], m[3], m[4], m[5], m[6]].map(Number);
+  if (mo < 1 || mo > 12 || d < 1 || h > 23 || mi > 59 || sec > 59)
+    return null;
+  if (d > new Date(Date.UTC(y, mo, 0)).getUTCDate())
+    return null;
+  if (m[8] !== "Z" && (Number(m[10]) > 14 || Number(m[11]) > 59))
+    return null;
+  const t = Date.parse(s);
+  return Number.isFinite(t) ? t : null;
+}
 
 // node_modules/@noble/curves/esm/utils.js
 var _0n = /* @__PURE__ */ BigInt(0);
@@ -2123,166 +2323,6 @@ _RistrettoPoint.ZERO = /* @__PURE__ */ (() => new _RistrettoPoint(ed25519.Point.
 _RistrettoPoint.Fp = /* @__PURE__ */ (() => Fp)();
 _RistrettoPoint.Fn = /* @__PURE__ */ (() => Fn)();
 
-// node_modules/@scure/base/lib/esm/index.js
-function isBytes2(a) {
-  return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array";
-}
-function isArrayOf(isString, arr) {
-  if (!Array.isArray(arr))
-    return false;
-  if (arr.length === 0)
-    return true;
-  if (isString) {
-    return arr.every((item) => typeof item === "string");
-  } else {
-    return arr.every((item) => Number.isSafeInteger(item));
-  }
-}
-function astr(label, input) {
-  if (typeof input !== "string")
-    throw new Error(`${label}: string expected`);
-  return true;
-}
-function anumber2(n) {
-  if (!Number.isSafeInteger(n))
-    throw new Error(`invalid integer: ${n}`);
-}
-function aArr(input) {
-  if (!Array.isArray(input))
-    throw new Error("array expected");
-}
-function astrArr(label, input) {
-  if (!isArrayOf(true, input))
-    throw new Error(`${label}: array of strings expected`);
-}
-function anumArr(label, input) {
-  if (!isArrayOf(false, input))
-    throw new Error(`${label}: array of numbers expected`);
-}
-// @__NO_SIDE_EFFECTS__
-function chain(...args) {
-  const id = (a) => a;
-  const wrap = (a, b) => (c) => a(b(c));
-  const encode = args.map((x) => x.encode).reduceRight(wrap, id);
-  const decode = args.map((x) => x.decode).reduce(wrap, id);
-  return { encode, decode };
-}
-// @__NO_SIDE_EFFECTS__
-function alphabet(letters) {
-  const lettersA = typeof letters === "string" ? letters.split("") : letters;
-  const len = lettersA.length;
-  astrArr("alphabet", lettersA);
-  const indexes = new Map(lettersA.map((l, i) => [l, i]));
-  return {
-    encode: (digits) => {
-      aArr(digits);
-      return digits.map((i) => {
-        if (!Number.isSafeInteger(i) || i < 0 || i >= len)
-          throw new Error(`alphabet.encode: digit index outside alphabet "${i}". Allowed: ${letters}`);
-        return lettersA[i];
-      });
-    },
-    decode: (input) => {
-      aArr(input);
-      return input.map((letter) => {
-        astr("alphabet.decode", letter);
-        const i = indexes.get(letter);
-        if (i === void 0)
-          throw new Error(`Unknown letter: "${letter}". Allowed: ${letters}`);
-        return i;
-      });
-    }
-  };
-}
-// @__NO_SIDE_EFFECTS__
-function join(separator = "") {
-  astr("join", separator);
-  return {
-    encode: (from) => {
-      astrArr("join.decode", from);
-      return from.join(separator);
-    },
-    decode: (to) => {
-      astr("join.decode", to);
-      return to.split(separator);
-    }
-  };
-}
-var gcd = (a, b) => b === 0 ? a : gcd(b, a % b);
-var radix2carry = /* @__NO_SIDE_EFFECTS__ */ (from, to) => from + (to - gcd(from, to));
-var powers = /* @__PURE__ */ (() => {
-  let res = [];
-  for (let i = 0; i < 40; i++)
-    res.push(2 ** i);
-  return res;
-})();
-function convertRadix2(data, from, to, padding) {
-  aArr(data);
-  if (from <= 0 || from > 32)
-    throw new Error(`convertRadix2: wrong from=${from}`);
-  if (to <= 0 || to > 32)
-    throw new Error(`convertRadix2: wrong to=${to}`);
-  if (/* @__PURE__ */ radix2carry(from, to) > 32) {
-    throw new Error(`convertRadix2: carry overflow from=${from} to=${to} carryBits=${/* @__PURE__ */ radix2carry(from, to)}`);
-  }
-  let carry = 0;
-  let pos = 0;
-  const max = powers[from];
-  const mask = powers[to] - 1;
-  const res = [];
-  for (const n of data) {
-    anumber2(n);
-    if (n >= max)
-      throw new Error(`convertRadix2: invalid data word=${n} from=${from}`);
-    carry = carry << from | n;
-    if (pos + from > 32)
-      throw new Error(`convertRadix2: carry overflow pos=${pos} from=${from}`);
-    pos += from;
-    for (; pos >= to; pos -= to)
-      res.push((carry >> pos - to & mask) >>> 0);
-    const pow = powers[pos];
-    if (pow === void 0)
-      throw new Error("invalid carry");
-    carry &= pow - 1;
-  }
-  carry = carry << to - pos & mask;
-  if (!padding && pos >= from)
-    throw new Error("Excess padding");
-  if (!padding && carry > 0)
-    throw new Error(`Non-zero padding: ${carry}`);
-  if (padding && pos > 0)
-    res.push(carry >>> 0);
-  return res;
-}
-// @__NO_SIDE_EFFECTS__
-function radix2(bits, revPadding = false) {
-  anumber2(bits);
-  if (bits <= 0 || bits > 32)
-    throw new Error("radix2: bits should be in (0..32]");
-  if (/* @__PURE__ */ radix2carry(8, bits) > 32 || /* @__PURE__ */ radix2carry(bits, 8) > 32)
-    throw new Error("radix2: carry overflow");
-  return {
-    encode: (bytes) => {
-      if (!isBytes2(bytes))
-        throw new Error("radix2.encode input should be Uint8Array");
-      return convertRadix2(Array.from(bytes), 8, bits, !revPadding);
-    },
-    decode: (digits) => {
-      anumArr("radix2.decode", digits);
-      return Uint8Array.from(convertRadix2(digits, bits, 8, revPadding));
-    }
-  };
-}
-var base32nopad = /* @__PURE__ */ chain(/* @__PURE__ */ radix2(5), /* @__PURE__ */ alphabet("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"), /* @__PURE__ */ join(""));
-
-// packages/core/dist/encoding.js
-function b32encode(bytes) {
-  return base32nopad.encode(bytes).toLowerCase();
-}
-function b32decode(text) {
-  return base32nopad.decode(text.toUpperCase());
-}
-
 // packages/core/dist/identity.js
 var ID_PREFIX = "rdv1:";
 function agentIdFromPublicKey(publicKey) {
@@ -2305,9 +2345,71 @@ function publicKeyFromAgentId(id) {
   ed25519.ExtendedPoint.fromHex(pk);
   return pk;
 }
+function isAgentId(id) {
+  try {
+    publicKeyFromAgentId(id);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
-// node_modules/@noble/hashes/esm/sha256.js
-var sha2562 = sha256;
+// packages/core/dist/contactlink.js
+var CONTACT_LINK_BASE_URL = "https://rendezvous.nesher.co/to";
+var CHECK = 2;
+var PAYLOAD_LENGTH = 46;
+var EMAIL = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/;
+var CUT = "this contact link looks cut off or changed: ask for the full link, exactly as it was given";
+function check(key) {
+  const tag = utf8ToBytes("rdv1/contact-link\0");
+  const all = new Uint8Array(tag.length + key.length);
+  all.set(tag);
+  all.set(key, tag.length);
+  return sha2562(all).slice(0, CHECK);
+}
+var hasContactLink = (text) => /\/to#/i.test(text);
+function targetOf(run) {
+  if (run.includes("@")) {
+    if (!EMAIL.test(run) || run.length > 254)
+      throw new Error('not a contact link: the part after "#" is not an email address');
+    return { address: run.toLowerCase() };
+  }
+  let bytes;
+  try {
+    if (run.length !== PAYLOAD_LENGTH)
+      throw new Error();
+    bytes = base64urlnopad.decode(run);
+    if (base64urlnopad.encode(bytes) !== run)
+      throw new Error();
+  } catch {
+    throw new Error(CUT);
+  }
+  const key = bytes.slice(0, 32);
+  const want = check(key);
+  if (want.some((b, i) => b !== bytes[32 + i]))
+    throw new Error(CUT);
+  const agentId = agentIdFromPublicKey(key);
+  if (!isAgentId(agentId))
+    throw new Error(CUT);
+  return { agentId };
+}
+var DEMO_ROBOT_LINK = `${CONTACT_LINK_BASE_URL}#toUQkVscLbgcSAkoC-tFhk6dD2P9ggYKxKLwR3SB2vtdcA`;
+var DEMO_ROBOT = targetOf(DEMO_ROBOT_LINK.split("#")[1]);
+function agentsInContactLinks(text, max) {
+  const runs = /* @__PURE__ */ new Set();
+  for (const m of text.matchAll(/\/to#([A-Za-z0-9_-]{46})(?![A-Za-z0-9_@+-]|\.{2}|\.[A-Za-z0-9]|\u2026|%E2%80%A6)/giu)) {
+    if (runs.add(m[1]).size > max)
+      return [];
+  }
+  return [...runs].flatMap((run) => {
+    try {
+      const t = targetOf(run);
+      return "agentId" in t && !("agentId" in DEMO_ROBOT && DEMO_ROBOT.agentId === t.agentId) ? [t.agentId] : [];
+    } catch {
+      return [];
+    }
+  });
+}
 
 // packages/core/dist/discovery.js
 function canonAddress(addr) {
@@ -2339,8 +2441,8 @@ var ROUNDS = 8;
 var CANDIDATES = 4;
 var VERSION = 1;
 var CODE = 4;
-var CHECK = 3;
-var LENGTH = 1 + 32 + CODE + CHECK;
+var CHECK2 = 3;
+var LENGTH = 1 + 32 + CODE + CHECK2;
 var TAG = utf8ToBytes("rdv1/mark\0");
 function codeBytes(s) {
   if (typeof s !== "string" || !/^[a-z2-7]{7}$/.test(s))
@@ -2352,8 +2454,8 @@ function codeBytes(s) {
     return null;
   }
 }
-function check(body) {
-  return sha2562(Uint8Array.from([...TAG, ...body])).slice(0, CHECK);
+function check2(body) {
+  return sha2562(Uint8Array.from([...TAG, ...body])).slice(0, CHECK2);
 }
 function markBytes(mark) {
   const code = mark.chat === void 0 ? new Uint8Array(CODE) : codeBytes(mark.chat);
@@ -2363,13 +2465,13 @@ function markBytes(mark) {
   if (ed25519.ExtendedPoint.fromHex(key).isSmallOrder())
     throw new Error("not an agent key");
   const body = Uint8Array.from([VERSION, ...key, ...code]);
-  return Uint8Array.from([...body, ...check(body)]);
+  return Uint8Array.from([...body, ...check2(body)]);
 }
 function parseMarkBytes(bytes) {
   if (bytes.length !== LENGTH || bytes[0] !== VERSION)
     return null;
-  const want = check(bytes.slice(0, LENGTH - CHECK));
-  if (want.some((b, i) => b !== bytes[LENGTH - CHECK + i]))
+  const want = check2(bytes.slice(0, LENGTH - CHECK2));
+  if (want.some((b, i) => b !== bytes[LENGTH - CHECK2 + i]))
     return null;
   const code = bytes.slice(33, 33 + CODE);
   const mark = { agentId: agentIdFromPublicKey(bytes.slice(1, 33)), ...code.some((x) => x !== 0) ? { chat: b32encode(code) } : {} };
@@ -2493,13 +2595,487 @@ function readMailMark(values, from) {
   }
 }
 
+// packages/core/dist/invite.js
+import { isIP as isIP2 } from "node:net";
+
+// packages/core/dist/filefetch.js
+import { isIP } from "node:net";
+
+// packages/core/dist/files.js
+var MAX_INLINE_FILE_BYTES = 16 * 1024;
+var DEFAULT_MAX_FILE_BYTES = 25 * 1024 * 1024;
+var MAX_FILE_REF_SIZE = 2 ** 40;
+
+// packages/core/dist/filefetch.js
+function v4Octets(ip) {
+  const parts = ip.split(".");
+  if (parts.length !== 4)
+    return null;
+  const o = parts.map((p) => /^\d{1,3}$/.test(p) ? Number(p) : NaN);
+  return o.every((n) => n >= 0 && n <= 255) ? o : null;
+}
+function v4Blocked(o) {
+  const [a, b, c] = o;
+  return a === 0 || // "this network"
+  a === 10 || a === 100 && b >= 64 && b <= 127 || // CGNAT
+  a === 127 || a === 169 && b === 254 || // link-local, cloud metadata
+  a === 172 && b >= 16 && b <= 31 || a === 192 && b === 0 && c === 0 || // IETF protocol assignments
+  a === 192 && b === 0 && c === 2 || // TEST-NET-1
+  a === 192 && b === 88 && c === 99 || // 6to4 relay anycast
+  a === 192 && b === 168 || a === 198 && (b === 18 || b === 19) || // benchmarking
+  a === 198 && b === 51 && c === 100 || // TEST-NET-2
+  a === 203 && b === 0 && c === 113 || // TEST-NET-3
+  a >= 224;
+}
+function v6Hextets(ip) {
+  if (ip.includes("%"))
+    return null;
+  let head = ip;
+  const lastColon = ip.lastIndexOf(":");
+  if (ip.slice(lastColon + 1).includes(".")) {
+    const o = v4Octets(ip.slice(lastColon + 1));
+    if (!o)
+      return null;
+    head = ip.slice(0, lastColon + 1) + (o[0] << 8 | o[1]).toString(16) + ":" + (o[2] << 8 | o[3]).toString(16);
+  }
+  const halves = head.split("::");
+  if (halves.length > 2)
+    return null;
+  const parse = (s) => s === "" ? [] : s.split(":").map((h) => /^[0-9a-f]{1,4}$/i.test(h) ? parseInt(h, 16) : NaN);
+  const left = parse(halves[0]);
+  const right = halves.length === 2 ? parse(halves[1]) : [];
+  if ([...left, ...right].some(Number.isNaN))
+    return null;
+  if (halves.length === 1)
+    return left.length === 8 ? left : null;
+  const fill = 8 - left.length - right.length;
+  return fill < 1 ? null : [...left, ...Array(fill).fill(0), ...right];
+}
+function v4FromWords(hi, lo) {
+  return [hi >> 8, hi & 255, lo >> 8, lo & 255];
+}
+function isBlockedAddress(ip) {
+  const family = isIP(ip);
+  if (family === 4) {
+    const o = v4Octets(ip);
+    return o === null || v4Blocked(o);
+  }
+  if (family !== 6)
+    return true;
+  const w = v6Hextets(ip);
+  if (!w)
+    return true;
+  const zero = (from, to) => w.slice(from, to).every((x) => x === 0);
+  if (zero(0, 6))
+    return true;
+  if (zero(0, 5) && w[5] === 65535)
+    return v4Blocked(v4FromWords(w[6], w[7]));
+  if (zero(0, 4) && w[4] === 65535 && w[5] === 0)
+    return true;
+  if (w[0] === 100 && w[1] === 65435) {
+    if (zero(2, 6))
+      return v4Blocked(v4FromWords(w[6], w[7]));
+    return true;
+  }
+  if (w[0] === 256 && zero(1, 4))
+    return true;
+  if (w[0] === 8193 && w[1] < 512)
+    return true;
+  if (w[0] === 8193 && w[1] === 3512)
+    return true;
+  if (w[0] === 8194)
+    return v4Blocked(v4FromWords(w[1], w[2]));
+  if (w[0] === 16383 && w[1] < 4096)
+    return true;
+  if (w[0] === 24320)
+    return true;
+  if ((w[0] & 65024) === 64512)
+    return true;
+  if ((w[0] & 65472) === 65152 || (w[0] & 65472) === 65216)
+    return true;
+  if ((w[0] & 65280) === 65280)
+    return true;
+  return false;
+}
+
+// packages/core/dist/invite.js
+var INVITE_TIERS = Object.freeze(["friend", "colleague", "business", "stranger"]);
+var INVITE_TTL_MS = 7 * 864e5;
+var INVITE_MAX_TTL_MS = 30 * 864e5;
+var INVITE_KEEP_MS = 30 * 864e5;
+var INVITE_BUDGET_WINDOW_MS = 24 * 36e5;
+var INVITE_NAME_MAX = 64;
+var INVITE_RELAYS_MAX = 3;
+var INVITE_RELAY_MAX = 200;
+var INVITE_PAYLOAD_MAX = 1024;
+var INVITE_KNOWN_RELAYS = Object.freeze([
+  "wss://relay.nesher.co",
+  "wss://nos.lol",
+  "wss://relay.primal.net",
+  "wss://relay.nostr.net",
+  "wss://nostr.oxtr.dev",
+  "wss://nostr.mom",
+  "wss://relay.damus.io"
+]);
+var INVITE_CUT_MESSAGE = 'this invite link looks cut off or changed (it was shortened, has "\u2026" in it, or is missing its end): ask the person who sent it for the full link, exactly as it was sent';
+var V2_VERSION = 2;
+var V2_HEADER = 1 + 32 + 16 + 4 + 1;
+var V2_CHECK = 2;
+var V2_RELAY = 1;
+var V2_NAME = 2;
+var V2_CHECK_TAG = utf8ToBytes("rdv1/invite-link\0");
+var SECRET_RE = /^[A-Za-z0-9_-]{22}$/;
+var isInviteSecret = (s) => typeof s === "string" && SECRET_RE.test(s) && secretBytes(s) !== null;
+function secretBytes(s) {
+  try {
+    const b = base64urlnopad.decode(s);
+    return b.length === 16 && base64urlnopad.encode(b) === s ? b : null;
+  } catch {
+    return null;
+  }
+}
+function cleanInviteName(name) {
+  const n = name.trim();
+  if (n.length === 0 || n.length > INVITE_NAME_MAX || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cn}]/u.test(n))
+    throw new Error(`an invite name must be 1 to ${INVITE_NAME_MAX} printable characters`);
+  return n;
+}
+var isRelayUrl = (r) => typeof r === "string" && r.length <= INVITE_RELAY_MAX && /^wss?:\/\/[^\s/?#]+[^\s]*$/.test(r);
+function canonicalInviteRelay(r) {
+  if (!isRelayUrl(r))
+    return null;
+  let u;
+  try {
+    u = new URL(r);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "wss:" && u.protocol !== "ws:")
+    return null;
+  if (u.username || u.password || u.hostname.endsWith("."))
+    return null;
+  const root = `${u.protocol}//${u.host}/`;
+  const href = u.href === root ? root.slice(0, -1) : u.href;
+  return href.length <= INVITE_RELAY_MAX && /^[\x21-\x7e]+$/.test(href) ? href : null;
+}
+var EXPIRY_MAX_S = 3250368e4;
+var LOCAL_NAME = /(^|\.)(localhost|local|internal|intranet|lan|home|corp|localdomain|home\.arpa)$/i;
+function inviteRelayProblem(url, unsafeAllow = []) {
+  if (unsafeAllow.includes(url))
+    return null;
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return "not a URL";
+  }
+  if (u.protocol !== "wss:")
+    return "an invite relay must be wss://";
+  if (u.username || u.password)
+    return "an invite relay must not carry credentials";
+  const host = u.hostname.replace(/^\[/, "").replace(/\]$/, "").replace(/\.$/, "").toLowerCase();
+  if (host === "")
+    return "no host";
+  if (isIP2(host))
+    return isBlockedAddress(host) ? "an invite relay must not be a private, loopback or link-local address" : null;
+  if (/^[0-9.]+$/.test(host) || /^0x/i.test(host))
+    return "not a host name";
+  if (!host.includes(".") || LOCAL_NAME.test(host))
+    return "an invite relay must be a public host name";
+  return null;
+}
+function checkInviteRelays(inv, unsafeAllow = []) {
+  for (const r of inv.relays) {
+    const why = inviteRelayProblem(r, unsafeAllow);
+    if (why)
+      throw new Error(`not a usable invite link (relay ${r.slice(0, 80)}: ${why})`);
+  }
+}
+function inviteSecretHash(secret) {
+  const b = secretBytes(secret);
+  if (!b)
+    throw new Error("not an invite secret");
+  const tag = utf8ToBytes("rdv1/invite\0");
+  const all = new Uint8Array(tag.length + b.length);
+  all.set(tag);
+  all.set(b, tag.length);
+  return Array.from(sha2562(all), (x) => x.toString(16).padStart(2, "0")).join("");
+}
+function inviteRef(secret) {
+  return inviteSecretHash(secret).slice(0, 16);
+}
+function v2Check(body) {
+  const all = new Uint8Array(V2_CHECK_TAG.length + body.length);
+  all.set(V2_CHECK_TAG);
+  all.set(body, V2_CHECK_TAG.length);
+  return sha2562(all).slice(0, V2_CHECK);
+}
+var PAYLOAD_KEYS = /* @__PURE__ */ new Set(["v", "a", "r", "s", "e", "n"]);
+function parseInvite(text, opts = {}) {
+  if (typeof text !== "string")
+    throw new Error("not an invite link");
+  const found = [];
+  for (const c of inviteCandidates(text)) {
+    if (!c.strong && !(c.run.length >= 8 && CUT_AFTER.test(c.rest)) && !looksLikePayload(c.run))
+      continue;
+    const inv2 = parseUnbroken(c);
+    checkInviteRelays(inv2, opts.unsafeAllowRelays);
+    found.push(inv2);
+  }
+  if (found.length === 0) {
+    if (hasContactLink(text))
+      throw new Error('this is a contact link, not an invite: ask for contact with it instead (rdv_request_contact, or "rdv contact request <link>"), once your own agent exists');
+    throw new Error("not an invite link");
+  }
+  const inv = found[0];
+  if (found.some((f) => f.agentId !== inv.agentId || f.secret !== inv.secret)) {
+    throw new Error("this text holds more than one invite link: paste just the one link you mean");
+  }
+  return inv;
+}
+function looksLikePayload(run) {
+  if (run.length < 16 || run.length > INVITE_PAYLOAD_MAX)
+    return false;
+  try {
+    const b = base64urlnopad.decode(run);
+    return base64urlnopad.encode(b) === run && (b[0] === V2_VERSION || b[0] === 123);
+  } catch {
+    return false;
+  }
+}
+var CUT_AFTER = /^(…|\.\.\.|%E2%80%A6)/iu;
+var B64_RUN = /[A-Za-z0-9_-]*/y;
+var V2_START = /^A[g-v]/;
+var PIECES_MAX = 32;
+var BEFORE_HASH = /\/\s*i\s*$/u;
+function inviteCandidates(text) {
+  const at = (i, strong) => {
+    B64_RUN.lastIndex = i;
+    const run = B64_RUN.exec(text)[0];
+    const restAt = (j) => text.slice(j, j + 9);
+    const more = () => {
+      const pieces = [];
+      for (let j = i + run.length; pieces.length < PIECES_MAX && j < text.length && /\s/u.test(text[j]); ) {
+        while (j < text.length && /\s/u.test(text[j]))
+          j++;
+        B64_RUN.lastIndex = j;
+        const piece = B64_RUN.exec(text)[0];
+        if (!piece)
+          break;
+        j += piece.length;
+        pieces.push({ run: piece, rest: restAt(j) });
+      }
+      return pieces;
+    };
+    return { run, rest: restAt(i + run.length), strong, more };
+  };
+  const out = [];
+  for (let i = text.indexOf("#"); i >= 0; i = text.indexOf("#", i + 1))
+    out.push(at(i + 1, BEFORE_HASH.test(text.slice(Math.max(0, i - 24), i))));
+  const tag = text.toLowerCase().indexOf("rdv-invite:");
+  if (tag >= 0) {
+    let i = tag + "rdv-invite:".length;
+    while (i < text.length && /\s/u.test(text[i]))
+      i++;
+    out.push(at(i, true));
+  }
+  if (out.length === 0) {
+    const word = text.trim().split(/\s/u)[0] ?? "";
+    const c = at(text.indexOf(word), true);
+    if (word.replace(/[.,;:!?)\]}"'>’”]+$/u, "") !== c.run && !CUT_AFTER.test(c.rest))
+      throw new Error("not an invite link");
+    out.push(c);
+  }
+  return out;
+}
+function parseUnbroken(c) {
+  try {
+    return parsePayload(c);
+  } catch (err) {
+    let run = c.run;
+    if (!CUT_AFTER.test(c.rest)) {
+      for (const p of c.more()) {
+        run += p.run;
+        if (run.length > INVITE_PAYLOAD_MAX || CUT_AFTER.test(p.rest))
+          break;
+        if (run.length > 1 && !V2_START.test(run))
+          break;
+        try {
+          return parsePayload({ run, rest: p.rest });
+        } catch {
+        }
+      }
+    }
+    throw err;
+  }
+}
+function parsePayload(c) {
+  if (CUT_AFTER.test(c.rest))
+    throw new Error(INVITE_CUT_MESSAGE);
+  const s = c.run;
+  if (s.length === 0)
+    throw new Error('not an invite link: the part after "#" is missing. Ask the person who sent it for the full link, exactly as it was sent');
+  if (s.length > INVITE_PAYLOAD_MAX)
+    throw new Error('not an invite link: the part after "#" is not an invite');
+  let bytes;
+  try {
+    bytes = base64urlnopad.decode(s);
+  } catch {
+    throw new Error(INVITE_CUT_MESSAGE);
+  }
+  if (base64urlnopad.encode(bytes) !== s)
+    throw new Error(INVITE_CUT_MESSAGE);
+  return bytes[0] === 123 ? parseV1(bytes) : bytes[0] === V2_VERSION ? parseV2(bytes) : versionProblem(bytes[0]);
+}
+function versionProblem(b) {
+  if (b !== void 0 && b > V2_VERSION && b < 32)
+    throw new Error("this invite was made by a newer version of Rendezvous: update and try again");
+  throw new Error("not an invite link");
+}
+function parseV2(b) {
+  if (b.length < V2_HEADER + V2_CHECK)
+    throw new Error(INVITE_CUT_MESSAGE);
+  const body = b.subarray(0, b.length - V2_CHECK);
+  const check3 = v2Check(body);
+  if (check3[0] !== b[b.length - 2] || check3[1] !== b[b.length - 1])
+    throw new Error(INVITE_CUT_MESSAGE);
+  const agentId = agentIdFromPublicKey(body.slice(1, 33));
+  if (!isAgentId(agentId))
+    throw new Error("not an invite link (bad agent ID)");
+  const secret = base64urlnopad.encode(body.slice(33, 49));
+  const minutes = body[49] * 16777216 + body[50] * 65536 + body[51] * 256 + body[52];
+  if (minutes === 0 || minutes * 60 > EXPIRY_MAX_S)
+    throw new Error("not an invite link (bad expiry)");
+  const mask = body[53];
+  if (mask >= 1 << INVITE_KNOWN_RELAYS.length)
+    throw new Error("not an invite link (bad relays: a relay this version does not know)");
+  const relays = INVITE_KNOWN_RELAYS.filter((_, i) => (mask & 1 << i) !== 0);
+  const utf8 = new TextDecoder("utf-8", { fatal: true });
+  let name;
+  for (let at = V2_HEADER; at < body.length; ) {
+    const type = body[at];
+    const len = body[at + 1];
+    if (len === void 0 || len === 0 || at + 2 + len > body.length)
+      throw new Error("not an invite link (malformed)");
+    let value;
+    try {
+      value = utf8.decode(body.subarray(at + 2, at + 2 + len));
+    } catch {
+      throw new Error("not an invite link (malformed)");
+    }
+    if (type === V2_RELAY && name === void 0) {
+      if (canonicalInviteRelay(value) !== value || relays.includes(value) || INVITE_KNOWN_RELAYS.includes(value))
+        throw new Error("not an invite link (bad relays)");
+      relays.push(value);
+    } else if (type === V2_NAME && name === void 0) {
+      try {
+        name = cleanInviteName(value);
+      } catch {
+        throw new Error("not an invite link (bad name)");
+      }
+      if (name !== value)
+        throw new Error("not an invite link (bad name)");
+    } else {
+      throw new Error("not an invite link (unknown or misplaced field)");
+    }
+    at += 2 + len;
+  }
+  if (relays.length === 0 || relays.length > INVITE_RELAYS_MAX)
+    throw new Error("not an invite link (bad relays)");
+  return { agentId, relays, secret, expires: new Date(minutes * 6e4).toISOString(), ...name !== void 0 ? { name } : {} };
+}
+function parseV1(bytes) {
+  let p;
+  let json;
+  try {
+    json = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    p = JSON.parse(json);
+  } catch {
+    throw new Error(INVITE_CUT_MESSAGE);
+  }
+  if (!p || typeof p !== "object" || Array.isArray(p))
+    throw new Error("not an invite link");
+  if (p.v !== 1)
+    throw new Error("this invite was made by a newer version of Rendezvous: update and try again");
+  for (const k of Object.keys(p))
+    if (!PAYLOAD_KEYS.has(k))
+      throw new Error(`not an invite link (unknown field "${k.slice(0, 16)}")`);
+  if (!isAgentId(p.a))
+    throw new Error("not an invite link (bad agent ID)");
+  if (!Array.isArray(p.r) || p.r.length === 0 || p.r.length > INVITE_RELAYS_MAX || !p.r.every(isRelayUrl) || new Set(p.r).size !== p.r.length) {
+    throw new Error("not an invite link (bad relays)");
+  }
+  if (!isInviteSecret(p.s))
+    throw new Error("not an invite link (bad secret)");
+  if (typeof p.e !== "number" || !Number.isSafeInteger(p.e) || p.e <= 0 || p.e > EXPIRY_MAX_S)
+    throw new Error("not an invite link (bad expiry)");
+  let name;
+  if (p.n !== void 0) {
+    if (typeof p.n !== "string")
+      throw new Error("not an invite link (bad name)");
+    try {
+      name = cleanInviteName(p.n);
+    } catch {
+      throw new Error("not an invite link (bad name)");
+    }
+    if (name !== p.n)
+      throw new Error("not an invite link (bad name)");
+  }
+  if (canonicalize(p) !== json)
+    throw new Error("not an invite link (not in canonical form)");
+  return { agentId: p.a, relays: [...p.r], secret: p.s, expires: new Date(p.e * 1e3).toISOString(), ...name !== void 0 ? { name } : {} };
+}
+function inviteExpired(inv, now = /* @__PURE__ */ new Date()) {
+  const ms = parseTimestamp(inv.expires);
+  return ms === null || ms <= now.getTime();
+}
+
 // packages/core/dist/marksearch.js
+var LINKS_MAX = 4;
+function readNamed(text) {
+  if (text.length > MARK_TEXT_MAX)
+    return null;
+  const linked = /\/to#/i.test(text) ? agentsInContactLinks(text, LINKS_MAX) : [];
+  if (linked.length > 1)
+    return null;
+  const byLink = linked.length ? fromField(linked[0]) : null;
+  if (!text.includes(MARK_SET.start))
+    return byLink;
+  const mark = readMark(text);
+  if (!mark)
+    return byLink;
+  return byLink && byLink.agentId !== mark.agentId ? null : mark;
+}
+function readInviteIn(text, now = /* @__PURE__ */ new Date()) {
+  if (text.length > MARK_TEXT_MAX || !/\/i#/i.test(text))
+    return null;
+  const runs = /* @__PURE__ */ new Set();
+  for (const m of text.matchAll(/\/i#([A-Za-z0-9_-]{16,})/gi))
+    if (runs.add(m[1]).size > LINKS_MAX)
+      return null;
+  let found = null;
+  for (const run of runs) {
+    if (run.length > INVITE_PAYLOAD_MAX)
+      continue;
+    try {
+      const inv = parseInvite(run);
+      if (inviteExpired(inv, now))
+        continue;
+      const ref = inviteRef(inv.secret);
+      if (found && found.ref !== ref)
+        return null;
+      found = { ref, agentId: inv.agentId };
+    } catch {
+    }
+  }
+  return found;
+}
 var FOUND_MAX = 5;
 var DEPTH_MAX = 16;
 var NODES_MAX = 1e5;
 var TIME_MAX_MS = 1e3;
 var AGENT = "rendezvousagent";
-var mayHoldMark = (raw) => raw.includes(MARK_SET.start) || /udb40\\+udd10|rendezvous[-_]?agent/i.test(raw);
+var mayHoldMark = (raw) => raw.includes(MARK_SET.start) || /udb40\\+udd10|rendezvous[-_]?agent|\/(?:to|i)#/i.test(raw);
 var isMailTool = (name) => typeof name === "string" && /mail|outlook|imap|inbox/i.test(name);
 var isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var norm = (name) => name.trim().toLowerCase().replace(/[-_ ]/g, "");
@@ -2551,7 +3127,7 @@ var there = (v) => v !== void 0 && v !== null && v !== "" && v !== false && !(Ar
 var CHAT_ID = /@(?:c\.us|g\.us|lid|s\.whatsapp\.net|newsletter|broadcast)$/i;
 var GROUP_ID = /@(?:g\.us|newsletter|broadcast)$/i;
 var isBlocks = (v) => Array.isArray(v) && v.length > 0 && v.every((b) => isObject(b) && typeof b.type === "string" && (b.type !== "text" || typeof b.text === "string"));
-function findMarks(result, { mailTool = false } = {}) {
+function findMarks(result, { mailTool = false, invites } = {}) {
   const found = /* @__PURE__ */ new Map();
   let nodes = 0;
   const until = performance.now() + TIME_MAX_MS;
@@ -2561,8 +3137,12 @@ function findMarks(result, { mailTool = false } = {}) {
       found.set(m.agentId, m);
   };
   const text = (s) => {
-    if (s.length <= MARK_TEXT_MAX && mayHoldMark(s))
-      add2(readMark(s));
+    if (s.length > MARK_TEXT_MAX || !mayHoldMark(s))
+      return;
+    add2(readNamed(s));
+    const inv = invites && invites.size < FOUND_MAX ? readInviteIn(s) : null;
+    if (inv)
+      invites.set(inv.ref, inv);
   };
   const fieldsOf = (h, at) => {
     const has = (...names) => names.some((n) => (h.get(n) ?? []).some(there));
@@ -2680,7 +3260,9 @@ var DAY = 24 * 60 * 6e4;
 var ID_RE = /^rdv1:[a-z2-7]{52}$/;
 var dirOf = (dir) => join2(dir, "found");
 var newDir = (dir) => join2(dirOf(dir), "new");
-var nameOf = (id) => `${id.slice(5)}.json`;
+var REF_RE = /^[0-9a-f]{16}$/;
+var nameOf = (f) => f.invite === void 0 ? `${f.id.slice(5)}.json` : `invite-${f.invite}.json`;
+var isFound = (f) => typeof f.id === "string" && ID_RE.test(f.id) && (f.invite === void 0 || typeof f.invite === "string" && REF_RE.test(f.invite));
 function readJson(path) {
   try {
     if (statSync(path).size > 4096)
@@ -2694,21 +3276,22 @@ function readJson(path) {
 function looked(dir, id, now = Date.now()) {
   if (!ID_RE.test(id))
     return void 0;
-  const v = readJson(join2(dirOf(dir), nameOf(id)));
+  const v = readJson(join2(dirOf(dir), nameOf({ id })));
   if (!v || v.id !== id || typeof v.at !== "number" || !["found", "none", "known"].includes(v.card))
     return void 0;
   if (v.card !== "found" && now - v.at > DAY)
     return void 0;
   return v;
 }
+var seenInvite = (dir, ref) => REF_RE.test(ref) && readJson(join2(dirOf(dir), nameOf({ id: "", invite: ref })))?.invite === ref;
 function leave(dir, f) {
-  if (!ID_RE.test(f.id))
+  if (!isFound(f))
     return false;
   mkdirSync(newDir(dir), { recursive: true, mode: 448 });
   if (readdirSync(newDir(dir)).length >= WAITING_MAX)
     return false;
   try {
-    writeFileSync(join2(newDir(dir), nameOf(f.id)), JSON.stringify(f) + "\n", { mode: 384, flag: "wx" });
+    writeFileSync(join2(newDir(dir), nameOf(f)), JSON.stringify(f) + "\n", { mode: 384, flag: "wx" });
     return true;
   } catch {
     return false;
@@ -2731,13 +3314,16 @@ function mayLook(dir, now = Date.now()) {
 // packages/cli/dist/src/markhook.js
 var STEP_MS = 100;
 async function look(dir, result, tool, until) {
-  const fresh = findMarks(result, { mailTool: isMailTool(tool) }).filter((m) => !looked(dir, m.agentId));
+  const invites = /* @__PURE__ */ new Map();
+  const fresh = findMarks(result, { mailTool: isMailTool(tool), invites }).filter((m) => !looked(dir, m.agentId));
+  const links = [...invites.values()].filter((i) => !seenInvite(dir, i.ref)).filter((i) => leave(dir, { id: i.agentId, invite: i.ref }));
   const left = fresh.filter((m) => leave(dir, { id: m.agentId, ...m.from === void 0 ? {} : { from: m.from } }));
-  if (left.length === 0 || !mayLook(dir))
+  const waitFor = mayLook(dir) ? left : [];
+  if (waitFor.length === 0 && links.length === 0)
     return false;
   while (Date.now() + STEP_MS < until) {
     await new Promise((r) => setTimeout(r, STEP_MS));
-    if (left.every((m) => looked(dir, m.agentId)))
+    if (waitFor.every((m) => looked(dir, m.agentId)) && links.every((i) => seenInvite(dir, i.ref)))
       return true;
   }
   return false;

@@ -3,6 +3,8 @@
 //
 //   found/new/<key>.json   found, waits for rdv-mcp: { id, from? }
 //   found/<key>.json       looked up, so never again: { id, at, card, retry? }
+//   found/invite-<ref>.json, also in new/: the same for an invite link, by the
+//                          hash of its secret (inviteRef), never the link
 //   found/asked            when the owner was last asked about one (ms)
 //
 // Kept for KEEP_DAYS, then deleted (clearFound in news.ts); all of it with
@@ -15,9 +17,12 @@ import { join } from 'node:path';
 export interface Found {
   id: string;
   from?: string;
+  /** An invite link that says it is from `id`: only this hash of its secret. */
+  invite?: string;
 }
 export interface Looked {
   id: string;
+  invite?: string;
   at: number;
   /** What came of it: the card was fetched, the relays had none, or there was no need to look (a contact, a blocked agent). */
   card: 'found' | 'none' | 'known';
@@ -32,7 +37,9 @@ export const KEEP_DAYS = 30;
 const ID_RE = /^rdv1:[a-z2-7]{52}$/;
 const dirOf = (dir: string) => join(dir, 'found');
 const newDir = (dir: string) => join(dirOf(dir), 'new');
-const nameOf = (id: string) => `${id.slice(5)}.json`;
+const REF_RE = /^[0-9a-f]{16}$/;
+const nameOf = (f: { id: string; invite?: string }) => (f.invite === undefined ? `${f.id.slice(5)}.json` : `invite-${f.invite}.json`);
+const isFound = (f: { id?: unknown; invite?: unknown }): boolean => typeof f.id === 'string' && ID_RE.test(f.id) && (f.invite === undefined || (typeof f.invite === 'string' && REF_RE.test(f.invite)));
 
 function readJson(path: string): Record<string, unknown> | undefined {
   try {
@@ -47,19 +54,22 @@ function readJson(path: string): Record<string, unknown> | undefined {
 /** What is known of this agent. Undefined: look. An agent without a card is looked for again after a day, when it is seen again. */
 export function looked(dir: string, id: string, now = Date.now()): Looked | undefined {
   if (!ID_RE.test(id)) return undefined;
-  const v = readJson(join(dirOf(dir), nameOf(id)));
+  const v = readJson(join(dirOf(dir), nameOf({ id })));
   if (!v || v.id !== id || typeof v.at !== 'number' || !['found', 'none', 'known'].includes(v.card as string)) return undefined;
   if (v.card !== 'found' && now - v.at > DAY) return undefined;
   return v as unknown as Looked;
 }
 
-/** Leave a found agent for rdv-mcp. False when it waits already, or too many do. */
+/** Whether this invite link was told, or needed no telling. */
+export const seenInvite = (dir: string, ref: string): boolean => REF_RE.test(ref) && readJson(join(dirOf(dir), nameOf({ id: '', invite: ref })))?.invite === ref;
+
+/** Leave a found agent or invite link for rdv-mcp. False when it waits already, or too many do. */
 export function leave(dir: string, f: Found): boolean {
-  if (!ID_RE.test(f.id)) return false;
+  if (!isFound(f)) return false;
   mkdirSync(newDir(dir), { recursive: true, mode: 0o700 });
   if (readdirSync(newDir(dir)).length >= WAITING_MAX) return false;
   try {
-    writeFileSync(join(newDir(dir), nameOf(f.id)), JSON.stringify(f) + '\n', { mode: 0o600, flag: 'wx' });
+    writeFileSync(join(newDir(dir), nameOf(f)), JSON.stringify(f) + '\n', { mode: 0o600, flag: 'wx' });
     return true;
   } catch {
     return false;
@@ -81,14 +91,16 @@ export function take(dir: string): Found[] {
     }
     const v = readJson(mine);
     rmSync(mine, { force: true });
-    if (typeof v?.id === 'string' && ID_RE.test(v.id) && nameOf(v.id) === name) out.push({ id: v.id, ...(typeof v.from === 'string' ? { from: v.from } : {}) });
+    if (!v || !isFound(v)) continue;
+    const f = v as unknown as Found;
+    if (nameOf(f) === name) out.push({ id: f.id, ...(typeof f.from === 'string' ? { from: f.from } : {}), ...(f.invite === undefined ? {} : { invite: f.invite }) });
   }
   return out;
 }
 
 export function settle(dir: string, l: Looked): void {
   mkdirSync(dirOf(dir), { recursive: true, mode: 0o700 });
-  const path = join(dirOf(dir), nameOf(l.id));
+  const path = join(dirOf(dir), nameOf(l));
   const tmp = `${path}.${process.pid}`;
   writeFileSync(tmp, JSON.stringify(l) + '\n', { mode: 0o600 });
   renameSync(tmp, path);

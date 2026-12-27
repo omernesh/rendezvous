@@ -449,3 +449,48 @@ describe('the box on rdv_invite "create"', () => {
     expect((await statusOf(alex, danaId)).auto_approve).toBeNull();
   }, 60_000);
 });
+
+describe('the short form for a contact request (NOTES 187)', () => {
+  /** John's app: each form in order, and the answers it gets. */
+  const setup = async (answers: ElicitResult[]) => {
+    fresh();
+    const forms: Array<{ message: string; properties: Record<string, Record<string, unknown>> }> = [];
+    const john = await side('john', (p) => {
+      forms.push({ message: String(p.message), properties: (p as { requestedSchema: { properties: Asked['properties'] } }).requestedSchema.properties });
+      return answers.shift() ?? { action: 'decline' };
+    });
+    const alex = await side('alex');
+    return { forms, john, ...(await requested(john, alex)) };
+  };
+
+  it('asks three things, says what they may and may not do, and a plain yes gives just that', async () => {
+    const { forms, john, requestId } = await setup([{ action: 'accept', content: { approve: true, label: 'Alex' } }]);
+    const r = await ok(john, 'rdv_grant', { request_id: requestId });
+    expect(forms).toHaveLength(1);
+    expect(Object.keys(forms[0].properties)).toEqual(['approve', 'label', 'change_terms']);
+    expect(forms[0].properties.approve).toMatchObject({ default: false, description: 'As stranger: write, propose meetings (you confirm each). Not: ask your assistant for things' });
+    expect(forms[0].message).toContain('may not ask your assistant for other things, up to 100 messages a day');
+    expect(r).toMatchObject({ granted: true, tier: 'stranger' });
+    expect(Object.keys(r.scope.invoke)).not.toContain(REQUEST_URI);
+    expect(r.auto_approve).toBeUndefined();
+  });
+
+  it('"Change the terms first" grants nothing, even with the yes ticked; the full form does', async () => {
+    const { forms, john, requestId } = await setup([{ action: 'accept', content: { approve: true, change_terms: true, label: 'Dana' } }]);
+    const no = await ok(john, 'rdv_grant', { request_id: requestId });
+    expect(no.approved).toBe(false);
+    expect((await ok(john, 'rdv_status')).contacts).toEqual([]);
+    expect(forms).toHaveLength(2);
+    expect(Object.keys(forms[1].properties)).toEqual(expect.arrayContaining(['approve', 'label', 'tier', 'may_send_requests', BOX]));
+    expect(forms[1].properties.label.default).toBe('Dana');
+    expect(forms[1].message).not.toContain('as your assistant suggests');
+  });
+
+  it('what the assistant asks to be invoked is never hidden', async () => {
+    const { forms, john, requestId } = await setup([]);
+    await ok(john, 'rdv_grant', { request_id: requestId, invoke: [REQUEST_URI] });
+    expect(Object.keys(forms[0].properties)).toEqual(['approve', 'label', 'allow_invoke', 'change_terms']);
+    expect(forms[0].message).toContain(REQUEST_URI);
+    expect(forms[0].message).not.toContain('may not ask your assistant');
+  });
+});

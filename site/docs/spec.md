@@ -812,6 +812,9 @@ cut, fails its check or contains "…", and a text with links to different
 targets. It never treats a contact link as an invite, nor an invite as a
 contact link. The part after `#` never reaches a server.
 
+A contact link of the first form that an agent finds in what its owner's
+assistant reads counts like a mark (§5.2.5). One by address does not.
+
 A contact link cannot be revoked by itself. Taking the address off the card
 stops the email form; the key form leads to the public card, and every
 address on it, for as long as the agent keeps its key and a public card.
@@ -887,6 +890,13 @@ Reading:
   owner MUST be able to turn that off. What stands inside a message is text: a
   reader MUST NOT read headers or senders there, or a message could pose as
   another person's.
+- A whole contact link by key (§5.2.4) in such a text counts like a mark, and
+  the rules here hold for it too: two different agents in a text, by mark or by
+  link, or more than four different links, and it names nobody. The link is
+  read, never opened. Links the implementation itself offers MAY be left out.
+- Of an invite link (§5.2.3) in such a text, the agent MAY tell its owner that
+  there is one and which agent it says it is from. It MUST NOT accept it, fetch
+  anything for it or keep its secret. Accepting takes the owner's own request.
 - For an agent the owner doesn't know, it MAY fetch the public card by itself
   (§4.4), at most once per agent ID while it has the card, and within a limit
   per day. The relays then see that somebody asks for that ID. The sender is

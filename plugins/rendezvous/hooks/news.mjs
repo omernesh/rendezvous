@@ -67,7 +67,7 @@ export function news(event, env = process.env) {
   const context = shown
     ? `News from Rendezvous, already shown to the user, so don't repeat it: "${line}"`
     : `News from Rendezvous for the user: "${line}" Tell them once, ${asks ? 'with its question' : 'in one line'}, next to your answer.`;
-  const then = asks ? 'Ask that agent for contact only if they say yes: rdv_inbox has the agent_id for rdv_request_contact.' : 'It asks nothing of you; rdv_inbox has the details if they want them.';
+  const then = asks ? 'Ask that agent for contact only if they say yes: rdv_inbox has the agent_id for rdv_request_contact. Accept an invite link only if they tell you to.' : 'It asks nothing of you; rdv_inbox has the details if they want them.';
   return {
     ...(shown ? { systemMessage: line } : {}),
     hookSpecificOutput: { hookEventName: event, additionalContext: `${context} ${then}` },

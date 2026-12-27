@@ -3,10 +3,9 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PROBE_GREETING } from '@rendezvous/cli/lib';
-import { parseContactLink } from '@rendezvous/core';
+import { DEMO_ROBOT_LINK, parseContactLink } from '@rendezvous/core';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEMO_ROBOT_LINK } from '../src/server.js';
 import { makeSide, ok, type Side } from './flow.js';
 
 let root: string;
