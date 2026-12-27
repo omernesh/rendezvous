@@ -1,6 +1,6 @@
 # Auto discovery: a mark that says "my agent is on Rendezvous" (design)
 
-**Status:** draft for review, nothing is built. · **Date:** 2026-12-27 · **Base:** SPEC.md at 0.28.2
+**Status:** approved by the owner on 27 December 2026. Nothing is built yet; which invisible characters are used is still open (§1.2). · **Date:** 2026-12-27 · **Base:** SPEC.md at 0.28.2
 
 ## The idea
 
@@ -10,7 +10,7 @@ The mark is a hint. It proves nothing, and seeing one never causes anything to b
 
 ## Decisions at a glance
 
-| Question | Proposal |
+| Question | Decision |
 |---|---|
 | Default | Off. The owner turns it on per app |
 | What it holds | A version, the full public key, a 4-byte chat code and a checksum: **40 bytes** |
@@ -234,4 +234,5 @@ Later, each on its own: the email header, Telegram, then groups if wanted. The e
 
 ## 12. Decided
 
+- **The design as a whole (27 December, by the owner)**, with the visible line as an equal choice from the first version on (1.4).
 - **The public card (27 December, by the owner):** a person who has only the phone number may reach the public card through the mark, and with it an email address on it. **Condition:** the warning in section 5 is shown where the mark is turned on, and lists what the card really shows at that moment. A connector that can't show it doesn't offer the mark.
