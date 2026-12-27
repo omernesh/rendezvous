@@ -6324,6 +6324,8 @@ or setting offers it.
   so a packed one can't cost seconds.
 - **The position is a constant** (`MARK_POSITION`), like the set. After a link
   the mark stands behind a space, or the app would make it part of the link.
+- **The last word is found by walking back from the end.** The pattern used
+  first took seconds for one very long word with a space after it.
 - **Two agents in one message name nobody.** Picking the last one would let a
   copied text decide.
 - **Keys of small order** are refused besides points off the curve: nobody
