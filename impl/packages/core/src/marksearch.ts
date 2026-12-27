@@ -2,10 +2,13 @@
 // (SPEC §5.2.5, NOTES 184). Pure: no files, no network. Used by the plugins'
 // hook, which passes everything its app's mail, chat and web tools return.
 //
-// Every string is taken as one message. What the shape doesn't tell is not
-// guessed: a string with two different marks names nobody.
-import { MARK_SET, MARK_TEXT_MAX, type ReadMark, readMark } from './mark.js';
-import { MAIL_MARK_HEADER, readMailMark } from './mailmark.js';
+// Only the tool's own structure says who sent something: its fields and its
+// header lists. What stands inside a message is text, whatever it looks like:
+// no headers and no JSON are read there, or a mail could pose as another
+// person's. DO NOT CHANGE that (found in the review of PR #277).
+import { agentIdFromPublicKey, publicKeyFromAgentId } from './identity.js';
+import { readMailMark } from './mailmark.js';
+import { MARK_SET, MARK_TEXT_MAX, markBytes, type ReadMark, readMark } from './mark.js';
 
 export interface FoundMark extends ReadMark {
   /** The sender's address, for a mark from a mail's header. */
@@ -18,13 +21,15 @@ const DEPTH_MAX = 16;
 const NODES_MAX = 100_000;
 /** The search stops here, with what it has: whoever fills a page with marks holds nothing up. */
 const TIME_MAX_MS = 1000;
-const HEADER = MAIL_MARK_HEADER.toLowerCase();
+/** `Rendezvous-Agent`, and the field Chatlytics puts on a message: { id, … }. */
+const AGENT = 'rendezvousagent';
 
-type Headers = Map<string, unknown[]>;
-interface Mail {
-  /** From the nearest object that has one. */
-  from?: string;
-  /** A header names the agent, or this is an answer or a forward: what its text carries is not this sender's. */
+/** Values by name; names without case, "-" and "_", so `In-Reply-To`, `in_reply_to` and `inReplyTo` are one. */
+type Fields = Map<string, unknown[]>;
+interface Where {
+  /** Inside a mail: a mail in there is attached or quoted, and its headers don't count. */
+  inMail: boolean;
+  /** Marks in text don't count here: an answer, a forward, a quote, a group, or a mail that names its agent in the header. */
   ignoreText: boolean;
 }
 
@@ -32,9 +37,14 @@ interface Mail {
  * Whether a tool result's raw JSON can hold a mark at all: cheap, so that
  * nothing else runs for the many that don't. Escaped characters count too.
  */
-export const mayHoldMark = (raw: string): boolean => raw.includes(MARK_SET.start) || /udb40\\+udd10|rendezvous[-_]agent/i.test(raw);
+export const mayHoldMark = (raw: string): boolean => raw.includes(MARK_SET.start) || /udb40\\+udd10|rendezvous[-_]?agent/i.test(raw);
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** A tool whose plain text may be the source of a mail. */
+export const isMailTool = (name: unknown): boolean => typeof name === 'string' && /mail|outlook|imap|inbox/i.test(name);
+
+type Obj = Record<string, unknown>;
+const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const norm = (name: string): string => name.trim().toLowerCase().replace(/[-_ ]/g, '');
 
 /** The one bare address in a From field, in any of the usual forms. */
 function bareAddress(v: unknown): string | undefined {
@@ -47,24 +57,24 @@ function bareAddress(v: unknown): string | undefined {
   return angle ?? (/^[^<>\s]+$/.test(s) ? s : undefined);
 }
 
-function put(h: Headers, name: string, value: unknown): void {
-  const key = name.trim().toLowerCase().replaceAll('_', '-');
-  const all = Array.isArray(value) && key === HEADER ? value : [value];
+function put(h: Fields, name: string, value: unknown): void {
+  const key = norm(name);
+  const all = Array.isArray(value) && key === AGENT ? value.slice(0, 10) : [value];
   const before = h.get(key);
-  if (before) before.push(...all.slice(0, 10));
-  else h.set(key, all.slice(0, 10));
+  if (before) before.push(...all);
+  else h.set(key, all);
 }
 
 /** Headers as mail tools give them: an object, or a list of { name, value }. */
-function addHeaders(h: Headers, v: unknown): void {
+function addFields(h: Fields, v: unknown): void {
   if (Array.isArray(v)) {
     for (const e of v.slice(0, 1000)) if (isObject(e) && typeof e.name === 'string') put(h, e.name, e.value);
   } else if (isObject(v)) for (const [name, value] of Object.entries(v).slice(0, 1000)) put(h, name, value);
 }
 
-/** The header lines a text starts with, as in the source of a mail; empty when it doesn't. */
-function topHeaders(text: string): Headers {
-  const h: Headers = new Map();
+/** The header lines a mail's source starts with; empty when it doesn't. */
+function topHeaders(text: string): Fields {
+  const h: Fields = new Map();
   const end = /\r?\n\r?\n/.exec(text)?.index ?? text.length;
   if (end > 256 * 1024) return h;
   for (const line of text.slice(0, end).replace(/\r?\n(?=[ \t])/g, '').split(/\r?\n/)) {
@@ -75,54 +85,132 @@ function topHeaders(text: string): Headers {
   return h;
 }
 
-export function findMarks(result: unknown): FoundMark[] {
+const there = (v: unknown): boolean => v !== undefined && v !== null && v !== '' && v !== false && !(Array.isArray(v) && v.length === 0);
+/** Chat addresses with an "@" that are no email. */
+const CHAT_ID = /@(?:c\.us|g\.us|lid|s\.whatsapp\.net|newsletter|broadcast)$/i;
+const GROUP_ID = /@(?:g\.us|newsletter|broadcast)$/i;
+
+/** A list of an MCP result's blocks: [{ type: 'text', text }, …]. */
+const isBlocks = (v: unknown): v is Obj[] => Array.isArray(v) && v.length > 0 && v.every((b) => isObject(b) && typeof b.type === 'string' && (b.type !== 'text' || typeof b.text === 'string'));
+
+/** `mailTool`: the result comes from a mail tool (isMailTool), so plain text may be a mail's source. */
+export function findMarks(result: unknown, { mailTool = false }: { mailTool?: boolean } = {}): FoundMark[] {
   const found = new Map<string, FoundMark>();
   let nodes = 0;
   const until = performance.now() + TIME_MAX_MS;
+  const over = () => ++nodes > NODES_MAX || performance.now() > until || found.size >= FOUND_MAX;
   const add = (m: FoundMark | null) => {
     if (m && !found.has(m.agentId) && found.size < FOUND_MAX) found.set(m.agentId, m);
   };
-  /** What these headers say about the mail they stand on, and the agent they name. */
-  const mailOf = (h: Headers, above: Mail): Mail => {
-    const from = bareAddress(h.get('from')?.[0]) ?? (h.has('from') ? undefined : above.from);
-    const values = h.get(HEADER) ?? [];
-    if (values.length && from !== undefined && values.every((v) => typeof v === 'string')) {
-      const m = readMailMark(values as string[], from);
-      if (m) add({ ...m, from: from.toLowerCase() });
-    }
-    const some = (name: string) => (h.get(name) ?? []).some((v) => (Array.isArray(v) ? v.length > 0 : v !== '' && v !== null && v !== undefined));
-    // A mail that comes without its headers may be an answer, which quotes the marks of others: then its text doesn't count.
-    const untold = h.has('subject') && !h.has('message-id');
-    return { from, ignoreText: above.ignoreText || values.length > 0 || untold || some('in-reply-to') || some('references') };
+  /** A longer text names nobody (SPEC), so it isn't taken apart. */
+  const text = (s: string) => {
+    if (s.length <= MARK_TEXT_MAX && mayHoldMark(s)) add(readMark(s));
   };
-  const walk = (v: unknown, mail: Mail, depth: number): void => {
-    if (depth > DEPTH_MAX || ++nodes > NODES_MAX || performance.now() > until || found.size >= FOUND_MAX) return;
-    if (typeof v === 'string') {
-      if (!mayHoldMark(v)) return;
-      if (/^\s*[[{]/.test(v)) {
-        // Most MCP tools return their answer as JSON in a text.
-        try {
-          return walk(JSON.parse(v), mail, depth + 1);
-        } catch {
-          // an ordinary text that starts with a bracket
-        }
-      }
-      // A longer text names nobody (SPEC): readMark needn't take it apart to say so.
-      if (!mailOf(topHeaders(v), mail).ignoreText && v.length <= MARK_TEXT_MAX) add(readMark(v));
-      return;
+
+  /** What the fields of a mail or a message say, and the agent they name. */
+  const fieldsOf = (h: Fields, at: Where): Where => {
+    const has = (...names: string[]) => names.some((n) => (h.get(n) ?? []).some(there));
+    const from = h.get('from')?.length === 1 ? bareAddress(h.get('from')![0]) : undefined;
+    const email = from !== undefined && /@/.test(from) && !CHAT_ID.test(from);
+    const isMail = email || ['subject', 'cc', 'bcc', 'inreplyto', 'references', 'messageid'].some((n) => h.has(n));
+    const attached = at.inMail && isMail;
+    const values = h.get(AGENT) ?? [];
+    if (values.length && !attached && !at.ignoreText) {
+      if (values.every((v) => typeof v === 'string')) {
+        const m = email ? readMailMark(values as string[], from) : null;
+        if (m) add({ ...m, from: from!.toLowerCase() });
+      } else if (values.length === 1 && isObject(values[0])) add(fromField(values[0].id));
     }
+    return {
+      inMail: at.inMail || isMail,
+      ignoreText:
+        at.ignoreText ||
+        attached ||
+        values.length > 0 ||
+        has('inreplyto', 'references', 'isforwarded', 'forwarded', 'isgroup', 'isgroupmsg') ||
+        // A mail that comes without its headers may be an answer, which quotes the marks of others.
+        ((isMail || mailTool) && !has('messageid')) ||
+        ['from', 'to', 'chatid', 'chat'].some((n) => (h.get(n) ?? []).some((v) => typeof v === 'string' && GROUP_ID.test(v))),
+    };
+  };
+
+  /** The tool's data: objects are mails, messages or lists of them, and every string is text. */
+  const data = (v: unknown, at: Where, depth: number, key = ''): void => {
+    if (depth > DEPTH_MAX || over()) return;
+    if (typeof v === 'string') return at.ignoreText ? undefined : text(v);
     if (Array.isArray(v)) {
-      for (const e of v) walk(e, mail, depth + 1);
+      for (const e of v) data(e, at, depth + 1, key);
       return;
     }
     if (!isObject(v)) return;
-    const h: Headers = new Map();
-    addHeaders(h, v);
-    addHeaders(h, v.headers);
-    if (isObject(v.payload)) addHeaders(h, v.payload.headers);
-    const own = mailOf(h, mail);
-    for (const e of Object.values(v)) walk(e, own, depth + 1);
+    // Headers and the Gmail API's payload belong to the mail they stand in, which has read them.
+    let own = at;
+    if (key !== 'payload' && key !== 'headers') {
+      const h: Fields = new Map();
+      addFields(h, v);
+      addFields(h, v.headers);
+      if (isObject(v.payload)) addFields(h, v.payload.headers);
+      own = fieldsOf(h, at);
+    }
+    for (const [k, e] of Object.entries(v)) {
+      const name = norm(k);
+      if (/^(?:quoted|replyto|reply$|contextinfo)/.test(name)) continue;
+      // The mails of a thread or a list stand next to each other, not in one another.
+      data(e, /^(?:messages|emails|mails|threads?|items|results)$/.test(name) ? at : own, depth + 1, name);
+    }
   };
-  walk(result, { ignoreText: false }, 0);
+
+  const top: Where = { inMail: false, ignoreText: false };
+  /** The wrapping around a tool's data: MCP blocks, Gemini CLI's llmContent, and JSON in a text. */
+  const unwrap = (v: unknown, depth: number): void => {
+    if (depth > 8 || over()) return;
+    if (typeof v === 'string') {
+      if (!mayHoldMark(v)) return;
+      if (/^\s*[[{]/.test(v)) {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(v);
+        } catch {
+          // an ordinary text that starts with a bracket
+        }
+        if (parsed !== undefined) return unwrap(parsed, depth + 1);
+      }
+      if (!mailTool) return text(v);
+      return fieldsOf(topHeaders(v), top).ignoreText ? undefined : text(v);
+    }
+    if (isBlocks(v)) {
+      for (const b of v) {
+        if (b.type === 'text') unwrap(b.text, depth + 1);
+        else data(b, top, 0);
+      }
+      return;
+    }
+    if (isObject(v)) {
+      if (isBlocks(v.content)) {
+        unwrap(v.content, depth + 1);
+        return data(v.structuredContent, top, 0);
+      }
+      if ('llmContent' in v) {
+        for (const p of Array.isArray(v.llmContent) ? v.llmContent : [v.llmContent]) {
+          const response = isObject(p) && isObject(p.functionResponse) ? p.functionResponse.response : undefined;
+          unwrap(response !== undefined ? (isObject(response) && response.output !== undefined ? response.output : response) : isObject(p) && typeof p.text === 'string' ? p.text : p, depth + 1);
+        }
+        return;
+      }
+    }
+    data(v, top, 0);
+  };
+  unwrap(result, 0);
   return [...found.values()];
+}
+
+/** The agent in a field a chat program put on the message; anything that is no agent ID is nobody. */
+function fromField(id: unknown): FoundMark | null {
+  try {
+    if (typeof id !== 'string' || agentIdFromPublicKey(publicKeyFromAgentId(id)) !== id) return null;
+    markBytes({ agentId: id }); // a real key
+    return { agentId: id, verified: false };
+  } catch {
+    return null;
+  }
 }

@@ -59,7 +59,7 @@ describe('the news file', () => {
     expect(JSON.parse(file)).toMatchObject({ v: 1, n: first.n, line: first.line });
     expect(file).not.toMatch(/IGNORE/);
     if (process.platform !== 'win32') expect(statSync(home.newsPath).mode & 0o777).toBe(0o600);
-    expect([claimNews(home, first.n), claimNews(home, first.n)]).toEqual([true, false]);
+    expect([claimNews(home, first), claimNews(home, first)]).toEqual([true, false]);
     expect(pendingNews(home)).toBeUndefined();
     expect(readdirSync(root).filter((f) => f.includes('news')).sort()).toEqual(['news-told', 'news.json']);
     await appendEvents(home, [{ ...note }]);
@@ -118,7 +118,7 @@ describe('the news file', () => {
     leave(2, 1000);
     await appendEvents(home, [{ ...note }]);
     expect(claims()).toEqual(['.news-told.2']);
-    expect(claimNews(home, 1)).toBe(true);
+    expect(claimNews(home, { n: 1 })).toBe(true);
     // The log starts over: so do the claims.
     writeFileSync(home.newsToldPath, '900\n');
     await appendEvents(home, [{ ...note }]);
@@ -137,7 +137,7 @@ describe('the news file', () => {
     vi.mocked(rmSync).mockImplementationOnce(() => {
       throw new Error('EPERM');
     });
-    expect(claimNews(home, 1)).toBe(false);
+    expect(claimNews(home, { n: 1 })).toBe(false);
     expect(readdirSync(root)).toContain('.news-told.1');
   });
 

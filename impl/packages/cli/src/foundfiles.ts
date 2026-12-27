@@ -3,8 +3,10 @@
 //
 //   found/new/<key>.json   found, waits for rdv-mcp: { id, from? }
 //   found/<key>.json       looked up, so never again: { id, at, card, retry? }
+//   found/asked            when the owner was last asked about one (ms)
 //
-// <key> is the agent ID without "rdv1:". No text of any message is kept. Only
+// Kept for KEEP_DAYS, then deleted (clearFound in news.ts); all of it with
+// `rdv marks off`. <key> is the agent ID without "rdv1:". No text of any message is kept. Only
 // `dir`, the home's folder, is known here: the hook is bundled without the
 // rest of the CLI.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -24,7 +26,8 @@ export interface Looked {
 /** Waiting at the same time, and looked up in 24 hours: a flood of made-up marks costs no more than this. */
 export const WAITING_MAX = 50;
 export const LOOKUPS_PER_DAY = 20;
-const DAY = 24 * 60 * 60_000;
+export const DAY = 24 * 60 * 60_000;
+export const KEEP_DAYS = 30;
 
 const ID_RE = /^rdv1:[a-z2-7]{52}$/;
 const dirOf = (dir: string) => join(dir, 'found');
@@ -101,6 +104,53 @@ export function mayLook(dir: string, now = Date.now()): boolean {
     if (v && v.card !== 'known' && typeof v.at === 'number' && now - v.at < DAY && ++n >= LOOKUPS_PER_DAY) return false;
   }
   return true;
+}
+
+/** Whether the owner may be asked about a found agent now: once in 24 hours. A clock set back doesn't silence it. */
+export function mayAsk(dir: string, now = Date.now()): boolean {
+  try {
+    const at = Number(readFileSync(join(dirOf(dir), 'asked'), 'utf8'));
+    return !(at <= now && now - at < DAY);
+  } catch {
+    return true;
+  }
+}
+
+/** The hook (news.mjs) writes the same file. */
+export function noteAsked(dir: string, now = Date.now()): void {
+  mkdirSync(dirOf(dir), { recursive: true, mode: 0o700 });
+  writeFileSync(join(dirOf(dir), 'asked'), `${now}\n`, { mode: 0o600 });
+}
+
+/** Delete what is older than KEEP_DAYS; the agents whose fetched card goes with it. */
+export function dropOldFound(dir: string, now = Date.now()): string[] {
+  const out: string[] = [];
+  for (const d of [dirOf(dir), newDir(dir)]) {
+    if (!existsSync(d)) continue;
+    for (const name of readdirSync(d)) {
+      const path = join(d, name);
+      try {
+        const s = statSync(path);
+        if (!s.isFile() || name === 'asked') continue;
+        const v = readJson(path);
+        if (now - (typeof v?.at === 'number' ? v.at : s.mtimeMs) < KEEP_DAYS * DAY) continue;
+        if (v?.card === 'found' && typeof v.id === 'string') out.push(v.id);
+        rmSync(path, { force: true });
+      } catch {
+        // gone already, or held by a scanner: next time
+      }
+    }
+  }
+  return out;
+}
+
+/** Every agent whose card was fetched because something named it. */
+export function foundIds(dir: string): string[] {
+  if (!existsSync(dirOf(dir))) return [];
+  return readdirSync(dirOf(dir)).flatMap((name) => {
+    const v = name.endsWith('.json') ? readJson(join(dirOf(dir), name)) : undefined;
+    return v?.card === 'found' && typeof v.id === 'string' ? [v.id] : [];
+  });
 }
 
 export function dropFound(dir: string): void {

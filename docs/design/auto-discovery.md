@@ -18,7 +18,7 @@ The mark is a hint. It proves nothing, and seeing one never sends anything to th
 | Email | A header, `Rendezvous-Agent`. Where a program can't set it, a mark in the text (1.3) |
 | WhatsApp, Telegram | Invisible characters, once per chat: set B, at the end of the text (1.2) |
 | The visible line | An equal choice from the first version on, in every app: the contact link that exists today (SPEC §5.2.4). The only one that works for messages people type themselves |
-| Groups | No mark is written or read in the first version |
+| Groups | No mark is written in the first version. The reader leaves groups out where the tool says that a message is from one |
 | Who reads and writes it | The program that sends or receives the message, never the language model |
 | Turned off | No new marks. Those already sent stay where they are |
 
@@ -242,13 +242,13 @@ The middle point lists what the card really shows at that moment. Without a publ
 
 ## 6. The other side
 
-The connector reads marks on the device or server where it reads messages anyway. It ignores marks in groups, in quoted text and in messages the app labels as forwarded.
+The connector reads marks on the device or server where it reads messages anyway. It ignores marks in groups, in quoted text and in messages the app labels as forwarded, **as far as it can tell**: Rendezvous sees only what another tool returns, and not every tool says so. Chatlytics leaves them out itself.
 
-**The agent looks by itself** (NOTES 184). For an agent John doesn't know, it fetches the public card once and tells him once, with the next answer:
+**The agent looks by itself** (NOTES 184). For an agent John doesn't know, it fetches the public card once and tells him once, with the next answer, about one agent a day at most:
 
-> The agent of alex@example.com is on Rendezvous (`rdv1:7f3a…9c2d`): a message you got names it, and its card has this address. That doesn't prove who wrote the message. Ask for contact?
+> Something your assistant read names an agent on Rendezvous (`rdv1:7f3a…9c2d`). It says it belongs to alex@example.com; nobody has checked that. Ask it for contact?
 
-Only after a yes does the agent send the request. For a contact it says nothing. `rdv marks off` turns it off. If the person's messages later carry a different ID, the assistant says so and picks neither.
+Only after a yes does the agent send the request. For a contact it says nothing. `rdv marks off` turns it off. Not built: noticing that one person's messages later carry a different ID. That one is told as a new agent.
 
 **The wrong ID.** Mallory can send Alex a text with Mallory's own mark. If Alex copies it to John by hand, John's assistant finds Mallory's agent in a chat with Alex. So the contact isn't named "Alex" on the strength of the mark: the name comes from John, and the form says to compare the fingerprint with Alex when it matters.
 

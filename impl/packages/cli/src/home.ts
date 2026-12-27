@@ -21,7 +21,7 @@
 //   relays.json  per-relay diagnostics and cooldowns (last OK, last error, listening down_since), written after each publish
 //   events.jsonl  inbound events written by the home's one listener, plus rdv-mcp's own (behind rdv_inbox)
 //   events.lock  held while appending to events.jsonl
-//   found/       agents named in what the assistant read, by ID, so that each is looked up and told once (foundfiles.ts)
+//   found/       agents named in what the assistant read, by ID, so that each is looked up and told once; for 30 days (foundfiles.ts)
 //   news.json, news-told   what arrived and was not told yet, as one line, and what was told last (news.ts)
 //   lock         held while a command reads and writes state
 //   listener.lock  held for its lifetime by the one inbound consumer (`rdv listen` or `rdv-mcp`)

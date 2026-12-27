@@ -5,8 +5,8 @@
 //
 // The agent's listener wrote the finished line (impl/packages/cli/src/news.ts):
 // counts and the user's own names for their contacts, and for an agent named in
-// a message (NOTES 184) its fingerprint and an address in strict form. This only prints it, once, and notes that it did. It approves, sends
-// and opens nothing, uses no network, and says nothing when anything is wrong.
+// a message (NOTES 184) its fingerprint and an address in strict form. This only prints it, once, and
+// notes that it did. It approves, sends and opens nothing, uses no network, and says nothing when anything is wrong.
 import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -32,7 +32,7 @@ export function news(event, env = process.env) {
   if (app.startsWith('sdk')) return undefined;
   const home = homeDir(env);
   if (!home) return undefined;
-  const { n, line } = JSON.parse(read(join(home, 'news.json')));
+  const { n, line, asks } = JSON.parse(read(join(home, 'news.json')));
   if (!Number.isSafeInteger(n) || typeof line !== 'string' || !line || line.length > 1000) return undefined;
   // Turned off with a line still waiting. No config.json is no agent.
   if (JSON.parse(read(join(home, 'config.json'))).news === false) return undefined;
@@ -52,6 +52,8 @@ export function news(event, env = process.env) {
   try {
     if (n <= told()) return undefined;
     renameSync(claim, mark);
+    // Asked about a found agent: not again for a day (noteAsked in foundfiles.ts, with the same file).
+    if (asks === true) writeFileSync(join(home, 'found', 'asked'), `${Date.now()}\n`, { mode: 0o600 });
   } finally {
     try {
       rmSync(claim, { force: true });
@@ -61,16 +63,14 @@ export function news(event, env = process.env) {
   }
   // A terminal shows systemMessage. For the other apps that is not documented, so there the assistant says it.
   const shown = app === 'cli';
-  // An agent named in a message (NOTES 184): the line ends in a question to the owner, which must not get lost.
-  const asks = /contact(?: anyway)?\?/.test(line);
-  const context = asks
-    ? `News from Rendezvous for the user: "${line}" ${shown ? 'They saw this line. If they say yes, ' : 'You MUST end your answer with this news and its question, also when they asked for something else: they see it nowhere else. Do nothing about it before they say yes. Then '}rdv_inbox has the agent_id for rdv_request_contact.`
-    : shown
+  // An agent named in a message (NOTES 184): the line holds a question to the owner.
+  const context = shown
     ? `News from Rendezvous, already shown to the user, so don't repeat it: "${line}"`
-    : `News from Rendezvous for the user: "${line}" Tell them once, in one line, next to your answer.`;
+    : `News from Rendezvous for the user: "${line}" Tell them once, ${asks ? 'with its question' : 'in one line'}, next to your answer.`;
+  const then = asks ? 'Ask that agent for contact only if they say yes: rdv_inbox has the agent_id for rdv_request_contact.' : 'It asks nothing of you; rdv_inbox has the details if they want them.';
   return {
     ...(shown ? { systemMessage: line } : {}),
-    hookSpecificOutput: { hookEventName: event, additionalContext: asks ? context : `${context} It asks nothing of you; rdv_inbox has the details if they want them.` },
+    hookSpecificOutput: { hookEventName: event, additionalContext: `${context} ${then}` },
   };
 }
 

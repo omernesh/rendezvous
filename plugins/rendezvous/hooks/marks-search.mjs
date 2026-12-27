@@ -2123,9 +2123,6 @@ _RistrettoPoint.ZERO = /* @__PURE__ */ (() => new _RistrettoPoint(ed25519.Point.
 _RistrettoPoint.Fp = /* @__PURE__ */ (() => Fp)();
 _RistrettoPoint.Fn = /* @__PURE__ */ (() => Fn)();
 
-// node_modules/@noble/hashes/esm/sha256.js
-var sha2562 = sha256;
-
 // node_modules/@scure/base/lib/esm/index.js
 function isBytes2(a) {
   return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array";
@@ -2309,6 +2306,29 @@ function publicKeyFromAgentId(id) {
   return pk;
 }
 
+// node_modules/@noble/hashes/esm/sha256.js
+var sha2562 = sha256;
+
+// packages/core/dist/discovery.js
+function canonAddress(addr) {
+  if (addr.type === "email") {
+    const v = addr.value.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+$/.test(v))
+      throw new Error(`not an email address: ${addr.value}`);
+    return v;
+  }
+  if (addr.type === "phone") {
+    const raw = addr.value.trim();
+    if (!raw.startsWith("+"))
+      throw new Error(`phone must be in international form: ${addr.value}`);
+    const digits = raw.slice(1).replace(/[\s\-().]/g, "");
+    if (!/^\d{6,15}$/.test(digits))
+      throw new Error(`not an E.164 phone number: ${addr.value}`);
+    return `+${digits}`;
+  }
+  throw new Error(`unsupported address type: ${addr.type}`);
+}
+
 // packages/core/dist/mark.js
 var MARK_SET = {
   start: "\u{E0110}\u{E0111}",
@@ -2434,28 +2454,7 @@ function readMark(text, set = MARK_SET) {
   return { ...marks[0], verified: false };
 }
 
-// packages/core/dist/discovery.js
-function canonAddress(addr) {
-  if (addr.type === "email") {
-    const v = addr.value.trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+$/.test(v))
-      throw new Error(`not an email address: ${addr.value}`);
-    return v;
-  }
-  if (addr.type === "phone") {
-    const raw = addr.value.trim();
-    if (!raw.startsWith("+"))
-      throw new Error(`phone must be in international form: ${addr.value}`);
-    const digits = raw.slice(1).replace(/[\s\-().]/g, "");
-    if (!/^\d{6,15}$/.test(digits))
-      throw new Error(`not an E.164 phone number: ${addr.value}`);
-    return `+${digits}`;
-  }
-  throw new Error(`unsupported address type: ${addr.type}`);
-}
-
 // packages/core/dist/mailmark.js
-var MAIL_MARK_HEADER = "Rendezvous-Agent";
 var MAX = 500;
 var ADDRESS = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/;
 function plainAddress(text) {
@@ -2499,9 +2498,11 @@ var FOUND_MAX = 5;
 var DEPTH_MAX = 16;
 var NODES_MAX = 1e5;
 var TIME_MAX_MS = 1e3;
-var HEADER = MAIL_MARK_HEADER.toLowerCase();
-var mayHoldMark = (raw) => raw.includes(MARK_SET.start) || /udb40\\+udd10|rendezvous[-_]agent/i.test(raw);
+var AGENT = "rendezvousagent";
+var mayHoldMark = (raw) => raw.includes(MARK_SET.start) || /udb40\\+udd10|rendezvous[-_]?agent/i.test(raw);
+var isMailTool = (name) => typeof name === "string" && /mail|outlook|imap|inbox/i.test(name);
 var isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var norm = (name) => name.trim().toLowerCase().replace(/[-_ ]/g, "");
 function bareAddress(v) {
   if (Array.isArray(v))
     return v.length === 1 ? bareAddress(v[0]) : void 0;
@@ -2516,15 +2517,15 @@ function bareAddress(v) {
   return angle ?? (/^[^<>\s]+$/.test(s) ? s : void 0);
 }
 function put(h, name, value) {
-  const key = name.trim().toLowerCase().replaceAll("_", "-");
-  const all = Array.isArray(value) && key === HEADER ? value : [value];
+  const key = norm(name);
+  const all = Array.isArray(value) && key === AGENT ? value.slice(0, 10) : [value];
   const before = h.get(key);
   if (before)
-    before.push(...all.slice(0, 10));
+    before.push(...all);
   else
-    h.set(key, all.slice(0, 10));
+    h.set(key, all);
 }
-function addHeaders(h, v) {
+function addFields(h, v) {
   if (Array.isArray(v)) {
     for (const e of v.slice(0, 1e3))
       if (isObject(e) && typeof e.name === "string")
@@ -2546,66 +2547,135 @@ function topHeaders(text) {
   }
   return h;
 }
-function findMarks(result) {
+var there = (v) => v !== void 0 && v !== null && v !== "" && v !== false && !(Array.isArray(v) && v.length === 0);
+var CHAT_ID = /@(?:c\.us|g\.us|lid|s\.whatsapp\.net|newsletter|broadcast)$/i;
+var GROUP_ID = /@(?:g\.us|newsletter|broadcast)$/i;
+var isBlocks = (v) => Array.isArray(v) && v.length > 0 && v.every((b) => isObject(b) && typeof b.type === "string" && (b.type !== "text" || typeof b.text === "string"));
+function findMarks(result, { mailTool = false } = {}) {
   const found = /* @__PURE__ */ new Map();
   let nodes = 0;
   const until = performance.now() + TIME_MAX_MS;
+  const over = () => ++nodes > NODES_MAX || performance.now() > until || found.size >= FOUND_MAX;
   const add2 = (m) => {
     if (m && !found.has(m.agentId) && found.size < FOUND_MAX)
       found.set(m.agentId, m);
   };
-  const mailOf = (h, above) => {
-    const from = bareAddress(h.get("from")?.[0]) ?? (h.has("from") ? void 0 : above.from);
-    const values = h.get(HEADER) ?? [];
-    if (values.length && from !== void 0 && values.every((v) => typeof v === "string")) {
-      const m = readMailMark(values, from);
-      if (m)
-        add2({ ...m, from: from.toLowerCase() });
-    }
-    const some = (name) => (h.get(name) ?? []).some((v) => Array.isArray(v) ? v.length > 0 : v !== "" && v !== null && v !== void 0);
-    const untold = h.has("subject") && !h.has("message-id");
-    return { from, ignoreText: above.ignoreText || values.length > 0 || untold || some("in-reply-to") || some("references") };
+  const text = (s) => {
+    if (s.length <= MARK_TEXT_MAX && mayHoldMark(s))
+      add2(readMark(s));
   };
-  const walk = (v, mail, depth) => {
-    if (depth > DEPTH_MAX || ++nodes > NODES_MAX || performance.now() > until || found.size >= FOUND_MAX)
+  const fieldsOf = (h, at) => {
+    const has = (...names) => names.some((n) => (h.get(n) ?? []).some(there));
+    const from = h.get("from")?.length === 1 ? bareAddress(h.get("from")[0]) : void 0;
+    const email = from !== void 0 && /@/.test(from) && !CHAT_ID.test(from);
+    const isMail = email || ["subject", "cc", "bcc", "inreplyto", "references", "messageid"].some((n) => h.has(n));
+    const attached = at.inMail && isMail;
+    const values = h.get(AGENT) ?? [];
+    if (values.length && !attached && !at.ignoreText) {
+      if (values.every((v) => typeof v === "string")) {
+        const m = email ? readMailMark(values, from) : null;
+        if (m)
+          add2({ ...m, from: from.toLowerCase() });
+      } else if (values.length === 1 && isObject(values[0]))
+        add2(fromField(values[0].id));
+    }
+    return {
+      inMail: at.inMail || isMail,
+      ignoreText: at.ignoreText || attached || values.length > 0 || has("inreplyto", "references", "isforwarded", "forwarded", "isgroup", "isgroupmsg") || // A mail that comes without its headers may be an answer, which quotes the marks of others.
+      (isMail || mailTool) && !has("messageid") || ["from", "to", "chatid", "chat"].some((n) => (h.get(n) ?? []).some((v) => typeof v === "string" && GROUP_ID.test(v)))
+    };
+  };
+  const data = (v, at, depth, key = "") => {
+    if (depth > DEPTH_MAX || over())
+      return;
+    if (typeof v === "string")
+      return at.ignoreText ? void 0 : text(v);
+    if (Array.isArray(v)) {
+      for (const e of v)
+        data(e, at, depth + 1, key);
+      return;
+    }
+    if (!isObject(v))
+      return;
+    let own = at;
+    if (key !== "payload" && key !== "headers") {
+      const h = /* @__PURE__ */ new Map();
+      addFields(h, v);
+      addFields(h, v.headers);
+      if (isObject(v.payload))
+        addFields(h, v.payload.headers);
+      own = fieldsOf(h, at);
+    }
+    for (const [k, e] of Object.entries(v)) {
+      const name = norm(k);
+      if (/^(?:quoted|replyto|reply$|contextinfo)/.test(name))
+        continue;
+      data(e, /^(?:messages|emails|mails|threads?|items|results)$/.test(name) ? at : own, depth + 1, name);
+    }
+  };
+  const top = { inMail: false, ignoreText: false };
+  const unwrap = (v, depth) => {
+    if (depth > 8 || over())
       return;
     if (typeof v === "string") {
       if (!mayHoldMark(v))
         return;
       if (/^\s*[[{]/.test(v)) {
+        let parsed;
         try {
-          return walk(JSON.parse(v), mail, depth + 1);
+          parsed = JSON.parse(v);
         } catch {
         }
+        if (parsed !== void 0)
+          return unwrap(parsed, depth + 1);
       }
-      if (!mailOf(topHeaders(v), mail).ignoreText && v.length <= MARK_TEXT_MAX)
-        add2(readMark(v));
+      if (!mailTool)
+        return text(v);
+      return fieldsOf(topHeaders(v), top).ignoreText ? void 0 : text(v);
+    }
+    if (isBlocks(v)) {
+      for (const b of v) {
+        if (b.type === "text")
+          unwrap(b.text, depth + 1);
+        else
+          data(b, top, 0);
+      }
       return;
     }
-    if (Array.isArray(v)) {
-      for (const e of v)
-        walk(e, mail, depth + 1);
-      return;
+    if (isObject(v)) {
+      if (isBlocks(v.content)) {
+        unwrap(v.content, depth + 1);
+        return data(v.structuredContent, top, 0);
+      }
+      if ("llmContent" in v) {
+        for (const p of Array.isArray(v.llmContent) ? v.llmContent : [v.llmContent]) {
+          const response = isObject(p) && isObject(p.functionResponse) ? p.functionResponse.response : void 0;
+          unwrap(response !== void 0 ? isObject(response) && response.output !== void 0 ? response.output : response : isObject(p) && typeof p.text === "string" ? p.text : p, depth + 1);
+        }
+        return;
+      }
     }
-    if (!isObject(v))
-      return;
-    const h = /* @__PURE__ */ new Map();
-    addHeaders(h, v);
-    addHeaders(h, v.headers);
-    if (isObject(v.payload))
-      addHeaders(h, v.payload.headers);
-    const own = mailOf(h, mail);
-    for (const e of Object.values(v))
-      walk(e, own, depth + 1);
+    data(v, top, 0);
   };
-  walk(result, { ignoreText: false }, 0);
+  unwrap(result, 0);
   return [...found.values()];
+}
+function fromField(id) {
+  try {
+    if (typeof id !== "string" || agentIdFromPublicKey(publicKeyFromAgentId(id)) !== id)
+      return null;
+    markBytes({ agentId: id });
+    return { agentId: id, verified: false };
+  } catch {
+    return null;
+  }
 }
 
 // packages/cli/dist/src/foundfiles.js
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join as join2 } from "node:path";
 var WAITING_MAX = 50;
+var LOOKUPS_PER_DAY = 20;
 var DAY = 24 * 60 * 6e4;
 var ID_RE = /^rdv1:[a-z2-7]{52}$/;
 var dirOf = (dir) => join2(dir, "found");
@@ -2644,24 +2714,36 @@ function leave(dir, f) {
     return false;
   }
 }
+function mayLook(dir, now = Date.now()) {
+  if (!existsSync(dirOf(dir)))
+    return true;
+  let n = 0;
+  for (const name of readdirSync(dirOf(dir))) {
+    if (!name.endsWith(".json"))
+      continue;
+    const v = readJson(join2(dirOf(dir), name));
+    if (v && v.card !== "known" && typeof v.at === "number" && now - v.at < DAY && ++n >= LOOKUPS_PER_DAY)
+      return false;
+  }
+  return true;
+}
 
 // packages/cli/dist/src/markhook.js
 var STEP_MS = 100;
-async function look(dir, result, waitMs) {
-  const fresh = findMarks(result).filter((m) => !looked(dir, m.agentId));
-  for (const m of fresh)
-    leave(dir, { id: m.agentId, ...m.from === void 0 ? {} : { from: m.from } });
-  if (fresh.length === 0)
+async function look(dir, result, tool, until) {
+  const fresh = findMarks(result, { mailTool: isMailTool(tool) }).filter((m) => !looked(dir, m.agentId));
+  const left = fresh.filter((m) => leave(dir, { id: m.agentId, ...m.from === void 0 ? {} : { from: m.from } }));
+  if (left.length === 0 || !mayLook(dir))
     return false;
-  const until = Date.now() + waitMs;
-  while (Date.now() < until) {
+  while (Date.now() + STEP_MS < until) {
     await new Promise((r) => setTimeout(r, STEP_MS));
-    if (fresh.every((m) => looked(dir, m.agentId)))
+    if (left.every((m) => looked(dir, m.agentId)))
       return true;
   }
   return false;
 }
 export {
+  isMailTool,
   look,
   mayHoldMark
 };

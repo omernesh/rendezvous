@@ -415,7 +415,7 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         address: e.address == null ? null : address(e.address),
         ...(e.address_on_card === undefined ? {} : { sender_address_on_card: e.address_on_card === true }),
         summary: "A message or an email your user's assistant read names this agent. Its public card was checked. That proves the card, not who wrote the message, and the address is only a claim.",
-        next_step: 'Unless the news line said it already, tell your user once and ask whether to ask this agent for contact. Only after a yes, call rdv_request_contact with the agent_id.',
+        next_step: 'The news line asks your user about one agent a day; mention the others only when they ask. Only after a yes, call rdv_request_contact with the agent_id.',
       };
     }
     case 'relay-dropped':

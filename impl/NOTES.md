@@ -6407,21 +6407,35 @@ to the assistant (`rdv_mark` `off`), turns it off. **Nothing writes marks.**
   mail, chat and web tools, in Claude Code (`PostToolUse`), Gemini CLI
   (`AfterTool`) and Cursor (`postToolUse`). Tried in Claude Code 2.1.358 only.
   Nearly every result ends at one search for the start sign or the header. The
-  hook never changes the result, has no network, and stops after 3 seconds.
-- **`findMarks` (core)** walks the result: JSON inside a text, header lists,
-  header objects, the source of a mail. Each string is one message. In a mail,
-  marks in the text count only when its headers show that it is no answer.
+  hook never changes the result, has no network, and ends within 3 seconds of
+  its start. Cursor's docs name MCP tools for this hook but not its web tools,
+  so there web pages may not be looked at. In a subagent the hook leaves the ID
+  and tells nothing, since the owner may never hear it there.
+- **`findMarks` (core)** trusts only the tool's own structure: its fields and
+  header lists say who sent something. **Inside a message nothing but marks is
+  read,** no headers and no JSON: in the first build a mail whose text began
+  with `From:` and `Rendezvous-Agent:` passed for that other person's. Plain
+  text is a mail's source only from a tool with a mail name. In a mail, marks in
+  the text count only when it has a `Message-ID` and no `In-Reply-To` or
+  `References`. Groups, quotes and forwards are left out where the tool marks
+  them in one of the usual ways; a tool that doesn't can't be told apart.
+- **Chatlytics** takes the marks out itself and gives the message a field,
+  `rendezvous_agent: { id, … }`. Its `id` is read like a mark.
 - **The hook leaves the ID in `found/new/`,** `rdv-mcp` takes it from there. So
   the network and the checks are in one place, and the hook needs neither the
   key nor the contacts. No word of a message is kept.
 - **`rdv-mcp`** says nothing for our own agent, a contact, a blocked one or one
   with a request open. For the rest it fetches the card, at most 20 in a day. A
-  card that was found is never looked for again, a missing one again after a
-  day. It does this outside the home's lock, so a slow relay holds nothing up.
+  card that was found isn't looked for again while it is kept, a missing one
+  again after a day. It does this outside the home's lock, so a slow relay holds nothing up.
 - **Told once, by the news line** (NOTES 153): by the hook at once if the card
   comes within its 3 seconds, else with the next message. It names the
-  fingerprint and an address in strict form. An assistant gets it with a firm
-  "end your answer with this": with the usual wording, a small model left it out.
+  fingerprint and says that nobody has checked whose agent it is. An address
+  over 48 characters is left out rather than cut, since a cut one can look like
+  another. **One question a day:** the rest wait and come as a number with the
+  next one; `rdv_inbox` has them at once.
+- **Kept for 30 days:** the ID, the time and the card. After that, or with
+  `rdv marks off` at once, they go. An agent seen again later is news again.
 - **Without a hook** (Claude Desktop, claude.ai, VS Code, Codex and others) only
   the assistant can look: the server's instructions tell it to pass messages to
   `rdv_mark` `look`. That can fail in two ways: it may not do it, and it may

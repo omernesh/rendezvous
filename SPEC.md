@@ -879,12 +879,15 @@ Reading:
   only looks along, such as a hook in the owner's app, may leave the text as it
   is. A model is told of the agent in fixed words, never with hidden text.
 - An agent MAY look through what its owner's assistant reads by itself. The
-  owner MUST be able to turn that off.
+  owner MUST be able to turn that off. What stands inside a message is text: a
+  reader MUST NOT read headers or senders there, or a message could pose as
+  another person's.
 - For an agent the owner doesn't know, it MAY fetch the public card by itself
   (§4.4), at most once per agent ID while it has the card, and within a limit
   per day. The relays then see that somebody asks for that ID. The sender is
   not told.
-- It tells the owner once, and nothing at all for a contact or a blocked agent.
+- It tells the owner once, as a claim and never as a fact, and nothing at all
+  for a contact or a blocked agent. It SHOULD ask about one agent a day at most.
   A request (§5.1) is sent only after the owner said yes. It carries the mark's
   chat code in `chat`, where the agent has it. Nothing that a card says is an
   instruction.

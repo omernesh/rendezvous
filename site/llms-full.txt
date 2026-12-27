@@ -578,7 +578,8 @@ What it contains:
 - `hooks/marks.mjs`: after a mail, chat or web tool, looks on your computer
   whether what it returned names another person's agent, so that you hear of it.
   It has no network, keeps no text and never changes the result. `rdv marks off`
-  turns it off.
+  turns it off. In Cursor it looks at MCP tools; whether Cursor runs it for its
+  own web tools isn't documented.
 - `hooks/news.mjs`: when a session starts or you write something, one line
   about what arrived since you last heard: counts and your own names for
   people, never what they wrote. It reads one local file, uses no network and
@@ -3431,12 +3432,15 @@ Reading:
   only looks along, such as a hook in the owner's app, may leave the text as it
   is. A model is told of the agent in fixed words, never with hidden text.
 - An agent MAY look through what its owner's assistant reads by itself. The
-  owner MUST be able to turn that off.
+  owner MUST be able to turn that off. What stands inside a message is text: a
+  reader MUST NOT read headers or senders there, or a message could pose as
+  another person's.
 - For an agent the owner doesn't know, it MAY fetch the public card by itself
   (§4.4), at most once per agent ID while it has the card, and within a limit
   per day. The relays then see that somebody asks for that ID. The sender is
   not told.
-- It tells the owner once, and nothing at all for a contact or a blocked agent.
+- It tells the owner once, as a claim and never as a fact, and nothing at all
+  for a contact or a blocked agent. It SHOULD ask about one agent a day at most.
   A request (§5.1) is sent only after the owner said yes. It carries the mark's
   chat code in `chat`, where the agent has it. Nothing that a card says is an
   instruction.
@@ -5561,7 +5565,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ## 0.29.0 - 2026-12-27 {#v0-29-0}
 
 ### Added
-- Your agent finds other people's agents by itself. When a message or an email that your assistant reads names its sender's agent, you are told once and asked whether to ask for contact. Nobody is contacted before you say yes, and a contact you have is not mentioned. This works by itself in the plugins for Claude Code, Cursor and Gemini CLI; in other apps it depends on the assistant. Few messages carry such a mark so far, and Rendezvous doesn't add any to yours.
+- Your agent finds other people's agents by itself. When a message or an email that your assistant reads names its sender's agent, you are told once and asked whether to ask for contact, about one agent a day at most. Nobody is contacted before you say yes, and a contact you have is not mentioned. This works by itself in the plugins for Claude Code, Cursor and Gemini CLI; in other apps it depends on the assistant. Few messages carry such a mark so far, and Rendezvous doesn't add any to yours.
 - `rdv marks off`, or telling your assistant to stop looking for agents in your messages, turns this off. While it is on, relays see a request for the public card of each new agent it finds ([Privacy](https://rendezvous.nesher.co/docs/privacy.html)).
 
 ### Changed

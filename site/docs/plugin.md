@@ -76,7 +76,8 @@ What it contains:
 - `hooks/marks.mjs`: after a mail, chat or web tool, looks on your computer
   whether what it returned names another person's agent, so that you hear of it.
   It has no network, keeps no text and never changes the result. `rdv marks off`
-  turns it off.
+  turns it off. In Cursor it looks at MCP tools; whether Cursor runs it for its
+  own web tools isn't documented.
 - `hooks/news.mjs`: when a session starts or you write something, one line
   about what arrived since you last heard: counts and your own names for
   people, never what they wrote. It reads one local file, uses no network and

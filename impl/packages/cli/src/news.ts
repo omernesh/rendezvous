@@ -14,6 +14,7 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { isA2APayload } from '@rendezvous/a2a';
 import { sendLimitWords } from './delivery.js';
+import { dropFound, dropOldFound, foundIds, mayAsk, noteAsked } from './foundfiles.js';
 import { acquireLock, writeAtomic } from './fsutil.js';
 import type { Home } from './home.js';
 import { fingerprint, topicForHint } from '@rendezvous/core';
@@ -25,8 +26,11 @@ export const NEWS_DEFAULT = true;
 const ITEMS_MAX = 500;
 const NAMES_MAX = 3;
 const NAME_CHARS = 40;
-/** Sentences about found agents in one line. */
-const FOUND_TOLD = 2;
+/** A longer address of a found agent is left out: cut short, it could look like another one. */
+const ADDRESS_CHARS = 48;
+/** The hook prints no line over 1,000 characters (news.mjs). */
+const LINE_CHARS = 900;
+const MORE = 'There is more in your Rendezvous inbox.';
 /** A claim older than this was left behind: telling a line takes no time. */
 const CLAIM_MS = 60_000;
 
@@ -42,12 +46,16 @@ export interface NewsItem {
   used?: string;
   /** `found` only: the sentence about an agent named in a message. */
   said?: string;
+  /** `found` only: not told yet, because the owner was asked about another one within a day. */
+  held?: true;
 }
 interface NewsFile {
   v: 1;
   /** The last item's event number. */
   n: number;
   line: string;
+  /** The line asks about a found agent. */
+  asks?: true;
   items: NewsItem[];
 }
 interface Logged {
@@ -70,7 +78,27 @@ export async function setMarks(home: Home, on: boolean): Promise<void> {
     const { marks: _, ...config } = home.readConfig();
     home.writeConfig(on ? config : { ...config, marks: false });
   });
+  if (on) return;
+  // Off also forgets: the IDs, their cards and what was not told yet.
+  await dropCards(home, foundIds(home.dir));
+  dropFound(home.dir);
+  await editNews(home, (items) => items.filter((i) => i.kind !== 'found'));
 }
+
+/** Cards that were fetched only because something named the agent: gone, unless it became more than that. */
+async function dropCards(home: Home, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await home.locked(async () => {
+    const book = home.readAgentState()?.book;
+    const kept = new Set([...Object.keys(book?.contacts ?? {}), ...Object.values(book?.outstanding ?? {}).map((o) => o.to), ...Object.values(book?.pending ?? {}).map((p) => p.request.from)]);
+    const cards = home.readCards();
+    const drop = ids.filter((id) => Object.hasOwn(cards, id) && !kept.has(id));
+    if (drop.length) home.writeCards(Object.fromEntries(Object.entries(cards).filter(([id]) => !drop.includes(id))));
+  });
+}
+
+/** Found agents are remembered for KEEP_DAYS. */
+export const clearFound = (home: Home): Promise<void> => dropCards(home, dropOldFound(home.dir));
 
 export function newsOn(home: Home): boolean {
   try {
@@ -88,17 +116,13 @@ const limitUsed = (e: Record<string, unknown>): string => {
 /** An address that holds nothing but an address; anything unusual is left out. */
 const PLAIN_ADDRESS = /^(?:[a-z0-9][a-z0-9._%+-]{0,63}@[a-z0-9][a-z0-9.-]{0,99}|\+\d{6,15})$/;
 
-/** One sentence for an agent named in something the assistant read. What the card proves and what not is part of it. */
+/** One question about an agent named in something the assistant read. Nothing in it is known: the card's address and a mail's sender are both only claims. */
 function foundSaid(e: Record<string, unknown>): string {
   const fp = fingerprint(String(e.agent));
   const a = String(e.address ?? '').toLowerCase();
-  const address = PLAIN_ADDRESS.test(a) && topicForHint(a) !== null ? a : undefined;
-  if (e.address_on_card === false) {
-    return `An email${address ? ` from ${address}` : ''} names the agent ${fp}, but that agent's card doesn't have this address, so be careful. Ask it for contact anyway?`;
-  }
-  return address
-    ? `The agent of ${address} is on Rendezvous (${fp}): a message you got names it, and its card has this address. That doesn't prove who wrote the message. Ask for contact?`
-    : `A message you got names an agent on Rendezvous (${fp}). That doesn't prove who wrote the message. Ask it for contact?`;
+  const address = a.length <= ADDRESS_CHARS && PLAIN_ADDRESS.test(a) && topicForHint(a) !== null ? a : undefined;
+  if (e.address_on_card === false) return `An email${address ? ` that says it is from ${address}` : ''} names an agent on Rendezvous (${fp}), but that agent's card doesn't have this address, so be careful. Ask it for contact?`;
+  return `Something your assistant read names an agent on Rendezvous (${fp}). ${address ? `It says it belongs to ${address}; nobody has checked that.` : 'Nobody has checked whose it is.'} Ask it for contact?`;
 }
 
 /** The news in one event, if it is any. */
@@ -147,7 +171,7 @@ function list(items: NewsItem[], one: string, many: (n: number) => string): stri
 }
 
 /** The line for these items; empty for none. */
-export function newsLine(items: NewsItem[]): string {
+function compose(items: NewsItem[]): { line: string; asks?: true } {
   const of = (k: Kind) => items.filter((i) => i.kind === k);
   const accepted = of('accepted');
   const known = new Set(accepted.map((i) => i.peer));
@@ -169,13 +193,21 @@ export function newsLine(items: NewsItem[]): string {
     ...(held.length ? [`What you wrote to ${list(held, 'a contact without a name', (n) => `${n} contacts`)} waits: one more message now would end the contact.`] : []),
     ...(of('relay').length ? ['A relay your agent used has been down for a day, so it now uses another one. Your contacts are told; you need to do nothing.'] : []),
   ];
-  const found = of('found').flatMap((i) => i.said ?? []);
-  if (found.length) out.push(...found.slice(0, FOUND_TOLD), ...(found.length > FOUND_TOLD ? [`Messages you got name ${found.length - FOUND_TOLD} more.`] : []));
-  return out.length ? `Rendezvous: ${out.join(' ')}` : '';
+  // One question at most; the others are a number.
+  const found = of('found');
+  const ask = found.find((i) => !i.held);
+  if (ask?.said) out.push(ask.said + (found.length > 1 ? ` Your inbox has ${found.length - 1} more.` : ''));
+  let line = '';
+  for (const s of out) {
+    if (line.length + s.length > LINE_CHARS) return { line: `Rendezvous:${line} ${MORE}` };
+    line += ` ${s}`;
+  }
+  return line ? { line: `Rendezvous:${line}`, ...(ask ? { asks: true } : {}) } : { line: '' };
 }
+export const newsLine = (items: NewsItem[]): string => compose(items).line;
 
 const isItem = (i: Partial<NewsItem> | null): i is NewsItem =>
-  typeof i === 'object' && i !== null && Number.isSafeInteger(i.n) && KINDS.includes(i.kind as Kind) && [i.peer, i.name, i.used, i.said].every((x) => x === undefined || typeof x === 'string');
+  typeof i === 'object' && i !== null && Number.isSafeInteger(i.n) && KINDS.includes(i.kind as Kind) && [i.peer, i.name, i.used, i.said].every((x) => x === undefined || typeof x === 'string') && (i.held === undefined || i.held === true);
 
 /** The items waiting; a broken file or entry is none. */
 function readNews(home: Home): NewsItem[] {
@@ -196,9 +228,24 @@ function readTold(home: Home): number {
   }
 }
 
+/** The event number a line about these stands for: held ones wait on. */
+const lastTold = (items: NewsItem[]): number => Math.max(0, ...items.filter((i) => !i.held).map((i) => i.n));
+const waits = (told: number) => (i: NewsItem) => i.held === true || i.n > told;
+
+/** Ask about the newest found agent, if none waits to be asked and a day has gone by; hold the others. */
+function pickAsk(home: Home, items: NewsItem[]): NewsItem[] {
+  const found = items.filter((i) => i.kind === 'found');
+  if (found.length === 0) return items;
+  const ask = found.find((i) => !i.held && i.said) ?? (mayAsk(home.dir) ? found[found.length - 1] : undefined);
+  const { held: _, ...asked } = ask ?? ({} as NewsItem);
+  // One that was held gets the newest number: the log's reader counts older ones as told.
+  if (ask?.held) asked.n = items[items.length - 1].n;
+  return items.map((i) => (i.kind !== 'found' ? i : i === ask ? asked : { ...i, held: true as const }));
+}
+
 function writeNews(home: Home, items: NewsItem[]): void {
   if (items.length === 0) return rmSync(home.newsPath, { force: true });
-  const f: NewsFile = { v: 1, n: items[items.length - 1].n, line: newsLine(items), items };
+  const f: NewsFile = { v: 1, n: lastTold(items), ...compose(items), items };
   writeAtomic(home.newsPath, JSON.stringify(f) + '\n', 0o600);
 }
 
@@ -221,24 +268,25 @@ export function noteNews(home: Home, events: Logged[]): void {
     }
     const contacts = found.some((f) => typeof f.peer === 'string') ? (home.readAgentState()?.book.contacts ?? {}) : {};
     const items = found.map(({ e, kind, peer, used, said }): NewsItem => {
-      if (typeof peer !== 'string') return { n: e.n, kind, ...(said ? { said } : {}) };
+      if (typeof peer !== 'string') return { n: e.n, kind, ...(said ? { said, held: true } : {}) }; // pickAsk decides
       const label = Object.hasOwn(contacts, peer) ? contacts[peer].label : undefined;
       const name = label ? [...clean(label)] : [];
       return { n: e.n, kind, peer, ...(used ? { used } : {}), ...(name.length ? { name: name.length > NAME_CHARS ? `${name.slice(0, NAME_CHARS).join('')}…` : name.join('') } : {}) };
     });
-    const before = readNews(home).filter((i) => i.n > told && i.n < items[0].n);
-    writeNews(home, [...before, ...items].slice(-ITEMS_MAX));
+    const before = readNews(home).filter((i) => waits(told)(i) && i.n < items[0].n);
+    writeNews(home, pickAsk(home, [...before, ...items].slice(-ITEMS_MAX)));
   } catch {
     // A line less, never an event less.
   }
 }
 
 /** What was not told yet, as one line, and the event number to mark once it is. */
-export function pendingNews(home: Home): { line: string; n: number } | undefined {
+export function pendingNews(home: Home): { line: string; n: number; asks?: true } | undefined {
   if (!existsSync(home.newsPath) || !newsOn(home)) return undefined;
   const told = readTold(home);
-  const items = readNews(home).filter((i) => i.n > told);
-  return items.length ? { line: newsLine(items), n: items[items.length - 1].n } : undefined;
+  const items = readNews(home).filter(waits(told));
+  const { line, asks } = compose(items);
+  return line ? { line, n: lastTold(items), ...(asks ? { asks } : {}) } : undefined;
 }
 
 /**
@@ -247,7 +295,7 @@ export function pendingNews(home: Home): { line: string; n: number } | undefined
  * The claim is a file per `n` that only one can create; whoever creates it
  * after the first one was done sees `news-told` when looking again.
  */
-export function claimNews(home: Home, n: number): boolean {
+export function claimNews(home: Home, { n, asks }: { n: number; asks?: true }): boolean {
   const claim = join(home.dir, `.news-told.${n}`);
   try {
     writeFileSync(claim, `${n}\n`, { mode: 0o600, flag: 'wx' });
@@ -257,6 +305,7 @@ export function claimNews(home: Home, n: number): boolean {
   try {
     if (readTold(home) < n) {
       renameSync(claim, home.newsToldPath);
+      if (asks) noteAsked(home.dir);
       return true;
     }
   } catch {
@@ -270,18 +319,21 @@ export function claimNews(home: Home, n: number): boolean {
   return false;
 }
 
-/** The events from `from` to `to` were shown (`rdv_inbox`): they are no news any more, the others still are. Never throws. */
-export async function dropNews(home: Home, from: number, to: number): Promise<void> {
-  const shown = (i: NewsItem) => i.n >= from && i.n <= to;
-  if (!readNews(home).some(shown)) return;
+/** Change what waits, under the log's lock. Never throws. */
+async function editNews(home: Home, edit: (items: NewsItem[]) => NewsItem[]): Promise<void> {
   let release: (() => void) | undefined;
   try {
     release = await acquireLock(home.eventsLockPath, { timeoutMs: 5_000 });
-    const told = readTold(home);
-    writeNews(home, readNews(home).filter((i) => i.n > told && !shown(i)));
+    if (existsSync(home.newsPath)) writeNews(home, edit(readNews(home).filter(waits(readTold(home)))));
   } catch {
     // told once more, then
   } finally {
     release?.();
   }
+}
+
+/** The events from `from` to `to` were shown (`rdv_inbox`): they are no news any more, the others still are. Never throws. */
+export async function dropNews(home: Home, from: number, to: number): Promise<void> {
+  const shown = (i: NewsItem) => i.n >= from && i.n <= to;
+  if (readNews(home).some(shown)) await editNews(home, (items) => items.filter((i) => !shown(i)));
 }

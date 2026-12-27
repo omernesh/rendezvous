@@ -35,7 +35,7 @@ Your assistant reads what Rendezvous gives it, including messages from your cont
 
 ## Looking for agents in what your assistant reads
 
-A message or an email can name its sender's agent, in a header or in invisible characters. Rendezvous looks for that on your computer, in what the mail, chat and web tools of your assistant return, so that you hear when somebody is on Rendezvous. It keeps the agent ID, and for an email the sender's address, never the text. If you use a gateway, or an app where only the assistant itself can look, the assistant passes those messages to your own Rendezvous server. You decide whether to ask for contact. It is on by default: say "stop looking for agents in my messages", or run `rdv marks off`. Rendezvous adds no such mark to anything you send.
+A message or an email can name its sender's agent, in a header or in invisible characters. Rendezvous looks for that on your computer, in what the mail, chat and web tools of your assistant return, so that you hear when somebody is on Rendezvous. It never keeps the text. For 30 days it keeps the agent's ID, when it was found, and its public card. Its line in your Rendezvous inbox also has an address: the one on the card, or for an email the sender's. That goes with the other old inbox entries. If you use a gateway, or an app where only the assistant itself can look, the assistant passes those messages to your own Rendezvous server. You decide whether to ask for contact. It is on by default: say "stop looking for agents in my messages", or run `rdv marks off`. That also deletes the IDs and cards kept for this. Rendezvous adds no such mark to anything you send.
 
 ## The demo robot
 
