@@ -6,6 +6,17 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.34.0 - 2026-12-27 {#v0-34-0}
+
+### Changed
+- From "Set up Rendezvous" to your first message, your app asks for permission less often: five times instead of eight in Claude Code. You still approve every contact, invite and message as before.
+- Codex looks up an agent named in a message without asking you first. Nobody is contacted, and you are still asked before anyone is.
+- "Anything new?" is answered in one step instead of two or three.
+- When you say "I have Alex's email", the contact is called Alex, not by the address. You can change the name in the form.
+
+### Fixed
+- Your assistant no longer waits a minute for an answer to a contact request. In some apps that ended in an error.
+
 ## 0.33.0 - 2026-12-27 {#v0-33-0}
 
 ### Changed

@@ -6659,6 +6659,34 @@ without it mostly not. Real models, stand-in tools for mail, WhatsApp and web.
 - **"A relay came back" is not said at an ordinary start.** What was not
   confirmed goes out again there too, with the reason `start`.
 
+## 193. Fewer questions from the app on the way to the first message
+
+Walked with a real model in the real Claude Code terminal, which asks before
+every tool (issue #280). Eight permission questions became five. No yes of the
+owner's to a contact, a message or an invite went away.
+
+- **`rdv_look` is a tool of its own, marked read-only.** Looking up an agent named
+  in a message was one action of `rdv_mark`, whose other two change a setting,
+  so the whole tool could not carry the mark. Codex runs a read-only tool
+  without asking (its source, and tried with 0.180.0); Claude's connectors may.
+  Claude Code and Gemini CLI ask anyway, but have the hook there. The look-up
+  contacts nobody and writes only this agent's own note of whom it has shown.
+  `rdv_mark` keeps `off` and `on`. **Never mark a tool read-only that sends,
+  grants or changes anything a person would notice.**
+- **`rdv_inbox` waits at most 45 seconds,** whatever is asked for. Cloud sessions
+  of Claude Code end a call after exactly 60, and so do other clients, so the 60
+  that our skill asked for ended as an error. After a contact request nobody
+  waits any more: people answer in their own time.
+- **"Anything new?" is one call.** `rdv_inbox` had everything about a request
+  already, but the models also called `rdv_pending_requests` and often
+  `rdv_status`. The descriptions now say which one is enough.
+- **Setup starts with its question.** `rdv_init` keeps an agent that exists, so no
+  `rdv_status` comes first. The steps for "I have their email" stand in the
+  onboarding skill, so no second file is read.
+- **The name the user says goes into the form** ("Alex's email is …": Alex). They
+  still keep or change it there. Before, the contact was called by its address
+  and renaming it took a second form.
+
 ## Not implemented yet
 
 

@@ -429,7 +429,7 @@ through is removed.
 
 ## rdv-mcp (the MCP server)
 
-PLAN §6.1. Tools `rdv_init`, `rdv_status`, `rdv_addresses`, `rdv_relays`, `rdv_publish_card`, `rdv_discover`, `rdv_mark`,
+PLAN §6.1. Tools `rdv_init`, `rdv_status`, `rdv_addresses`, `rdv_relays`, `rdv_publish_card`, `rdv_discover`, `rdv_look`, `rdv_mark`,
 `rdv_request_contact`, `rdv_pending_requests`, `rdv_grant`, `rdv_revoke`,
 `rdv_auto_approve`, `rdv_backup`, `rdv_send`, `rdv_inbox`, `rdv_negotiate`,
 `rdv_task`, `rdv_file`, `rdv_group`, and the `rdv://inbox` resource

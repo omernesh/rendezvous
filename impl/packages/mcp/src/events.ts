@@ -283,7 +283,7 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         binding: oneOf(BINDINGS)(e.binding),
         to_hint: isPlain(agentId(e.to_hint)) ? e.to_hint : address(e.to_hint),
         greeting: untrusted(e.greeting),
-        next_step: 'Tell your user who is asking (fingerprint, binding) and ask whether to approve. rdv_grant only succeeds with their confirmation.',
+        next_step: 'Tell your user who is asking (fingerprint, binding) and ask whether to approve. On a yes call rdv_grant with this request_id, no other call first; it only succeeds with their confirmation.',
       };
     case 'candidate':
       // An answer to our discovery probe: anyone who saw the probe could have sent it.

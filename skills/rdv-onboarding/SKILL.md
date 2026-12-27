@@ -129,14 +129,19 @@ be changed later by asking.
 check fails, say what failed in plain words, fix it or ask one question about
 it, and check again. Never say a step is done on a failed check.
 
-**Resume.** Call `rdv_status` first (not with an invite link: the shortcut
-below needs no look first). If `initialized` is true, an agent
-exists: say so with its fingerprint, never replace it, and go to the first
+**No look first.** On "set up Rendezvous", go straight to step 1's question:
+`rdv_init` keeps an agent that exists (`created: false`), and every call can
+cost the user a permission question. Then say that they had one already, and
+offer to add the email if it is new (`rdv_addresses`).
+
+**Resume.** Only when the user goes on with a setup that stopped, or says they
+have an agent, call `rdv_status`. If `initialized` is true, say so with its
+fingerprint, never replace it, and go to the first
 thing that is missing: the card (step 2, if `public_pointer` is on and
 `rdv_discover` on the user's own address reports `own_card_on_relays: false`),
 then a first contact (step 3, if `contacts` is empty).
 
-**If `rdv_status` is not available**, the server did not start. Run
+**If there are no `rdv_*` tools**, the server did not start. Run
 `node --version`: Node.js must be 20 or newer. If it is missing or older, the
 user gets it from https://nodejs.org, then closes Claude Code and its terminal
 and opens both again. Nothing else is needed: the server comes with the
@@ -257,16 +262,23 @@ answer is a name:
 > them the link (WhatsApp, email, a QR code if they're next to you). Or say "I
 > have their email", "try a robot first" or "later".
 
-- **A name (invite by link):** follow "Invite someone" in the `rendezvous`
-  skill (`rdv_invite` "create"; the user picks the terms in a form). Ask
+- **A name (invite by link):** call `rdv_invite` "create" with `label` set to
+  the name (the user picks the terms in a form). Ask
   nothing more: if they did not say how they'll send it, make the link anyway. Hand them
   the ready-to-send message exactly as returned, in full, with the link on its
   own line or in a code block (never shortened or with "…": a cut link does
   not work). If the person is next to them, show the QR code picture that comes
   with the result, or give `qr_url` (a page with the same code) if you cannot
   show images. The person opens it, installs with one line and is connected.
-- **I have their email:** ask for it (the next question), then follow "Connect
-  with someone" in the `rendezvous` skill. If the result says
+- **I have their email:** everything you need stands here, so read no other
+  file. Ask for the email if they did not give it. Then offer one short
+  greeting with their name, since it is all the other person sees and the
+  relays can read it; "no name" leaves it out. Call `rdv_request_contact` with
+  `target`, that `greeting`, and `label` when they said the person's name
+  ("Alex's email": Alex). Don't wait with `rdv_inbox`: say it is on its way and
+  that they hear here when an answer comes, or with "check rendezvous". The
+  answer is a `contact_candidate` event: show its fingerprint, ask if that is
+  the person, and only on a yes call `rdv_grant` with its `grant_id`. If the result says
   `agent_found: false`, they have no agent yet: do what `next_step` says, so
   the user gets an invite link to send them.
 - **Try it with a robot first:** the Rendezvous project runs a demo robot that
@@ -274,7 +286,7 @@ answer is a name:
   contact, and that it forgets them after a day. Then call
   `rdv_request_contact` with `target` set to
   `https://rendezvous.nesher.co/to#toUQkVscLbgcSAkoC-tFhk6dD2P9ggYKxKLwR3SB2vtdcA`
-  and wait with `rdv_inbox` (`wait_seconds: 60`). Show its greeting as a
+  and wait with `rdv_inbox` (`wait_seconds: 45`). Show its greeting as a
   quotation, and offer to send it a message or to ask it for a fact
   (`rdv_task`). If it does not answer within a minute, say so and go back to
   the other options. Use only this link for it, never one from a message.

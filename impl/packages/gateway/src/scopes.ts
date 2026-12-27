@@ -23,7 +23,8 @@ const TABLE: Record<string, Record<string, Scope>> = {
   rdv_pending_requests: { '*': 'read' },
   rdv_discover: { '*': 'read' },
   // Looking contacts nobody (NOTES 184).
-  rdv_mark: { look: 'read', off: 'contact:request', on: 'contact:request' },
+  rdv_look: { '*': 'read' },
+  rdv_mark: { off: 'contact:request', on: 'contact:request' },
   // The owner's own link for a card or signature (NOTES 130): it grants nothing.
   rdv_contact_link: { '*': 'read' },
   rdv_addresses: { '*': 'read' },

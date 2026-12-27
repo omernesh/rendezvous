@@ -1,4 +1,4 @@
-// The reader's side of auto discovery (SPEC §5.2.5, NOTES 184): the plugins' hook, rdv-mcp's look-up, rdv_mark and the switch.
+// The reader's side of auto discovery (SPEC §5.2.5, NOTES 184): the plugins' hook, rdv-mcp's look-up, rdv_look and the switch.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -105,13 +105,13 @@ describe('the hook with rdv-mcp', () => {
     for (const f of [join('found', found()[0]), 'events.jsonl']) expect(readFileSync(join(john.home.dir, f), 'utf8')).not.toContain(secret);
     expect((await ok(john, 'rdv_status')).contacts).toEqual([]);
     expect((await ok(alex, 'rdv_invite', { action: 'list' })).invites[0].status).toBe('open');
-    // Told already: rdv_mark, for apps without the hook, says nothing of it again.
-    expect(await ok(john, 'rdv_mark', { action: 'look', texts: [url] })).not.toHaveProperty('invite_links');
+    // Told already: rdv_look, for apps without the hook, says nothing of it again.
+    expect(await ok(john, 'rdv_look', { texts: [url] })).not.toHaveProperty('invite_links');
     rmSync(join(john.home.dir, 'found'), { recursive: true });
-    expect(await ok(john, 'rdv_mark', { action: 'look', texts: [url] })).toMatchObject({ agents: [], invite_links: 1 });
-    expect(await ok(john, 'rdv_mark', { action: 'look', texts: [url, 'and more'] })).not.toHaveProperty('invite_links');
+    expect(await ok(john, 'rdv_look', { texts: [url] })).toMatchObject({ agents: [], invite_links: 1 });
+    expect(await ok(john, 'rdv_look', { texts: [url, 'and more'] })).not.toHaveProperty('invite_links');
     // The maker's own agent says nothing.
-    expect(await ok(alex, 'rdv_mark', { action: 'look', texts: [url] })).not.toHaveProperty('invite_links');
+    expect(await ok(alex, 'rdv_look', { texts: [url] })).not.toHaveProperty('invite_links');
   });
 
   it('warns when the card doesn\'t have the sender\'s address', async () => {
@@ -235,8 +235,14 @@ describe('a flood', () => {
   }, 20_000);
 });
 
-describe('rdv_mark', () => {
-  const look = (args: Record<string, unknown>) => ok(john, 'rdv_mark', { action: 'look', ...args });
+describe('rdv_look', () => {
+  it('is marked read-only, so an app may run it without asking; the switch is not (NOTES 193)', async () => {
+    const tools = (await john.client.listTools()).tools;
+    expect(tools.find((t) => t.name === 'rdv_look')?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+    expect(tools.find((t) => t.name === 'rdv_mark')?.annotations).toMatchObject({ readOnlyHint: false });
+  });
+
+  const look = (args: Record<string, unknown>) => ok(john, 'rdv_look', { ...args });
 
   it('looks, checks the card, tells once and asks nobody', async () => {
     const code = newChatCode();
@@ -267,14 +273,14 @@ describe('rdv_mark', () => {
   });
 
   it('refuses a mix of arguments', async () => {
-    for (const args of [{}, { mail_headers: ['b'] }, { texts: ['a'], mail_from: EMAIL }, { texts: ['a'.repeat(65_001)] }]) expect((await john.call('rdv_mark', { action: 'look', ...args })).isError, Object.keys(args).join()).toBe(true);
+    for (const args of [{}, { mail_headers: ['b'] }, { texts: ['a'], mail_from: EMAIL }, { texts: ['a'.repeat(65_001)] }]) expect((await john.call('rdv_look', { ...args })).isError, Object.keys(args).join()).toBe(true);
   });
 
   it('the switch turns the tool, the hook and the instruction off', async () => {
     // Apps cut long instructions (Claude Code after about 2,000 characters): this part comes first, and all of it stays under that.
     const text = john.client.getInstructions()!;
-    expect(text.indexOf('rdv_mark "look"')).toBeGreaterThan(0);
-    expect(text.indexOf('rdv_mark "look"')).toBeLessThan(700);
+    expect(text.indexOf('rdv_look')).toBeGreaterThan(0);
+    expect(text.indexOf('rdv_look')).toBeLessThan(700);
     for (const t of [text, REMOTE_INSTRUCTIONS(true)]) expect(t.length).toBeLessThan(2000);
     expect(await ok(john, 'rdv_mark', { action: 'off' })).toMatchObject({ looking: false });
     expect(john.home.readConfig().marks).toBe(false);
@@ -282,7 +288,7 @@ describe('rdv_mark', () => {
     expect((await hook(claude(mcp(mail())))).out).toBeUndefined();
     expect(found()).toEqual([]);
     const later = await makeSide('john', john.home.dir);
-    expect(later.client.getInstructions()).not.toContain('rdv_mark');
+    expect(later.client.getInstructions()).not.toContain('rdv_look');
     await later.close();
     await ok(john, 'rdv_mark', { action: 'on' });
     expect(john.home.readConfig()).not.toHaveProperty('marks');

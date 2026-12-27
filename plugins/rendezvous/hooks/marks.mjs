@@ -28,7 +28,7 @@ async function main() {
   // The same check as mayHoldMark in the search, here so that it need not be loaded.
   if (!raw.includes('\u{E0110}\u{E0111}') && !/udb40\\+udd10|rendezvous[-_]?agent|\/(?:to|i)#/i.test(raw)) return;
   const input = JSON.parse(raw);
-  // Rendezvous's own tools: that is what contacts wrote, and rdv_mark itself.
+  // Rendezvous's own tools: that is what contacts wrote, and rdv_look itself.
   if (/rdv_/.test(input.tool_name ?? '')) return;
   const home = homeDir();
   const config = home && statSync(`${home}/config.json`).size < 256 * 1024 ? JSON.parse(readFileSync(`${home}/config.json`, 'utf8')) : undefined;

@@ -2022,7 +2022,7 @@ through is removed.
 
 ## rdv-mcp (the MCP server)
 
-PLAN §6.1. Tools `rdv_init`, `rdv_status`, `rdv_addresses`, `rdv_relays`, `rdv_publish_card`, `rdv_discover`, `rdv_mark`,
+PLAN §6.1. Tools `rdv_init`, `rdv_status`, `rdv_addresses`, `rdv_relays`, `rdv_publish_card`, `rdv_discover`, `rdv_look`, `rdv_mark`,
 `rdv_request_contact`, `rdv_pending_requests`, `rdv_grant`, `rdv_revoke`,
 `rdv_auto_approve`, `rdv_backup`, `rdv_send`, `rdv_inbox`, `rdv_negotiate`,
 `rdv_task`, `rdv_file`, `rdv_group`, and the `rdv://inbox` resource
@@ -2303,7 +2303,8 @@ does not take back relays that agents already added.
 | `rdv_relays` | action `list` / `add` / `remove`, url (add, remove), mirror (add / remove a discovery mirror instead), confirm_phrase | the listening relays (envelopes and the card) and the discovery mirrors (the card only); `add` / `remove` of a listening relay re-signs and (pointer on) republishes the card, and the server moves its subscriptions at once, like `rdv relays`. `wss://` only (`ws://` on localhost); the last listening relay cannot be removed. A listening change needs the human, like `rdv_grant`: an approval form, or a confirm phrase bound to the change, the URL and the current relays (shown by `rdv relays list` in their terminal); a mirror change needs none. A publish that no relay took fails with our own message and each relay's reason as `untrusted_peer_text` |
 | `rdv_publish_card` | mirror (optional) | topics published (each public address, then the agent ID's topic, NOTES 83), `on_relays`: per public address, whether the relays now serve this card (read back), and `by_agent_id_on_relays`, the same for the agent ID. With `mirror: true`: the card goes to our relays and each discovery mirror one at a time (paced, one try each), and `relays` lists per relay `accepted` / `rejected` / `timeout` / `skipped`, the relay's reason as `untrusted_peer_text`, and `served` (read back) (NOTES 81) |
 | `rdv_discover` | address (email, +phone, or agent ID) | cards found (agent ID, fingerprint, claimed addresses, relays), from our relays and the discovery mirrors; never a label (anyone can publish a card for any address), never our own card (for our own address: `own_card_on_relays`). With an agent ID: the one card signed by that ID, fetched from its ID topic (NOTES 83); its claimed addresses still prove nothing |
-| `rdv_mark` | action `look`: texts, or mail_headers with mail_from; `off` / `on` | the agents that messages or an email name and the user doesn't know yet (SPEC §5.2.5, NOTES 184), each with its card, fetched once. Contacts nobody. For apps without the plugin's hook, which does this by itself |
+| `rdv_look` | texts, or mail_headers with mail_from, or agent_ids | the agents that messages or an email name and the user doesn't know yet (SPEC §5.2.5, NOTES 184), each with its card, fetched once. Contacts nobody. For apps without the plugin's hook, which does this by itself. Marked read-only, so some apps run it without asking (NOTES 193) |
+| `rdv_mark` | action `off` / `on` | the user's switch for that, and for the hook |
 | `rdv_contact_link` | none | the user's own permanent contact link for a business card or signature (NOTES 130): `link` (names the key; also as a QR code image), `readable_link` (names a public email), `qr_url` (a page that saves it for print), `signature`. It grants nothing; refused without a public card |
 | `rdv_request_contact` | target (email, +phone, agent ID, or a contact link), greeting, label (probes only) | request ID, fingerprint (by agent ID), local_label (a probe: the address probed, applied only when the human confirms the answer; by agent ID: none, and a `label` is refused). An agent ID whose card is not known yet (no contact, pending request or earlier `rdv_discover`) is fetched by ID from the relays and mirrors, and `card_source` says so; a malformed ID, or one with no card on the relays, is a clear error (NOTES 83) |
 | `rdv_pending_requests` | — | requests with fingerprint, binding, how they arrived, untrusted greeting |
@@ -5689,6 +5690,17 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.34.0 - 2026-12-27 {#v0-34-0}
+
+### Changed
+- From "Set up Rendezvous" to your first message, your app asks for permission less often: five times instead of eight in Claude Code. You still approve every contact, invite and message as before.
+- Codex looks up an agent named in a message without asking you first. Nobody is contacted, and you are still asked before anyone is.
+- "Anything new?" is answered in one step instead of two or three.
+- When you say "I have Alex's email", the contact is called Alex, not by the address. You can change the name in the form.
+
+### Fixed
+- Your assistant no longer waits a minute for an answer to a contact request. In some apps that ended in an error.
+
 ## 0.33.0 - 2026-12-27 {#v0-33-0}
 
 ### Changed
@@ -5743,11 +5755,6 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - Someone who joined by an invite link can add their email later and be found by it. Your assistant asks first whether it may be public. In a terminal, use `rdv address add` with `--public`.
 - When you have an address but nobody can find you by it, your assistant now says why and offers one step that makes your card public, after your yes. In a terminal: `rdv address public`.
 - When setup makes your agent but the invite can't be sent, the approval page says so. Before, it said "Approved".
-
-## 0.29.1 - 2026-12-27 {#v0-29-1}
-
-### Fixed
-- Looking for agents in a message stays quick when the message names very many of them.
 
 Older versions: https://rendezvous.nesher.co/changelog.md
 
