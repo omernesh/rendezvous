@@ -6670,7 +6670,8 @@ owner's to a contact, a message or an invite went away.
   so the whole tool could not carry the mark. Codex runs a read-only tool
   without asking (its source, and tried with 0.180.0); Claude's connectors may.
   Claude Code and Gemini CLI ask anyway, but have the hook there. The look-up
-  contacts nobody and writes only this agent's own note of whom it has shown.
+  contacts nobody. It asks the relays for the public card and saves it, with this
+  agent's own note of whom it has shown.
   `rdv_mark` keeps `off` and `on`. **Never mark a tool read-only that sends,
   grants or changes anything a person would notice.**
 - **`rdv_inbox` waits at most 45 seconds,** whatever is asked for. Cloud sessions
@@ -6687,9 +6688,9 @@ owner's to a contact, a message or an invite went away.
   still keep or change it there. Before, the contact was called by its address
   and renaming it took a second form.
 
-## 194. Claude Code doesn't ask about the plugin's own read-only tools
+## 194. Claude Code doesn't ask about the plugin's own tools that only look
 
-Claude Code asks about a read-only tool like about any other. The owner of the
+Claude Code asks about a tool marked read-only like about any other. The owner of the
 project decided that the plugin may answer for its own: the PreToolUse hook
 returns `allow` for `rdv_status`, `rdv_inbox`, `rdv_pending_requests`,
 `rdv_discover`, `rdv_contact_link` and `rdv_look`.
@@ -6697,6 +6698,10 @@ returns `allow` for `rdv_status`, `rdv_inbox`, `rdv_pending_requests`,
 - **Only these, by their full name in Claude Code.** The same tool name from
   another server isn't meant, nor another app. A test compares the list with what
   the server marks read-only, so a new one can't slip in or be forgotten.
+- **"Read-only" is the mark, not the whole truth:** `rdv_look` and `rdv_discover` ask
+  the relays for a public card and save it. They write to nobody and change no
+  setting. The README says so and has the `ask` rules to switch it off (tested
+  against the list).
 - **A refusal comes first,** and the user's own `ask` and `deny` rules win over
   the hook (Claude Code's docs, and tried).
 - **Everything that sends, grants or changes something is still asked,** by the

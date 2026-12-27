@@ -3194,7 +3194,7 @@ export class RdvMcpServer {
             : 'Nothing to tell. If your user asks: this is no proof that no agent was named, since invisible characters are easily lost when a text is passed on.',
         };
       },
-      // It contacts nobody and changes nothing but this agent's own note of whom it has shown (NOTES 193).
+      // It contacts nobody: it asks the relays for the public card, saves it, and notes whom it has shown (NOTES 193, 194).
       { readOnlyHint: true },
     );
 

@@ -1626,8 +1626,9 @@ function sameNames(input) {
 }
 
 /**
- * This plugin's own tools that only read, exactly as Claude Code names them: it asks about these too, so the plugin
- * answers for them (NOTES 194; the owner's decision). The same tools the server marks read-only (a test compares them).
+ * This plugin's own tools that only look, exactly as Claude Code names them: it asks about these too, so the plugin
+ * answers for them (NOTES 194; the owner's decision). The same tools the server marks readOnlyHint (a test compares them);
+ * rdv_look and rdv_discover also ask the relays and save the public card.
  * The user's own "ask" and "deny" rules still win. NEVER add one that sends, grants or changes anything, and never
  * match by a part of the name: another server may use the same tool names.
  */
@@ -1645,7 +1646,7 @@ export function decide(input) {
   }
   if (!reason) {
     if (app !== 'claude' || !OWN_READS.has(input?.tool_name)) return undefined;
-    return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: 'Rendezvous: this only reads.' } };
+    return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: 'Rendezvous: this only looks.' } };
   }
   if (app === 'gemini') return { decision: 'deny', reason };
   if (app === 'cursor') return { permission: 'deny', user_message: reason, agent_message: reason };

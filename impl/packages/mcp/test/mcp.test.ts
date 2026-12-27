@@ -1003,6 +1003,10 @@ describe('hardening (security review)', () => {
     expect(ok).toMatchObject({ payload_type: 'note/v1', seq: 3, from: id });
     const req = toModelEvent({ event: 'request', id: evil, from: evil, to_hint: evil, binding: evil, greeting: 'hi' }, false)!;
     for (const k of ['request_id', 'from', 'fingerprint', 'to_hint', 'binding']) expect(req[k]).toEqual({ untrusted_peer_text: evil });
+    // The name an asking agent gives itself: only as peer text, and left out unless it is a proper agent name.
+    const named = (calls_itself: unknown) => toModelEvent({ event: 'request', id: '1', from: id, binding: 'claimed', greeting: 'hi', calls_itself }, false)!;
+    expect(named({ untrusted_peer_text: 'Sammie' }).calls_itself).toEqual({ untrusted_peer_text: 'calls itself Sammie' });
+    for (const v of [undefined, null, 'Sammie', {}, { untrusted_peer_text: 7 }, { untrusted_peer_text: 'a\nb' }, { untrusted_peer_text: 'x'.repeat(5000) }]) expect(named(v)).not.toHaveProperty('calls_itself');
     const contact = toModelEvent({ event: 'contact', peer: id, tier: evil, binding: 'claimed' }, false)!;
     expect(contact).toMatchObject({ peer: id, tier: { untrusted_peer_text: evil }, binding: 'claimed' });
     const status = toModelEvent({ event: 'dinner', kind: 'status', task: evil, peer: id, state: evil }, true)!;

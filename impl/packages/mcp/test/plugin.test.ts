@@ -149,7 +149,7 @@ describe('plugin manifests', () => {
   });
 });
 
-describe('the plugin\'s own read-only tools (NOTES 194)', () => {
+describe('the plugin\'s own tools that only look (NOTES 194)', () => {
   const own = (t: string) => `mcp__plugin_rendezvous_rendezvous__${t}`;
   const said = (tool_name: string, more = {}) => (decide({ hook_event_name: 'PreToolUse', tool_name, tool_input: {}, ...more }) as { hookSpecificOutput?: { permissionDecision?: string } } | undefined)?.hookSpecificOutput?.permissionDecision;
 
@@ -161,6 +161,9 @@ describe('the plugin\'s own read-only tools (NOTES 194)', () => {
       const { tools } = await client.listTools();
       expect(tools.length).toBeGreaterThan(20);
       for (const t of tools) expect(said(own(t.name)), t.name).toBe(t.annotations?.readOnlyHint ? 'allow' : undefined);
+      // The README's rules to be asked again name the same tools.
+      const rules = JSON.parse(/```json\n(\s*\{\s*"permissions"[\s\S]*?)```/.exec(readFileSync(join(PLUGIN, 'README.md'), 'utf8').replace(/\r\n/g, '\n'))![1]) as { permissions: { ask: string[] } };
+      expect([...rules.permissions.ask].sort()).toEqual(tools.filter((t) => t.annotations?.readOnlyHint).map((t) => own(t.name)).sort());
     } finally {
       await client.close();
       rmSync(dir, { recursive: true, force: true });

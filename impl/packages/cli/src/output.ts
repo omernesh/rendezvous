@@ -74,6 +74,8 @@ export function requestView(p: PendingRequest) {
     binding: p.binding,
     to_hint: p.request.to_hint,
     greeting: p.request.greeting,
+    /** What the asking agent's card says it is called: its own claim, marked as peer text (display only, never a name for it). */
+    ...(cardAgentName(p.request.card) ? { calls_itself: { untrusted_peer_text: cardAgentName(p.request.card)! } } : {}),
     received: p.received,
   };
 }

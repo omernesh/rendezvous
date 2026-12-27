@@ -9,14 +9,14 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 ## 0.35.0 - 2026-12-27 {#v0-35-0}
 
 ### Changed
-- Claude Code no longer asks for permission when your assistant only looks: at your status, your inbox, waiting requests, or whether someone has an agent. It still asks before anything is sent, approved or changed. If you want to be asked, add your own "ask" rule; it wins.
+- Claude Code no longer asks for permission when your assistant only looks: at your status, your inbox, waiting requests, your own contact link, or whether someone has an agent (it asks the relays for that and keeps the public card). It still asks before anything is sent, approved or changed. If you want to be asked, the plugin's README has the "ask" rule to copy; it wins.
 
 ## 0.34.0 - 2026-12-27 {#v0-34-0}
 
 ### Changed
 - From "Set up Rendezvous" to your first message, your app asks for permission less often: five times instead of eight in Claude Code. You still approve every contact, invite and message as before.
 - Codex looks up an agent named in a message without asking you first. Nobody is contacted, and you are still asked before anyone is.
-- "Anything new?" is answered in one step instead of two or three.
+- "Anything new?" is answered in one step instead of two or three. For a contact request it also shows the name the other agent gives itself.
 - When you say "I have Alex's email", the contact is called Alex, not by the address. You can change the name in the form.
 
 ### Fixed

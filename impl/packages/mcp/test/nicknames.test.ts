@@ -1,7 +1,7 @@
 // Contact nicknames and the agent's own name (NOTES 103): set only in an
 // approval form, resolved by "to" (also as "Ran's agent"), never ambiguous,
 // and never taken from what a peer's agent calls itself.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ElicitRequest, ElicitResult } from '@modelcontextprotocol/sdk/types.js';
@@ -64,6 +64,21 @@ async function connect(me: { s: Side; id: string }, peer: { s: Side; id: string 
 }
 
 describe('contact nicknames through rdv_label', () => {
+  it('a request in the inbox and in its log shows what the asking agent calls itself, as its own claim', { timeout: 60_000 }, async () => {
+    root = mkdtempSync(join(tmpdir(), 'rdv-nick-'));
+    const alex = await side('alex', { elicit: human(yes({ name: 'Sammie' })).handler });
+    const john = await side('john');
+    await ok(alex.s, 'rdv_agent_name', { name: 'Sammie' });
+    await ok(john.s, 'rdv_publish_card');
+    await ok(alex.s, 'rdv_request_contact', { target: john.id });
+    const req = await waitEvent(john.s, (e) => e.type === 'contact_request' && e.from === alex.id, 'the request', T);
+    const claim = { untrusted_peer_text: 'calls itself Sammie' };
+    expect(req.calls_itself).toEqual(claim);
+    expect((await ok(john.s, "rdv_pending_requests")).pending[0].calls_itself).toEqual(claim);
+    const kept = readFileSync(join(john.s.home.dir, 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).find((e) => JSON.stringify(e).includes('"request"'));
+    expect(JSON.stringify(kept)).toContain('"calls_itself":{"untrusted_peer_text":"Sammie"}');
+  });
+
   it("the human's nickname applies (the model's is only a suggestion); send by it and by \"Ran's agent\"; a name is one contact's only", { timeout: 90_000 }, async () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-nick-'));
     const h = human(yes({ alias: 'Ran' }));

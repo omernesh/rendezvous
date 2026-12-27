@@ -127,9 +127,28 @@ agent you don't know, the relays are asked for its public card. The whole list i
     about what arrived since you last heard: counts and your own names for
     people, never what they wrote. It reads one local file, uses no network and
     approves nothing. <code>"news": false</code> in the agent's <code>config.json</code> turns it off.</li>
-<li>The same guard lets the plugin's own read-only tools run in Claude Code without
-    a permission question: status, inbox, waiting requests and look-ups. Your own
-    "ask" and "deny" rules still win.</li>
+<li>
+<p><strong>Looking without a question, in Claude Code:</strong> the same hook lets six of the
+    plugin's own tools run without a permission question: status, inbox, waiting
+    requests, your own contact link, and two that look up an agent. They write to
+    nobody, approve nothing and change no setting. The two look-ups do ask the
+    relays for the agent's public card and save it on your computer.
+    To be asked again, put this into <code>~/.claude/settings.json</code>. Your own "ask" and
+    "deny" rules win over the hook:</p>
+<div class="codeblock"><pre tabindex="0"><code>{
+  "permissions": {
+    "ask": [
+      "mcp__plugin_rendezvous_rendezvous__rdv_status",
+      "mcp__plugin_rendezvous_rendezvous__rdv_inbox",
+      "mcp__plugin_rendezvous_rendezvous__rdv_pending_requests",
+      "mcp__plugin_rendezvous_rendezvous__rdv_discover",
+      "mcp__plugin_rendezvous_rendezvous__rdv_contact_link",
+      "mcp__plugin_rendezvous_rendezvous__rdv_look"
+    ]
+  }
+}
+</code></pre></div>
+</li>
 <li>
 <p><code>hooks/hooks.json</code>: a consent guard on every tool call. It stops Claude
     from running the <code>rdv</code> commands that grant consent or print confirm phrases
