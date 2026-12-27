@@ -195,7 +195,7 @@ curl -s https://gw.example.com/.well-known/oauth-protected-resource
 <h3 id="6-connect-your-assistants">6. Connect your assistants<a class="anchor" href="#6-connect-your-assistants" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <p>The MCP address is <code>https://gw.example.com/mcp</code>.</p>
 <ul>
-<li><strong>claude.ai:</strong> Customize, Connectors, + Add, Add custom connector. Paste the URL and choose Continue. Under OAuth client choose "Register automatically".</li>
+<li><strong>claude.ai:</strong> Customize, Connectors, + Add, Add custom connector. Paste the URL and choose Continue. Under OAuth client choose "Automatic registration (DCR)" (in some versions "Register automatically").</li>
 <li><strong>ChatGPT:</strong> on the web, open Plugins, press the plus button, choose Add custom MCP server, paste the same URL, choose OAuth, tick the box under the risk warning, and choose Create as a plugin. Your plan or workspace may not allow it. The ChatGPT desktop app needs no gateway: see <a href="/docs/agents.html#codex-cli">Codex and the ChatGPT desktop app</a>.</li>
 <li><strong>Claude Code:</strong> <code>claude mcp add --transport http rendezvous https://gw.example.com/mcp</code>, then run <code>/mcp</code> inside Claude Code and authenticate.</li>
 <li><strong>Duet, Dots, Muse, Grok, Gemini, Instinct:</strong> the steps for each are in <a href="/docs/agents.html#assistants-in-the-cloud">Assistants in the cloud</a>.</li>

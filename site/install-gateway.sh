@@ -1381,7 +1381,8 @@ $(agent_urls)
 Connect your assistants (each one sends you to the gateway's page; unlock it with your PIN,
 and check that the return address is your assistant's own, such as claude.ai or chatgpt.com):
   claude.ai     Customize, Connectors, + Add, Add custom connector: paste the MCP address,
-                under OAuth client choose "Register automatically". Duet uses it too.
+                under OAuth client choose "Automatic registration (DCR)"
+                (in some versions "Register automatically"). Duet uses it too.
   ChatGPT       on the web: Plugins, +, Add custom MCP server: paste the MCP address,
                 authentication OAuth, Create as a plugin. Dots use it too.
   Muse, Grok, Gemini, Instinct

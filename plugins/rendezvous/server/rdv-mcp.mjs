@@ -35321,7 +35321,8 @@ var SIGNATURE_ABOUT = "Rendezvous connects your AI assistant with mine, end-to-e
 var SIGNATURE_NAME_MAX = 64;
 function contactSignature(link, name) {
   const who3 = name === void 0 ? "" : name.normalize("NFC").trim().replace(/\s+/gu, " ");
-  if ([...who3].length > SIGNATURE_NAME_MAX || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(who3))
+  const seen = who3.replace(/([\p{L}\p{M}])[\u200c\u200d](?=[\p{L}\p{M}])/gu, "$1");
+  if ([...who3].length > SIGNATURE_NAME_MAX || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(seen))
     throw new Error(`the name for a signature must be at most ${SIGNATURE_NAME_MAX} printable characters`);
   const escape2 = (s2) => s2.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const line = `Message my AI agent: ${link}`;

@@ -195,7 +195,8 @@ Give the MCP address (`<public address>/mcp`) and the steps for the
 assistants they use:
 
 - **claude.ai**: Customize, Connectors, + Add, Add custom connector; paste the
-  address; under OAuth client choose "Register automatically". **Duet** uses it too.
+  address; under OAuth client choose "Automatic registration
+  (DCR)" (in some versions "Register automatically"). **Duet** uses it too.
 - **Dots, Muse, Grok, Gemini, Instinct**: the steps are in
   https://rendezvous.nesher.co/docs/agents.html, "Assistants in the cloud".
 - **ChatGPT** on the web: Plugins, the plus button, Add custom MCP server;

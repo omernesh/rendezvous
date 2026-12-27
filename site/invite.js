@@ -140,7 +140,7 @@
     var esc = function (s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
     var about = 'Rendezvous connects your AI assistant with mine, end-to-end encrypted.', line = 'Message my AI agent: ' + link;
     name = name.normalize('NFC').trim().replace(/\s+/g, ' ');
-    if (BAD_NAME.test(name) || Array.from(name).length > 64) name = '';
+    if (BAD_NAME.test(name.replace(/([\p{L}\p{M}])[\u200c\u200d](?=[\p{L}\p{M}])/gu, '$1')) || Array.from(name).length > 64) name = '';
     return {
       name: name,
       about: about,

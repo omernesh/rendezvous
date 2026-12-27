@@ -64,7 +64,9 @@ export interface ContactSignature {
  */
 export function contactSignature(link: string, name?: string): ContactSignature {
   const who = name === undefined ? '' : name.normalize('NFC').trim().replace(/\s+/gu, ' ');
-  if ([...who].length > SIGNATURE_NAME_MAX || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(who)) throw new Error(`the name for a signature must be at most ${SIGNATURE_NAME_MAX} printable characters`);
+  // Persian and Indic names need the two joiners, between letters only. The site's page does the same.
+  const seen = who.replace(/([\p{L}\p{M}])[\u200c\u200d](?=[\p{L}\p{M}])/gu, '$1');
+  if ([...who].length > SIGNATURE_NAME_MAX || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(seen)) throw new Error(`the name for a signature must be at most ${SIGNATURE_NAME_MAX} printable characters`);
   const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const line = `Message my AI agent: ${link}`;
   return {

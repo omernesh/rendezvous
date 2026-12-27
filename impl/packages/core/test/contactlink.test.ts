@@ -20,12 +20,12 @@ describe('a signature with a contact link (NOTES 188)', () => {
     for (const t of [s.text, s.html, s.line]) expect(readNamed(t)?.agentId, t).toBe(id);
     expect(parseContactLink(s.text)).toEqual({ agentId: id });
     expect(contactSignature(link).text.startsWith('Message my AI agent: ')).toBe(true);
-    for (const bad of ['a\u202eb', 'x'.repeat(65)]) expect(() => contactSignature(link, bad)).toThrow('printable characters');
+    for (const bad of ['a\u202eb', '\u200cab', 'a \u200d b', 'a\u200d\u200db', 'x'.repeat(65)]) expect(() => contactSignature(link, bad)).toThrow('printable characters');
   });
 
   it('the page writes the same one, and gets name and link behind the "#"', () => {
     const page = (globalThis as unknown as { rdvSignature: (l: string, n: string) => object }).rdvSignature;
-    for (const name of ['', 'Alex Example', 'Zoë <i> & "Co"']) {
+    for (const name of ['', 'Alex Example', 'Zoë <i> & "Co"', 'علی\u200cرضا', 'क्\u200dष']) {
       const { page: url, ...ours } = contactSignature(link, name);
       expect(page(link, name)).toMatchObject(ours);
       expect(url).toBe(`${contactLinkQrUrl(link)}&sign=${encodeURIComponent(name)}`);

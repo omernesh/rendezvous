@@ -195,7 +195,7 @@ From a different machine on your LAN, `curl http://<server-lan-address>:8787/hea
 
 The MCP address is `https://gw.example.com/mcp`.
 
-- **claude.ai:** Customize, Connectors, + Add, Add custom connector. Paste the URL and choose Continue. Under OAuth client choose "Register automatically".
+- **claude.ai:** Customize, Connectors, + Add, Add custom connector. Paste the URL and choose Continue. Under OAuth client choose "Automatic registration (DCR)" (in some versions "Register automatically").
 - **ChatGPT:** on the web, open Plugins, press the plus button, choose Add custom MCP server, paste the same URL, choose OAuth, tick the box under the risk warning, and choose Create as a plugin. Your plan or workspace may not allow it. The ChatGPT desktop app needs no gateway: see [Codex and the ChatGPT desktop app](agents.md#codex-cli).
 - **Claude Code:** `claude mcp add --transport http rendezvous https://gw.example.com/mcp`, then run `/mcp` inside Claude Code and authenticate.
 - **Duet, Dots, Muse, Grok, Gemini, Instinct:** the steps for each are in [Assistants in the cloud](agents.md#assistants-in-the-cloud).

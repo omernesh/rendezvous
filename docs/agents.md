@@ -497,7 +497,7 @@ Checked on 2026-12-27. "Not tried by us" means that the steps come from the make
 ### Claude on the web
 
 On claude.ai: Customize, Connectors, + Add, Add custom connector. Paste your address and
-choose Continue. Under OAuth client choose "Register automatically", then Add and Connect.
+choose Continue. Under OAuth client choose "Automatic registration (DCR)" (in some versions "Register automatically"), then Add and Connect.
 It then works in Claude's phone apps too. On a Team or Enterprise plan an owner adds it.
 Docs: [custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
 
@@ -507,7 +507,7 @@ No computer that stays on? [Claude Desktop](#claude-desktop) needs no gateway.
 
 On [chatgpt.com/plugins](https://chatgpt.com/plugins): +, Add custom MCP server. Paste your
 address, choose OAuth, tick the box under the warning, choose Create as a plugin, and install
-it. Your plan or workspace may not allow it, or may let it only read. The ChatGPT desktop app
+it. Your plan or workspace may not allow it, or may let it only read. Not tried by us yet. The ChatGPT desktop app
 needs no gateway: see [Codex and the ChatGPT desktop app](#codex-cli).
 
 ### Duet
