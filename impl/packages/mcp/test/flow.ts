@@ -60,12 +60,12 @@ export function parseResult(text: string): unknown {
 export async function makeSide(
   name: string,
   dir: string,
-  opts: { elicit?: ElicitHandler; defaultRelays?: string[]; capabilities?: Capability[]; fileFetch?: FetchTestOptions; elicitTimeoutMs?: number; forms?: boolean; formWaitMs?: number; pageWaitMs?: number; inviteWaitMs?: number; clientInfo?: { name: string; version: string }; service?: RdvMcpOptions['service']; unsafeInviteRelays?: string[]; approvalPage?: RdvMcpOptions['approvalPage'] } = {},
+  opts: { elicit?: ElicitHandler; defaultRelays?: string[]; capabilities?: Capability[]; fileFetch?: FetchTestOptions; elicitTimeoutMs?: number; forms?: boolean; formWaitMs?: number; pageWaitMs?: number; inviteWaitMs?: number; clientInfo?: { name: string; version: string }; service?: RdvMcpOptions['service']; unsafeInviteRelays?: string[]; approvalPage?: RdvMcpOptions['approvalPage']; marks?: boolean } = {},
 ): Promise<Side> {
   const home = new Home(dir);
   const humanLog: string[] = [];
   // The flows keep calendars next to the homes: the human allows that directory (--calendar-dir).
-  const server = new RdvMcpServer({ home, humanLog: (l) => humanLog.push(l), sweepMs: 3_600_000, calendarDirs: [dirname(dir)], defaultRelays: opts.defaultRelays, capabilities: opts.capabilities, fileFetch: opts.fileFetch, elicitTimeoutMs: opts.elicitTimeoutMs, forms: opts.forms, service: opts.service, unsafeInviteRelays: opts.unsafeInviteRelays, approvalPage: opts.approvalPage,
+  const server = new RdvMcpServer({ home, humanLog: (l) => humanLog.push(l), sweepMs: 3_600_000, calendarDirs: [dirname(dir)], defaultRelays: opts.defaultRelays, capabilities: opts.capabilities, fileFetch: opts.fileFetch, elicitTimeoutMs: opts.elicitTimeoutMs, forms: opts.forms, service: opts.service, unsafeInviteRelays: opts.unsafeInviteRelays, approvalPage: opts.approvalPage, marks: opts.marks,
     // A scripted human answers at once: the call waits for that answer, so these flows read it as the call's result.
     // formWaitMs 0: the call returns awaiting_human at once, as with clients that show a form only after the turn (issue #103).
     // The page never waits here unless asked: these tests answer it after the call returned.

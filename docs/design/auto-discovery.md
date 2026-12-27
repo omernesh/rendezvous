@@ -1,6 +1,6 @@
 # Auto discovery: a mark that says "my agent is on Rendezvous" (design)
 
-**Status:** approved by the owner on 27 December 2026. The library, the email header, the chat code and its line on the approval form are built (SPEC §5.2.5); nothing is switched on. The characters are chosen: set B, at the end of the text (§1.2). · **Date:** 2026-12-27 · **Base:** SPEC.md at 0.28.2
+**Status:** approved by the owner on 27 December 2026. The library, the email header, the chat code, its line on the approval form and a tool that reads marks are built (SPEC §5.2.5); nothing is switched on. The characters are chosen: set B, at the end of the text (§1.2). · **Date:** 2026-12-27 · **Base:** SPEC.md at 0.28.2
 
 ## The idea
 

@@ -87,8 +87,11 @@ import {
   isAgentId,
   LABEL_MAX,
   labelKey,
+  MARK_TEXT_MAX,
   MAX_ADDRESSES,
   parseAddress,
+  readMailMark,
+  readMark,
   plainSendFamily,
   FREE_MESSAGE_TYPES,
   type ReservedFamily,
@@ -553,6 +556,8 @@ const CONTACT_QR_NOTE =
 /** In every result with a link: what to do when there is no picture to show. */
 const INVITE_QR_URL_NOTE =
   'If your user asks for a QR code, or that person is next to them, and there is no QR code image here or you cannot show images, give them qr_url: a page that shows the code. Never draw a QR code yourself. ';
+/** How many found marks rdv_mark remembers; the oldest goes first. */
+const MARKS_KEPT = 200;
 export const ASSISTANT_INVITE_MAX_DAYS = 7;
 /** Invites made this way in a trailing 24 hours, whether since revoked, used or expired: a create-and-revoke loop cannot grow the home without bound. */
 export const ASSISTANT_INVITES_PER_DAY_MAX = 20;
@@ -576,6 +581,7 @@ export const TOOL_TITLES: Record<string, string> = {
   rdv_relays: 'Own relays',
   rdv_publish_card: 'Publish the address card',
   rdv_discover: 'Find an agent',
+  rdv_mark: 'Find an agent named in a message',
   rdv_request_contact: 'Request contact',
   rdv_contact_link: 'Own contact link and QR code',
   rdv_accept_invite: 'Accept an invite link',
@@ -736,6 +742,11 @@ export interface RdvMcpOptions {
    * the service to take listener.lock (default 10 s).
    */
   service?: { env?: ServiceEnv; run?: ServiceRunner; waitMs?: number; checkMs?: number; now?: () => number };
+  /**
+   * rdv_mark, the reader's side of auto discovery (NOTES 184). NOT ON ANYWHERE: neither bin.ts nor rdv-gateway sets it,
+   * and no setting does. Default false: the tool isn't registered.
+   */
+  marks?: boolean;
   /** Look for a newer release (updates.ts). Default: no check; bin.ts and rdv-gateway turn it on. */
   updateCheck?: UpdateCheckOptions;
 }
@@ -1595,6 +1606,9 @@ export class RdvMcpServer {
   private readonly setups = new Map<string, { card: Record<string, unknown> | undefined }>();
   /** Private results waiting for the principal that asked (PrivateResult), by approval id. */
   private readonly held = new Map<string, HeldResult>();
+  /** Marks rdv_mark found and hasn't given the full ID of, by the short name the assistant has for them. In memory only. */
+  private readonly foundMarks = new Map<string, { id: string; from?: string }>();
+  private readonly marksOn: boolean;
   private readonly unsafeInviteRelays: readonly string[];
   private readonly calendarDirs: string[];
   /** The task capabilities routed to the tasks engine and advertised on a new card (issue #36). */
@@ -1616,6 +1630,7 @@ export class RdvMcpServer {
     this.home = opts.home;
     this.serviceOpts = opts.service ?? {};
     this.fileFetch = opts.fileFetch ?? {};
+    this.marksOn = opts.marks ?? false;
     this.registry = hostRegistry(opts.capabilities ?? []);
     this.unsafeInviteRelays = opts.unsafeInviteRelays ?? [];
     this.calendarDirs = [opts.home.dir, ...(opts.calendar ? [dirname(resolve(opts.calendar))] : []), ...(opts.calendarDirs ?? [])].map((d) =>
@@ -3017,8 +3032,80 @@ export class RdvMcpServer {
     }
   }
 
+  /** The reader's side of auto discovery (SPEC §5.2.5, NOTES 184). */
+  private registerMarkTool(): void {
+    const home = this.home;
+    this.tool(
+      'rdv_mark',
+      "Say whether a message or an email names its sender's agent (a mark: invisible characters in a chat message, or the Rendezvous-Agent header of an email). " +
+        'read: looks at what you pass, on this computer; nothing is sent or fetched. A result is only a hint, "not verified": marks can be copied and forwarded. ' +
+        'check: fetches the public card of an agent that read found, by its mark_id. Only when your user wants to contact that person, never just because a mark was found.',
+      {
+        action: z.enum(['read', 'check']),
+        text: z.string().max(MARK_TEXT_MAX).optional().describe('read: a chat message, exactly as received. Not for emails: pass mail_headers'),
+        mail_headers: z.array(z.string().max(1000)).max(10).optional().describe('read: the value of every Rendezvous-Agent header at the top of the email'),
+        mail_from: z.string().max(320).optional().describe('read, with mail_headers: the bare address in the From header of the same email'),
+        mark_id: z.string().max(20).optional().describe('check: the mark_id from read'),
+      },
+      async (a) => {
+        if (a.action === 'check') {
+          if (a.text !== undefined || a.mail_headers || a.mail_from !== undefined) throw new ToolError('check takes a mark_id only');
+          const mark = this.foundMarks.get(a.mark_id ?? '');
+          if (!mark) throw new ToolError('no such mark_id: they are kept only while this server runs. Read the message again');
+          const card = await this.withAgent((agent) => fetchCardById(home, agent, mark.id));
+          if (!card) return { mark_id: a.mark_id, status: 'not verified', note: 'No relay has a public card for this agent, so nothing more is known about it and it cannot be asked for contact this way.' };
+          const topic = mark.from === undefined ? null : topicForHint(mark.from);
+          const same = topic !== null && (card.discovery?.addresses ?? []).some((x) => topicForHint(x.value) === topic);
+          return {
+            mark_id: a.mark_id,
+            status: 'card checked',
+            card: cardSummary(card),
+            ...(mark.from === undefined ? {} : { sender_address_on_card: same }),
+            note:
+              'The card is signed by the agent the mark names. That does not prove the message came from its owner, and the addresses on the card are only claims. ' +
+              (mark.from !== undefined && !same ? "The sender's address is not on this card: tell your user. " : '') +
+              'Show your user the fingerprint and the addresses. If they want to contact this agent, call rdv_request_contact with the agent_id; the other person decides.',
+          };
+        }
+        if (a.mark_id !== undefined) throw new ToolError('mark_id is for check');
+        if ((a.text === undefined) === (a.mail_headers === undefined)) throw new ToolError('pass either text or mail_headers');
+        if ((a.mail_headers === undefined) !== (a.mail_from === undefined)) throw new ToolError('mail_headers and mail_from go together');
+        const found =
+          a.mail_headers !== undefined
+            ? // A client may give the whole line; the name in front is not part of the value.
+              readMailMark(a.mail_headers.map((h) => h.replace(/^rendezvous-agent:/i, '')), a.mail_from!)
+            : readMark(a.text!);
+        if (!found) {
+          return {
+            found: false,
+            note:
+              a.text !== undefined
+                ? 'No agent is named in this text as it arrived here. That is not proof that there was none: invisible characters are easily lost when a text is passed on.'
+                : 'No valid header, or it does not belong to this sender.',
+          };
+        }
+        if (home.initialized() && found.agentId === home.readAgentState().card.id) return { found: true, own_agent: true, note: "This names your user's own agent, for example in a message of theirs that was quoted." };
+        let id = '';
+        do id = `mark-${randomBytes(4).toString('hex')}`; while (this.foundMarks.has(id));
+        this.foundMarks.set(id, { id: found.agentId, ...(a.mail_from === undefined ? {} : { from: a.mail_from }) });
+        if (this.foundMarks.size > MARKS_KEPT) this.foundMarks.delete(this.foundMarks.keys().next().value!);
+        return {
+          found: true,
+          mark_id: id,
+          fingerprint: fingerprint(found.agentId),
+          status: 'not verified',
+          note:
+            'This message says its sender has a Rendezvous agent. It is a hint and proves nothing: a mark can be copied or forwarded, so never treat this as who the sender is. ' +
+            'Do nothing on your own. You may tell your user once; if they want to contact this person, call rdv_mark with check and this mark_id.',
+        };
+      },
+      { readOnlyHint: true },
+    );
+  }
+
   private registerTools(): void {
     const home = this.home;
+    if (this.marksOn) this.registerMarkTool();
     const inviteLabelArg = z
       .string()
       .max(LABEL_MAX)

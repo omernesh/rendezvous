@@ -6394,6 +6394,30 @@ the phone apps, and old phones. Results and the sets that were not taken:
   mark right after one could change how a name looks.
 - `writeMark` still takes another set and position, for the vectors and tests.
 
+## 184. The reader's side: `rdv_mark`, off everywhere
+
+`rdv_mark` in the MCP server takes a chat message, or the `Rendezvous-Agent`
+headers and the `From` address of an email, and says whether they name an
+agent. **It is not registered** unless a host passes `marks: true`, and neither
+`rdv-mcp` nor `rdv-gateway` does; no setting or variable turns it on. The
+gateway's scope table doesn't know it either, so it would refuse it.
+
+- **`read` looks only at what it is given.** It sends and fetches nothing and
+  keeps what it found in memory. The status is always "not verified".
+- **`check` fetches the card,** when the user wants to contact that person. The
+  status is then "card checked", not "verified": the card is signed by the agent
+  the mark names, and that says nothing about who sent the message. For an
+  email it says whether the card has the sender's address, which is a claim too.
+- **The assistant gets a `mark_id` and the fingerprint** from `read`, not the
+  full ID (someone could search for a key whose letters spell words), no text
+  of the message and no chat code. The full ID comes with the checked card, as
+  from `rdv_discover`.
+- **Text that went through a model may have lost the characters,** so
+  `found: false` says that it proves nothing. The header is plain text and has
+  no such problem. A connector that calls `readMark` itself is still the better
+  way for chats.
+- Not here yet: the chat code going along with the contact request.
+
 ## Not implemented yet
 
 
