@@ -6387,7 +6387,9 @@ the phone apps, and old phones. Results and the sets that were not taken:
 
 - **Shorter was possible:** 128 of the same characters make 48 instead of 82.
   Sixteen keep the start sign and the set in the first 18 of the block.
-- **A space after a Chinese or Japanese character.** Unicode registers
+- **`readMark` and `readMailMark` return `verified: false`,** always. A program
+  that passes the result on can't leave it out by accident.
+- **A space after a Han character**, not after kana. Unicode registers
   shapes of such characters that are picked by exactly these selectors, so a
   mark right after one could change how a name looks.
 - `writeMark` still takes another set and position, for the vectors and tests.

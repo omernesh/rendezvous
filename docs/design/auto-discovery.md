@@ -16,7 +16,7 @@ The mark is a hint. It proves nothing, and seeing one never causes anything to b
 | What it holds | A version, the full public key, a 4-byte chat code and a checksum: **40 bytes** |
 | Full key or short form | Full key. The short form would tell a relay about every mark that is checked |
 | Email | A header, `Rendezvous-Agent`. Where a program can't set it, a mark in the text (1.3) |
-| WhatsApp, Telegram | Invisible characters, once per chat. **Which characters: open until the survival tests are in** |
+| WhatsApp, Telegram | Invisible characters, once per chat: set B, at the end of the text (1.2) |
 | The visible line | An equal choice from the first version on, in every app: the contact link that exists today (SPEC §5.2.4). The only one that works for messages people type themselves |
 | Groups | No mark is written or read in the first version |
 | Who reads and writes it | The program that sends or receives the message, never the language model |
@@ -83,7 +83,7 @@ Rules for the single characters, from the review:
 
 | | Set | Start sign | Length | Watch for |
 |---|---|---|---|---|
-| A | U+E0100 to U+E017F (128 variation selectors, supplement) | U+E0180 U+E0181 | 48 | Filters may look for long runs of variation selectors; a Chinese or Japanese character before the mark |
+| A | U+E0100 to U+E017F (128 variation selectors, supplement) | U+E0180 U+E0181 | 48 | Filters may look for long runs of variation selectors; a Han character before the mark |
 | B | U+E0100 to U+E010F (16 of the same) | U+E0110 U+E0111 | 82 | The same |
 | C | U+200B, U+2060, U+2061, U+2062 | U+034F U+034F | 162 | U+200B in ordinary text; U+034F after an accented letter |
 | D | U+2061, U+2062 | U+2060 U+2060 | 322 | The length |
@@ -92,7 +92,7 @@ All of them are unchanged by the four forms of normalisation, and JavaScript's `
 
 **Results in WhatsApp** (27 December, full length, sent through a server from one number to a group and read back on both sides): A, B, C and D arrive complete, at the end and in the middle, B and D also with Hebrew and emoji. Telegram keeps them too. **Not tested:** what the phone apps do when a person copies, forwards or quotes, and how old phones show it.
 
-**Chosen: B, at the end.** It arrives complete in WhatsApp, Telegram and Gmail. (Mail sent by the Gmail connector loses every set.) D is four times as long. C loses U+200B in Gmail's plain text and scored worst in the spam tests. A is shorter, but it takes 130 different characters where B takes 18. After a Chinese or Japanese character a space goes before the mark, since these characters can change its shape.
+**Chosen: B, at the end.** It arrives complete in WhatsApp, Telegram and Gmail. (Mail sent by the Gmail connector loses every set.) D is four times as long. C loses U+200B in Gmail's plain text and scored worst in the spam tests. A is shorter, but it takes 130 different characters where B takes 18. After a Han character (as in Chinese and Japanese) a space goes before the mark, since these selectors can change its shape. After kana there is none: Unicode registers no such shapes for them.
 
 **Results for A to D by email** (27 December, full length, sent by a mail service to a Gmail inbox and read through the Gmail API):
 

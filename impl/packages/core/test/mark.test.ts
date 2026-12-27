@@ -63,20 +63,20 @@ describe.each(Object.entries(SETS))('a mark in text, %s characters', (_name, set
     for (const text of ['Hi John, dinner on Friday?', 'שלום ג׳ון, ארוחת ערב?', 'See you 👨‍👩‍👧 ❤️', '', 'two\nlines ']) {
       const sent = writeMark(text, mark, set);
       expect(sent).toBe(text + run);
-      expect(readMark(sent, set)).toEqual(mark);
+      expect(readMark(sent, set)).toEqual({ ...mark, verified: false });
       expect(stripMark(sent, set)).toBe(text);
       expect(readMark(text, set)).toBeNull();
       expect(stripMark(text, set)).toBe(text);
     }
     // Wherever an app or a person moved it.
-    expect(readMark(`Hi${run} John`, set)).toEqual(mark);
+    expect(readMark(`Hi${run} John`, set)).toEqual({ ...mark, verified: false });
     expect(stripMark(`Hi${run} John`, set)).toBe('Hi John');
   });
 
   it('a text that already had one leaves with only ours', () => {
     const other = { agentId: generateKey().id };
     const sent = writeMark(`copied${writeMark('', other, set)}!`, mark, set);
-    expect(readMark(sent, set)).toEqual(mark);
+    expect(readMark(sent, set)).toEqual({ ...mark, verified: false });
     expect(sent).toBe(`copied!${run}`);
   });
 
@@ -103,7 +103,7 @@ describe.each(Object.entries(SETS))('a mark in text, %s characters', (_name, set
     const other = writeMark('', { agentId: generateKey().id }, set);
     expect(readMark(`a${run} b${other}`, set)).toBeNull();
     expect(readMark(`a${run} b${writeMark('', { agentId: id }, set)}`, set)).toBeNull();
-    expect(readMark(`a${run} b${run}`, set)).toEqual(mark);
+    expect(readMark(`a${run} b${run}`, set)).toEqual({ ...mark, verified: false });
     expect(stripMark(`a${run} b${other}`, set)).toBe('a b');
   });
 });
@@ -117,7 +117,7 @@ describe('whole texts, as in the vectors', () => {
     // Compared as a boolean: a failure would print 65,000 invisible characters.
     expect(stripMark(whole(before), s) === whole(after)).toBe(true);
     const { id: agentId, ...chat } = read ?? { id: '' };
-    expect(readMark(whole(before), s)).toEqual(read ? { agentId, ...chat } : null);
+    expect(readMark(whole(before), s)).toEqual(read ? { agentId, ...chat, verified: false } : null);
   });
 });
 
@@ -135,7 +135,7 @@ describe('marks inside marks', () => {
       const left = stripMark(`Hi${text} John`, set);
       expect(left, String(depth)).toBe('Hi John');
       expect(readMark(`Hi${text} John`, set), String(depth)).toBeNull();
-      expect(readMark(writeMark(`Hi${text} John`, own, set), set), String(depth)).toEqual(own);
+      expect(readMark(writeMark(`Hi${text} John`, own, set), set), String(depth)).toEqual({ ...own, verified: false });
     }
   });
 
@@ -162,7 +162,7 @@ describe('the length limit', () => {
     expect(stripMark(long, set)).toBe('a'.repeat(MARK_TEXT_MAX));
     expect(() => writeMark('a'.repeat(MARK_TEXT_MAX - 10), { agentId: id }, set)).toThrow(/too long/);
     const fits = 'a'.repeat(MARK_TEXT_MAX - run.length - 1);
-    expect(readMark(writeMark(fits, { agentId: id }, set), set)).toEqual({ agentId: id });
+    expect(readMark(writeMark(fits, { agentId: id }, set), set)).toEqual({ agentId: id, verified: false });
     // Long and without a mark: nothing is touched, whatever else it holds.
     const emoji = '👨‍👩‍👧 '.repeat(10_000);
     expect(stripMark(emoji, set)).toBe(emoji);
@@ -186,7 +186,7 @@ describe('long words', () => {
     for (const text of [`${word} `, word, `${word} a`, ' '.repeat(64_000), `${' '.repeat(32_000)}${'a'.repeat(32_000)}`, 'a.'.repeat(32_000)]) {
       for (const position of ['end', 'first-word'] as const) {
         const t = Date.now();
-        expect(readMark(writeMark(text, { agentId: id }, set, position), set)).toEqual({ agentId: id });
+        expect(readMark(writeMark(text, { agentId: id }, set, position), set)).toEqual({ agentId: id, verified: false });
         expect(Date.now() - t).toBeLessThan(700);
       }
     }
@@ -200,7 +200,7 @@ describe('where the mark goes', () => {
   it('after the first word, or at the end when there is only one or it is a link', () => {
     const at = (text: string) => {
       const sent = writeMark(text, { agentId: id }, set, 'first-word');
-      expect(readMark(sent, set)).toEqual({ agentId: id });
+      expect(readMark(sent, set)).toEqual({ agentId: id, verified: false });
       expect(stripMark(sent, set).trimEnd()).toBe(text);
       return sent;
     };
@@ -211,12 +211,13 @@ describe('where the mark goes', () => {
     expect(at('https://example.com is it')).toBe(`https://example.com is it${run}`);
   });
 
-  it('never touches a link, an address, a domain or a Chinese or Japanese character', () => {
+  it('never touches a link, an address, a domain or a Han character', () => {
     for (const link of ['https://example.com/a', 'www.example.com', 'john@doe.com', 'example.com']) {
       expect(writeMark(`see ${link}`, { agentId: id }, set, 'end')).toBe(`see ${link} ${run}`);
     }
     // With a variation selector after it such a character can look different.
     expect(writeMark('渡邉', { agentId: id }, set, 'end')).toBe(`渡邉 ${run}`);
+    expect(writeMark('ひらがな', { agentId: id }, set, 'end')).toBe(`ひらがな${run}`);
     expect(writeMark('渡邉 さん', { agentId: id }, set, 'first-word')).toBe(`渡邉 さん${run}`);
     expect(writeMark('See you Friday.', { agentId: id }, set, 'end')).toBe(`See you Friday.${run}`);
   });
@@ -231,7 +232,7 @@ describe('the set of characters', () => {
     const sent = writeMark('Hi John', { agentId: id });
     expect(sent.startsWith('Hi John') && [...sent].length === 7 + 82).toBe(true);
     expect([...sent].slice(7).every((c) => /\p{Default_Ignorable_Code_Point}/u.test(c))).toBe(true);
-    expect(readMark(sent)).toEqual({ agentId: id });
+    expect(readMark(sent)).toEqual({ agentId: id, verified: false });
     expect(stripMark(sent)).toBe('Hi John');
   });
 

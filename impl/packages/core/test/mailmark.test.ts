@@ -14,8 +14,8 @@ describe('the email header', () => {
   });
 
   it.each(mail.valid as Array<{ why?: string; chat: string | null; value: string }>)('is read: $why $chat', ({ value, chat }) => {
-    expect(readMailMark([value], mail.from)).toEqual(markOf(chat));
-    expect(readMailMark([value], 'ALEX@example.com')).toEqual(markOf(chat));
+    expect(readMailMark([value], mail.from)).toEqual({ ...markOf(chat), verified: false });
+    expect(readMailMark([value], 'ALEX@example.com')).toEqual({ ...markOf(chat), verified: false });
   });
 
   it.each(mail.invalid as Array<{ why: string; value: string }>)('is ignored: $why', ({ value }) => {
@@ -41,7 +41,7 @@ describe('the email header', () => {
   it('comes back for any address it accepts', () => {
     for (const from of ["o'neil+rdv=1@sub.example.com", 'a@b.co', `${'a'.repeat(64)}@${'b'.repeat(180)}.com`]) {
       const mark = { agentId: generateKey().id, chat: newChatCode() };
-      expect(readMailMark([mailMarkHeader(from, mark).value], from)).toEqual(mark);
+      expect(readMailMark([mailMarkHeader(from, mark).value], from)).toEqual({ ...mark, verified: false });
     }
   });
 

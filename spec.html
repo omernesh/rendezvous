@@ -960,7 +960,8 @@ order, and the start sign is U+E0110 U+E0111. A mark is 82 characters long, and
   left: taking one out can join the halves of another.</li>
 <li>The mark stands at the end of the text. A space goes before it when the last
   word is a link or an address, which an app could extend over it, or ends in
-  a Chinese or Japanese character, which could change its shape.</li>
+  a Han character (Unicode script Han, as in Chinese and Japanese), whose shape
+  the selectors could change.</li>
 <li>The program that sends the message adds the mark, after any model wrote the
   text. The code is random, and what it stands for stays with the owner's
   agent.</li>
@@ -986,6 +987,8 @@ order, and the start sign is U+E0110 U+E0111. A mark is 82 characters long, and
 <li>Nothing is sent, fetched or asked because a mark was seen. Only when the
   human wants to contact that person, and says so, does the agent fetch the
   card (§4.4) and send a request (§5.1), with the mark's chat code in <code>chat</code>.</li>
+<li>What a program reads from a mark is not verified, and it MUST say so wherever
+  it passes the result on.</li>
 <li>A mark never names a contact, approves anything or raises a binding.</li>
 </ul>
 <p>The receiving agent MAY tell its human which chat a request's code stands for.

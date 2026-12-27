@@ -6,7 +6,7 @@
 // model.
 import { canonAddress } from './discovery.js';
 import { agentIdFromPublicKey, publicKeyFromAgentId } from './identity.js';
-import { markBytes, type Mark } from './mark.js';
+import { markBytes, type Mark, type ReadMark } from './mark.js';
 
 export const MAIL_MARK_HEADER = 'Rendezvous-Agent';
 
@@ -42,7 +42,7 @@ export function mailMarkHeader(from: string, mark: Mark): { name: string; value:
  * `from` the bare address in `From` as the mail program parsed it. A mail with
  * several addresses in `From` has no mark: don't ask.
  */
-export function readMailMark(values: readonly string[], from: string): Mark | null {
+export function readMailMark(values: readonly string[], from: string): ReadMark | null {
   if (values.length !== 1 || values[0].length > MAX) return null;
   const line = values[0].replace(/\r?\n(?=[ \t])/g, '');
   if (/[^\x20-\x7e\t]/.test(line)) return null;
@@ -60,7 +60,7 @@ export function readMailMark(values: readonly string[], from: string): Mark | nu
   const mark: Mark = { agentId: fields.get('id') ?? '', ...(chat === undefined ? {} : { chat }) };
   try {
     markBytes(mark);
-    return agentIdFromPublicKey(publicKeyFromAgentId(mark.agentId)) === mark.agentId ? mark : null;
+    return agentIdFromPublicKey(publicKeyFromAgentId(mark.agentId)) === mark.agentId ? { ...mark, verified: false } : null;
   } catch {
     return null;
   }

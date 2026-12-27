@@ -21,7 +21,7 @@ export interface MarkSet {
 /**
  * The characters of every mark: 16 variation selectors, with two more as the
  * start sign. Apps keep them, they show nothing, and ordinary text has them
- * only singly, after a Chinese or Japanese character. DO NOT CHANGE: every
+ * only singly, after a Han character. DO NOT CHANGE: every
  * program that reads marks has this set, from vectors/mark-v1.json.
  */
 export const MARK_SET: MarkSet = {
@@ -42,6 +42,11 @@ export interface Mark {
   agentId: string;
   /** Which chat the mark was put in, in the writer's own table (`newChatCode`). It means nothing to anyone else. */
   chat?: string;
+}
+
+/** What a message or a mail says. Nobody has checked it: it can be copied, forwarded or made up. */
+export interface ReadMark extends Mark {
+  verified: false;
 }
 
 const VERSION = 1;
@@ -183,7 +188,7 @@ function lastWord(text: string): string {
 
 /**
  * A word that a mark must not touch: an app may turn it into a link and take
- * the mark with it, and a Chinese or Japanese character can change its shape
+ * the mark with it, and a Han character can change its shape
  * with a variation selector after it.
  */
 const keepsApart = (word: string): boolean => /[^\s][.:/@][^\s]/.test(word) || /\p{Script=Han}$/u.test(word);
@@ -191,8 +196,8 @@ const keepsApart = (word: string): boolean => /[^\s][.:/@][^\s]/.test(word) || /
 /**
  * The text with this mark, and without any mark it already had (it may have
  * been copied from someone else). Throws when the text would be longer than
- * MARK_TEXT_MAX. After a link or a Chinese or Japanese character the mark
- * stands behind a space.
+ * MARK_TEXT_MAX. After a link or a Han character the mark stands
+ * behind a space.
  */
 export function writeMark(text: string, mark: Mark, set: MarkSet = MARK_SET, position: MarkPosition = MARK_POSITION): string {
   const plain = stripMark(text, set);
@@ -204,9 +209,9 @@ export function writeMark(text: string, mark: Mark, set: MarkSet = MARK_SET, pos
 }
 
 /** The one agent the text is marked with. Null for no mark, a damaged one, two that differ, or a text longer than MARK_TEXT_MAX. */
-export function readMark(text: string, set: MarkSet = MARK_SET): Mark | null {
+export function readMark(text: string, set: MarkSet = MARK_SET): ReadMark | null {
   bitsOf(set);
   const { marks } = takeMarks(text, set);
   if (marks.length === 0 || marks.some((m) => m.agentId !== marks[0].agentId || m.chat !== marks[0].chat)) return null;
-  return marks[0];
+  return { ...marks[0], verified: false };
 }
