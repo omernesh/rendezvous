@@ -178,7 +178,7 @@ describe('contact links and invite links (NOTES 187)', () => {
     });
 
     it('not in an answer or a forward, by its subject', () => {
-      for (const subject of ['Re: Offer', 'RE: Offer', 'Fwd: Offer', 'FW: Offer', 'AW: Offer', 'WG: Offer', 'SV: Offer', 'Re[2]: Offer', '[List] Re: Offer', 'Weitergeleitet: Offer', '回复：Offer', 'השב: Offer', '\u200fRe: Offer', '', '  ', undefined, 7]) {
+      for (const subject of ['Re: Offer', 'RE: Offer', 'Fwd: Offer', 'FW: Offer', 'AW: Offer', 'WG: Offer', 'SV: Offer', 'Re[2]: Offer', '[List] Re: Offer', 'Weitergeleitet: Offer', '回复：Offer', 'השב: Offer', '\u200fRe: Offer', '[EXT] [dev] Fwd: Offer', '*** Re: Offer', 'Ticket #12: Re: Offer', 'Trả lời: Offer', 'Tra\u0309 lời: Offer', 'Re- Offer', 'إعادة توجيه: Offer', '', '  ', undefined, 7]) {
         for (const v of [gmail(words, { subject }), graph(html, { subject })]) expect(names(mcp(v), mailTool), String(subject)).toEqual([]);
         if (typeof subject === 'string') expect(names(mcp(lines(words, subject)), mailTool), subject).toEqual([]);
       }
@@ -205,6 +205,11 @@ describe('contact links and invite links (NOTES 187)', () => {
         `<html><body><p>Yes</p><div id="divRplyFwdMsg"></div>${html}</body></html>`,
         `<html><body><p>Yes</p><p><b>From:</b> Alex<br><b>Subject:</b> Offer</p>${html}</body></html>`,
         `<html><body><p>On Fri, 26 Dec 2026 at 09:00 Alex &lt;<a href="mailto:alex@example.com">alex@example.com</a>&gt; :</p>${html}</body></html>`,
+        `כן\n\nנועה כתבה:\n\n${words}`,
+        `כן\n\nנועה כתב/ה:\n\n${words}`,
+        `Yes From: Alex Sent: Friday, December 26, 2026 9:00 AM To: John Subject: Offer ${words.replace(/\n/g, ' ')}`,
+        `Yes From: Alex Sent: Friday, December 26, 2026 9:00 AM ${words.replace(/\n/g, ' ')}`,
+        `כן מאת: אלכס נשלח: יום שישי 26 דצמבר 2026 09:00 אל: ג׳ון נושא: הצעה ${words.replace(/\n/g, ' ')}`,
         `${'a '.repeat(160_000)}${words}`,
       ];
       for (const body of earlier) for (const v of all(body)) expect(names(v, mailTool), body.slice(0, 90)).toEqual([]);
@@ -213,6 +218,18 @@ describe('contact links and invite links (NOTES 187)', () => {
       expect(names(mcp(gmail(words, { htmlBody: '<blockquote>x</blockquote>' })), mailTool)).toEqual([]);
       for (const more of [{ inReplyTo: '<x@y>' }, { isForwarded: true }]) expect(names(mcp(gmail(words, more)), mailTool)).toEqual([]);
       expect(names(mcp(gmail('Hi', { attachedMail: { subject: 'Offer', from: 'alex@example.com', body: words } })), mailTool)).toEqual([]);
+    });
+
+    it('a text in a field named like a list belongs to its mail', () => {
+      const quoted = `Yes\n\nOn Fri, 26 Dec 2026 at 09:00, Alex wrote:\n> ${link}`;
+      const html = `<div>Yes</div><div class="gmail_quote"><a href="${link}">agent</a></div>`;
+      for (const [text, want] of [[quoted, []], [html, []], [words, [id]]] as Array<[string, string[]]>)
+        for (const more of [{ body: { value: text } }, { bodyValues: { 1: { value: text } } }, { value: text }, { items: [text] }, { items: [{ text }] }, { results: { text } }, { value: [[text]] }, { body: { items: [{ value: text }] } }, { items: [{ from: 'x@example.com', subject: 'Other', body: 'Hi' }, text] }])
+          for (const headers of [{}, { 'Message-ID': '<a@b>' }])
+            for (const o of [mailTool, {}]) {
+              const mail = { subject: 'Offer', from: 'alex@example.com', ...headers, ...more };
+              for (const v of [mail, { emails: [mail] }]) expect(names(mcp(v), o), JSON.stringify(v)).toEqual(want);
+            }
     });
 
     it('one mail of a thread does not spoil or lend to the next', () => {
@@ -232,7 +249,7 @@ describe('contact links and invite links (NOTES 187)', () => {
 
     it('is bounded in time', () => {
       const t = performance.now();
-      for (const c of ['a1 ', '<a@b', '> '.trimEnd() + 'x', 'A: b\n', '<', 'x1:\n', '26 Dec 2026 9:00 ', '&#60;', '<style>', '- ', '__']) for (const v of all((c === '>x' ? 'x>' : c).repeat(30_000).slice(0, 60_000) + `\n${link}`)) names(v, mailTool);
+      for (const c of ['a1 ', 'de: ', 'Subject: ', '[a] ', 'x: de: ', '<a@b', '> '.trimEnd() + 'x', 'A: b\n', '<', 'x1:\n', '26 Dec 2026 9:00 ', '&#60;', '<style>', '- ', '__']) for (const v of all((c === '>x' ? 'x>' : c).repeat(30_000).slice(0, 60_000) + `\n${link}`)) names(v, mailTool);
       expect(performance.now() - t).toBeLessThan(8000);
     });
   });

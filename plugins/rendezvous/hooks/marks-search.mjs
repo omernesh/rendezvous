@@ -3035,15 +3035,22 @@ function inviteExpired(inv, now = /* @__PURE__ */ new Date()) {
 
 // packages/core/dist/mailquote.js
 var CHECK_MAX = 3e5;
-var ANSWER = /^\s*(?:\[[^\]]{0,60}\]\s*)?[\p{L}\p{M}.]{1,15}\s?(?:[[(]\d{1,3}[\])])?\s?[:：]/u;
-var isAnswerSubject = (subject) => ANSWER.test(subject.replace(new RegExp("\\p{Cf}", "gu"), ""));
+var ANSWER = /^(?:\[[^\]]{0,60}\]|[^\p{L}\p{N}[])*[\p{L}\p{M}.]{1,15}\s?(?:[[(]\d{1,3}[\])])?\s?[:：]/u;
+var ANSWER_WORD = /(?<![\p{L}\p{N}])(?:(?:re|fwd?|aw|wg|sv|vs|vl|tr|rv|res|enc|rif|odp|pd|ynt|ilt|antw|doorst|vá|השב|הועבר|תשובה|رد|إعادة توجيه|回复|回覆|答复|转发|轉寄|返信|転送|회신|전달|trả lời|chuyển tiếp)\s?(?:[[(]\d{1,3}[\])])?\s?[:：]|(?:re|fwd?|aw|wg)\s?[-–—]\s)/iu;
+var isAnswerSubject = (subject) => {
+  const s = subject.normalize("NFC").replace(new RegExp("\\p{Cf}", "gu"), "").slice(0, 1e3);
+  return ANSWER.test(s) || ANSWER_WORD.test(s);
+};
 var HTML = /<\/?(?:html|body|p|div|br|span|table|td|blockquote)\b/i;
 var HTML_QUOTE = /<blockquote|gmail_(?:quote|attr)|divRplyFwdMsg|appendonsend|(?:yahoo|zmail|protonmail|tutanota)_(?:quoted|quote|extra)|moz-(?:cite-prefix|forward-container|email-headers)|OutlookMessageHeader|OLK_SRC_BODY_SECTION|mail-editor-reference|border-top:\s*solid\s*#(?:E1E1E1|B5C4DF)/i;
 var ENTITY = { lt: "<", gt: ">", nbsp: " ", amp: "&", quot: '"', "#60": "<", "#62": ">", "#160": " " };
 var DAY = new RegExp("\\b\\d{4}\\b|\\d{1,2}[./-]\\s?\\d{1,2}|\\p{L}{3,}\\.?,? \\d{1,2}\\b|\\b\\d{1,2}\\.? \\p{L}{3}|\\d[\uB144\u5E74]", "u");
 var TIME = /\d{1,2}[:.h]\d{2}/;
-var SUBJECT = /^\W{0,4}(?:subject|betreff|objet|asunto|oggetto|assunto|onderwerp|ämne|emne|aihe|temat|předmět|predmet|tárgy|subiect|konu|тема|נושא|الموضوع|主题|主旨|件名|제목)\W{0,4}[:：]/iu;
-var WROTE = /(?:wrote|schrieb|écrit|escribió|escreveu|scritto|schreef|skrev|kirjoitti|napisał(?:\(a\))?|napsal(?:\(a\))?|írta|scris|yazdı|пишет|написал|כתב|كتب|写道|寫道|작성)[^\p{L}\n]{0,4}[:：]/iu;
+var SUBJECT_WORDS = "subject|betreff|objet|asunto|oggetto|assunto|onderwerp|\xE4mne|emne|aihe|temat|p\u0159edm\u011Bt|predmet|t\xE1rgy|subiect|konu|\u03B8\u03AD\u03BC\u03B1|ti\xEAu \u0111\u1EC1|ch\u1EE7 \u0111\u1EC1|\u0442\u0435\u043C\u0430|\u05E0\u05D5\u05E9\u05D0|\u0627\u0644\u0645\u0648\u0636\u0648\u0639|\u4E3B\u9898|\u4E3B\u65E8|\u4EF6\u540D|\uC81C\uBAA9";
+var SUBJECT = new RegExp(`^\\W{0,4}(?:${SUBJECT_WORDS})\\W{0,4}[:\uFF1A]`, "iu");
+var INLINE = new RegExp(`(?<!\\p{L})(?:(${SUBJECT_WORDS})|from|von|de|da|van|fr\xE5n|fra|od|l\xE4hett\xE4j\xE4|felad\xF3|g\xF6nderen|kimden|\u03B1\u03C0\u03CC|t\u1EEB|\u043E\u0442|\u043E\u0442 \u043A\u043E\u0433\u043E|\u05DE\u05D0\u05EA|\u0645\u0646|\u53D1\u4EF6\u4EBA|\u5BC4\u4EF6\u8005|\u5DEE\u51FA\u4EBA|\uBCF4\uB0B8 \uC0AC\uB78C)[*_ ]{0,3}[:\uFF1A]`, "giu");
+var ANY_LABEL = new RegExp("(?<!\\p{L})\\p{L}{2,20}[*_ ]{0,3}[:\uFF1A](?!\\/\\/)", "gu");
+var WROTE = /(?:wrote|schrieb|écrit|escribió|escreveu|scritto|schreef|skrev|kirjoitti|napisał(?:\(a\)|a)?|napsal(?:\(a\)|a)?|írta|scris|yazdı|пишет|написал(?:\(а\)|а)?|כתב(?:\/?ה|\(ה\)|ו)?|كتبت?|写道|寫道|작성)[^\p{L}\n]{0,4}[:：]/iu;
 var WORDS = /(?:original|forwarded|weitergeleitete|ursprüngliche)\s(?:message|nachricht|mail)|message (?:transféré|d'origine)|mensaje (?:reenviado|original)|mensagem (?:encaminhada|original)|messaggio (?:inoltrato|originale)/i;
 var LABEL = new RegExp("^\\W{0,4}\\p{L}[\\p{L} ]{0,20}\\W{0,4}[:\uFF1A]\\s?\\S", "u");
 function plain(html) {
@@ -3082,6 +3089,12 @@ function holdsEarlierMail(text) {
       if (DAY.test(said) && TIME.test(said))
         return true;
     }
+  }
+  for (const m of t.matchAll(INLINE)) {
+    const near = t.slice(Math.max(0, m.index - (m[1] ? 400 : 0)), m.index + m[0].length + 200);
+    const labels2 = near.match(ANY_LABEL)?.length ?? 0;
+    if (labels2 >= 3 || !m[1] && labels2 >= 2 && DAY.test(near) && TIME.test(near))
+      return true;
   }
   for (const m of t.matchAll(/<(?:mailto:)?[^<>\s@]{1,100}@[^<>\s]{1,100}>/g)) {
     const near = t.slice(Math.max(0, m.index - 160), m.index + m[0].length + 120);
@@ -3216,8 +3229,17 @@ function earlierIn(mail, depth = 0, left = { n: 2e3 }, key = "") {
     return false;
   return Object.entries(mail).some(([k, e]) => {
     const name = norm(k);
-    return !(NO_TEXT.test(name) || LIST.test(name) || QUOTED.test(name)) && earlierIn(e, depth + 1, left, name);
+    if (NO_TEXT.test(name) || QUOTED.test(name))
+      return false;
+    return earlierIn(LIST.test(name) && Array.isArray(e) ? e.filter((x) => !isEntry(x)) : e, depth + 1, left, name);
   });
+}
+function isEntry(v) {
+  if (!isObject(v))
+    return false;
+  const h = /* @__PURE__ */ new Map();
+  addFields(h, v);
+  return h.has("from") || h.has("subject") || h.has("messageid") || isObject(v.payload) || there(v.headers);
 }
 var there = (v) => v !== void 0 && v !== null && v !== "" && v !== false && !(Array.isArray(v) && v.length === 0);
 var CHAT_ID = /@(?:c\.us|g\.us|lid|s\.whatsapp\.net|newsletter|broadcast)$/i;
@@ -3291,7 +3313,11 @@ function findMarks(result, { mailTool = false, invites } = {}) {
       const name = norm(k);
       if (QUOTED.test(name))
         continue;
-      data(e, LIST.test(name) ? at : own, depth + 1, name);
+      if (LIST.test(name) && Array.isArray(e))
+        for (const x of e)
+          data(x, isEntry(x) ? at : own, depth + 2, name);
+      else
+        data(e, own, depth + 1, name);
     }
   };
   const top = { inMail: false, ignoreText: false };

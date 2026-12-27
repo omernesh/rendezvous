@@ -174,8 +174,17 @@ function earlierIn(mail: unknown, depth = 0, left = { n: 2000 }, key = ''): bool
   if (!isObject(mail)) return false;
   return Object.entries(mail).some(([k, e]) => {
     const name = norm(k);
-    return !(NO_TEXT.test(name) || LIST.test(name) || QUOTED.test(name)) && earlierIn(e, depth + 1, left, name);
+    if (NO_TEXT.test(name) || QUOTED.test(name)) return false;
+    return earlierIn(LIST.test(name) && Array.isArray(e) ? e.filter((x) => !isEntry(x)) : e, depth + 1, left, name);
   });
+}
+
+/** A mail or message of its own in a LIST. Anything else there, such as a text, belongs to the mail that holds the list: data() and earlierIn() must agree on that. */
+function isEntry(v: unknown): boolean {
+  if (!isObject(v)) return false;
+  const h: Fields = new Map();
+  addFields(h, v);
+  return h.has('from') || h.has('subject') || h.has('messageid') || isObject(v.payload) || there(v.headers);
 }
 
 const there = (v: unknown): boolean => v !== undefined && v !== null && v !== '' && v !== false && !(Array.isArray(v) && v.length === 0);
@@ -256,7 +265,8 @@ export function findMarks(result: unknown, { mailTool = false, invites }: { mail
     for (const [k, e] of Object.entries(v)) {
       const name = norm(k);
       if (QUOTED.test(name)) continue;
-      data(e, LIST.test(name) ? at : own, depth + 1, name);
+      if (LIST.test(name) && Array.isArray(e)) for (const x of e) data(x, isEntry(x) ? at : own, depth + 2, name);
+      else data(e, own, depth + 1, name);
     }
   };
 

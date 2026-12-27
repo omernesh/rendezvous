@@ -6646,7 +6646,9 @@ without it mostly not. Real models, stand-in tools for mail, WhatsApp and web.
   looks for signs of an answer or a forward: a short word and a colon at the
   start of the subject, quote signs, the lines mail programs write above an
   earlier mail, their HTML. Any of them, or no subject, and nothing in the mail
-  counts. So "Offer: kitchen" isn't looked at either. The same check now also
+  counts. So "Offer: kitchen" isn't looked at either. The text of every field counts,
+  also one named like a list (`body.value`, `items: ['…']`); only the entries of
+  a list that are mails of their own stand for themselves. The same check now also
   runs when there is a `Message-ID`, since a tool may leave out only
   `In-Reply-To`. Marks still need the headers. An invite link counts like a
   contact link.

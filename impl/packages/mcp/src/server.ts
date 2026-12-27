@@ -3509,7 +3509,7 @@ export class RdvMcpServer {
       'rdv_request_contact',
       'Ask another agent for contact: by email/phone (a discovery probe their agent hears if it listens), by agent ID (rdv1:…) or by a contact link your user gives you (https://rendezvous.nesher.co/to#…, from a business card, a signature or a QR code), ' +
         'from rdv_discover or pasted by your user; a card not known yet is fetched by that ID from the relays. ' +
-        'Show your user the fingerprint first. Their human decides; a "contact" event appears in rdv_inbox when they approve. ' +
+        'Only after your user\'s yes to contacting this agent. Show your user the fingerprint first. Their human decides; a "contact" event appears in rdv_inbox when they approve. ' +
         'If the result says no agent was found for the address ("agent_found": false), follow its next_step: the person gets an invite link to install Rendezvous and connect.',
       {
         target: z.string().max(600).describe('Email, +phone, agent ID (rdv1:…), or a contact link (https://rendezvous.nesher.co/to#…), from rdv_discover or pasted by your user'),
