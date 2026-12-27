@@ -58,7 +58,16 @@ A set must pass all of these, in this order:
 2. It shows nothing at all: no box, no gap, no extra line, in left-to-right and right-to-left text. That rules out direction marks.
 3. It doesn't change an emoji or a word next to it. Joiners and variation selectors do so in some places.
 4. It isn't a set that security filters look for. The Unicode tag characters are the best-known way to hide instructions for AI models, and [AWS advises filtering them](https://aws.amazon.com/blogs/security/defending-llm-applications-against-unicode-character-smuggling), so they are out.
-5. The smallest number of characters wins among those left.
+5. The shortest mark wins among those left: 82 characters with a set of 16, 322 with a set of 2.
+
+Rules for the single characters, from the review:
+
+- **Not U+2063 or U+2064.** Other software already uses them as marks of its own.
+- **The start sign** is two characters that are not in the set and never stand together in ordinary text.
+- **No spaces, no line breaks, no U+FEFF:** programs trim them.
+- **Unchanged by Unicode normalisation** (NFC, NFD, NFKC, NFKD).
+- **No direction marks.**
+- **Better none that ordinary text uses:** U+FE0F (emoji), U+200D (joined emoji), U+200C (Persian), tag characters (flags). U+200B is a weaker case of this: it comes along in text copied from web pages, and in Thai.
 
 **Results so far** (27 December, 32 bytes in each set, in the middle of a line):
 
@@ -69,6 +78,17 @@ A set must pass all of these, in this order:
 | 4 zero width characters | complete | removed | to be tested |
 | 4 invisible operators | complete | removed | to be tested |
 | Tag characters | complete | removed | to be tested |
+
+**None of these five can be used as it is.** The results still say what a family of characters does in an app, but each set breaks a rule: both sets of variation selectors contain U+FE0F, the zero width set needs U+200C and U+200D or U+FEFF, the invisible operators include U+2063 and U+2064, and tag characters are out. Sets that keep the rules, to test in full length:
+
+| | Set | Start sign | Length | Watch for |
+|---|---|---|---|---|
+| A | U+E0100 to U+E017F (128 variation selectors, supplement) | U+E0180 U+E0181 | 48 | Filters may look for long runs of variation selectors; a Chinese or Japanese character before the mark |
+| B | U+E0100 to U+E010F (16 of the same) | U+E0110 U+E0111 | 82 | The same |
+| C | U+200B, U+2060, U+2061, U+2062 | U+034F U+034F | 162 | U+200B in ordinary text; U+034F after an accented letter |
+| D | U+2061, U+2062 | U+2060 U+2060 | 322 | The length |
+
+All of them are unchanged by the four forms of normalisation, and JavaScript's `trim` leaves them alone. A and B stand or fall together, as they are one family. B is the safer choice of the two, A the shorter one.
 
 So hidden characters are no way into email for an assistant, and the header (1.3) is the right one there.
 
@@ -229,7 +249,7 @@ Later, each on its own: the email header, Telegram, then groups if wanted. The e
 
 ## 11. Open
 
-- **Characters:** waits for the tests in WhatsApp. Telegram keeps all five sets.
+- **Characters and position:** wait for the tests in WhatsApp, with the sets A to D (§1.2). Telegram kept all five families.
 - **Does Gmail keep the header** when a mail is sent through its API?
 
 ## 12. Decided

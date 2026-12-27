@@ -6362,9 +6362,6 @@ tested.
 - **Vectors:** `mail` in `vectors/mark-v1.json`. The other vectors didn't
   change.
 
-`writeMark` also finds the last word by walking back from the end. The pattern
-it used took seconds for one very long word with a space after it.
-
 ## Not implemented yet
 
 
