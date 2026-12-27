@@ -19,15 +19,18 @@ export interface MarkSet {
 }
 
 /**
- * The characters of every mark. NOT CHOSEN YET: it waits for the tests of what
- * the apps keep (docs/design/auto-discovery.md §1.2). While it is null nothing
- * can write a mark and none is found. This is the only place to change.
+ * The characters of every mark: 16 variation selectors, with two more as the
+ * start sign. Apps keep them, they show nothing, and ordinary text has them
+ * only singly, after a Han character. DO NOT CHANGE: every
+ * program that reads marks has this set, from vectors/mark-v1.json.
  */
-export const MARK_SET: MarkSet | null = null;
+export const MARK_SET: MarkSet = {
+  start: '\u{e0110}\u{e0111}',
+  chars: Array.from({ length: 16 }, (_, i) => String.fromCodePoint(0xe0100 + i)),
+};
 
-/** Where a mark goes: at the end of the text, or after its first word. */
+/** Where a mark goes: at the end of the text, or after its first word. Reading and removing find it anywhere. */
 export type MarkPosition = 'end' | 'first-word';
-/** Not final either: apps may trim one of the two places (the same tests decide). Reading and removing find a mark anywhere. */
 export const MARK_POSITION: MarkPosition = 'end';
 
 /** Longer texts are never searched for a mark: no chat app sends one, and a search has a cost. */
@@ -39,6 +42,11 @@ export interface Mark {
   agentId: string;
   /** Which chat the mark was put in, in the writer's own table (`newChatCode`). It means nothing to anyone else. */
   chat?: string;
+}
+
+/** What a message or a mail says. Nobody has checked it: it can be copied, forwarded or made up. */
+export interface ReadMark extends Mark {
+  verified: false;
 }
 
 const VERSION = 1;
@@ -116,8 +124,19 @@ function encode(bytes: Uint8Array, set: MarkSet): string {
   return out;
 }
 
-/** Every valid mark in the text, with where it stands (in code points). */
-function marksIn(points: readonly string[], set: MarkSet): Array<{ from: number; to: number; mark: Mark }> {
+/** The mark in the values of exactly one run of characters, or null. */
+function parseRun(run: readonly number[], bits: number): Mark | null {
+  const all = run.map((v) => v.toString(2).padStart(bits, '0')).join('');
+  if (/1/.test(all.slice(LENGTH * 8))) return null; // stray low bits
+  return parseMarkBytes(Uint8Array.from({ length: LENGTH }, (_, n) => parseInt(all.slice(n * 8, n * 8 + 8), 2)));
+}
+
+/**
+ * Every valid mark in the text, with where it stands (in code points).
+ * `checked` keeps what each run of characters turned out to be, from round to
+ * round: DO NOT drop it, or a text full of bad marks is checked again each time.
+ */
+function marksIn(points: readonly string[], set: MarkSet, checked: Map<string, Mark | null>): Array<{ from: number; to: number; mark: Mark }> {
   const bits = bitsOf(set);
   const count = Math.ceil((LENGTH * 8) / bits);
   const value = new Map(set.chars.map((c, i) => [c, i]));
@@ -130,9 +149,12 @@ function marksIn(points: readonly string[], set: MarkSet): Array<{ from: number;
     if (to < points.length && value.has(points[to])) continue;
     const run = points.slice(i + 2, to).map((c) => value.get(c));
     if (run.includes(undefined)) continue;
-    const all = run.map((v) => v!.toString(2).padStart(bits, '0')).join('');
-    if (/1/.test(all.slice(LENGTH * 8))) continue; // stray low bits
-    const mark = parseMarkBytes(Uint8Array.from({ length: LENGTH }, (_, n) => parseInt(all.slice(n * 8, n * 8 + 8), 2)));
+    const key = run.join();
+    let mark = checked.get(key);
+    if (mark === undefined) {
+      mark = parseRun(run as number[], bits);
+      checked.set(key, mark);
+    }
     if (!mark) continue;
     found.push({ from: i, to, mark });
     i = to - 1;
@@ -148,9 +170,10 @@ function marksIn(points: readonly string[], set: MarkSet): Array<{ from: number;
 function takeMarks(text: string, set: MarkSet): { marks: Mark[]; rest: string } {
   if (!text.includes(set.start)) return { marks: [], rest: text };
   const marks: Mark[] = [];
+  const checked = new Map<string, Mark | null>();
   let points = [...text];
   for (let round = 0; text.length <= MARK_TEXT_MAX && round < ROUNDS; round++) {
-    const found = marksIn(points, set);
+    const found = marksIn(points, set, checked);
     if (found.length === 0) return { marks, rest: points.join('') };
     marks.push(...found.map((m) => m.mark));
     const rest: string[] = [];
@@ -167,33 +190,43 @@ function takeMarks(text: string, set: MarkSet): { marks: Mark[]; rest: string } 
 }
 
 /** The text without the marks in it. Other invisible characters stay: they are the app's own matter. */
-export function stripMark(text: string, set: MarkSet | null = MARK_SET): string {
-  return set ? takeMarks(text, set).rest : text;
+export function stripMark(text: string, set: MarkSet = MARK_SET): string {
+  return takeMarks(text, set).rest;
 }
 
-/** A word an app may turn into a link: characters put right after it would become part of it. */
-const linkLike = (word: string): boolean => /[^\s][.:/@][^\s]/.test(word);
+/** The last word of the text, empty when it ends with a space. Walks back: a pattern would try every start in a long text. */
+function lastWord(text: string): string {
+  let at = text.length;
+  while (at > 0 && !/\s/.test(text[at - 1])) at--;
+  return text.slice(at);
+}
+
+/**
+ * A word that a mark must not touch: an app may turn it into a link and take
+ * the mark with it, and a Han character can change its shape
+ * with a variation selector after it.
+ */
+const keepsApart = (word: string): boolean => /[^\s][.:/@][^\s]/.test(word) || /\p{Script=Han}$/u.test(word);
 
 /**
  * The text with this mark, and without any mark it already had (it may have
  * been copied from someone else). Throws when the text would be longer than
- * MARK_TEXT_MAX. After a link the mark stands behind a space.
+ * MARK_TEXT_MAX. After a link or a Han character the mark stands
+ * behind a space.
  */
-export function writeMark(text: string, mark: Mark, set: MarkSet | null = MARK_SET, position: MarkPosition = MARK_POSITION): string {
-  if (!set) throw new Error('marks are not available yet: their characters are not chosen');
+export function writeMark(text: string, mark: Mark, set: MarkSet = MARK_SET, position: MarkPosition = MARK_POSITION): string {
   const plain = stripMark(text, set);
   const run = encode(markBytes(mark), set);
   if (plain.length + run.length + 1 > MARK_TEXT_MAX) throw new Error('the text is too long for a mark');
   const first = position === 'first-word' ? /^\s*\S+(?=\s)/.exec(plain)?.[0] : undefined;
-  if (first !== undefined && !linkLike(first)) return first + run + plain.slice(first.length);
-  return plain + (linkLike(/\S*$/.exec(plain)![0]) ? ' ' : '') + run;
+  if (first !== undefined && !keepsApart(first)) return first + run + plain.slice(first.length);
+  return plain + (keepsApart(lastWord(plain)) ? ' ' : '') + run;
 }
 
 /** The one agent the text is marked with. Null for no mark, a damaged one, two that differ, or a text longer than MARK_TEXT_MAX. */
-export function readMark(text: string, set: MarkSet | null = MARK_SET): Mark | null {
-  if (!set) return null;
+export function readMark(text: string, set: MarkSet = MARK_SET): ReadMark | null {
   bitsOf(set);
   const { marks } = takeMarks(text, set);
   if (marks.length === 0 || marks.some((m) => m.agentId !== marks[0].agentId || m.chat !== marks[0].chat)) return null;
-  return marks[0];
+  return { ...marks[0], verified: false };
 }

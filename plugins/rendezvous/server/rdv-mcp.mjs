@@ -36884,6 +36884,10 @@ ${url2}`;
 }
 
 // packages/core/dist/mark.js
+var MARK_SET = {
+  start: "\u{E0110}\u{E0111}",
+  chars: Array.from({ length: 16 }, (_, i3) => String.fromCodePoint(917760 + i3))
+};
 var CODE = 4;
 var CHECK2 = 3;
 var LENGTH = 1 + 32 + CODE + CHECK2;

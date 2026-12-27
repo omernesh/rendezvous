@@ -6310,9 +6310,8 @@ Most invites are opened on a phone, from a chat, by people who don't have Rendez
 
 SPEC §5.2.5 and the optional `chat` in §5.1; design in
 `docs/design/auto-discovery.md`. This is the part in Rendezvous. **Nothing uses
-it yet**: `MARK_SET` in `core/src/mark.ts` is null until the tests of what the
-apps keep are in, so nothing writes a mark and none is found. No tool, command
-or setting offers it.
+it yet**: no tool, command or setting offers it, and nothing in the CLI, the MCP
+server or the gateway calls it.
 
 - **`writeMark`, `readMark`, `stripMark`** take any set of 2 to 256 characters,
   so the tests cover all sizes and the choice is one constant. `readMark` says
@@ -6324,6 +6323,8 @@ or setting offers it.
   so a packed one can't cost seconds.
 - **The position is a constant** (`MARK_POSITION`), like the set. After a link
   the mark stands behind a space, or the app would make it part of the link.
+- **The last word is found by walking back from the end.** The pattern used
+  first took seconds for one very long word with a space after it.
 - **Two agents in one message name nobody.** Picking the last one would let a
   copied text decide.
 - **Keys of small order** are refused besides points off the curve: nobody
@@ -6340,6 +6341,61 @@ or setting offers it.
   name of a chat may be the other person's text.
 - **Vectors:** `vectors/mark-v1.json`, computed with a separate program. The
   existing vectors didn't change.
+
+## 181. Marks in an email: a header (**spec change**)
+
+SPEC §5.2.5, `core/src/mailmark.ts`. **Nothing calls it yet**, and no tool or
+setting offers it. Gmail keeps the header on a mail it receives, but a program
+may have to ask for the raw mail to see it (design §1.3).
+
+- **The program passes the `From` address** as its own mail parser read it.
+  Parsing `From` again here would be a second opinion on who wrote the mail.
+  Anything but a bare address reads as no mark.
+- **Strict, and all or nothing:** each field once, no unknown ones. Room for
+  more is a new `v`. Unlike in a chat there is no check value: mail doesn't lose
+  single characters.
+- **Addresses with quotes, spaces or characters outside ASCII** can't have the
+  header. Writing refuses them.
+- **The value is one line.** It stays far below the 998 characters a line may
+  have, and mail programs fold it themselves.
+- **Vectors:** `mail` in `vectors/mark-v1.json`. The other vectors didn't
+  change.
+
+## 182. Marks: one file for every program that reads them
+
+Programs in other languages find marks and take them out too, so
+`vectors/mark-v1.json` holds all they need to agree on:
+
+- **`set`** is the real set of characters. A test keeps `MARK_SET` the same.
+- **`texts`** has whole texts before and after, and whom each names, for four
+  test sets: other scripts and emoji, damaged, cut, side by side, nested, and
+  around the limit. The limit counts UTF-16 units, which is not what other
+  languages count. Computed with a separate program; every invisible character
+  is escaped.
+- **A key in a second spelling** is among the invalid ones. Our library refuses
+  a number of 2^255 - 19 or more, and `ed25519-dalek` for one accepts it (tried).
+- SPEC §5.2.5 now says step by step how marks are taken out, as the library
+  already did it.
+
+## 183. The characters of a mark (**spec change**)
+
+U+E0100 to U+E010F, start sign U+E0110 U+E0111, at the end of the text. In the
+tests of 27 December, WhatsApp (between two numbers, through a server),
+Telegram and Gmail kept it whole. Not tested: copying, forwarding and quoting in
+the phone apps, and old phones. Results and the sets that were not taken:
+`docs/design/auto-discovery.md` §1.2.
+
+- **Shorter was possible:** 128 of the same characters make 48 instead of 82.
+  Sixteen keep the start sign and the set in the first 18 of the block.
+- **Each run of characters is checked once.** The result is kept for the later
+  rounds. Before, a full text of bad marks with a good checksum was checked
+  again in all eight rounds (about 325 ms, now 61 ms).
+- **`readMark` and `readMailMark` return `verified: false`,** always. A program
+  that passes the result on can't leave it out by accident.
+- **A space after a Han character**, not after kana. Unicode registers
+  shapes of such characters that are picked by exactly these selectors, so a
+  mark right after one could change how a name looks.
+- `writeMark` still takes another set and position, for the vectors and tests.
 
 ## Not implemented yet
 

@@ -1,5 +1,6 @@
 // Marks (SPEC §5.2.5, NOTES 180): the bytes, the decoder with every kind of
 // character set, and the chat code on a contact request.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -63,20 +64,20 @@ describe.each(Object.entries(SETS))('a mark in text, %s characters', (_name, set
     for (const text of ['Hi John, dinner on Friday?', 'שלום ג׳ון, ארוחת ערב?', 'See you 👨‍👩‍👧 ❤️', '', 'two\nlines ']) {
       const sent = writeMark(text, mark, set);
       expect(sent).toBe(text + run);
-      expect(readMark(sent, set)).toEqual(mark);
+      expect(readMark(sent, set)).toEqual({ ...mark, verified: false });
       expect(stripMark(sent, set)).toBe(text);
       expect(readMark(text, set)).toBeNull();
       expect(stripMark(text, set)).toBe(text);
     }
     // Wherever an app or a person moved it.
-    expect(readMark(`Hi${run} John`, set)).toEqual(mark);
+    expect(readMark(`Hi${run} John`, set)).toEqual({ ...mark, verified: false });
     expect(stripMark(`Hi${run} John`, set)).toBe('Hi John');
   });
 
   it('a text that already had one leaves with only ours', () => {
     const other = { agentId: generateKey().id };
     const sent = writeMark(`copied${writeMark('', other, set)}!`, mark, set);
-    expect(readMark(sent, set)).toEqual(mark);
+    expect(readMark(sent, set)).toEqual({ ...mark, verified: false });
     expect(sent).toBe(`copied!${run}`);
   });
 
@@ -103,8 +104,21 @@ describe.each(Object.entries(SETS))('a mark in text, %s characters', (_name, set
     const other = writeMark('', { agentId: generateKey().id }, set);
     expect(readMark(`a${run} b${other}`, set)).toBeNull();
     expect(readMark(`a${run} b${writeMark('', { agentId: id }, set)}`, set)).toBeNull();
-    expect(readMark(`a${run} b${run}`, set)).toEqual(mark);
+    expect(readMark(`a${run} b${run}`, set)).toEqual({ ...mark, verified: false });
     expect(stripMark(`a${run} b${other}`, set)).toBe('a b');
+  });
+});
+
+/** The vectors another program must match too: what goes, what stays, and whom the text names. */
+describe('whole texts, as in the vectors', () => {
+  type Text = string | Array<[string, number]>;
+  const whole = (t: Text) => (typeof t === 'string' ? t : t.map(([part, times]) => part.repeat(times)).join(''));
+  it.each(V.texts.cases as Array<{ set: string; why: string; before: Text; after: Text; read: { id: string; chat?: string } | null }>)('set $set, $why', ({ set, before, after, read }) => {
+    const s: MarkSet = { start: V.texts.sets[set].start, chars: [...V.texts.sets[set].chars] };
+    // Compared as a boolean: a failure would print 65,000 invisible characters.
+    expect(stripMark(whole(before), s) === whole(after)).toBe(true);
+    const { id: agentId, ...chat } = read ?? { id: '' };
+    expect(readMark(whole(before), s)).toEqual(read ? { agentId, ...chat, verified: false } : null);
   });
 });
 
@@ -122,7 +136,7 @@ describe('marks inside marks', () => {
       const left = stripMark(`Hi${text} John`, set);
       expect(left, String(depth)).toBe('Hi John');
       expect(readMark(`Hi${text} John`, set), String(depth)).toBeNull();
-      expect(readMark(writeMark(`Hi${text} John`, own, set), set), String(depth)).toEqual(own);
+      expect(readMark(writeMark(`Hi${text} John`, own, set), set), String(depth)).toEqual({ ...own, verified: false });
     }
   });
 
@@ -142,6 +156,37 @@ describe('marks inside marks', () => {
 describe('the length limit', () => {
   const set = SETS.four;
 
+  it('a text full of bad marks is checked once, however many rounds it takes', () => {
+    // The right version and checksum, but no key on the curve: the most expensive ones to refuse. All different.
+    const bad: string[] = [];
+    for (let n = 0; bad.length < 380; n++) {
+      const body = Uint8Array.from([1, ...createHash('sha256').update(`bad ${n}`).digest(), 0, 0, 0, 0]);
+      const bytes = Uint8Array.from([...body, ...createHash('sha256').update('rdv1/mark\0').update(body).digest().subarray(0, 3)]);
+      if (parseMarkBytes(bytes)) continue;
+      const hex = Buffer.from(bytes).toString('hex');
+      bad.push(MARK_SET.start + [...hex].map((c) => MARK_SET.chars[parseInt(c, 16)]).join(''));
+    }
+    const run = writeMark('', { agentId: id });
+    const [a, b] = [...MARK_SET.start];
+    let nested = run;
+    for (let i = 1; i < 7; i++) nested = a + nested + b + [...run].slice(2).join('');
+    const once = bad.join('.');
+    const often = `${nested}.${once}`;
+    expect(often.length).toBeLessThanOrEqual(MARK_TEXT_MAX);
+    const fastest = (text: string) => Math.min(...Array.from({ length: 5 }, () => {
+      const t = performance.now();
+      stripMark(text);
+      return performance.now() - t;
+    }));
+    expect(stripMark(once)).toBe(once);
+    expect(stripMark(often)).toBe(`.${once}`);
+    expect(readMark(often)).toEqual({ agentId: id, verified: false });
+    fastest(once); // warm up
+    const [one, eight] = [fastest(once), fastest(often)];
+    // Eight rounds that each check again take about eight times as long.
+    expect(eight).toBeLessThan(3 * one);
+  });
+
   it('a longer text has no mark, gets none, and still loses the ones in it', () => {
     const run = writeMark('', { agentId: id }, set);
     const long = 'a'.repeat(MARK_TEXT_MAX) + run;
@@ -149,7 +194,7 @@ describe('the length limit', () => {
     expect(stripMark(long, set)).toBe('a'.repeat(MARK_TEXT_MAX));
     expect(() => writeMark('a'.repeat(MARK_TEXT_MAX - 10), { agentId: id }, set)).toThrow(/too long/);
     const fits = 'a'.repeat(MARK_TEXT_MAX - run.length - 1);
-    expect(readMark(writeMark(fits, { agentId: id }, set), set)).toEqual({ agentId: id });
+    expect(readMark(writeMark(fits, { agentId: id }, set), set)).toEqual({ agentId: id, verified: false });
     // Long and without a mark: nothing is touched, whatever else it holds.
     const emoji = '👨‍👩‍👧 '.repeat(10_000);
     expect(stripMark(emoji, set)).toBe(emoji);
@@ -166,6 +211,20 @@ describe('the length limit', () => {
   });
 });
 
+describe('long words', () => {
+  it('cost no time, whatever stands after them', () => {
+    const set = SETS.sixteen;
+    const word = 'a'.repeat(64_000);
+    for (const text of [`${word} `, word, `${word} a`, ' '.repeat(64_000), `${' '.repeat(32_000)}${'a'.repeat(32_000)}`, 'a.'.repeat(32_000)]) {
+      for (const position of ['end', 'first-word'] as const) {
+        const t = Date.now();
+        expect(readMark(writeMark(text, { agentId: id }, set, position), set)).toEqual({ agentId: id, verified: false });
+        expect(Date.now() - t).toBeLessThan(700);
+      }
+    }
+  });
+});
+
 describe('where the mark goes', () => {
   const set = SETS.sixteen;
   const run = writeMark('', { agentId: id }, set);
@@ -173,7 +232,7 @@ describe('where the mark goes', () => {
   it('after the first word, or at the end when there is only one or it is a link', () => {
     const at = (text: string) => {
       const sent = writeMark(text, { agentId: id }, set, 'first-word');
-      expect(readMark(sent, set)).toEqual({ agentId: id });
+      expect(readMark(sent, set)).toEqual({ agentId: id, verified: false });
       expect(stripMark(sent, set).trimEnd()).toBe(text);
       return sent;
     };
@@ -184,21 +243,38 @@ describe('where the mark goes', () => {
     expect(at('https://example.com is it')).toBe(`https://example.com is it${run}`);
   });
 
-  it('never touches a link, an address or a domain', () => {
+  it('never touches a link, an address, a domain or a Han character', () => {
     for (const link of ['https://example.com/a', 'www.example.com', 'john@doe.com', 'example.com']) {
       expect(writeMark(`see ${link}`, { agentId: id }, set, 'end')).toBe(`see ${link} ${run}`);
     }
+    // With a variation selector after it such a character can look different.
+    expect(writeMark('渡邉', { agentId: id }, set, 'end')).toBe(`渡邉 ${run}`);
+    expect(writeMark('ひらがな', { agentId: id }, set, 'end')).toBe(`ひらがな${run}`);
+    expect(writeMark('渡邉 さん', { agentId: id }, set, 'first-word')).toBe(`渡邉 さん${run}`);
     expect(writeMark('See you Friday.', { agentId: id }, set, 'end')).toBe(`See you Friday.${run}`);
   });
 });
 
 describe('the set of characters', () => {
-  it('is not chosen yet: nothing is written, nothing is found', () => {
-    expect(MARK_SET).toBeNull();
-    expect(() => writeMark('hi', { agentId: id })).toThrow(/not chosen/);
-    const sent = writeMark('hi', { agentId: id }, SETS.two);
-    expect(readMark(sent)).toBeNull();
-    expect(stripMark(sent)).toBe(sent);
+  it('is the one in the vectors, which other programs read', () => {
+    expect({ start: MARK_SET.start, chars: MARK_SET.chars.join('') }).toEqual(V.set);
+  });
+
+  it('is used when none is given: 82 invisible characters at the end', () => {
+    const sent = writeMark('Hi John', { agentId: id });
+    expect(sent.startsWith('Hi John') && [...sent].length === 7 + 82).toBe(true);
+    expect([...sent].slice(7).every((c) => /\p{Default_Ignorable_Code_Point}/u.test(c))).toBe(true);
+    expect(readMark(sent)).toEqual({ agentId: id, verified: false });
+    expect(stripMark(sent)).toBe('Hi John');
+  });
+
+  it('keeps the rules of the design', () => {
+    const all = [...MARK_SET.chars, ...MARK_SET.start];
+    expect(new Set(all).size).toBe(18); // the start sign is not in the set
+    for (const c of all) {
+      expect(/[\s\ufeff\u2063\u2064\u200c\u200d\ufe0f]|\p{Bidi_Control}/u.test(c)).toBe(false);
+      for (const form of ['NFC', 'NFD', 'NFKC', 'NFKD']) expect(`\u00e9${c}x`.normalize(form).endsWith(`${c}x`)).toBe(true);
+    }
   });
 
   it('refuses one that cannot work', () => {
