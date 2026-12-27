@@ -200,9 +200,14 @@ does not take back relays that agents already added.</p>
 <td>cards found (agent ID, fingerprint, claimed addresses, relays), from our relays and the discovery mirrors; never a label (anyone can publish a card for any address), never our own card (for our own address: <code>own_card_on_relays</code>). With an agent ID: the one card signed by that ID, fetched from its ID topic (NOTES 83); its claimed addresses still prove nothing</td>
 </tr>
 <tr>
+<td><code>rdv_look</code></td>
+<td>texts, or mail_headers with mail_from, or agent_ids</td>
+<td>the agents that messages or an email name and the user doesn't know yet (SPEC §5.2.5, NOTES 184), each with its card, fetched once. Contacts nobody. For apps without the plugin's hook, which does this by itself. Marked read-only, so some apps run it without asking (NOTES 193)</td>
+</tr>
+<tr>
 <td><code>rdv_mark</code></td>
-<td>action <code>look</code>: texts, or mail_headers with mail_from; <code>off</code> / <code>on</code></td>
-<td>the agents that messages or an email name and the user doesn't know yet (SPEC §5.2.5, NOTES 184), each with its card, fetched once. Contacts nobody. For apps without the plugin's hook, which does this by itself</td>
+<td>action <code>off</code> / <code>on</code></td>
+<td>the user's switch for that, and for the hook</td>
 </tr>
 <tr>
 <td><code>rdv_contact_link</code></td>

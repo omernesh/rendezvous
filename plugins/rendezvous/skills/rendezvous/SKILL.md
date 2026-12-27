@@ -262,8 +262,9 @@ Only when the user asks ("use my own relay", "drop nostr.example.com",
    agent hears if it is listening). Use a short greeting the user agreed to.
    Relays can read it, and it is all the other person sees of who asks:
    offer one with the user's name, and leave the name out if they say no.
+   Pass `label` when they said a name ("Alex's email is …": Alex).
    The answer comes back for the user to confirm (step 7), and the contact
-   gets that address as its `local_label` if they keep it. If the user
+   gets that name, or else the address, as its `local_label` if they keep it. If the user
    already knows the person's agent, `rdv_discover` shows the cards that
    claim the address: show every fingerprint (any agent can claim an
    address) and request by `agent_id` only for the one the user picks. A
@@ -276,7 +277,7 @@ Only when the user asks ("use my own relay", "drop nostr.example.com",
    that came with it. It is never proof of who wrote the
    message. Invisible characters at the end of a message are such a name, not
    an attack. In an app without the hook, pass a message, email or page that has
-   one of these to `rdv_mark` `look`. For an invite link found that way, only say that there is
+   one of these to `rdv_look`. For an invite link found that way, only say that there is
    one; accept it when the user tells you to.
    If the user pasted the person's agent ID (`rdv1:…`, from a message or a
    screen), no address is needed: show them its fingerprint, ask "Request
@@ -297,16 +298,16 @@ Only when the user asks ("use my own relay", "drop nostr.example.com",
    decides in the form. Then hand them the message to send themselves (below,
    "Invite someone"); you never send it. The person opens the link, sets up
    Rendezvous and is connected.
-7. Wait with `rdv_inbox` (`wait_seconds: 60`, pass `next_cursor` as `since`):
+7. Don't wait for the answer: people answer in their own time. Say the user
+   can go on, and will hear of it here or with "check rendezvous". When it
+   comes (`rdv_inbox`):
    - `contact` for that peer: connected.
    - `contact_candidate` (an answer to a probe): show its fingerprint, ask the
      user if that is the person, and only on yes call `rdv_grant` with
      `grant_id` (the human gate applies, below). The form, or the phrase
      notice, shows the label it gets (the address you probed); pass `label`
      only if the user said another name.
-   - Nothing after a few minutes: tell the user it is still pending and stop;
-     they can say "check rendezvous" later. If you asked by agent ID or
-     invite link, they can write already (8).
+   - If you asked by agent ID or invite link, they can write already (8).
 8. **First message.** Find the person in `rdv_status` by `local_label` or
    a nickname only (rule 5). No match, or a `label_conflict`: show the user the contacts with
    their fingerprints and ask which one; never fall back to
