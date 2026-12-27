@@ -3405,9 +3405,18 @@ Reading:
 
 - Anything that is not exactly a mark is ignored without a trace: another
   version, a wrong length or check, a key that is not a valid point or has
-  small order. So is a text with two different marks, and a text longer than
+  small order. A key has one spelling: the number in it (without the sign bit)
+  MUST be below 2^255 − 19. Many Ed25519 libraries accept larger ones. So is a text with two different marks, and a text longer than
   65,000 characters (UTF-16 code units). Marks in a longer text are still
   removed.
+- Taking marks out works from the start of the text to its end: a start sign,
+  then exactly as many characters of the set as a mark has, and no further
+  character of the set after them. If that is a valid mark it goes; otherwise
+  the search goes on one character later, and what is damaged stays. Then the
+  whole text is searched again, until a search finds nothing. If eight searches
+  in a row each found one, or the text is longer than 65,000 and has a start
+  sign, every character of the set and of the start sign goes instead, and the
+  text names nobody. The test vectors hold whole texts for this.
 - The mark is removed before a model sees the text. A model gets the
   fingerprint in fixed words, never hidden text.
 - Nothing is sent, fetched or asked because a mark was seen. Only when the

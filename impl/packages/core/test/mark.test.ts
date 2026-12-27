@@ -108,6 +108,19 @@ describe.each(Object.entries(SETS))('a mark in text, %s characters', (_name, set
   });
 });
 
+/** The vectors another program must match too: what goes, what stays, and whom the text names. */
+describe('whole texts, as in the vectors', () => {
+  type Text = string | Array<[string, number]>;
+  const whole = (t: Text) => (typeof t === 'string' ? t : t.map(([part, times]) => part.repeat(times)).join(''));
+  it.each(V.texts.cases as Array<{ set: string; why: string; before: Text; after: Text; read: { id: string; chat?: string } | null }>)('set $set, $why', ({ set, before, after, read }) => {
+    const s: MarkSet = { start: V.texts.sets[set].start, chars: [...V.texts.sets[set].chars] };
+    // Compared as a boolean: a failure would print 65,000 invisible characters.
+    expect(stripMark(whole(before), s) === whole(after)).toBe(true);
+    const { id: agentId, ...chat } = read ?? { id: '' };
+    expect(readMark(whole(before), s)).toEqual(read ? { agentId, ...chat } : null);
+  });
+});
+
 describe('marks inside marks', () => {
   const set = SETS.sixteen;
   const run = (agentId: string) => writeMark('', { agentId }, set);
@@ -207,6 +220,10 @@ describe('where the mark goes', () => {
 });
 
 describe('the set of characters', () => {
+  it('is the one in the vectors, which other programs read', () => {
+    expect(MARK_SET && { start: MARK_SET.start, chars: MARK_SET.chars.join('') }).toEqual(V.set);
+  });
+
   it('is not chosen yet: nothing is written, nothing is found', () => {
     expect(MARK_SET).toBeNull();
     expect(() => writeMark('hi', { agentId: id })).toThrow(/not chosen/);

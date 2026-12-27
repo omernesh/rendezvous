@@ -6362,6 +6362,23 @@ tested.
 - **Vectors:** `mail` in `vectors/mark-v1.json`. The other vectors didn't
   change.
 
+## 182. Marks: one file for every program that reads them
+
+Programs in other languages find marks and take them out too, so
+`vectors/mark-v1.json` holds all they need to agree on:
+
+- **`set`** is the real set of characters, null until it is chosen. A test
+  keeps `MARK_SET` the same.
+- **`texts`** has whole texts before and after, and whom each names, for four
+  test sets: other scripts and emoji, damaged, cut, side by side, nested, and
+  around the limit. The limit counts UTF-16 units, which is not what other
+  languages count. Computed with a separate program; every invisible character
+  is escaped.
+- **A key in a second spelling** is among the invalid ones. Our library refuses
+  a number of 2^255 - 19 or more, and `ed25519-dalek` for one accepts it (tried).
+- SPEC §5.2.5 now says step by step how marks are taken out, as the library
+  already did it.
+
 ## Not implemented yet
 
 
