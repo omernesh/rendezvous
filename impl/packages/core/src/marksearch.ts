@@ -6,13 +6,64 @@
 // header lists. What stands inside a message is text, whatever it looks like:
 // no headers and no JSON are read there, or a mail could pose as another
 // person's. DO NOT CHANGE that (found in the review of PR #277).
+import { agentsInContactLinks } from './contactlink.js';
 import { agentIdFromPublicKey, publicKeyFromAgentId } from './identity.js';
 import { readMailMark } from './mailmark.js';
-import { MARK_SET, MARK_TEXT_MAX, markBytes, type ReadMark, readMark } from './mark.js';
+import { INVITE_PAYLOAD_MAX, inviteExpired, inviteRef, parseInvite } from './invite.js';
+import { MARK_SET, MARK_TEXT_MAX, markBytes, type ReadMark, readMark, stripMark } from './mark.js';
 
 export interface FoundMark extends ReadMark {
   /** The sender's address, for a mark from a mail's header. */
   from?: string;
+}
+
+/** An invite link: only that there is one, and from which agent. Never its secret, which would accept it. */
+export interface FoundInvite {
+  /** `inviteRef` of its secret. */
+  ref: string;
+  /** The agent the link says it is from. */
+  agentId: string;
+}
+
+/** Most different links looked at in one text, as for marks (SPEC §5.2.5). */
+const LINKS_MAX = 4;
+
+/**
+ * The one agent a text names, by a mark or by a contact link (NOTES 187): two
+ * different ones name nobody. A link is only read, never opened.
+ */
+export function readNamed(text: string): ReadMark | null {
+  if (text.length > MARK_TEXT_MAX) return null;
+  const linked = /\/to#/i.test(text) ? agentsInContactLinks(text, LINKS_MAX) : [];
+  if (linked.length > 1) return null;
+  const byLink = linked.length ? fromField(linked[0]) : null;
+  if (!text.includes(MARK_SET.start)) return byLink;
+  const mark = readMark(text);
+  // Null is a damaged mark, which stays in the stripped text and leaves the link its agent, or marks that
+  // disagree (or too many), which are all taken out: then nobody is named.
+  if (!mark) return stripMark(text).includes(MARK_SET.start) ? byLink : null;
+  return byLink && byLink.agentId !== mark.agentId ? null : mark;
+}
+
+/** The one invite link in a text that still works by its date; two different ones are none. */
+export function readInviteIn(text: string, now = new Date()): FoundInvite | null {
+  if (text.length > MARK_TEXT_MAX || !/\/i#/i.test(text)) return null;
+  const runs = new Set<string>();
+  for (const m of text.matchAll(/\/i#([A-Za-z0-9_-]{16,})/gi)) if (runs.add(m[1]).size > LINKS_MAX) return null;
+  let found: FoundInvite | null = null;
+  for (const run of runs) {
+    if (run.length > INVITE_PAYLOAD_MAX) continue;
+    try {
+      const inv = parseInvite(run);
+      if (inviteExpired(inv, now)) continue;
+      const ref = inviteRef(inv.secret);
+      if (found && found.ref !== ref) return null;
+      found = { ref, agentId: inv.agentId };
+    } catch {
+      // cut, changed, or no invite
+    }
+  }
+  return found;
 }
 
 /** Most different agents taken from one result. */
@@ -37,7 +88,7 @@ interface Where {
  * Whether a tool result's raw JSON can hold a mark at all: cheap, so that
  * nothing else runs for the many that don't. Escaped characters count too.
  */
-export const mayHoldMark = (raw: string): boolean => raw.includes(MARK_SET.start) || /udb40\\+udd10|rendezvous[-_]?agent/i.test(raw);
+export const mayHoldMark = (raw: string): boolean => raw.includes(MARK_SET.start) || /udb40\\+udd10|rendezvous[-_]?agent|\/(?:to|i)#/i.test(raw);
 
 /** A tool whose plain text may be the source of a mail. */
 export const isMailTool = (name: unknown): boolean => typeof name === 'string' && /mail|outlook|imap|inbox/i.test(name);
@@ -93,8 +144,8 @@ const GROUP_ID = /@(?:g\.us|newsletter|broadcast)$/i;
 /** A list of an MCP result's blocks: [{ type: 'text', text }, …]. */
 const isBlocks = (v: unknown): v is Obj[] => Array.isArray(v) && v.length > 0 && v.every((b) => isObject(b) && typeof b.type === 'string' && (b.type !== 'text' || typeof b.text === 'string'));
 
-/** `mailTool`: the result comes from a mail tool (isMailTool), so plain text may be a mail's source. */
-export function findMarks(result: unknown, { mailTool = false }: { mailTool?: boolean } = {}): FoundMark[] {
+/** `invites`: filled with the invite links. `mailTool`: the result comes from a mail tool (isMailTool), so plain text may be a mail's source. */
+export function findMarks(result: unknown, { mailTool = false, invites }: { mailTool?: boolean; invites?: Map<string, FoundInvite> } = {}): FoundMark[] {
   const found = new Map<string, FoundMark>();
   let nodes = 0;
   const until = performance.now() + TIME_MAX_MS;
@@ -104,7 +155,10 @@ export function findMarks(result: unknown, { mailTool = false }: { mailTool?: bo
   };
   /** A longer text names nobody (SPEC), so it isn't taken apart. */
   const text = (s: string) => {
-    if (s.length <= MARK_TEXT_MAX && mayHoldMark(s)) add(readMark(s));
+    if (s.length > MARK_TEXT_MAX || !mayHoldMark(s)) return;
+    add(readNamed(s));
+    const inv = invites && invites.size < FOUND_MAX ? readInviteIn(s) : null;
+    if (inv) invites!.set(inv.ref, inv);
   };
 
   /** What the fields of a mail or a message say, and the agent they name. */

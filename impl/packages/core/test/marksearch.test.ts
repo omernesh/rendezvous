@@ -1,6 +1,9 @@
 // Looking through a tool's result for the agents it names (SPEC §5.2.5, NOTES 184).
 import { describe, expect, it } from 'vitest';
-import { findMarks, FOUND_MAX, generateKey, isMailTool, mailMarkHeader, MARK_SET, mayHoldMark, writeMark } from '../src/index.js';
+import {
+  CONTACT_LINK_BASE_URL, contactLink, DEMO_ROBOT_LINK, encodeInvite, findMarks, FOUND_MAX, type FoundInvite, generateKey, INVITE_BASE_URL, inviteRef, isMailTool,
+  mailMarkHeader, MARK_SET, mayHoldMark, newInviteSecret, parseInvite, readInviteIn, readNamed, writeMark,
+} from '../src/index.js';
 
 const id = generateKey().id;
 const other = generateKey().id;
@@ -112,5 +115,62 @@ describe('findMarks', () => {
     // Full of marks: it stops by itself.
     expect(findMarks(Array.from({ length: 40_000 }, () => text))).toEqual(inText);
     expect(performance.now() - t).toBeLessThan(8000);
+  });
+});
+
+describe('contact links and invite links (NOTES 187)', () => {
+  const id = generateKey().id;
+  const other = generateKey().id;
+  const link = contactLink(id);
+  const names = (v: unknown, o = {}) => findMarks(v, o).map((m) => m.agentId);
+
+  it('a whole contact link names its agent, wherever it stands in a text', () => {
+    for (const t of [link, `See ${link}.`, `(${link})`, `<a href="${link}">me</a>`, `${link}\n${link}`]) expect(names({ body: t }), t).toEqual([id]);
+    expect(readNamed(link)).toEqual({ agentId: id, verified: false });
+    expect(mayHoldMark(JSON.stringify({ body: link }))).toBe(true);
+  });
+
+  it('a cut one, one by address and the demo robot name nobody', () => {
+    for (const t of [link.slice(0, -1), `${link}x`, `${link}…`, `${link}...`, link.slice(0, 40) + '...', `${CONTACT_LINK_BASE_URL}#alex@example.com`, DEMO_ROBOT_LINK]) expect(readNamed(t), t).toBeNull();
+  });
+
+  it('the bounds of marks: two different ones, or a fifth, and nobody is named', () => {
+    expect(readNamed(`${link} ${contactLink(other)}`)).toBeNull();
+    const bad = (n: number) => `${CONTACT_LINK_BASE_URL}#${String(n).repeat(46)}`;
+    expect(readNamed(`${[1, 2, 3].map(bad).join(' ')} ${link}`)?.agentId).toBe(id);
+    expect(readNamed(`${[1, 2, 3, 4].map(bad).join(' ')} ${link}`)).toBeNull();
+    expect(readNamed(link + ' '.repeat(65_000))).toBeNull();
+    // Together with a mark: the same agent is one, another one is nobody. The mark's chat code stays.
+    expect(readNamed(writeMark(link, { agentId: id, chat: 'lypqtra' }))).toEqual({ agentId: id, chat: 'lypqtra', verified: false });
+    expect(readNamed(writeMark(link, { agentId: other }))).toBeNull();
+  });
+
+  it('marks of two agents name nobody, also next to a contact link; a damaged mark leaves the link', () => {
+    const run = (agentId: string) => writeMark('', { agentId });
+    const [a, b, c] = [other, generateKey().id, generateKey().id].map(run);
+    expect(readNamed(`${a} and ${b} ${link}`)).toBeNull();
+    expect(readNamed(`${link} ${a}${b}`)).toBeNull();
+    expect(readNamed(`${run(id)} ${a} ${link}`)).toBeNull(); // the link's own agent is one of the two
+    const broken = (m: string) => m.slice(0, -2) + (m.endsWith(MARK_SET.chars[0]) ? MARK_SET.chars[1] : MARK_SET.chars[0]);
+    expect(readNamed(`${broken(a)} ${link}`)?.agentId).toBe(id);
+    expect(readNamed(`${broken(a)} ${broken(b)} ${link}`)?.agentId).toBe(id);
+    expect(readNamed(`${a.slice(0, -20)} ${link}`)?.agentId).toBe(id);
+    expect(readNamed(`${broken(a)} ${b} ${link}`)).toBeNull(); // one whole mark, of another agent
+    expect(readNamed([a, b, c, run(id), run(generateKey().id)].map(broken).join(' ') + ` ${link}`)).toBeNull(); // more than are checked
+  });
+
+  it('counts where a mark counts: not in an answer or a group', () => {
+    expect(names({ 'in-reply-to': '<1@example.com>', from: 'alex@example.com', body: link })).toEqual([]);
+    expect(names({ isGroup: true, body: link })).toEqual([]);
+  });
+
+  it('an invite link is no agent found: only a hash and whom it is from', () => {
+    const invite = (agentId = id, expires = '2099-01-01T00:00:00.000Z') => `${INVITE_BASE_URL}#${encodeInvite({ agentId, relays: ['wss://relay.example.com'], secret: newInviteSecret(), expires })}`;
+    const url = invite();
+    const invites = new Map<string, FoundInvite>();
+    expect(names({ body: `Join: ${url}` }, { invites })).toEqual([]);
+    expect([...invites.values()]).toEqual([{ ref: inviteRef(parseInvite(url).secret), agentId: id }]);
+    expect(readInviteIn(`${url} ${url}`)?.agentId).toBe(id);
+    for (const t of [url.slice(0, -5), `${url} ${invite()}`, invite(id, '2020-01-01T00:00:00.000Z'), link, 'no link']) expect(readInviteIn(t), t).toBeNull();
   });
 });

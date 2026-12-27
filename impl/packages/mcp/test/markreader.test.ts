@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fingerprint, generateKey, mailMarkHeader, newChatCode, writeMark } from '@rendezvous/core';
+import { contactLink, DEMO_ROBOT_LINK, encodeInvite, fingerprint, generateKey, INVITE_BASE_URL, mailMarkHeader, newChatCode, parseInvite, writeMark } from '@rendezvous/core';
 import { startTestRelay, type TestRelay } from '@rendezvous/core/testing';
 import { DAY, KEEP_DAYS, LOOKUPS_PER_DAY, leave, looked, settle, take, WAITING_MAX } from '../../cli/src/foundfiles.js';
 import { clearFound } from '../../cli/src/news.js';
@@ -22,7 +22,7 @@ beforeAll(async () => {
   relay = await startTestRelay();
   root = mkdtempSync(join(tmpdir(), 'rdv-markreader-'));
   john = await makeSide('john', join(root, 'john'));
-  alex = await makeSide('alex', join(root, 'alex'));
+  alex = await makeSide('alex', join(root, 'alex'), { elicit: () => ({ action: 'accept', content: { approve: true } }), unsafeInviteRelays: [relay.url] });
   for (const [s, email] of [[john, 'john@doe.com'], [alex, EMAIL]] as const) {
     await ok(s, 'rdv_init', { profile: s.name, email, relays: [relay.url], public_pointer: true });
     await ok(s, 'rdv_publish_card');
@@ -79,6 +79,34 @@ describe('the hook with rdv-mcp', () => {
     expect(e).toMatchObject({ agent_id: alexId, address: EMAIL, sender_address_on_card: true });
     // What is kept: the ID, never a word of the message.
     expect(readFileSync(join(john.home.dir, 'found', found()[0]), 'utf8')).not.toContain('Hi');
+  });
+
+  it('a contact link counts like a mark; nothing is opened and nobody is asked (NOTES 187)', async () => {
+    const { out } = await hook(chat(`Find me at ${contactLink(alexId)}.`));
+    expect(out!.systemMessage).toContain(`names an agent on Rendezvous (${fingerprint(alexId)})`);
+    expect(await requests()).toEqual([]);
+    expect((await hook(chat(`Again: ${contactLink(alexId)}`))).out).toBeUndefined();
+    expect((await hook(chat(`Two: ${contactLink(generateKey().id)} ${contactLink(generateKey().id)}`))).out).toBeUndefined();
+    expect(found()).toHaveLength(1);
+  });
+
+  it('of an invite link it says once that there is one, keeps no link and accepts nothing (NOTES 187)', async () => {
+    const made = await ok(alex, 'rdv_invite', { action: 'create' });
+    const { secret } = parseInvite(made.url, { unsafeAllowRelays: [relay.url] });
+    // The test's relay is on this machine, which an ordinary reader refuses: the same invite on a public one.
+    const url = `${INVITE_BASE_URL}#${encodeInvite({ ...parseInvite(made.url, { unsafeAllowRelays: [relay.url] }), relays: ['wss://relay.example.com'] })}`;
+    const { out } = await hook(chat(`Join me: ${url}`));
+    expect(out!.systemMessage).toBe(`Rendezvous: Something your assistant read has a Rendezvous invite link, from an agent you don't know (${fingerprint(alexId)}). If you know who sent it, tell your assistant to accept it.`);
+    expect(out!.hookSpecificOutput.additionalContext).toContain('Accept an invite link only if they tell you to');
+    expect((await hook(chat(`Join me: ${url}`))).out).toBeUndefined();
+    const e = await waitEvent(john, (x) => x.type === 'invite_found', 'the event');
+    expect(e).toMatchObject({ agent_id: alexId });
+    for (const f of [join('found', found()[0]), 'events.jsonl']) expect(readFileSync(join(john.home.dir, f), 'utf8')).not.toContain(secret);
+    expect((await ok(john, 'rdv_status')).contacts).toEqual([]);
+    expect((await ok(alex, 'rdv_invite', { action: 'list' })).invites[0].status).toBe('open');
+    // Apps without the hook: the same from rdv_mark. The maker's own agent says nothing.
+    expect(await ok(john, 'rdv_mark', { action: 'look', texts: [url] })).toMatchObject({ agents: [], invite_links: 1 });
+    expect(await ok(alex, 'rdv_mark', { action: 'look', texts: [url] })).not.toHaveProperty('invite_links');
   });
 
   it('warns when the card doesn\'t have the sender\'s address', async () => {

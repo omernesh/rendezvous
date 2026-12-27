@@ -254,6 +254,8 @@ describe('rdv-mcp: two Claude sessions book dinner (in-memory relay)', () => {
         asked.push(params.message);
         if (answer === 'decline') return { action: 'decline' };
         if (answer === 'accept-unchecked') return { action: 'accept', content: { approve: false } };
+        // The tier is in the full form: open it from the short one (NOTES 187).
+        if ('change_terms' in (params.requestedSchema as { properties: object }).properties) return { action: 'accept', content: { approve: false, change_terms: true } };
         return { action: 'accept', content: { approve: true, tier: 'friend' } };
       },
     });
@@ -274,7 +276,7 @@ describe('rdv-mcp: two Claude sessions book dinner (in-memory relay)', () => {
         answer = 'accept';
         const granted = await ok(j, 'rdv_grant', { request_id: requestId, tier: 'business' });
         expect(granted).toMatchObject({ granted: true, tier: 'friend' }); // the human's choice wins
-        expect(asked).toHaveLength(3);
+        expect(asked).toHaveLength(4);
         expect(asked[0]).toContain('Fingerprint: rdv1:');
         expect(asked[0]).toContain('Binding: claimed');
         expect(asked[0]).toContain('Greeting (untrusted');

@@ -4,7 +4,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { describe, expect, it } from 'vitest';
@@ -118,6 +118,21 @@ describe('plugin manifests', () => {
     expect(existsSync(here(gemini.mcpServers.rendezvous.args[0]))).toBe(true);
     expect(existsSync(here(group.hooks[0].command).slice('node "'.length, -1))).toBe(true);
     expect(group.hooks[0].timeout).toBe(10_000); // milliseconds there, seconds in the other two
+    // What arrived, with the user's next message (NOTES 186).
+    expect(json(join(REPO, 'hooks', 'hooks.json')).hooks.BeforeAgent[0].hooks[0].command).toBe('node "${extensionPath}/plugins/rendezvous/hooks/news.mjs" BeforeAgent');
+    // Gemini reads skills only from the extension's top folder: the same files, copied by "npm run bundle".
+    const rel = (dir: string) => skillFiles(dir).map((f) => relative(dir, f)).sort();
+    expect(rel(join(REPO, 'skills'))).toEqual(rel(SKILLS));
+    for (const f of rel(SKILLS)) expect(readFileSync(join(REPO, 'skills', f), 'utf8'), f).toBe(readFileSync(join(SKILLS, f), 'utf8'));
+  });
+
+  it("Codex's plugin is the same plugin, with a server entry of its own (NOTES 186)", () => {
+    const codex = json(join(PLUGIN, '.codex-plugin', 'plugin.json'));
+    expect(codex).toMatchObject({ name: 'rendezvous', version: json(join(PLUGIN, '.claude-plugin', 'plugin.json')).version, hooks: './hooks/hooks.json' });
+    for (const k of ['skills', 'hooks', 'mcpServers']) expect(existsSync(join(PLUGIN, codex[k])), k).toBe(true);
+    expect(existsSync(join(PLUGIN, codex.interface.logo))).toBe(true);
+    // Codex fills in no ${CLAUDE_PLUGIN_ROOT} for a server: paths are relative to cwd, which is the plugin's folder.
+    expect(json(join(PLUGIN, codex.mcpServers)).mcpServers.rendezvous).toEqual({ command: 'node', args: ['./server/start.mjs'], cwd: '.' });
   });
 
   it('.mcp.json starts the launcher with node, and the hook runs the guard', () => {

@@ -192,7 +192,14 @@ describe('auto-approve through rdv-mcp', () => {
     root = mkdtempSync(join(tmpdir(), 'rdv-mayask-'));
     let last: ElicitRequest['params'] | undefined;
     let ticks: Record<string, unknown> = {};
-    const john = await makeSide('john', join(root, 'john'), { elicit: (p) => ((last = p), { action: 'accept', content: { approve: true, ...ticks } }) });
+    const john = await makeSide('john', join(root, 'john'), {
+      elicit: (p) => {
+        last = p;
+        // The boxes are in the full form: open it from the short one (NOTES 187).
+        const short = 'change_terms' in (p.requestedSchema as { properties: object }).properties;
+        return { action: 'accept', content: short ? { approve: false, change_terms: true } : { approve: true, ...ticks } };
+      },
+    });
     sides.push(john);
     const tag = randomBytes(3).toString('hex');
     const johnId = (await ok(john, 'rdv_init', { public_pointer: true, profile: 'john', email: `john+${tag}@doe.com`, relays: [relay.url] })).agent_id as string;

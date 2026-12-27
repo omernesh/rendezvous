@@ -11,6 +11,8 @@ impl/packages/*/src/bin.ts text eol=lf
 # The plugin is installed from a checkout as is.
 plugins/** text eol=lf
 *.png binary
+# Copied by `npm run bundle` for the Gemini CLI extension: edit plugins/rendezvous/skills.
+skills/** text eol=lf linguist-generated
 # Built by `npm run bundle` in impl/: collapsed in reviews, never edited by hand.
 plugins/rendezvous/server/** linguist-generated
 plugins/rendezvous/server/start.mjs -linguist-generated

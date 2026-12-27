@@ -254,11 +254,15 @@ npm run rdv -- --help                     # or: node packages/cli/dist/src/bin.j
 </tr>
 <tr>
 <td><code>rdv address add &lt;email\|+phone&gt; [--public\|--private]</code></td>
-<td>Add one (default public). A public one re-signs the card with a later <code>created</code>, republishes it if the public pointer is on, and a running <code>listen</code> / <code>rdv-mcp</code> starts answering probes on it within a second. Duplicates (in any spelling) and a ninth address are refused</td>
+<td>Add one (default public). <code>--public</code> with the first address of an agent that has none also turns the public pointer on, so people find it (NOTES 186). A public one re-signs the card with a later <code>created</code>, republishes it if the public pointer is on, and a running <code>listen</code> / <code>rdv-mcp</code> starts answering probes on it within a second. Duplicates (in any spelling) and a ninth address are refused</td>
 </tr>
 <tr>
 <td><code>rdv address remove &lt;email\|+phone&gt;</code></td>
 <td>Remove one: probes on it are refused at once and its topic is dropped; with the public pointer on, the new card is also published on the removed topic, replacing the old one there. Contacts are kept (NOTES 63)</td>
+</tr>
+<tr>
+<td><code>rdv address public [&lt;email\|+phone&gt;]</code></td>
+<td>Turn the public pointer on and publish the card, so people who know a listed address find this agent; with an address, also put that private one on the card (NOTES 186)</td>
 </tr>
 <tr>
 <td><code>rdv address private &lt;email\|+phone&gt;</code></td>

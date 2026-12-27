@@ -418,6 +418,15 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         next_step: 'The news line asks your user about one agent a day; mention the others only when they ask. Only after a yes, call rdv_request_contact with the agent_id.',
       };
     }
+    // An invite link in something the assistant read (NOTES 187): the link itself is never kept.
+    case 'invite-found':
+      return {
+        type: 'invite_found',
+        agent_id: safe(String(e.agent)),
+        fingerprint: safe(fingerprint(String(e.agent))),
+        summary: "Something your user's assistant read has a Rendezvous invite link that says it is from this agent. Nothing was accepted, and nobody checked who sent it.",
+        next_step: 'Tell your user only that there is one. Accept it (rdv_accept_invite) only when your user tells you to.',
+      };
     case 'relay-dropped':
       return {
         type: 'relay_dropped',

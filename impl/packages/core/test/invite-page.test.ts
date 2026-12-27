@@ -131,7 +131,7 @@ describe('what the page shows for a real link', () => {
     const el = await open('i.html', '/i', new URL(url).hash, COMPUTER);
     expect(el('invite-terminal-line').textContent).toBe(`rdv init --invite "${url}"`);
     expect(el('invite-accept-line').textContent).toBe(`rdv invite accept "${url}"`);
-    expect(el('invite-claude-line').textContent).toContain(url);
+    for (const app of ['claude', 'codex', 'gemini']) expect(el(`invite-${app}-line`).textContent).toMatch(new RegExp(`^${app} .*rendezvous.*; ${app} (-i )?"Accept my Rendezvous invite https://[^"\\s]+"$`));
     // On a computer: the sentence and the steps, and nothing about another computer.
     expect(['invite-button', 'setup-steps', 'open-claude', 'invite-phone', 'open-copy'].map((id) => !!el(id).hidden)).toEqual([false, false, false, true, true]);
   });

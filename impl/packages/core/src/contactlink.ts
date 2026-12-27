@@ -86,3 +86,28 @@ export function parseContactLink(text: string): ContactLinkTarget {
   if (found.some((f) => key(f) !== key(found[0]))) throw new Error('this text holds more than one contact link: paste just the one you mean');
   return found[0];
 }
+
+/** The project's demo robot (NOTES 134). It stands on our own pages as an offer, so finding its link names nobody. */
+export const DEMO_ROBOT_LINK = `${CONTACT_LINK_BASE_URL}#toUQkVscLbgcSAkoC-tFhk6dD2P9ggYKxKLwR3SB2vtdcA`;
+const DEMO_ROBOT = targetOf(DEMO_ROBOT_LINK.split('#')[1]);
+
+/**
+ * The agents that whole contact links in a text name, for the search (NOTES
+ * 187): at most `max` different links are looked at, and one more means
+ * nobody. A link by address is left out, since it names no key, and so is a
+ * cut one.
+ */
+export function agentsInContactLinks(text: string, max: number): string[] {
+  const runs = new Set<string>();
+  for (const m of text.matchAll(/\/to#([A-Za-z0-9_-]{46})(?![A-Za-z0-9_@+-]|\.{2}|\.[A-Za-z0-9]|\u2026|%E2%80%A6)/giu)) {
+    if (runs.add(m[1]).size > max) return [];
+  }
+  return [...runs].flatMap((run) => {
+    try {
+      const t = targetOf(run);
+      return 'agentId' in t && !('agentId' in DEMO_ROBOT && DEMO_ROBOT.agentId === t.agentId) ? [t.agentId] : [];
+    } catch {
+      return [];
+    }
+  });
+}

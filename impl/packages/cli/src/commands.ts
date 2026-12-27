@@ -501,7 +501,7 @@ export function addressViews(config: Config): AddressView[] {
 }
 
 export interface AddressChange {
-  change: 'added' | 'removed' | 'made_private';
+  change: 'added' | 'removed' | 'made_private' | 'made_public';
   address: AddressView;
   addresses: AddressView[];
   /** The card's new `created`, when the change re-signed it (a public address). */
@@ -520,40 +520,53 @@ export interface AddressChange {
  * a relay failure changes nothing (try again). A private address changes
  * config.json only. A running `rdv listen` / rdv-mcp re-subscribes when it
  * sees the new card (watchTopics). Contacts are never touched.
+ *
+ * The first address of an agent made without one (from an invite link), added
+ * as public in so many words, turns the public pointer on: nobody was asked at
+ * setup, and without it no lookup would ever find them (NOTES 186).
+ * `makePublic` turns it on for the addresses there are (true), or lists a
+ * private one too: only on the owner's yes.
  */
 export async function changeAddress(
   home: Home,
-  op: { add: string; public?: boolean } | { remove: string } | { makePrivate: string },
+  op: { add: string; public?: boolean } | { remove: string } | { makePrivate: string } | { makePublic: string | true },
 ): Promise<AddressChange> {
-  let addr: DiscoveryAddress;
+  let addr: DiscoveryAddress | undefined;
   try {
-    addr = parseAddress('add' in op ? op.add : 'remove' in op ? op.remove : op.makePrivate);
+    if (!('makePublic' in op)) addr = parseAddress('add' in op ? op.add : 'remove' in op ? op.remove : op.makePrivate);
+    else if (op.makePublic !== true) addr = parseAddress(op.makePublic);
   } catch (err) {
     throw new CliError((err as Error).message, 2);
   }
   return withAgent(home, async (agent, config) => {
-    const same = (a: DiscoveryAddress) => a.type === addr.type && a.value === addr.value;
+    // Without an address: the ones that are to be on the card already.
+    addr ??= config.addresses.find((a) => !a.private);
+    if (!addr) throw new CliError(config.addresses.length ? 'all addresses of this agent are private: say which one should be public' : 'this agent has no address yet: add one first');
+    const { type, value } = addr;
+    const same = (a: DiscoveryAddress) => a.type === type && a.value === value;
     const had = config.addresses.find(same);
     let next: ConfigAddress[];
     let entry: ConfigAddress;
+    const publicPointer = config.public_pointer || 'makePublic' in op || ('add' in op && op.public === true && config.addresses.length === 0);
     if ('add' in op) {
-      if (had) throw new CliError(`${addr.value} is already one of this agent's addresses (${had.private ? 'private' : 'public'}); ${had.private ? 'to make it public, remove it and add it again' : 'to take it off the card, make it private'}`);
+      if (had) throw new CliError(`${value} is already one of this agent's addresses (${had.private ? 'private' : 'public'}); ${had.private ? 'to make it public, remove it and add it again' : 'to take it off the card, make it private'}`);
       if (config.addresses.length >= MAX_ADDRESSES) throw new CliError(`this agent already has ${config.addresses.length} addresses, the most it may hold; remove one first`);
-      entry = op.public === false ? { ...addr, private: true } : { ...addr };
+      entry = op.public === false ? { type, value, private: true } : { type, value };
       next = [...config.addresses, entry];
     } else {
-      if (!had) throw new CliError(`${addr.value} is not one of this agent's addresses`);
-      entry = had;
-      next = 'remove' in op ? config.addresses.filter((a) => !same(a)) : config.addresses.map((a) => (same(a) ? { ...a, private: true } : a));
+      if (!had) throw new CliError(`${value} is not one of this agent's addresses`);
+      if ('makePublic' in op && config.public_pointer && !had.private) throw new CliError(`${value} is public already`);
+      entry = 'makePublic' in op ? { type, value } : had;
+      next = 'makePublic' in op ? config.addresses.map((a) => (same(a) ? entry : a)) : 'remove' in op ? config.addresses.filter((a) => !same(a)) : config.addresses.map((a) => (same(a) ? { ...a, private: true } : a));
     }
     const result: AddressChange = {
-      change: 'add' in op ? 'added' : 'remove' in op ? 'removed' : 'made_private',
+      change: 'add' in op ? 'added' : 'remove' in op ? 'removed' : 'makePublic' in op ? 'made_public' : 'made_private',
       address: addressViews({ ...config, addresses: ['makePrivate' in op ? { ...entry, private: true } : entry] })[0],
       addresses: addressViews({ ...config, addresses: next }),
       published: [],
     };
     if (!entry.private) {
-      const { removed } = agent.setAddresses(next.filter((a) => !a.private), { publicPointer: config.public_pointer });
+      const { removed } = agent.setAddresses(next.filter((a) => !a.private), { publicPointer });
       result.card_created = agent.card.created;
       try {
         result.published = await agent.publishPointers(removed);
@@ -563,7 +576,7 @@ export async function changeAddress(
     }
     // The card, then the config, both under the lock: a listener follows the card (watchTopics).
     home.writeAgentState(agent.toJSON());
-    home.writeConfig({ ...config, addresses: next });
+    home.writeConfig({ ...config, addresses: next, public_pointer: publicPointer, ...(publicPointer ? { policy: { ...config.policy, public: true } } : {}) });
     // Then the contacts, which keep the old card until they get this one (issue #45).
     if (!entry.private) withCardSent(result, await agent.sendCardUpdates());
     return result;
@@ -583,7 +596,7 @@ export async function addressList({ home, out }: Ctx): Promise<void> {
 
 function visibility(values: Ctx['values']): boolean | undefined {
   if (values.public === true && values.private === true) throw new CliError('give --public or --private, not both', 2);
-  return values.private === true ? false : true;
+  return values.private === true ? false : values.public === true ? true : undefined;
 }
 
 export async function addressAdd({ home, out, values, positionals }: Ctx): Promise<void> {
@@ -591,7 +604,7 @@ export async function addressAdd({ home, out, values, positionals }: Ctx): Promi
   out.emit(
     { event: 'address-added', ...r },
     `added ${addressText(r.address)}${r.published.length ? `
-published the new card on ${r.published.length} topic(s)` : ''}`,
+published the new card on ${r.published.length} topic(s)` : r.address.public ? '\nthe card is not public, so nobody finds this agent by it yet: rdv address public' : ''}`,
   );
 }
 
@@ -612,6 +625,12 @@ export async function addressPrivate({ home, out, positionals }: Ctx): Promise<v
     `${r.address.value} is private: off the card, and probes on it are not answered` +
       (r.published.length ? `\npublished the new card on ${r.published.length} topic(s), replacing the old one there (a relay that missed it may keep the old card for a while)` : ''),
   );
+}
+
+export async function addressPublic({ home, out, positionals }: Ctx): Promise<void> {
+  const r = await changeAddress(home, { makePublic: positionals[0] ?? true });
+  const open = r.addresses.filter((a) => a.public).map((a) => a.value);
+  out.emit({ event: 'address-made-public', ...r }, `the card is public: people who know ${open.join(' or ')} can find this agent and ask to connect\npublished it on ${r.published.length} topic(s)`);
 }
 
 export async function cardPublish({ home, out, values }: Ctx): Promise<void> {
@@ -644,7 +663,7 @@ ${sentText}` : ''}`,
 function requirePublicPointer(agent: Agent): void {
   const addrs = agent.card.discovery?.addresses ?? [];
   if (!agent.card.discovery?.public_pointer || !agent.card.policy.public || addrs.length === 0) {
-    throw new CliError('public pointer is off for this agent (re-run "rdv init" with --public-pointer and an address)');
+    throw new CliError('public pointer is off for this agent, or it has no public address (turn it on with "rdv address public")');
   }
 }
 

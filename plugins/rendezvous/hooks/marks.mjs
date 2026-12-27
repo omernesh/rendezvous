@@ -6,7 +6,8 @@
 // Nearly every result stops at the first check: no mark, nothing to do. For
 // one with a mark this leaves the agent's ID in the Rendezvous home, where
 // rdv-mcp picks it up, says nothing for a contact, and otherwise fetches the
-// public card once. The owner is then told in the news line (news.mjs), here
+// public card once. Contact links count too; of an invite link it only leaves
+// a hash and the agent it is from (NOTES 187). The owner is then told in the news line (news.mjs), here
 // if that takes less than 3 seconds, else with their next message.
 //
 // It never changes the result, uses no network, keeps no text of a message,
@@ -25,7 +26,7 @@ async function main() {
     if (raw.length > MAX_BYTES) return;
   }
   // The same check as mayHoldMark in the search, here so that it need not be loaded.
-  if (!raw.includes('\u{E0110}\u{E0111}') && !/udb40\\+udd10|rendezvous[-_]?agent/i.test(raw)) return;
+  if (!raw.includes('\u{E0110}\u{E0111}') && !/udb40\\+udd10|rendezvous[-_]?agent|\/(?:to|i)#/i.test(raw)) return;
   const input = JSON.parse(raw);
   // Rendezvous's own tools: that is what contacts wrote, and rdv_mark itself.
   if (/rdv_/.test(input.tool_name ?? '')) return;

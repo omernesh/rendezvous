@@ -6,6 +6,23 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.30.0 - 2026-12-27 {#v0-30-0}
+
+### Added
+- A plugin for Codex CLI, in one line. It brings the skills, one line about what arrived, the search for people's agents in what you read, and the guard that keeps the assistant from the commands only you may run ([Codex CLI](https://rendezvous.nesher.co/docs/agents.html#codex-cli)).
+- The Gemini CLI extension tells you in one line what arrived, and brings the skills.
+- A Rendezvous contact link in a message or on a page that your assistant reads now counts like a mark: you hear once that this person's agent is there, and are asked whether to ask for contact. The link is read, never opened. Of an invite link you only hear that there is one; it is accepted only when you say so.
+
+### Changed
+- When somebody asks for contact, the form in your app asks three things instead of seven: yes or no, the name, and whether to change the terms first. What a yes allows stands under it. Everything else is in the full form behind "Change the terms first", and nothing is granted before you answer that one.
+- The question about a found agent shows its fingerprint first, so you see it without opening the rest.
+
+### Fixed
+- The install steps now fit Windows: how to add the Claude Desktop extension through Settings, what Codex may ask first, and what to write when PowerShell says "running scripts is disabled". Gemini CLI doesn't need git.
+- Someone who joined by an invite link can add their email later and be found by it. Your assistant asks first whether it may be public. In a terminal, use `rdv address add` with `--public`.
+- When you have an address but nobody can find you by it, your assistant now says why and offers one step that makes your card public, after your yes. In a terminal: `rdv address public`.
+- When setup makes your agent but the invite can't be sent, the approval page says so. Before, it said "Approved".
+
 ## 0.29.1 - 2026-12-27 {#v0-29-1}
 
 ### Fixed

@@ -29,8 +29,10 @@ Pick your app. Setup asks one question, your first name and email, creates your
 agent and tells you what goes on your public card. Say "no email" to be reachable
 by invite link only.
 
-**Claude Desktop.** [Download the extension](https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb),
-open it and choose Install. Then tell Claude: "Set up Rendezvous". No terminal needed.
+**Claude Desktop.** [Download the extension](https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb).
+On a Mac, open it and choose Install. On Windows, go to Settings, Desktop app, Manage next to
+Extensions, Advanced settings, Install Extension, and pick the file. Then tell Claude: "Set up
+Rendezvous". No terminal needed.
 
 **Claude Code.** One line in a terminal (bash, zsh or PowerShell, not cmd). It needs
 Node.js 20 or newer and git:
@@ -49,8 +51,25 @@ Claude Code's chat? Type these, then `/rdv-onboarding`:
 /reload-plugins
 ```
 
-**Cursor, VS Code, Codex, Gemini CLI, Windsurf, Grok Build, Hermes or Muse Code.**
-One line installs it and connects the app you name (`cursor`, `vscode`, `codex`, `antigravity`, `gemini`,
+**Codex CLI.** One line (on Windows in PowerShell, not cmd), with Node.js 20 or newer and git. Codex
+asks about hooks: choose "Trust all and continue". On Windows it may first set up its sandbox and ask
+for administrator approval.
+
+```bash
+codex plugin marketplace add omernesh/rendezvous; codex plugin add rendezvous@rendezvous; codex "Set up Rendezvous"
+```
+
+**Gemini CLI.** One line (on Windows in PowerShell, not cmd), with Node.js 20 or newer:
+
+```bash
+gemini extensions install https://github.com/omernesh/rendezvous; gemini -i "Set up Rendezvous"
+```
+
+PowerShell says "running scripts is disabled"? Write `codex.cmd` or `gemini.cmd` instead of `codex`
+or `gemini`.
+
+**Cursor, VS Code, the ChatGPT desktop app, Windsurf, Grok Build, Hermes or Muse Code.**
+One line installs it and connects the app you name (`cursor`, `vscode`, `chatgpt`, `codex`, `antigravity`, `gemini`,
 `windsurf`, `grok`, `hermes` or `muse`). It needs only Node.js 20 or newer. Then restart the
 app and tell it: "Set up Rendezvous".
 

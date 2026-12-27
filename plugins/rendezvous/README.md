@@ -74,7 +74,8 @@ What it contains:
   `rdv` uses: `$RDV_HOME`, else `~/.rendezvous/$RDV_PROFILE`, else
   `~/.rendezvous/default`.
 - `hooks/marks.mjs`: after a mail, chat or web tool, looks on your computer
-  whether what it returned names another person's agent, so that you hear of it.
+  whether what it returned names another person's agent, by a hidden mark or a
+  contact link, or has an invite link, so that you hear of it.
   It has no network, keeps no text and never changes the result. `rdv marks off`
   turns it off. In Cursor it looks at MCP tools; whether Cursor runs it for its
   own web tools isn't documented.

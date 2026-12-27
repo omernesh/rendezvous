@@ -65,7 +65,7 @@ export { awaitsAnswer, dropWaiting, keepMessage, sendWaiting, unanswered, type W
 export { collectSendLimits, heldDroppedWhy, holdPolicy, sendOrHold, confirmedText, confirmedView, contactFilter, DeliveryClock, lostNext, lostWords, receiptTiming, resentText, resentView, sendLimitWords, unconfirmedText, unconfirmedView } from './delivery.js';
 export { type ChatEntry, chatNames, chatOn, chatStamp, clearChat, type Conversation, conversations, readChat, recordChat, setChat, speaker } from './chat.js';
 export { claimNews, clearFound, dropNews, marksOn, NEWS_DEFAULT, newsLine, pendingNews, setMarks } from './news.js';
-export { type Looked, looked, mayLook, settle, take } from './foundfiles.js';
+export { type Looked, looked, mayLook, seenInvite, settle, take } from './foundfiles.js';
 export { appendEvents, EVENTS_FILE_KEPT, eventsStamp, isNoise, type LoggedEvent, readEvents, STRANGER_DROPS } from './events.js';
 export { acquireLock, LockTimeoutError, type LongLock, tryLongLock, writeAtomic } from './fsutil.js';
 export {

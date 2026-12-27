@@ -65,6 +65,8 @@ section). Where a setup could not be run here, the section says so.
    `codex`, `antigravity`, `gemini`, `windsurf`, `grok`, `hermes`, `muse`. For `claude-code` and
    `openclaw` it prints their own command. `--dry-run` only shows the entry.
 
+   Without the installer, npm can do this step too: `npx -y -p rdv-mcp rdv connect codex`.
+
    By hand instead: add the config in your agent's section, then restart the
    agent or reload its MCP servers.
 
@@ -138,7 +140,7 @@ Elicitation support, as far as it could be checked:
 | Claude Desktop, VS Code, Antigravity, Gemini CLI, Windsurf, Grok Build, OpenClaw, Muse Code | not confirmed in their docs | treat as no: the approval page opens in your browser |
 
 The plugin's consent guard (a hook that refuses the consent commands) comes
-with the Claude Code plugin, the Gemini CLI extension and the Cursor plugin. Elsewhere the consent gate is the boundary, and the skill's
+with the plugins for Claude Code, Codex and Cursor and with the Gemini CLI extension. Elsewhere the consent gate is the boundary, and the skill's
 rules tell the agent never to run those commands itself. Details and the threat
 model: [`impl/packages/mcp/README.md`](../impl/packages/mcp/README.md#consent-the-human-decides-demo-critical).
 
@@ -176,13 +178,15 @@ model: [`impl/packages/mcp/README.md`](../impl/packages/mcp/README.md#consent-th
 
 - **Install:** download
   [`rendezvous.mcpb`](https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb),
-  open it, and choose Install. Nothing else is needed: Claude Desktop brings its own
+  and add it to the app. Nothing else is needed: Claude Desktop brings its own
   Node.js. Then ask "Set up Rendezvous".
-- **If opening the file does nothing:** in the app, Settings, Extensions (or
-  Settings, Desktop app, Manage), Advanced settings, Install Extension, and pick
-  the file. If that does nothing either (reported for some Windows versions), use
-  the installer above and the MCP config below. Use the extension or
-  that config, not both.
+  - **Windows:** in the app, Settings, Desktop app, Manage next to Extensions (in
+    older versions Settings, Extensions), Advanced settings, Install Extension, and
+    pick the file.
+  - **macOS:** open the file and choose Install. If that does nothing, go the same
+    way through Settings.
+- **If neither works** (reported for some Windows versions), use the installer above
+  and the MCP config below. Use the extension or that config, not both.
 - **What needs the installer too:** backing up or restoring your agent, and turning
   on auto-approve for a contact. They ask for a passphrase, which Claude Desktop
   has no form for, so you type it in a terminal with the `rdv` command. The
@@ -190,7 +194,7 @@ model: [`impl/packages/mcp/README.md`](../impl/packages/mcp/README.md#consent-th
 - **Check the file (optional):** its SHA-256 is next to the download button on the
   site and in the release notes. `shasum -a 256 rendezvous.mcpb` (macOS) or
   `Get-FileHash rendezvous.mcpb` (PowerShell) shows yours.
-- **Update:** download the file again and open it. Your agent and contacts stay.
+- **Update:** download the file again and add it the same way. Your agent and contacts stay.
 - **MCP config, without the extension:** `~/Library/Application Support/Claude/claude_desktop_config.json`
   (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows). The current
   Windows installer makes a packaged app, which reads its own copy instead:
@@ -212,7 +216,8 @@ model: [`impl/packages/mcp/README.md`](../impl/packages/mcp/README.md#consent-th
 
 ## Cursor
 
-- **Install:** the installer above.
+- **Install:** "Add to Cursor" on [the site](https://rendezvous.nesher.co/#setup). Cursor shows
+  what it adds and asks first. It needs Node.js 20 or newer. Or use the installer above.
 - **MCP config:** `~/.cursor/mcp.json` (everywhere) or `.cursor/mcp.json` (one project).
 
   ```json
@@ -222,7 +227,7 @@ model: [`impl/packages/mcp/README.md`](../impl/packages/mcp/README.md#consent-th
   Windows: `"command": "node", "args": ["C:\\Users\\<you>\\.rendezvous\\src\\impl\\packages\\mcp\\dist\\src\\bin.js"]`.
 - **Skill:** `npx skills add omernesh/rendezvous` (the skills CLI lets you pick
   Cursor). Optional: the MCP server works without it.
-- **Verify:** Settings, MCP: `rendezvous` should show its tools. Ask "What's my
+- **Verify:** Customize in the sidebar, MCPs: `rendezvous` should show its tools. Ask "What's my
   rendezvous status?" in the agent chat.
 - **Consent:** elicitation supported (verified): you get the approval form.
 - Docs: [Cursor MCP](https://cursor.com/docs/mcp).
@@ -256,9 +261,23 @@ The **ChatGPT desktop app** and the Codex IDE extension read the same settings f
 [OpenAI's docs](https://developers.openai.com/codex/mcp), so this section is for them too (not tried in the ChatGPT
 app yet). ChatGPT on the web or on a phone needs a [gateway](gateway-deploy.md).
 
-- **Install:** the installer above; `rdv connect chatgpt` and `rdv connect codex` do the same. Then restart the app, or
-  start a new Codex session.
-- **MCP config:** one command, run here to confirm the output:
+- **MCP + skill, one step:** in Codex CLI, the plugin, with the server in it. It needs Node.js 20 or newer and git:
+
+  ```bash
+  codex plugin marketplace add omernesh/rendezvous; codex plugin add rendezvous@rendezvous; codex "Set up Rendezvous"
+  ```
+
+  At the start Codex says "Hooks need review". They are the consent guard, the search for agents in your messages and the
+  line about what arrived. Choose "Trust all and continue". Tried with Codex CLI 0.180.0.
+  On Windows, Codex may first set up its sandbox and ask for administrator approval. If PowerShell says "running scripts
+  is disabled", write `codex.cmd` instead of `codex`.
+
+  To update: `codex plugin marketplace upgrade rendezvous`, then restart Codex. It asks about the hooks again after every
+  update: choose "Trust all and continue" again. Until then the consent guard and the line about what arrived are off.
+- **Or the installer** above, also for the ChatGPT desktop app; `rdv connect chatgpt` and `rdv connect codex` do the
+  same. Then restart the app, or start a new Codex session. Use either the plugin or the installer's entry, not both: they
+  start the same server.
+- **MCP config,** without the plugin: one command, run here to confirm the output:
 
   ```bash
   codex mcp add rendezvous -- rdv-mcp
@@ -273,7 +292,7 @@ app yet). ChatGPT on the web or on a phone needs a [gateway](gateway-deploy.md).
 
   Windows: `codex mcp add rendezvous -- node C:\Users\<you>\.rendezvous\src\impl\packages\mcp\dist\src\bin.js`
   writes `command = "node"` and a single-quoted `args` path (tested here).
-- **Skill:** `npx skills add omernesh/rendezvous` and pick Codex (installs under
+- **Skill,** without the plugin: `npx skills add omernesh/rendezvous` and pick Codex (installs under
   `~/.codex/skills`); not run per client.
 - **Verify:** `codex mcp list`, then ask "What's my rendezvous status?".
 - **Consent:** approval forms, tried with Codex CLI 0.180.0. A box to tick is shown as True or False: choose True and
@@ -299,14 +318,16 @@ app yet). ChatGPT on the web or on a phone needs a [gateway](gateway-deploy.md).
 
 ## Gemini CLI
 
-- **Install:** from version 0.19.0 as an extension, with the server in it. It needs Node.js 20 and git:
+- **Install:** from version 0.19.0 as an extension, with the server in it. It needs Node.js 20 or newer:
 
   ```bash
-  gemini extensions install https://github.com/omernesh/rendezvous
+  gemini extensions install https://github.com/omernesh/rendezvous; gemini -i "Set up Rendezvous"
   ```
 
-  Gemini CLI shows what it adds and asks first. Restart it, then say "Set up
-  Rendezvous". Update with `gemini extensions update rendezvous`.
+  On Windows, if PowerShell says "running scripts is disabled", write `gemini.cmd` instead of `gemini`.
+
+  Gemini CLI shows what it adds and asks first. The extension has the skills and,
+  from version 0.30.0, a line about what arrived when you write. Update with `gemini extensions update rendezvous`.
 
   Or use the installer above; then don't add the extension too.
 - **MCP config,** without the extension:
@@ -322,7 +343,7 @@ app yet). ChatGPT on the web or on a phone needs a [gateway](gateway-deploy.md).
   ```
 
   Windows: `gemini mcp add -s user rendezvous node C:\Users\<you>\.rendezvous\src\impl\packages\mcp\dist\src\bin.js`.
-- **Skill:** `npx skills add omernesh/rendezvous` and pick Gemini CLI; not run.
+- **Skill,** without the extension: `npx skills add omernesh/rendezvous` and pick Gemini CLI; not run.
 - **Verify:** `gemini mcp list`, or `/mcp` in a session, then ask "What's my
   rendezvous status?".
 - **Consent:** elicitation not mentioned in its docs; a page opens in your browser instead.

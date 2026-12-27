@@ -6463,6 +6463,65 @@ different candidates. Whatever is left then goes unchecked, by its characters.
   have the same rule; `texts` in `vectors/mark-v1.json` got four cases for it,
   and the existing ones didn't change.
 
+## 186. The first ten minutes: Codex, Gemini and people who came by an invite
+
+Six ways in were walked through with 0.29.0 (issue #280). What that changed:
+
+- **Codex reads our Claude Code plugin,** but not its server: it fills in no
+  `${CLAUDE_PLUGIN_ROOT}` there. `.codex-plugin/` names the same skills and
+  hooks, and has a server entry with paths relative to `cwd`, which Codex sets
+  to the plugin's folder. With the plugin, Codex gets the consent guard, the
+  search for agents and the news line. With the installer it gets none of them.
+  Codex asks once at the start whether to trust the hooks.
+- **The plugin and the installer's entry don't go together.** Both would start a
+  server named `rendezvous`.
+- **Gemini CLI reads skills only from `skills/` in the extension's top folder,**
+  which is this repository's, and has no setting for another place. So
+  `npm run bundle` copies them there, and a test compares the two. A link would
+  become a text file on many Windows checkouts. The skills installer
+  (`npx skills add`) shows each skill once. Edit `plugins/rendezvous/skills`.
+- **The news line in Gemini** comes with the user's message (`BeforeAgent`).
+- **An agent made from an invite has no address,** and with it the public pointer
+  was off for good: an email added later was found by nobody. The first address
+  now turns it on, when it is added as public in so many words: `public: true`,
+  or `--public`. Without that, `rdv_addresses` answers with the question from
+  setup and adds nothing. An agent that has an address keeps what its owner said
+  at setup. `rdv address add` without `--public` works as before.
+- **An address that is there already** doesn't help when the pointer is off.
+  `make_public` (`rdv address public`) turns it on. The first call only returns
+  the question, with every address the card would show; nothing turns it on by
+  itself, since "off" can also be the answer from setup.
+- **The approval page said "Approved"** when setup had made the agent but its
+  invite could not be sent. It now shows the error.
+- **The form for a found agent starts with the fingerprint:** Claude Code shows
+  only the first line after the title and folds the rest.
+
+## 187. Contact links in what the assistant reads, and a short form for a request
+
+**Spec change** (§5.2.4, §5.2.5), issue #280.
+
+- **A contact link found by the search counts like a mark** (`readNamed`), with
+  the bounds of a mark. A link by address is skipped: it names no key, only an
+  address that anybody can claim. With a mark of the same agent the mark is
+  taken, since it has the chat code. Our demo robot's link is left out: it
+  stands on our own pages and would use up the day's one question.
+- **Of an invite link only its being there is told.** The hook leaves
+  `inviteRef` (part of a hash) and the agent ID the link says it is from, never
+  the link or its secret, which would accept it. No card is fetched. Nothing is
+  said when the inviter is the user's own agent, a contact or blocked. The line
+  is a news line of kind `found`, so it shares the limit of one a day.
+- **The form for a contact request starts short,** like the one for an invite
+  (NOTES 159): the yes with what it allows under it, the name, and "Change the
+  terms first". That answer grants nothing, whatever the yes says, and opens the
+  full form. What the short form leaves out keeps its default: no requests, no
+  "Don't ask again", the tier and limits as shown. Capabilities the assistant
+  asks for are never left out. The approval page folds the same fields.
+- **Hermes** (1.0.6) has a countdown, 90 seconds by default
+  (`agent.clarify_timeout`, 0 for none). In the terminal, up to five questions
+  share one; in a chat app each question has its own, and the whole form has five
+  minutes. When it runs out, nothing is granted and the request stays open. The
+  full form has seven questions, so the terminal shows it in two rounds.
+
 ## Not implemented yet
 
 
