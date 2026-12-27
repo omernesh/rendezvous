@@ -17,6 +17,7 @@ import { bytesToHex, canonicalize } from '../encoding.js';
 import type { Envelope } from '../envelope.js';
 import { envelopeHash, openEnvelope, sealEnvelope } from '../envelope.js';
 import { type AgentKey, publicKeyFromAgentId } from '../identity.js';
+import { noteRelayDate } from './clock.js';
 import { proxyOptions } from './proxy.js';
 import type {
   MirrorOptions,
@@ -101,6 +102,8 @@ class QuietWebSocket extends WebSocket {
   constructor(address: string | URL, protocols?: string | string[], options?: ClientOptions) {
     super(address, protocols ?? [], { ...proxyOptions(address), ...options, maxPayload: MAX_RELAY_FRAME_BYTES });
     this.on('error', () => {});
+    // Not from relays somebody else named (sendEnvelopeIsolated).
+    if (!(options as { lookup?: unknown } | undefined)?.lookup) this.on('upgrade', (res) => noteRelayDate(new URL(this.url).host, res.headers.date));
   }
 }
 useWebSocketImplementation(QuietWebSocket);
@@ -435,6 +438,8 @@ export class NostrTransport implements Transport {
 
   /** Called when a listening relay is back after a drop (NOTES 98). */
   private readonly reconnectHandlers = new Set<(relay: string) => void>();
+  private readonly firstHandlers = new Set<(relay: string) => void>();
+  private everUp = false;
   /** Echo check (NOTES 98): when each relay last delivered a real envelope (or EOSE) on our envelope subscription, the echo in flight per relay, misses in a row. */
   private readonly heard = new Map<string, number>();
   private readonly echoes = new Map<string, { id: string; timer?: ReturnType<typeof setTimeout> }>();
@@ -578,7 +583,11 @@ export class NostrTransport implements Transport {
                 // Back after a real outage (or our own tear-down of a deaf link), with what the relay stored
                 // meanwhile delivered: the agent resends what is unconfirmed. A blip of a second is not one.
                 const outage = downAt !== undefined && Date.now() - downAt >= (this.opts.reconnectMinDownMs ?? 3_000);
-                if (forced || outage) this.emitReconnect(relay);
+                if (!this.everUp) {
+                  this.everUp = true;
+                  this.tell(this.firstHandlers, relay);
+                }
+                if (forced || outage) this.tell(this.reconnectHandlers, relay);
                 forced = false;
                 downAt = undefined;
               }
@@ -925,8 +934,13 @@ export class NostrTransport implements Transport {
     return () => this.reconnectHandlers.delete(handler);
   }
 
-  private emitReconnect(relay: string): void {
-    for (const h of [...this.reconnectHandlers]) {
+  onFirstConnect(handler: (relay: string) => void): () => void {
+    this.firstHandlers.add(handler);
+    return () => this.firstHandlers.delete(handler);
+  }
+
+  private tell(handlers: ReadonlySet<(relay: string) => void>, relay: string): void {
+    for (const h of [...handlers]) {
       try {
         h(relay);
       } catch {

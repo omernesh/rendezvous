@@ -112,13 +112,15 @@ export function resentText(r: DeliveryResent, label?: string): string | undefine
 }
 
 export function unconfirmedView(u: DeliveryUnconfirmed, label?: string) {
-  return { event: 'delivery-unconfirmed', peer: u.peer, label, seqs: u.seqs, since: u.since };
+  return { event: 'delivery-unconfirmed', peer: u.peer, label, seqs: u.seqs, since: u.since, ...(u.unsent ? { unsent: u.unsent } : {}) };
 }
 
 export function unconfirmedText(u: DeliveryUnconfirmed, label?: string): string {
   return (
     `not confirmed delivered: ${plural(u.seqs.length, 'message')} to ${who(u.peer, label)} (first sent ${clean(u.since)}), after every retry. ` +
-    'Their agent may be offline: the relays keep it for 48 hours, and a later receipt is reported.'
+    (u.unsent
+      ? `${u.unsent === u.seqs.length ? 'No relay could be reached, so it has' : `No relay could be reached for ${u.unsent} of them, so they have`} not left this computer yet: it leaves once one can be reached, while rdv listen runs.`
+      : 'Their agent may be offline: the relays keep it for 48 hours, and a later receipt is reported.')
   );
 }
 

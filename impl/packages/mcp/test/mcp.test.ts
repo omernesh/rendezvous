@@ -1202,9 +1202,8 @@ describe('chat onboarding (the plugin skill, plugins/rendezvous)', () => {
     expect(found.cards.map((c: { agent_id: string }) => c.agent_id)).toEqual([j.agent_id]);
     expect(found.note).toContain('gets no local_label');
     const labeled = await alex.call('rdv_request_contact', { target: j.agent_id, label: johnAt });
-    expect(labeled.isError).toBe(true);
-    expect(labeled.text).toContain('label is only for a request by email or phone');
-    const asked = await ok(alex, 'rdv_request_contact', { target: j.agent_id });
+    expect(labeled.isError).toBe(false);
+    const asked = JSON.parse(labeled.text.slice(labeled.text.indexOf('{')));
     expect(asked.local_label).toBeNull();
     const toJohn = await waitEvent(john, (x) => x.type === 'contact_request' && x.from === o.agent_id, 'Alex asking John', 10_000);
     await ok(john, 'rdv_grant', { request_id: toJohn.request_id });

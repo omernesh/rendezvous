@@ -82,6 +82,8 @@ export interface Transport {
    * A blip of a second is not reported. Optional.
    */
   onReconnect?(handler: (relay: string) => void): () => void;
+  /** Once: the first listening relay is connected since the start, and what it stored is delivered. */
+  onFirstConnect?(handler: (relay: string) => void): () => void;
   /** Whether at least one listening relay is connected and has handed over what it stored. Absent: always. */
   connected?(): boolean;
   /** Which senders count as traffic for a liveness check (our contacts, NOTES 98). Optional. */

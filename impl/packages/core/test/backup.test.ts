@@ -10,10 +10,13 @@ import {
   backupPassphraseProblem,
   BACKUP_PASSPHRASE_RULES,
   BACKUP_PASSPHRASE_MIN,
+  NoRelayAcceptedError,
   NostrTransport,
   openBackup,
   parseBackup,
   type Payload,
+  RECEIPT_TIMING,
+  RECEIPTS_EXTENSION,
   RESTORED_TYPE,
   restoredAgentState,
   sealBackup,
@@ -159,9 +162,9 @@ describe('restore without a fork (rdv/restored)', () => {
   };
 
   /** Alex and John, contacts, after a first exchange. */
-  async function pair() {
-    const alex = start(Agent.create(transport, card()));
-    const john = start(Agent.create(transport, card()));
+  async function pair(capabilities?: string[]) {
+    const alex = start(Agent.create(transport, { ...card(), capabilities }));
+    const john = start(Agent.create(transport, { ...card(), capabilities }));
     const om = watch(alex);
     const jo = watch(john);
     await new Promise((r) => setTimeout(r, 150));
@@ -181,6 +184,28 @@ describe('restore without a fork (rdv/restored)', () => {
     const { contents } = await openBackup(JSON.stringify(bundle), PASS);
     return Agent.fromJSON(restoredAgentState(contents.agent, { backupCreated }), transport);
   }
+
+  it('the first message after a restore is kept when no relay is there, though the notice goes before it', { timeout: 30_000 }, async () => {
+    const { alex, john, jo } = await pair(['rdv/v1', RECEIPTS_EXTENSION]);
+    const saved = JSON.parse(JSON.stringify(alex.toJSON())) as AgentState;
+    alex.close();
+    agents = agents.filter((a) => a !== alex);
+    const port = Number(new URL(relay.url).port);
+    await relay.close();
+
+    const alex2 = await restoreFrom(saved, new Date().toISOString());
+    let onDisk = alex2.toJSON();
+    alex2.beforeSend = (a) => void (onDisk = JSON.parse(JSON.stringify(a.toJSON())) as AgentState);
+    await expect(alex2.send(john.id, { type: 'note', text: 'first after the restore' })).rejects.toThrow(NoRelayAcceptedError);
+    alex2.close();
+    // The notice and the message, in this order, and neither has left.
+    expect(onDisk.delivery?.[john.id]?.pending.map((p) => [p.internal ?? false, p.unsent])).toEqual([[true, true], [false, true]]);
+
+    relay = await startTestRelay(port);
+    start(Agent.fromJSON(onDisk, transport)).receiptTiming = { ...RECEIPT_TIMING, retryAfterMs: 2_000 };
+    await until(() => jo.texts.includes('first after the restore'), 20_000);
+    expect(jo.texts.filter((t) => t === 'first after the restore')).toHaveLength(1);
+  });
 
   it('peers re-base the restored chain: both directions go on without a resync, and missed messages come again', { timeout: 30_000 }, async () => {
     const { alex, john, om, jo } = await pair();

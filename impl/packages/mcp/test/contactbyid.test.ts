@@ -104,12 +104,13 @@ describe('contact by agent ID alone (issue #62)', () => {
     expect(r.text).toContain('invite link');
   });
 
-  it('a label is still refused for a request by ID', async () => {
+  it('a label for a request by ID is not set, and the result says how to name them later', async () => {
     const { alex, john, johnId } = await two();
     await ok(john, 'rdv_publish_card');
-    const r = await alex.call('rdv_request_contact', { target: johnId, label: 'John' });
-    expect(r.isError).toBe(true);
-    expect(r.text).toContain('gets no local_label');
+    const r = await ok(alex, 'rdv_request_contact', { target: johnId, label: 'John' });
+    expect(r.local_label).toBeNull();
+    expect(r.name_later).toMatch(/"John" was not set.*rdv_label/);
+    expect(JSON.stringify(alex.home.readAgentState()!.book.outstanding)).not.toContain('John');
   });
 
   it('malformed and not-found IDs get clear errors; rdv_discover finds by ID and quarantines the card\'s claims', async () => {

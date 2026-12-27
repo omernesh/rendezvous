@@ -10,6 +10,7 @@ import { VERSION } from '@rendezvous/core';
 import type { Ctx } from './commands.js';
 import { writeAtomic } from './fsutil.js';
 import { CliError } from './home.js';
+import { isNewer } from './news.js';
 import { NPM_PACKAGE, npmCopy } from './npmcopy.js';
 
 /** How a client starts the server. */
@@ -236,6 +237,17 @@ export function removeEntry(client: Client, text: string): Removed {
   return { text: bom + (left && !left.endsWith(eol) ? left + eol : left) };
 }
 
+/** `text` with the version in our npx entry raised to `version`; undefined when there is nothing to raise, or more than one place it could be. */
+export function raiseEntry(client: Client, text: string, version: string): { text: string; from: string } | undefined {
+  const pin = new RegExp(`\\b${NPM_PACKAGE}@(\\d+\\.\\d+\\.\\d+)(?![\\w.+-])`, 'g');
+  const all = [...text.matchAll(pin)];
+  if (all.length !== 1 || !isNewer(version, all[0][1])) return undefined;
+  // Inside our entry: without the entry it is gone.
+  const without = removeEntry(client, text);
+  if (!('text' in without) || without.text.includes(all[0][0])) return undefined;
+  return { text: text.slice(0, all[0].index) + `${NPM_PACKAGE}@${version}` + text.slice(all[0].index + all[0][0].length), from: all[0][1] };
+}
+
 /** What to paste by hand: our entry as it stands in a new file. */
 export function snippet(client: Client, entry: ServerEntry): string {
   const r = addEntry(client, '', entry);
@@ -353,6 +365,21 @@ export async function connectCmd({ out, values, positionals }: Ctx): Promise<voi
   }
   const r = addEntry(client, before, entry);
   if ('already' in r) {
+    // An entry of ours that npx starts holds a version: this one is raised, and nothing else in it (NOTES 190).
+    const raised = raiseEntry(client, before, VERSION);
+    if (raised) {
+      const what = `Rendezvous in ${client.title} from ${raised.from} to ${VERSION}`;
+      if (values['dry-run'] === true) {
+        out.emit({ event: 'connect', client: client.name, file, changed: false, from: raised.from, to: VERSION, ...more }, `Would update ${what} in ${file}, and change nothing else in it.`);
+        return;
+      }
+      const backup = writeWithBackup(file, raised.text, new Date());
+      out.emit(
+        { event: 'connect', client: client.name, file, changed: true, from: raised.from, to: VERSION, ...(backup ? { backup } : {}), ...more },
+        [`Updated ${what}: ${file}`, `The file as it was: ${backup}`, ...(note ? [note] : []), '', `Now: ${client.after}`, 'Your agent and your contacts stay as they are.'].join('\n'),
+      );
+      return;
+    }
     out.emit({ event: 'connect', client: client.name, file, changed: false, ...more }, `${client.title[0].toUpperCase()}${client.title.slice(1)} already has Rendezvous (${file}). Nothing was changed.\n${note ? `${note}\n` : ''}To write the entry again, take it out of that file first.`);
     return;
   }

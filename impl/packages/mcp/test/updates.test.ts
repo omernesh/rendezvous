@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Home } from '@rendezvous/cli/lib';
+import { Home, readEvents } from '@rendezvous/cli/lib';
 import { VERSION } from '@rendezvous/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RdvMcpServer } from '../src/index.js';
@@ -49,6 +49,8 @@ describe('the check', () => {
     await u.check();
     expect(u.notice()).toMatchObject({ current: '0.14.3', latest: '0.15.0', note: expect.stringContaining('"claude plugin marketplace update rendezvous", then "claude plugin update rendezvous@rendezvous"') });
     expect(new UpdateCheck(home(), { kind: 'gateway', fetch: s.fetch, current: '0.14.3' }).notice()?.note).toContain('./gw update');
+    const npx = new UpdateCheck(home(), { kind: 'npx', fetch: s.fetch, current: '0.14.3' }).notice()?.note;
+    expect(npx).toContain('npx -y -p rdv-mcp@0.15.0 rdv connect <app>');
     // Updated since: the kept answer is no longer news.
     expect(new UpdateCheck(home(), { kind: 'plugin', fetch: s.fetch, current: '0.15.0' }).notice()).toBeUndefined();
   });
@@ -133,7 +135,14 @@ describe('in the server', () => {
     const news = new RdvMcpServer({ home: h, humanLog: () => {}, updateCheck: { kind: 'plugin', fetch: site('{"version":"99.0.0"}').fetch, now: tomorrow } });
     await new Promise((r) => setTimeout(r, 50));
     for (const tool of ['rdv_status', 'rdv_inbox']) expect(await news.invoke(tool, {})).toMatchObject({ ok: true, value: { update_available: { current: VERSION, latest: '99.0.0' } } });
+    // Once more in the news line, next to whatever the assistant does first, and once for this version.
+    const h2 = new Home(join(dir, 'h'));
+    expect(readEvents(h2).filter((e) => e.obj.event === 'update-available')).toHaveLength(1);
     await news.close();
+    const later = new RdvMcpServer({ home: h, humanLog: () => {}, updateCheck: { kind: 'plugin', fetch: site('{"version":"99.0.0"}').fetch, now: () => Date.now() + 3 * DAY } });
+    await new Promise((r) => setTimeout(r, 50));
+    await later.close();
+    expect(readEvents(h2).filter((e) => e.obj.event === 'update-available')).toHaveLength(1);
   });
 
   it('the site publishes this release', () => {

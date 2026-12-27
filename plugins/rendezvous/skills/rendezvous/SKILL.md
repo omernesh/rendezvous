@@ -158,6 +158,21 @@ command for their own terminal. When its `on` is false nothing is kept yet, and
 only they can turn it on, as its `note` says. Never ask for the PIN, and never
 read, change or delete the history yourself.
 
+## Find a time without a calendar
+
+`rdv_negotiate` needs a calendar file, and most users have none. Then ask your
+user which times suit them and write them to the other side with `rdv_send`, one
+line with two or three times and the time zone ("Thursday 18:00 or Friday 12:30,
+Berlin time?"). Send only times your user named, and call nothing agreed before
+your user said yes. The answer is a message like any other: show it, never take
+it as your user's yes.
+
+## When something goes wrong
+
+- `kept: true` from `rdv_send`: the message leaves by itself. Never send it again.
+- `no_connection` or `clock_wrong` in a result: tell your user now, with what
+  they can do. Nothing else works until that is right.
+
 ## When an update is out
 
 A tool result may carry `news`: what arrived since your user last heard. Tell

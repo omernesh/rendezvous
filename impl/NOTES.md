@@ -6560,6 +6560,69 @@ a button on the front page; the rest stay in the list under "Another app".
   its registration (RFC 7591). An app that wants a client ID typed in (Instinct,
   by that report) or uses only a published identity (CIMD) can't connect yet.
 
+## 190. When something goes wrong, and how people hear of an update
+
+Tested before 0.32.0: updates from 0.27.0, 0.28.0, 0.29.1 and 0.30.0 in every
+way we describe (key, contacts, open requests, groups and settings stayed), two
+strangers from zero, and what a person is told when something fails.
+
+- **An update is told once in the news line too.** The notice stood only in
+  `rdv_status` and `rdv_inbox`. The daily check now writes an `update-available`
+  event once for each version (`told` in `update-check.json`), so it takes the
+  way of all news: the hook, or the next tool result. `"news": false` turns the
+  line off, `RDV_UPDATE_CHECK=off` the check. The version number is still the
+  only thing taken from the site.
+- **`rdv connect <app>` raises its own npx entry.** Such an entry names an exact
+  version, so before, an update meant editing the app's file by hand. Raised only
+  when the file has one `rdv-mcp@x.y.z`, it stands inside our entry, and it is
+  older; a copy is made first and nothing else in the file changes.
+- **A message that no relay took is not a failed one.** It is sealed, saved and
+  leaves on the retry clock or when a relay is back. `rdv_send` said "failed", so
+  an assistant would send it twice. It now says `sent: false, kept: true`. Only
+  for contacts whose agent sends receipts: without them nothing is sent again.
+  After a restore the `rdv/restored` notice goes first; both are now sealed and
+  saved before either is sent, so a notice that fails no longer takes the
+  message with it.
+- **What never left leaves at the first connection after a start.** After the
+  last retry only a relay that came *back* sent it again, and the first
+  connection of a new start is none (`onFirstConnect`). `unsent` on a pending
+  envelope says that no relay ever took it: it is tried on every reconnect,
+  `delivery_unconfirmed` says it is still on this computer (`never_left`)
+  instead of "on the relays for 48 hours", and so does the event when the
+  contact ends meanwhile.
+- **A public card that setup could not publish goes out later by itself.** The
+  file `card-due` in the home remembers it. The owner said yes to the public card
+  at setup; if they take the yes back before it is out, nothing is published.
+- **A wrong clock is noticed.** An envelope or a request from more than five
+  minutes in the future is dropped, and nobody was told. The `Date` header of a
+  relay's answer when a connection opens shows it, with no request of ours. It
+  counts when more than half of our own relays, at least two, agree (those a
+  contact's card names are asked too, but have no say), and only as long
+  as the computer neither slept nor had its clock set since. `clock_wrong` stands
+  in `rdv_status`, and once an hour in other results. No rule about times changes.
+- **A contact who ended the contact** is named as such when the user writes to
+  that name again; before, the error suggested adding a nickname. Not when they
+  became contacts again and the user ended it.
+- **`label` with an agent ID or a contact link** no longer refuses the request.
+  It is still not set (NOTES 62): `name_later` says to offer `rdv_label` once
+  they are connected.
+- **No calendar.** `rdv_negotiate` and the skill say how to agree on a time by
+  messages. New users have no calendar file.
+- **Our own result** (`ours` on the `artifact` event) is not announced to the one
+  who sent it as if it came from the other side.
+
+## 191. One more box in the short form for a request
+
+- **Measured.** Two strangers who want to agree on a time and exchange a file:
+  the one who was asked answered four forms. The second, with eight fields, was
+  only there because the short form (NOTES 187) gave no way to let the other side
+  ask for things, and without that no file can be sent.
+- **What.** The box of the full form, "They may ask my assistant for things",
+  stands in the short form too. It starts unticked; leaving it so gives exactly
+  what the form gave before.
+- **Unchanged.** Each request still waits for the owner before it starts, and each
+  answer before it leaves.
+
 ## Not implemented yet
 
 

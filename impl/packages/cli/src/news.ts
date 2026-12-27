@@ -17,8 +17,22 @@ import { sendLimitWords } from './delivery.js';
 import { dropFound, dropOldFound, foundIds, mayAsk, noteAsked } from './foundfiles.js';
 import { acquireLock, writeAtomic } from './fsutil.js';
 import type { Home } from './home.js';
-import { fingerprint, topicForHint } from '@rendezvous/core';
+import { fingerprint, topicForHint, VERSION } from '@rendezvous/core';
 import { clean } from './output.js';
+
+const RELEASE = /^(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})$/;
+
+/** Is this a plain x.y.z? */
+export const isRelease = (v: string): boolean => RELEASE.test(v);
+
+/** Is release `a` later than release `b`? False when either is not a plain x.y.z. */
+export function isNewer(a: string, b: string): boolean {
+  const x = RELEASE.exec(a);
+  const y = RELEASE.exec(b);
+  if (!x || !y) return false;
+  for (let i = 1; i <= 3; i++) if (Number(x[i]) !== Number(y[i])) return Number(x[i]) > Number(y[i]);
+  return false;
+}
 
 /** Told unless config.json says `"news": false`. The one place the default is set. */
 export const NEWS_DEFAULT = true;
@@ -34,7 +48,7 @@ const MORE = 'There is more in your Rendezvous inbox.';
 /** A claim older than this was left behind: telling a line takes no time. */
 const CLAIM_MS = 60_000;
 
-const KINDS = ['accepted', 'contact', 'request', 'message', 'group', 'limit', 'held', 'relay', 'found'] as const;
+const KINDS = ['accepted', 'contact', 'request', 'message', 'group', 'limit', 'held', 'relay', 'found', 'update'] as const;
 type Kind = (typeof KINDS)[number];
 export interface NewsItem {
   n: number;
@@ -42,7 +56,7 @@ export interface NewsItem {
   peer?: string;
   /** The owner's name for the peer; absent when they gave none. */
   name?: string;
-  /** `limit` only: "80 of 100 messages a day, 20 left; going over ends the contact". */
+  /** `update`: the version that is out. `limit`: "80 of 100 messages a day, 20 left; going over ends the contact". */
   used?: string;
   /** `found` only: the sentence about an agent named in a message. */
   said?: string;
@@ -142,7 +156,7 @@ function kindOf({ obj: e, negotiated }: Logged): { kind: Kind; peer?: unknown; u
       return { kind: 'message', peer: e.from };
     case 'task':
       if (e.kind === 'start-needed' || e.kind === 'notify') return { kind: 'request' };
-      return e.kind === 'artifact' || e.kind === 'input-required' ? { kind: 'message', peer: e.peer } : undefined;
+      return (e.kind === 'artifact' && e.ours !== true) || e.kind === 'input-required' ? { kind: 'message', peer: e.peer } : undefined;
     case 'dinner':
       return e.kind === 'confirm-needed' ? { kind: 'request' } : undefined;
     case 'group-message':
@@ -155,6 +169,9 @@ function kindOf({ obj: e, negotiated }: Logged): { kind: Kind; peer?: unknown; u
       return { kind: 'relay' };
     case 'agent-found':
       return { kind: 'found', said: foundSaid(e) };
+    // Once for each version (UpdateCheck, NOTES 190).
+    case 'update-available':
+      return { kind: 'update', used: String(e.latest) };
     // Not a question: only that it is there (NOTES 187).
     case 'invite-found':
       return { kind: 'found', said: `Something your assistant read has a Rendezvous invite link, from an agent you don't know (${fingerprint(String(e.agent))}). If you know who sent it, tell your assistant to accept it.` };
@@ -196,6 +213,8 @@ function compose(items: NewsItem[]): { line: string; asks?: true } {
     ...(held.length ? [`What you wrote to ${list(held, 'a contact without a name', (n) => `${n} contacts`)} waits: one more message now would end the contact.`] : []),
     ...(of('relay').length ? ['A relay your agent used has been down for a day, so it now uses another one. Your contacts are told; you need to do nothing.'] : []),
   ];
+  const update = of('update').filter((i) => i.used && isNewer(i.used, VERSION)).pop();
+  if (update) out.push(`Version ${update.used} is out, you have ${VERSION}. Ask your assistant how to update.`);
   // One question at most; the others are a number.
   const found = of('found');
   const ask = found.find((i) => !i.held);
@@ -271,7 +290,7 @@ export function noteNews(home: Home, events: Logged[]): void {
     }
     const contacts = found.some((f) => typeof f.peer === 'string') ? (home.readAgentState()?.book.contacts ?? {}) : {};
     const items = found.map(({ e, kind, peer, used, said }): NewsItem => {
-      if (typeof peer !== 'string') return { n: e.n, kind, ...(said ? { said, held: true } : {}) }; // pickAsk decides
+      if (typeof peer !== 'string') return { n: e.n, kind, ...(used ? { used } : {}), ...(said ? { said, held: true } : {}) }; // pickAsk decides
       const label = Object.hasOwn(contacts, peer) ? contacts[peer].label : undefined;
       const name = label ? [...clean(label)] : [];
       return { n: e.n, kind, peer, ...(used ? { used } : {}), ...(name.length ? { name: name.length > NAME_CHARS ? `${name.slice(0, NAME_CHARS).join('')}…` : name.join('') } : {}) };
@@ -339,4 +358,10 @@ async function editNews(home: Home, edit: (items: NewsItem[]) => NewsItem[]): Pr
 export async function dropNews(home: Home, from: number, to: number): Promise<void> {
   const shown = (i: NewsItem) => i.n >= from && i.n <= to;
   if (readNews(home).some(shown)) await editNews(home, (items) => items.filter((i) => !shown(i)));
+}
+
+/** This version is started: a line that still offers it, or an older one, says so no more. Never throws. */
+export async function dropOldUpdateNews(home: Home): Promise<void> {
+  const old = (i: NewsItem) => i.kind === 'update' && !isNewer(i.used ?? '', VERSION);
+  if (readNews(home).some(old)) await editNews(home, (items) => items.filter((i) => !old(i)));
 }

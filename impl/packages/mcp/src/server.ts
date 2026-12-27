@@ -88,6 +88,7 @@ import {
   cleanLabel,
   contactNames,
   nameKeys,
+  NoRelayAcceptedError,
   isAgentId,
   LABEL_MAX,
   labelKey,
@@ -274,10 +275,13 @@ import {
   claimNews,
   clearFound,
   dropNews,
+  dropOldUpdateNews,
+  readEvents,
   pendingNews,
   RelayLinkMonitor,
   noConnectionText,
   allDown,
+  clockText,
   connectFailure,
   noConnection,
   DeliveryClock,
@@ -420,7 +424,7 @@ export const hasInstalledCli = (): boolean => existsSync(INSTALLED_CLI) && npmCo
 export const DELIVERY_NOTE =
   'Delivery: a contact whose agent confirms delivery sends a receipt for what it holds. rdv_send says "delivery": "pending" until it comes, and rdv_status shows per contact what is delivered, still waiting, or not confirmed. ' +
   'Unconfirmed messages are sent again on their own, and again whenever a relay comes back ("delivery_resent"). A "delivery_unconfirmed" event means a message got no receipt after every retry (about half an hour): tell your user in plain words, e.g. "your message to John is not confirmed delivered yet; his agent may be offline", ' +
-  'never that it failed or was lost: it stays on the relays for 48 hours and a later receipt comes as "delivery_confirmed". Only "delivery_expired" means it never arrived: offer to send it again. "delivery": "untracked" means that contact\'s agent does not send receipts, so sent is all anyone can know.';
+  'never that it failed or was lost: it stays on the relays for 48 hours and a later receipt comes as "delivery_confirmed". With "never_left" in the event, no relay could be reached: the message is still on this computer and leaves once one can. Only "delivery_expired" means it never arrived: offer to send it again. "delivery": "untracked" means that contact\'s agent does not send receipts, so sent is all anyone can know.';
 
 /** How a model hands over and takes invite links (NOTES 105): an assistant once showed one shortened with "…" and it did not work. */
 export const INVITE_LINK_NOTE =
@@ -1141,15 +1145,25 @@ export function rdvSendRefusal(type: string): string | undefined {
   return `rdv_send does not send "${safe(type)}": ${RDV_SEND_FLOW[family]}. rdv_send takes ${FREE_MESSAGE_TYPES.map((t) => `{"type":"${t}",…}`).join(' or ')}`;
 }
 
+/** Connected, but no relay took it: too much at once, or a relay in trouble. Its own words stay in the log. */
+const RELAYS_BUSY = 'None of the relays took it just now.';
+
 /**
  * The contact our user labeled `to`. Only local labels count: a card's
  * addresses are the peer's own claims, so a peer whose card says
  * "john@doe.com" can't receive what was meant for the John our user approved.
  */
-function resolveLabel(agent: Agent, to: string): string {
+function resolveLabel(agent: Agent, to: string, home: Home): string {
   const hits = agent.book.byLabel(to);
   if (hits.length === 1) return hits[0].peer;
   if (hits.length === 0) {
+    const ended = endedContact(home, agent, to);
+    if (ended !== undefined) {
+      throw new ToolError(
+        `"${safe(to)}" is no contact any more: they ended the contact on ${ended.slice(0, 10)}, so nothing was sent and messages no longer reach them. Tell your user. ` +
+          'If they want to be in contact again, they can ask (rdv_request_contact) or send an invite link (rdv_invite); the other side decides.',
+      );
+    }
     const all = agent.contacts().slice(0, 16);
     throw new ToolError(
       `no contact is labeled or nicknamed "${safe(to)}" (only a local_label or a nickname your user gave a contact counts). Addresses in a contact's card, and the name its agent calls itself, are only its own claims and never pick a recipient. ` +
@@ -1161,6 +1175,13 @@ function resolveLabel(agent: Agent, to: string): string {
     `${hits.length} contacts are labeled or nicknamed "${safe(to)}" (fingerprints ${hits.map((c) => safe(fingerprint(c.peer))).join(', ')}). Nothing was sent. ` +
       'Ask your user which fingerprint they mean and send with agent_id.',
   );
+}
+
+/** When the contact our user called `to` ended the contact, as far back as the event log goes. Not when our user ended a later one. */
+function endedContact(home: Home, agent: Agent, to: string): string | undefined {
+  const wanted = new Set(nameKeys(to));
+  const last = readEvents(home).filter(({ obj }) => obj.event === 'revoked' && typeof obj.label === 'string' && nameKeys(obj.label).some((k) => wanted.has(k))).pop();
+  return last && !agent.channels.state[String(last.obj.peer)]?.outRevoke ? last.ts : undefined;
 }
 
 /** The page was answered after the step stopped needing an approval (the state moved): it ran as asked. */
@@ -1573,6 +1594,8 @@ export class RdvMcpServer {
   private sweeper?: ReturnType<typeof setInterval>;
   private readonly updates?: UpdateCheck;
   private linkWatch?: ReturnType<typeof setInterval>;
+  private cardTry = 0;
+  private clockSaid = 0;
   /** The next due receipt or resend in the saved state (NOTES 98), while consuming. */
   private deliveryClock?: DeliveryClock;
   private poller?: ReturnType<typeof setInterval>;
@@ -1691,7 +1714,8 @@ export class RdvMcpServer {
         opts.approvalPage,
       );
     }
-    this.updates = opts.updateCheck ? new UpdateCheck(this.home, opts.updateCheck) : undefined;
+    this.updates = opts.updateCheck ? new UpdateCheck(this.home, { onNew: (latest) => this.newVersion(latest), ...opts.updateCheck }) : undefined;
+    void dropOldUpdateNews(this.home);
     void this.updates?.check(); // never awaited: a slow or dead site delays nothing
     this.events = new EventLog(this.home, (raw) => this.beforeVisible(raw));
     this.registerTools();
@@ -2034,6 +2058,14 @@ export class RdvMcpServer {
     const clock = (this.deliveryClock = new DeliveryClock(this.home, () => this.enqueue(() => {})));
     // A listening relay is back: one reconnect item (republish what contacts have not confirmed), however many return together.
     let reconnectQueued = false;
+    const relayBack = () => {
+      if (reconnectQueued) return;
+      reconnectQueued = true;
+      this.enqueue((t) => {
+        reconnectQueued = false;
+        t.feedReconnect();
+      });
+    };
     // The echo check counts only our contacts' envelopes as traffic (NOTES 98).
     real.setTrafficFilter?.(contactFilter(this.home));
     this.unsubs = [
@@ -2041,14 +2073,9 @@ export class RdvMcpServer {
       real.onEnvelopes(boot.id, (raw) => {
         if (!isJunk(boot.key, { envelope: raw })) this.enqueue((t) => t.feedEnvelope(raw));
       }),
-      real.onReconnect?.(() => {
-        if (reconnectQueued) return;
-        reconnectQueued = true;
-        this.enqueue((t) => {
-          reconnectQueued = false;
-          t.feedReconnect();
-        });
-      }) ?? (() => {}),
+      real.onReconnect?.(relayBack) ?? (() => {}),
+      // After a start too: what ran out of retries while no relay was there waits for exactly this (NOTES 190).
+      real.onFirstConnect?.(relayBack) ?? (() => {}),
       () => clock.stop(),
       () => {
         this.topicUnsub?.();
@@ -2067,6 +2094,7 @@ export class RdvMcpServer {
     // A listening relay that stays down is reported once, and once more when it returns (issue #87, NOTES 90).
     const monitor = new RelayLinkMonitor(() => (real as { relayStatus?: () => RelayStatus[] }).relayStatus?.() ?? []);
     this.linkWatch = setInterval(() => {
+      this.publishDueCard((real as { relayStatus?: () => RelayStatus[] }).relayStatus?.() ?? []);
       const events = monitor.check();
       if (events.length === 0) return;
       this.chain = this.chain
@@ -2595,6 +2623,7 @@ export class RdvMcpServer {
     this.humanLog(`error in ${tool}: ${msg}`);
     const offline = connectFailure(err, { proxy: !this.remote });
     if (offline) return `${tool} failed: ${offline}`;
+    if (err instanceof NoRelayAcceptedError) return `${tool} failed: ${RELAYS_BUSY} Try again in a minute.`;
     return `${tool} failed; the details are in the ${this.role} server log (stderr).`;
   }
 
@@ -2621,6 +2650,7 @@ export class RdvMcpServer {
         throw new ToolError('public pointer is off for this agent, or it has no public address. Your user can turn it on: rdv_addresses "make_public", or "rdv address public" in their own terminal');
       }
       const topics = await agent.publishPointers();
+      home.setCardDue(false);
       // Contacts that do not hold this card yet get it too (issue #45).
       const sent = await agent.sendCardUpdates();
       return { topics, addresses: addrs.map((a) => a.value), sent };
@@ -2646,7 +2676,8 @@ export class RdvMcpServer {
         ? { published, on_relays, tell_your_user: PUBLIC_NOW }
         : { published, on_relays, note: 'the relays do not serve the card for every address yet: call rdv_publish_card in a minute, and until then do not tell your user that people can find them' };
     } catch {
-      return { published: false, note: 'the card is not on the relays, so nobody can find your user by their address yet: check the network, then call rdv_publish_card' };
+      this.home.setCardDue(true);
+      return { published: false, note: 'the card is not on the relays yet, so nobody can find your user by their address. It goes out by itself once a relay can be reached, while Rendezvous runs. Tell your user to check the internet connection; rdv_publish_card tries at once.' };
     }
   }
 
@@ -3509,7 +3540,7 @@ export class RdvMcpServer {
           .max(LABEL_MAX)
           .optional()
           .describe(
-            "Probes (email/phone) only: your user's name for this person, if not the address. It is shown to your user when they confirm the answer, and applies only if they keep it. Defaults to the probed address.",
+            "For email/phone: your user's name for this person, if not the address. It is shown to your user when they confirm the answer, and applies only if they keep it. Defaults to the probed address. By agent ID or link it is not set: name them with rdv_label once they are connected.",
           ),
       },
       async ({ target: asked, greeting, label }) => {
@@ -3517,14 +3548,9 @@ export class RdvMcpServer {
         const given = checkLabel(label);
         // A request by card becomes a contact as soon as the peer grants it, with no step where our human sees the label,
         // so a label from the model (or from rdv_discover) would never be approved by them (NOTES 62).
-        if (given !== undefined && !isAddress(target.trim())) {
-          throw new ToolError(
-            'label is only for a request by email or phone, where your user confirms the answer and sees the label. ' +
-              'A contact requested by agent_id gets no local_label: send to it by agent_id after showing your user its fingerprint, or name it with rdv_label (your user approves the name).',
-          );
-        }
+        const byCard = !isAddress(target.trim());
         const { r, invite } = await this.withAgent(async (agent) => {
-          const r = await requestContactTo(home, agent, target, greeting, { label: given });
+          const r = await requestContactTo(home, agent, target, greeting, { label: byCard ? undefined : given });
           return { r, invite: await this.inviteNext(agent, r) };
         });
         return {
@@ -3535,6 +3561,8 @@ export class RdvMcpServer {
           ...(r.fetched ? { card_source: 'fetched by agent ID from the relays' } : {}),
           binding: r.binding,
           local_label: r.label === undefined ? null : safe(r.label),
+          ...(byCard
+            ? { name_later: `This contact has no name yet${given !== undefined ? `: "${safe(given)}" was not set, since your user has not approved it` : ''}. Once they are connected (a "contact" event), offer to name it with rdv_label, so your user can say "tell John". Until then rdv_send takes agent_id, the "to" above.` } : {}),
           ...(invite ?? {}),
         };
       },
@@ -3908,7 +3936,7 @@ export class RdvMcpServer {
                 'If they mean that one (they just accepted its invite, or asked for it), send again with agent_id: the message is kept and leaves once they are connected.',
             );
           }
-          const peer = agent_id ?? resolveLabel(agent, to!);
+          const peer = agent_id ?? resolveLabel(agent, to!, home);
           if (awaitsAnswer(agent, peer)) return { peer, kept: keepMessage(home, peer, payload as Payload) };
           if (!agent.book.contact(peer)) throw new ToolError('that agent is not a contact, and your user did not ask it for contact: rdv_request_contact asks, or rdv_accept_invite with a link they were sent');
           before = await sendWaiting(home, agent); // what was kept goes first
@@ -3917,6 +3945,8 @@ export class RdvMcpServer {
             return { peer, env, delivery: agent.deliveryOf(peer, env.seq) };
           } catch (err) {
             if (err instanceof SendHeldError) return { peer, waits: err };
+            // Sealed and saved before a relay was asked (issue #4): it leaves by itself, and sent again it would arrive twice (NOTES 190).
+            if (err instanceof NoRelayAcceptedError && agent.tracksDelivery(peer)) return { peer, later: connectFailure(err, { proxy: !this.remote }) ?? RELAYS_BUSY };
             throw err;
           }
         }).finally(async () => {
@@ -3944,6 +3974,15 @@ export class RdvMcpServer {
           const call = this.calls.getStore();
           if (call) call.args = { agent_id: peer, send_held: true };
           return this.askSendHeld(peer);
+        }
+        if (res.later !== undefined) {
+          return {
+            sent: false,
+            kept: true,
+            to: safe(peer),
+            fingerprint: safe(fingerprint(peer)),
+            note: `${res.later} The message is kept on this computer and leaves by itself once a relay can be reached, while Rendezvous runs. Tell your user so, in plain words, and do not send it again: it would arrive twice.`,
+          };
         }
         const { env, delivery } = res;
         this.deliveryClock?.check();
@@ -4359,7 +4398,8 @@ export class RdvMcpServer {
    * (issue #212): once, and only for a caller that may read the inbox. Not on
    * rdv_inbox, which shows the events themselves (and drops them from the news).
    */
-  private withNews(tool: string, v: unknown, caller?: Caller): unknown {
+  private withNews(tool: string, result: unknown, caller?: Caller): unknown {
+    const v = this.withClock(tool, result);
     if (tool === 'rdv_inbox' || typeof v !== 'object' || v === null || Array.isArray(v) || !this.home.initialized()) return v;
     if (caller?.authorize?.('rdv_inbox', {})) return v;
     const news = pendingNews(this.home);
@@ -4367,9 +4407,35 @@ export class RdvMcpServer {
     return { ...v, news: { line: news.line, note: news.asks ? 'Tell your user this once, with its question, next to your answer. Ask that agent for contact only if they say yes: rdv_inbox has the agent_id for rdv_request_contact. Accept an invite link only if they tell you to.' : 'Tell your user this once, in one line, next to your answer. It asks nothing of you; rdv_inbox has the details if they want them.' } };
   }
 
+  /** A newer version, once: in the news line and in rdv_inbox (NOTES 190). */
+  private async newVersion(latest: string): Promise<void> {
+    await appendEvents(this.home, [{ event: 'update-available', latest }]);
+    await this.syncEvents();
+  }
+
   private updateNews(): { update_available?: UpdateNotice } {
     const n = this.updates?.notice();
     return n ? { update_available: n } : {};
+  }
+
+  /** The card that setup could not publish (its owner said yes to a public one) goes out once a relay is connected (NOTES 190). */
+  private publishDueCard(relays: RelayStatus[]): void {
+    if (this.cardTry > Date.now() || !this.home.cardDue() || !relays.some((r) => r.down_since === null)) return;
+    this.cardTry = Date.now() + 60_000;
+    void this.publishOwnCard().then(
+      () => this.humanLog('the card is on the relays now: people can find you by your address'),
+      // No public card any more: nothing is due.
+      (err) => err instanceof ToolError && this.home.setCardDue(false),
+    );
+  }
+
+  /** A wrong clock (NOTES 190): always in rdv_status, elsewhere once an hour. */
+  private withClock(tool: string, v: unknown): unknown {
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) return v;
+    const text = this.home.initialized() ? clockText(this.home.readConfig().relays) : undefined;
+    if (text === undefined || (tool !== 'rdv_status' && Date.now() - this.clockSaid < 3_600_000)) return v;
+    this.clockSaid = Date.now();
+    return { ...v, clock_wrong: `${this.remote ? text.replace('this computer', 'the computer your gateway runs on') : text} Tell your user this now, in plain words.` };
   }
 
   /** Our relays as the process that listens sees them now: this one, or the one this is attached to. */
@@ -6465,7 +6531,7 @@ export class RdvMcpServer {
       };
       const form = await this.askForm(
         `Rendezvous: approve this contact request?\n\n${describeRequest(pending, chatLine(home, pending))}\n\n` +
-          `If approved: tier "${tier}", ${meetingWords(mayMeet, limits)}${invokeWords(invoke, limits)}, ${offerRequests ? 'may not ask your assistant for other things, ' : ''}up to 100 messages a day, calendar shared as free/busy slots only, ` +
+          `If approved: tier "${tier}", ${meetingWords(mayMeet, limits)}${invokeWords(invoke, limits)}, ${offerRequests ? 'may not ask your assistant for other things unless you tick that below, ' : ''}up to 100 messages a day, calendar shared as free/busy slots only, ` +
           `${describeLabel(label)}${label !== undefined && a.change_terms !== true ? ', as your assistant suggests' : ''}. ` +
           'What you call them is how your assistant finds them later; set, change or clear it below. ' +
           (short
@@ -6475,12 +6541,14 @@ export class RdvMcpServer {
           approve: {
             type: 'boolean',
             title: 'Approve this contact',
-            ...(short ? { description: `As ${tier}: write${mayMeet ? `, propose meetings${limitWords(limits[MEETINGS_CAPABILITY])} (you confirm each)` : ''}${offerRequests ? '. Not: ask your assistant for things' : ''}` } : {}),
+            ...(short ? { description: `As ${tier}: write${mayMeet ? `, propose meetings${limitWords(limits[MEETINGS_CAPABILITY])} (you confirm each)` : ''}` } : {}),
             default: false,
           },
           label: labelField(label),
           ...invokeField(invoke),
-          ...(short ? { [CHANGE_TERMS]: { type: 'boolean', title: 'Change the terms first', description: 'Tier, requests, limits, and whether to ask you again. Opens the full form', default: false } } : rest),
+          // Unticked, and the same box as in the full form: without it a new contact can send no file, and a second, long form is needed (NOTES 191).
+          ...(short && offerRequests ? REQUESTS_FIELD : {}),
+          ...(short ? { [CHANGE_TERMS]: { type: 'boolean', title: 'Change the terms first', description: 'Tier, limits, and whether to ask you again. Opens the full form', default: false } } : rest),
         }, undefined, bindOf(pending), Object.keys(rest),
       );
       const call = this.calls.getStore();
@@ -6936,7 +7004,7 @@ export class RdvMcpServer {
     if (a.agent_id !== undefined && a.to !== undefined) throw new ToolError('give exactly one of agent_id or to');
     if (a.to !== undefined) {
       const to = a.to;
-      a = { ...a, agent_id: await this.withAgent(async (agent) => resolveLabel(agent, to)) };
+      a = { ...a, agent_id: await this.withAgent(async (agent) => resolveLabel(agent, to, home)) };
     }
     if (!a.agent_id) throw new ToolError('agent_id (or to) is required to propose');
     await this.applySettings(a);
@@ -6944,7 +7012,7 @@ export class RdvMcpServer {
     if (!opts) {
       throw new ToolError(this.remote
         ? 'no calendar configured for this agent: your user sets one on the gateway (rdv-gateway --calendar, see the gateway docs)'
-        : 'no calendar configured: pass calendar (a JSON calendar file path)');
+        : 'your user has no calendar here, and needs none: ask them which times suit them, then agree by messages (rdv_send, one line such as "Thursday 18:00 or Friday 12:30, Berlin time?"). Tell the other side only the times your user named, and call nothing agreed before your user said yes. With a calendar file (JSON), pass it as calendar.');
     }
     if (a.window) opts.window = a.window;
     if (a.expires !== undefined && parseInstant(a.expires) === null) throw new ToolError('expires must be an RFC 3339 date-time with an offset');
@@ -7209,7 +7277,7 @@ export class RdvMcpServer {
         if (!!a.agent_id === !!a.to) throw new ToolError('give exactly one of agent_id or to');
         if (withFiles) return this.requestWithFiles(a);
         const r = await this.withAgent(async (agent) => {
-          const peer = a.agent_id ?? resolveLabel(agent, a.to!);
+          const peer = a.agent_id ?? resolveLabel(agent, a.to!, this.home);
           return requestPeer(home, agent, this.registry, peer, a.capability ?? REQUEST_URI, {
             text: a.text !== undefined ? [a.text] : [],
             ...(a.input !== undefined ? { input: a.input } : {}),
@@ -7610,7 +7678,7 @@ export class RdvMcpServer {
    * like the invite itself, so a form is never shown for one that would fail.
    */
   private inviteAsk(agent: Agent, group: string, a: { agent_id?: string; to?: string; name?: string; greeting?: string }): InviteAsk {
-    const peer = a.to !== undefined ? resolveLabel(agent, a.to) : agentIdArg(a.agent_id!);
+    const peer = a.to !== undefined ? resolveLabel(agent, a.to, this.home) : agentIdArg(a.agent_id!);
     const c = agent.book.contact(peer);
     if (!c || agent.book.isBlocked(peer)) throw new ToolError(`only contacts are invited, and ${safe(peer)} is not an active contact`);
     if (!(Array.isArray(c.card.capabilities) && c.card.capabilities.includes(GROUPS_EXTENSION))) throw new ToolError("the contact's card does not list groups, so its agent may not support them");
@@ -8150,7 +8218,7 @@ export class RdvMcpServer {
       };
     };
     const { peer, label, held } = await this.withAgent(async (agent) => {
-      const peer = a.agent_id ?? resolveLabel(agent, a.to!);
+      const peer = a.agent_id ?? resolveLabel(agent, a.to!, this.home);
       return { peer, label: agent.book.contact(peer)?.label, held: checkRequest(home, agent, this.registry, peer, capability, build(), 'your user') };
     });
     const digest = requestContentDigest(held);

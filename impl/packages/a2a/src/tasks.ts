@@ -231,6 +231,8 @@ export interface TaskEvent {
   files?: FilePart[];
   artifactId?: string;
   lastChunk?: boolean;
+  /** `artifact` only: the result is ours and went to the peer. */
+  ours?: true;
 }
 
 export type TaskEffect =
@@ -1112,7 +1114,7 @@ export function sendArtifact(
   task.chunks += 1;
   task.updated = run.nowIso;
   run.send(task.peer, payload);
-  run.event({ kind: 'artifact', taskId, peer: task.peer, state: task.state, capability: task.capability, artifactId, lastChunk: rec.done });
+  run.event({ kind: 'artifact', ours: true, taskId, peer: task.peer, state: task.state, capability: task.capability, artifactId, lastChunk: rec.done });
   return { ...run.result(), artifactId };
 }
 

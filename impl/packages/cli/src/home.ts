@@ -558,6 +558,14 @@ export class Home {
   get eventsPath() {
     return join(this.dir, 'events.jsonl');
   }
+  /** Setup could not publish the public card its owner said yes to: due until it is out (NOTES 190). */
+  cardDue(): boolean {
+    return existsSync(join(this.dir, 'card-due'));
+  }
+  setCardDue(due: boolean): void {
+    if (due) writeAtomic(join(this.dir, 'card-due'), '\n', 0o600);
+    else rmSync(join(this.dir, 'card-due'), { force: true });
+  }
   get newsPath() {
     return join(this.dir, 'news.json');
   }
@@ -849,6 +857,7 @@ export class Home {
       this.holdsPath,
       this.waitingPath,
       this.relayHealPath,
+      join(this.dir, 'card-due'),
       this.relaysPath, // bans and cooldowns were earned by the old key's carrier pubkey
     ]) {
 
