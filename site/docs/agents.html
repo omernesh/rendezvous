@@ -241,31 +241,36 @@ server through <code>server/start.mjs</code> under <code>node</code>, so Windows
 </ul>
 <h2 id="claude-desktop">Claude Desktop<a class="anchor" href="#claude-desktop" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <ul>
-<li><strong>Install:</strong> download
+<li>
+<p><strong>Install:</strong> download
     <a href="https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb"><code>rendezvous.mcpb</code></a>,
-    open it, and choose Install. Nothing else is needed: Claude Desktop brings its own
-    Node.js. Then ask "Set up Rendezvous".</li>
-<li><strong>If opening the file does nothing:</strong> in the app, Settings, Extensions (or
-    Settings, Desktop app, Manage), Advanced settings, Install Extension, and pick
-    the file. If that does nothing either (reported for some Windows versions), use
-    the installer above and the MCP config below. Use the extension or
-    that config, not both.</li>
+    and add it to the app. Nothing else is needed: Claude Desktop brings its own
+    Node.js. Then ask "Set up Rendezvous".</p>
+<ul>
+<li><strong>Windows:</strong> in the app, Settings, Desktop app, Manage next to Extensions (in
+  older versions Settings, Extensions), Advanced settings, Install Extension, and
+  pick the file.</li>
+<li><strong>macOS:</strong> open the file and choose Install. If that does nothing, go the same
+  way through Settings.</li>
+<li><strong>If neither works</strong> (reported for some Windows versions), use the installer above
+and the MCP config below. Use the extension or that config, not both.</li>
 <li><strong>What needs the installer too:</strong> backing up or restoring your agent, and turning
-    on auto-approve for a contact. They ask for a passphrase, which Claude Desktop
-    has no form for, so you type it in a terminal with the <code>rdv</code> command. The
-    installer adds that command and uses the same agent.</li>
+on auto-approve for a contact. They ask for a passphrase, which Claude Desktop
+has no form for, so you type it in a terminal with the <code>rdv</code> command. The
+installer adds that command and uses the same agent.</li>
 <li><strong>Check the file (optional):</strong> its SHA-256 is next to the download button on the
-    site and in the release notes. <code>shasum -a 256 rendezvous.mcpb</code> (macOS) or
-    <code>Get-FileHash rendezvous.mcpb</code> (PowerShell) shows yours.</li>
-<li><strong>Update:</strong> download the file again and open it. Your agent and contacts stay.</li>
+site and in the release notes. <code>shasum -a 256 rendezvous.mcpb</code> (macOS) or
+<code>Get-FileHash rendezvous.mcpb</code> (PowerShell) shows yours.</li>
+<li><strong>Update:</strong> download the file again and add it the same way. Your agent and contacts stay.</li>
 <li>
 <p><strong>MCP config, without the extension:</strong> <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>
-    (macOS) or <code>%APPDATA%\Claude\claude_desktop_config.json</code> (Windows). The current
-    Windows installer makes a packaged app, which reads its own copy instead:
-    <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\claude_desktop_config.json</code>.
-    If that folder is there, use it. Restart Claude Desktop completely after saving.</p>
-<div class="codeblock"><pre tabindex="0"><code>{ "mcpServers": { "rendezvous": { "command": "rdv-mcp", "args": [] } } }
-</code></pre></div>
+(macOS) or <code>%APPDATA%\Claude\claude_desktop_config.json</code> (Windows). The current
+Windows installer makes a packaged app, which reads its own copy instead:
+<code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\claude_desktop_config.json</code>.
+If that folder is there, use it. Restart Claude Desktop completely after saving.</p>
+<p>{ "mcpServers": { "rendezvous": { "command": "rdv-mcp", "args": [] } } }</p>
+</li>
+</ul>
 <p>Windows:
 <code>{ "mcpServers": { "rendezvous": { "command": "node", "args": ["C:\\Users\\&lt;you&gt;\\.rendezvous\\src\\impl\\packages\\mcp\\dist\\src\\bin.js"] } } }</code></p>
 </li>
@@ -280,7 +285,8 @@ server through <code>server/start.mjs</code> under <code>node</code>, so Windows
 </ul>
 <h2 id="cursor">Cursor<a class="anchor" href="#cursor" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <ul>
-<li><strong>Install:</strong> the installer above.</li>
+<li><strong>Install:</strong> "Add to Cursor" on <a href="https://rendezvous.nesher.co/#setup">the site</a>. Cursor shows
+    what it adds and asks first. It needs Node.js 20 or newer. Or use the installer above.</li>
 <li>
 <p><strong>MCP config:</strong> <code>~/.cursor/mcp.json</code> (everywhere) or <code>.cursor/mcp.json</code> (one project).</p>
 <div class="codeblock"><pre tabindex="0"><code>{ "mcpServers": { "rendezvous": { "command": "rdv-mcp", "args": [] } } }
@@ -291,7 +297,7 @@ server through <code>server/start.mjs</code> under <code>node</code>, so Windows
 <p><strong>Skill:</strong> <code>npx skills add omernesh/rendezvous</code> (the skills CLI lets you pick
     Cursor). Optional: the MCP server works without it.</p>
 </li>
-<li><strong>Verify:</strong> Settings, MCP: <code>rendezvous</code> should show its tools. Ask "What's my
+<li><strong>Verify:</strong> Customize in the sidebar, MCPs: <code>rendezvous</code> should show its tools. Ask "What's my
     rendezvous status?" in the agent chat.</li>
 <li><strong>Consent:</strong> elicitation supported (verified): you get the approval form.</li>
 <li>Docs: <a href="https://cursor.com/docs/mcp">Cursor MCP</a>.</li>
@@ -330,7 +336,9 @@ app yet). ChatGPT on the web or on a phone needs a <a href="/docs/gateway-deploy
 <div class="codeblock"><pre tabindex="0"><code>codex plugin marketplace add omernesh/rendezvous; codex plugin add rendezvous@rendezvous; codex "Set up Rendezvous"
 </code></pre></div>
 <p>At the start Codex says "Hooks need review". They are the consent guard, the search for agents in your messages and the
-line about what arrived. Choose "Trust all and continue". Tried with Codex CLI 0.180.0.</p>
+line about what arrived. Choose "Trust all and continue". Tried with Codex CLI 0.180.0.
+On Windows, Codex may first set up its sandbox and ask for administrator approval. If PowerShell says "running scripts
+is disabled", write <code>codex.cmd</code> instead of <code>codex</code>.</p>
 <p>To update: <code>codex plugin marketplace upgrade rendezvous</code>, then restart Codex. It asks about the hooks again after every
 update: choose "Trust all and continue" again. Until then the consent guard and the line about what arrived are off.</p>
 </li>
@@ -380,9 +388,10 @@ From its docs, not tried in the app.</p>
 <h2 id="gemini-cli">Gemini CLI<a class="anchor" href="#gemini-cli" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <ul>
 <li>
-<p><strong>Install:</strong> from version 0.19.0 as an extension, with the server in it. It needs Node.js 20 and git:</p>
+<p><strong>Install:</strong> from version 0.19.0 as an extension, with the server in it. It needs Node.js 20 or newer:</p>
 <div class="codeblock"><pre tabindex="0"><code>gemini extensions install https://github.com/omernesh/rendezvous; gemini -i "Set up Rendezvous"
 </code></pre></div>
+<p>On Windows, if PowerShell says "running scripts is disabled", write <code>gemini.cmd</code> instead of <code>gemini</code>.</p>
 <p>Gemini CLI shows what it adds and asks first. The extension has the skills and,
 from version 0.30.0, a line about what arrived when you write. Update with <code>gemini extensions update rendezvous</code>.</p>
 <p>Or use the installer above; then don't add the extension too.</p>

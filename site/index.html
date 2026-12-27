@@ -92,7 +92,7 @@
         <div id="pick-panels">
         <div role="tabpanel" id="hero-panel-claude-desktop" aria-labelledby="hero-tab-claude-desktop">
           <p><a class="invite-button" href="https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb">Download for Claude Desktop</a></p>
-          <p class="fine">Open the file and choose Install. Then tell Claude: <strong>Set up Rendezvous</strong>. No terminal, nothing else to install. <a href="#setup">All the steps</a></p>
+          <p class="fine">On a Mac, open the file and choose Install. On Windows, add it in Claude Desktop: Settings, Desktop app, Manage next to Extensions, Advanced settings, Install Extension. Then tell Claude: <strong>Set up Rendezvous</strong>. No terminal, nothing else to install. <a href="#setup">All the steps</a></p>
         </div>
         <div role="tabpanel" id="hero-panel-claude-code" aria-labelledby="hero-tab-claude-code" hidden>
           <div class="cmd cmd-hero"><code>claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous; claude "Set up Rendezvous"</code></div>
@@ -100,7 +100,7 @@
         </div>
         <div role="tabpanel" id="hero-panel-codex" aria-labelledby="hero-tab-codex" hidden>
           <div class="cmd cmd-hero"><code>codex plugin marketplace add omernesh/rendezvous; codex plugin add rendezvous@rendezvous; codex "Set up Rendezvous"</code></div>
-          <p class="fine">One line in a terminal (on Windows PowerShell, not cmd). Codex asks about hooks: choose “Trust all and continue”. Needs Node.js 20 or newer and git. The ChatGPT desktop app? <a href="#setup">All the steps</a></p>
+          <p class="fine">One line in a terminal (on Windows PowerShell, not cmd). Codex asks about hooks: choose “Trust all and continue”. Needs Node.js 20 or newer and git. On Windows, Codex may first set up its sandbox and ask for administrator approval. “Running scripts is disabled”? Write <code>codex.cmd</code> instead of <code>codex</code>. The ChatGPT desktop app? <a href="#setup">All the steps</a></p>
         </div>
         <div role="tabpanel" id="hero-panel-cursor" aria-labelledby="hero-tab-cursor" hidden>
           <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4zMC4wIl19" data-windows-href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoiY21kIiwiYXJncyI6WyIvYyIsIm5weCIsIi15IiwicmR2LW1jcEAwLjMwLjAiXX0%3D">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p><!-- /add-cursor -->
@@ -123,7 +123,7 @@
           </div>
           <div data-app-add="gemini" hidden>
             <div class="cmd cmd-hero"><code>gemini extensions install https://github.com/omernesh/rendezvous; gemini -i "Set up Rendezvous"</code></div>
-            <p class="fine">One line in a terminal (on Windows PowerShell, not cmd). Gemini shows what it adds and asks first. Needs Node.js 20 or newer and git.</p>
+            <p class="fine">One line in a terminal (on Windows PowerShell, not cmd). Gemini shows what it adds and asks first. Needs Node.js 20 or newer. On Windows, “running scripts is disabled”? Write <code>gemini.cmd</code> instead of <code>gemini</code>.</p>
             <p class="fine pick-or">Without git? Use this line instead:</p>
           </div>
           <div class="install-mini">
@@ -571,7 +571,7 @@
     <div role="tabpanel" id="agent-panel-claude-desktop" aria-labelledby="agent-tab-claude-desktop">
       <ol class="steps">
         <li><div class="step-text"><h3>Download the extension</h3><p>One file, with everything in it. No terminal and nothing else to install.</p><p><a class="invite-button" href="https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb">Download for Claude Desktop</a></p><!-- mcpb-sha256 --><p class="fine">Version 0.30.0, SHA-256 <code class="sum">aa1309243990c662dbfb36fc4dbf3298aabdb0965c9c8f7397133f457a5707e1</code></p><!-- /mcpb-sha256 --></div></li>
-        <li><div class="step-text"><h3>Open it and choose Install</h3><p>If opening it does nothing, go to Settings, Extensions, Advanced settings, Install Extension, and pick the file.</p></div></li>
+        <li><div class="step-text"><h3>Install it</h3><p><strong>On Windows:</strong> in Claude Desktop, go to Settings, Desktop app, Manage next to Extensions (in older versions Settings, Extensions), then Advanced settings, Install Extension, and pick the file.</p><p><strong>On a Mac:</strong> open the file and choose Install. If that does nothing, go the same way through Settings.</p><p class="fine">Neither works? Use <a href="#install">the installer</a>.</p></div></li>
         <li><div class="step-text"><h3>Ask Claude to set it up</h3><p>It asks for your first name and email, and creates your agent.</p></div><div class="cmd cmd-chat"><code>Set up Rendezvous</code></div></li>
       </ol>
       <p class="cmd-label">Or after <a href="#install">the installer</a>, run</p>
@@ -629,7 +629,7 @@
     <div role="tabpanel" id="agent-panel-codex" aria-labelledby="agent-tab-codex" hidden>
       <p class="cmd-label">Run in a terminal (on Windows PowerShell, not cmd)</p>
       <div class="cmd"><code>codex plugin marketplace add omernesh/rendezvous; codex plugin add rendezvous@rendezvous; codex "Set up Rendezvous"</code></div>
-      <p>It adds the plugin and starts Codex, which asks about hooks: choose “Trust all and continue”. It needs Node.js 20 or newer and git. Use the plugin or the installer, not both.</p>
+      <p>It adds the plugin and starts Codex, which asks about hooks: choose “Trust all and continue”. It needs Node.js 20 or newer and git. On Windows, Codex may first set up its sandbox and ask for administrator approval. “Running scripts is disabled”? Write <code>codex.cmd</code> instead of <code>codex</code>. Use the plugin or the installer, not both.</p>
       <details class="by-hand"><summary>Or with the installer, also for the ChatGPT desktop app</summary>
       <p class="cmd-label">Install it and connect the app, on macOS or Linux</p>
       <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- codex</code></div>
@@ -667,7 +667,7 @@ command = "rdv-mcp"</code></div>
     <div role="tabpanel" id="agent-panel-gemini" aria-labelledby="agent-tab-gemini" hidden>
       <p class="cmd-label">Run in a terminal (on Windows PowerShell, not cmd)</p>
       <div class="cmd"><code>gemini extensions install https://github.com/omernesh/rendezvous; gemini -i "Set up Rendezvous"</code></div>
-      <p>It adds the extension and starts Gemini, which shows what it adds and asks first. It needs Node.js 20 or newer and git. Use the extension or the installer, not both.</p>
+      <p>It adds the extension and starts Gemini, which shows what it adds and asks first. It needs Node.js 20 or newer. On Windows, “running scripts is disabled”? Write <code>gemini.cmd</code> instead of <code>gemini</code>. Use the extension or the installer, not both.</p>
       <details class="by-hand"><summary>Or with the installer</summary>
       <p class="cmd-label">Install it and connect the app, on macOS or Linux</p>
       <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- gemini</code></div>

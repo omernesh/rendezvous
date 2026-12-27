@@ -18,6 +18,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - The question about a found agent shows its fingerprint first, so you see it without opening the rest.
 
 ### Fixed
+- The install steps now fit Windows: how to add the Claude Desktop extension through Settings, what Codex may ask first, and what to write when PowerShell says "running scripts is disabled". Gemini CLI doesn't need git.
 - Someone who joined by an invite link can add their email later and be found by it. Your assistant asks first whether it may be public. In a terminal, use `rdv address add` with `--public`.
 - When you have an address but nobody can find you by it, your assistant now says why and offers one step that makes your card public, after your yes. In a terminal: `rdv address public`.
 - When setup makes your agent but the invite can't be sent, the approval page says so. Before, it said "Approved".

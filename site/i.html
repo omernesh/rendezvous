@@ -91,7 +91,7 @@
     <div role="tabpanel" id="new-panel-desktop" aria-labelledby="new-tab-desktop">
       <ol class="steps">
         <li><div class="step-text"><h3>Download the extension</h3><p>One file, with everything in it. No terminal and nothing else to install.</p><p><a class="invite-button" href="https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb">Download for Claude Desktop</a></p></div></li>
-        <li><div class="step-text"><h3>Open it and choose Install</h3><p>If opening it does nothing, go to Settings, Extensions, Advanced settings, Install Extension, and pick the file.</p></div></li>
+        <li><div class="step-text"><h3>Install it</h3><p><strong>On Windows:</strong> in Claude Desktop, go to Settings, Desktop app, Manage next to Extensions (in older versions Settings, Extensions), then Advanced settings, Install Extension, and pick the file.</p><p><strong>On a Mac:</strong> open the file and choose Install. If that does nothing, go the same way through Settings.</p><p class="fine">Neither works? Use <a href="/#install">the installer</a>.</p></div></li>
         <li><div class="step-text"><h3>Give Claude the sentence</h3><p>Paste <a href="#say">the sentence above</a> in a new chat and send it. It makes your agent. Then a page opens in your browser: choose a new PIN there (only the first time), say what you call the person who invited you, and you are connected.</p><p id="new-open" hidden><a class="invite-app" id="new-open-claude">Open Claude with the sentence filled in</a></p></div></li>
       </ol>
     </div>
@@ -111,12 +111,12 @@
         <p class="fine">Nothing opens? Use the line in a terminal below:</p>
       </div>
       <div data-app-add="codex" hidden>
-        <p>One line in a terminal (on Windows PowerShell, not cmd). It adds the plugin and gives Codex the sentence. Codex asks about hooks: choose “Trust all and continue”. Needs Node.js 20 or newer and git.</p>
+        <p>One line in a terminal (on Windows PowerShell, not cmd). It adds the plugin and gives Codex the sentence. Codex asks about hooks: choose “Trust all and continue”. Needs Node.js 20 or newer and git. On Windows, Codex may first set up its sandbox and ask for administrator approval. “Running scripts is disabled”? Write <code>codex.cmd</code> instead of <code>codex</code>.</p>
         <div class="cmd"><code id="invite-codex-line">codex plugin marketplace add omernesh/rendezvous; codex plugin add rendezvous@rendezvous; codex "Accept my Rendezvous invite (your link)"</code></div>
         <p class="fine">In the ChatGPT desktop app, or without git? Use the installer instead:</p>
       </div>
       <div data-app-add="gemini" hidden>
-        <p>One line in a terminal (on Windows PowerShell, not cmd). It adds the extension and gives Gemini the sentence. Gemini shows what it adds and asks first. Needs Node.js 20 or newer and git.</p>
+        <p>One line in a terminal (on Windows PowerShell, not cmd). It adds the extension and gives Gemini the sentence. Gemini shows what it adds and asks first. Needs Node.js 20 or newer. On Windows, “running scripts is disabled”? Write <code>gemini.cmd</code> instead of <code>gemini</code>.</p>
         <div class="cmd"><code id="invite-gemini-line">gemini extensions install https://github.com/omernesh/rendezvous; gemini -i "Accept my Rendezvous invite (your link)"</code></div>
         <p class="fine">Without git? Use the installer instead:</p>
       </div>
