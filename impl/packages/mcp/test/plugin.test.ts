@@ -890,11 +890,13 @@ describe('docs/agents.md and the agent packaging', () => {
     for (const name of ['Claude Code', ...AGENTS]) {
       expect(html, name).toContain(`>${name}</button>`);
     }
-    // The chooser (issue #248): each of its apps is also a tab in the setup section, which it opens there too; the rest are in its list or named beside it.
+    // The chooser (issue #248): each of its apps is also a tab in the setup section, which it opens there too; those in the cloud have their steps right there, and the rest are under "Another app".
     const top = html.slice(html.indexOf('id="start"'), html.indexOf('class="card-stage"'));
     for (const [, app] of top.matchAll(/id="hero-tab-(?!other)[\w-]+"[^>]* data-os="([\w-]+)"/g)) expect(html).toContain(`id="agent-tab-${app.slice(6)}"`);
     for (const m of top.matchAll(/aria-controls="([\w-]+)"/g)) expect(top).toContain(`id="${m[1]}"`);
     for (const name of ['Claude Code', ...AGENTS]) expect(top.replace('>Codex<', '>Codex CLI<'), name).toContain(name);
+    for (const [, app] of top.matchAll(/id="hero-pick-([\w-]+)" aria-controls="hero-panel-cloud"/g)) expect(top).toContain(`data-pick-app="${app}"`);
+    for (const name of ['ChatGPT', 'Claude on the web', 'Duet', 'Dots', 'Muse', 'Grok', 'Instinct', 'Gemini', 'Another app']) expect(top).toContain(`>${name}</button>`);
     expect(html).not.toMatch(/<script(?![^>]*\ssrc=)[^>]*>/); // no inline script: the CSP allows 'self' only
     expect(html).not.toMatch(/\sstyle=/); // nor inline style attributes
     // Every agent tab controls an existing panel.

@@ -1379,11 +1379,14 @@ The Rendezvous gateway is running.
 Your MCP address:  $PUBLIC_URL/mcp
 $(agent_urls)
 Connect your assistants (each one sends you to the gateway's page; unlock it with your PIN,
-and check that the return address is claude.ai or chatgpt.com before you approve):
-  claude.ai     Settings, Connectors, Add custom connector: paste the MCP address,
-                leave the client ID and secret empty.
+and check that the return address is your assistant's own, such as claude.ai or chatgpt.com):
+  claude.ai     Customize, Connectors, + Add, Add custom connector: paste the MCP address,
+                under OAuth client choose "Automatic registration (DCR)"
+                (in some versions "Register automatically"). Duet uses it too.
   ChatGPT       on the web: Plugins, +, Add custom MCP server: paste the MCP address,
-                authentication OAuth, Create as a plugin.
+                authentication OAuth, Create as a plugin. Dots use it too.
+  Muse, Grok, Gemini, Instinct
+                https://rendezvous.nesher.co/docs/agents.html#assistants-in-the-cloud
   Claude Code   claude mcp add --transport http rendezvous $PUBLIC_URL/mcp
                 then /mcp inside Claude Code to sign in.
   Others (Hermes, a Custom GPT, scripts) use a bearer token you make yourself, shown once:

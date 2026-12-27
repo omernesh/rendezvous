@@ -6522,6 +6522,44 @@ Six ways in were walked through with 0.29.0 (issue #280). What that changed:
   minutes. When it runs out, nothing is granted and the request stays open. The
   full form has seven questions, so the terminal shows it in two rounds.
 
+## 188. A ready signature with the contact link
+
+Issue #280. The search of NOTES 187 finds contact links, so their owners need an
+easy way to put one where assistants read.
+
+- **It holds the link by key,** not the readable one, which the search passes
+  over. The price: a new agent has a new key, so the texts say to back up first.
+- **Name, link and one line.** No picture, no style, nothing that loads from
+  anywhere, so nobody can count who opened a mail. The name is what the owner
+  gives; the agent doesn't guess it.
+- **The page `/qr#to.<key>&sign=<name>`** shows it with a button that copies it
+  with its formatting, which a chat or a terminal can't. Link and name stay
+  behind the "#" and in the browser. The page builds the signature itself
+  (`site/invite.js`), and a test compares it with `contactSignature`.
+- **Only on request.** `rdv_contact_link` and `rdv contact signature` hand it
+  over and put it nowhere.
+- **Not covered:** mail systems that rewrite links (Outlook's Safe Links) hide
+  the link from the search. People can still open it.
+- **An invite link is told once** in apps without the hook too: `rdv_mark` no
+  longer reports one that was told.
+
+## 189. Every assistant by its name
+
+People look for the app they use, not for "Another app". So the best-known ones have
+a button on the front page; the rest stay in the list under "Another app".
+`docs/agents.md` has a section for each.
+
+- **In the cloud** (Claude and ChatGPT on the web, Duet, Dots, Muse, Grok, Gemini,
+  Instinct) the way in is a gateway of the user's own. The page says so first.
+- **Claude on the web is in use with our gateway;** for ChatGPT there is no record of
+  a try, and the others say that we haven't tried them. Checked on 2026-12-27 in: support.claude.com (custom connectors),
+  docs.x.ai/grok/connectors, pearmcp.com/guides/claude-duet, local-mcp.com
+  (dots, their test of 2026-11-23), anythingmcp.com and dev.to (Muse),
+  tempreon.com (Gemini), docs.shopback.com/docs/agent-skill (Instinct).
+- **OAuth without self-registration fails.** The gateway knows an app only from
+  its registration (RFC 7591). An app that wants a client ID typed in (Instinct,
+  by that report) or uses only a published identity (CIMD) can't connect yet.
+
 ## Not implemented yet
 
 

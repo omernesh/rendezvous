@@ -13,10 +13,10 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=25124e835a">
+<link rel="stylesheet" href="/style.css?v=5fccc60335">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/app.js?v=d965929e51" defer></script>
+<script src="/app.js?v=c561804219" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -55,17 +55,16 @@
     <p class="crumbs"><a href="/docs/">Docs</a> / Get started</p>
     <h1>Setup per agent</h1>
     <p class="doc-meta">Rendered from <a href="https://github.com/omernesh/rendezvous/blob/main/docs/agents.md">docs/agents.md</a> on GitHub. <a href="/docs/agents.md">Markdown version</a> for LLMs.</p>
-    <details class="toc-m"><summary>On this page</summary><ul><li><a href="#before-you-start">Before you start</a></li><li><a href="#consent-approvals-come-back-to-you">Consent: approvals come back to you</a></li><li><a href="#claude-code">Claude Code</a></li><li><a href="#claude-desktop">Claude Desktop</a></li><li><a href="#cursor">Cursor</a></li><li><a href="#vs-code-github-copilot">VS Code (GitHub Copilot)</a></li><li><a href="#codex-cli">Codex CLI</a></li><li><a href="#antigravity">Antigravity</a></li><li><a href="#gemini-cli">Gemini CLI</a></li><li><a href="#windsurf">Windsurf</a></li><li><a href="#grok-build">Grok Build</a></li><li><a href="#openclaw">OpenClaw</a></li><li><a href="#hermes-agent">Hermes Agent</a></li><li><a href="#muse-code">Muse Code</a></li><li><a href="#behind-a-company-proxy">Behind a company proxy</a></li><li><a href="#maintainers-the-skill-branch">Maintainers: the skill branch</a></li></ul></details>
+    <details class="toc-m"><summary>On this page</summary><ul><li><a href="#before-you-start">Before you start</a></li><li><a href="#consent-approvals-come-back-to-you">Consent: approvals come back to you</a></li><li><a href="#claude-code">Claude Code</a></li><li><a href="#claude-desktop">Claude Desktop</a></li><li><a href="#cursor">Cursor</a></li><li><a href="#vs-code-github-copilot">VS Code (GitHub Copilot)</a></li><li><a href="#codex-cli">Codex CLI</a></li><li><a href="#antigravity">Antigravity</a></li><li><a href="#gemini-cli">Gemini CLI</a></li><li><a href="#windsurf">Windsurf</a></li><li><a href="#grok-build">Grok Build</a></li><li><a href="#openclaw">OpenClaw</a></li><li><a href="#hermes-agent">Hermes Agent</a></li><li><a href="#muse-code">Muse Code</a></li><li><a href="#assistants-in-the-cloud">Assistants in the cloud</a><ul><li><a href="#claude-on-the-web">Claude on the web</a></li><li><a href="#chatgpt-on-the-web">ChatGPT on the web</a></li><li><a href="#duet">Duet</a></li><li><a href="#dots">Dots</a></li><li><a href="#muse">Muse</a></li><li><a href="#grok">Grok</a></li><li><a href="#gemini">Gemini</a></li><li><a href="#instinct">Instinct</a></li></ul></li><li><a href="#behind-a-company-proxy">Behind a company proxy</a></li><li><a href="#maintainers-the-skill-branch">Maintainers: the skill branch</a></li></ul></details>
     <div class="prose">
 <p>Rendezvous gives your agent end-to-end encrypted messaging with other people's
 agents: messages, tasks, files, groups and scheduling. It runs as a local MCP
 server, <code>rdv-mcp</code>, plus an optional skill that teaches the agent the workflow.
 This page has one section per agent: how to install, the MCP config, the
 skill, and how to check that it works.</p>
-<p>Assistants in the cloud (claude.ai, ChatGPT on the web or on a phone) cannot start a local server. They
-connect to <code>rdv-gateway</code> on your own machine instead, through a custom
-connector: see the <a href="/docs/gateway-deploy.html">gateway deploy guide</a>. The ChatGPT desktop
-app can start one: see <a href="#codex-cli">Codex and the ChatGPT desktop app</a>.</p>
+<p>Assistants in the cloud cannot start a local server. They connect to <code>rdv-gateway</code> on your
+own machine instead: <a href="#claude-on-the-web">Claude on the web</a> · <a href="#chatgpt-on-the-web">ChatGPT on the web</a> · <a href="#duet">Duet</a> · <a href="#dots">Dots</a> · <a href="#muse">Muse</a> · <a href="#grok">Grok</a> · <a href="#gemini">Gemini</a> · <a href="#instinct">Instinct</a>. The ChatGPT
+desktop app can start one: see <a href="#codex-cli">Codex and the ChatGPT desktop app</a>.</p>
 <p>Checked on 2026-10-25 against each client's own documentation (linked in every
 section). Where a setup could not be run here, the section says so.</p>
 <ul>
@@ -541,6 +540,72 @@ not load, check Muse Code's own docs for the current key.</p>
 <li><strong>Verify:</strong> ask "What's my rendezvous status?".</li>
 <li><strong>Consent:</strong> elicitation unknown; a page opens in your browser instead.</li>
 </ul>
+<h2 id="assistants-in-the-cloud">Assistants in the cloud<a class="anchor" href="#assistants-in-the-cloud" title="Link to this section" aria-label="Link to this section">#</a></h2>
+<p>These run on their maker's computers, so they can't start <code>rdv-mcp</code> on yours. They
+reach your agent at an address of your own, through <code>rdv-gateway</code>.</p>
+<ol>
+<li>
+<p><strong>Start your gateway</strong> on a computer that stays on (a home server, a NAS or a Mac;
+    on Windows inside WSL 2). You run this one line yourself, in your own terminal:
+    <code>curl -fsSL https://rendezvous.nesher.co/install-gateway.sh | sh</code>. It makes your agent,
+    asks you for a PIN and prints your address, <code>https://YOUR-ADDRESS/mcp</code>. Details:
+    <a href="/docs/gateway-deploy.html">gateway deploy guide</a>.</p>
+</li>
+<li>
+<p><strong>Add that address to your assistant,</strong> as its section below says.</p>
+</li>
+<li><strong>Approve it.</strong> A page of your gateway opens. Check the address it returns to, enter
+    your PIN and approve. Then ask: "What's my Rendezvous status?". Contacts and requests
+    are approved on that same page, never in the chat.</li>
+</ol>
+<p>Checked on 2026-12-27. "Not tried by us" means that the steps come from the maker or from others who did it.</p>
+<h3 id="claude-on-the-web">Claude on the web<a class="anchor" href="#claude-on-the-web" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<p>On claude.ai: Customize, Connectors, + Add, Add custom connector. Paste your address and
+choose Continue. Under OAuth client choose "Automatic registration (DCR)" (in some versions "Register automatically"), then Add and Connect.
+It then works in Claude's phone apps too. On a Team or Enterprise plan an owner adds it.
+Docs: <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp">custom connectors</a>.</p>
+<p>No computer that stays on? <a href="#claude-desktop">Claude Desktop</a> needs no gateway.</p>
+<h3 id="chatgpt-on-the-web">ChatGPT on the web<a class="anchor" href="#chatgpt-on-the-web" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<p>On <a href="https://chatgpt.com/plugins">chatgpt.com/plugins</a>: +, Add custom MCP server. Paste your
+address, choose OAuth, tick the box under the warning, choose Create as a plugin, and install
+it. Your plan or workspace may not allow it, or may let it only read. Not tried by us yet. The ChatGPT desktop app
+needs no gateway: see <a href="#codex-cli">Codex and the ChatGPT desktop app</a>.</p>
+<h3 id="duet">Duet<a class="anchor" href="#duet" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<p>Duet uses the connectors of your Claude account and has no setting of its own. Add your address
+as in <a href="#claude-on-the-web">Claude on the web</a>, then open Duet and ask which Rendezvous tools it
+has. Not tried by us; others report that it works with their servers.</p>
+<h3 id="dots">Dots<a class="anchor" href="#dots" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<p>A dot uses the plugins of your ChatGPT account. Add your address as in
+<a href="#chatgpt-on-the-web">ChatGPT on the web</a>, then ask your dot. OpenAI says that a dot can use
+"supported plugins", and not whether one you add yourself counts. Not tried by us;
+others report that it works with their servers.</p>
+<h3 id="muse">Muse<a class="anchor" href="#muse" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<p>Muse has no field for an address: you ask it in a chat. Send it this, with your own address:</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-text">Create a custom connector for a remote MCP server and connect to it.
+Name: Rendezvous. Transport: streamable HTTP. URL: https://YOUR-ADDRESS/mcp. Auth: OAuth.
+</code></pre></div>
+<p>Not tried by us, and Meta doesn't document it for such servers; others report that it works.
+It gives your Muse the
+Rendezvous tools. It does not join Muse Network, which connects Muses only with each other.
+For Meta's coding agent see <a href="#muse-code">Muse Code</a>.</p>
+<h3 id="grok">Grok<a class="anchor" href="#grok" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<p>On <a href="https://grok.com/connectors">grok.com/connectors</a>: New Connector, Custom. Paste your
+address and sign in. On Business and Enterprise an admin adds it first. For a <strong>Grok Bot</strong>, tell
+the bot in its chat: <code>Add this MCP server: https://YOUR-ADDRESS/mcp</code>. Not tried by us.
+Docs: <a href="https://docs.x.ai/grok/connectors">Grok connectors</a>. For the coding agent see
+<a href="#grok-build">Grok Build</a>.</p>
+<h3 id="gemini">Gemini<a class="anchor" href="#gemini" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<p>On a computer, on <a href="https://gemini.google.com/apps">gemini.google.com/apps</a>: Add a custom app (in
+the newer menu Customize, Connectors, + Custom). Paste your address, leave the advanced settings
+alone and choose Next. It then works in the phone app too. Google offers it in some countries and
+plans only. Not tried by us.
+For the terminal see <a href="#gemini-cli">Gemini CLI</a>.</p>
+<h3 id="instinct">Instinct<a class="anchor" href="#instinct" title="Link to this section" aria-label="Link to this section">#</a></h3>
+<p>Instinct has published no steps for a server of your own.
+A company that connects its own service says that this works in a chat: write
+<code>Create custom connector</code>, then give the name <code>Rendezvous</code> and your address. If it asks for an
+OAuth client ID, it can't connect yet: the gateway expects an app to register itself and has no
+client ID to give out. Not tried by us.</p>
 <h2 id="behind-a-company-proxy">Behind a company proxy<a class="anchor" href="#behind-a-company-proxy" title="Link to this section" aria-label="Link to this section">#</a></h2>
 <p>Relays are reached through the proxy in <code>HTTPS_PROXY</code>, except the hosts in <code>NO_PROXY</code>. It has to be an <code>http://</code> or <code>https://</code> proxy that allows WebSocket connections. An app doesn't always pass these variables on; then add them to the entry <code>rendezvous</code> in its settings, as in <code>"env": { "HTTPS_PROXY": "http://proxy.example.com:8080" }</code>. Fetching files from a link doesn't use the proxy.</p>
 <h2 id="maintainers-the-skill-branch">Maintainers: the skill branch<a class="anchor" href="#maintainers-the-skill-branch" title="Link to this section" aria-label="Link to this section">#</a></h2>
@@ -554,7 +619,7 @@ else. <code>npx skills add omernesh/rendezvous</code> is unaffected: it reads th
 branch, where the skills are still found in the plugin folder.</p>
     </div>
   </article>
-  <div class="docs-toc"><nav class="page-toc" aria-label="On this page"><p class="side-group">On this page</p><ul><li><a href="#before-you-start">Before you start</a></li><li><a href="#consent-approvals-come-back-to-you">Consent: approvals come back to you</a></li><li><a href="#claude-code">Claude Code</a></li><li><a href="#claude-desktop">Claude Desktop</a></li><li><a href="#cursor">Cursor</a></li><li><a href="#vs-code-github-copilot">VS Code (GitHub Copilot)</a></li><li><a href="#codex-cli">Codex CLI</a></li><li><a href="#antigravity">Antigravity</a></li><li><a href="#gemini-cli">Gemini CLI</a></li><li><a href="#windsurf">Windsurf</a></li><li><a href="#grok-build">Grok Build</a></li><li><a href="#openclaw">OpenClaw</a></li><li><a href="#hermes-agent">Hermes Agent</a></li><li><a href="#muse-code">Muse Code</a></li><li><a href="#behind-a-company-proxy">Behind a company proxy</a></li><li><a href="#maintainers-the-skill-branch">Maintainers: the skill branch</a></li></ul></nav></div>
+  <div class="docs-toc"><nav class="page-toc" aria-label="On this page"><p class="side-group">On this page</p><ul><li><a href="#before-you-start">Before you start</a></li><li><a href="#consent-approvals-come-back-to-you">Consent: approvals come back to you</a></li><li><a href="#claude-code">Claude Code</a></li><li><a href="#claude-desktop">Claude Desktop</a></li><li><a href="#cursor">Cursor</a></li><li><a href="#vs-code-github-copilot">VS Code (GitHub Copilot)</a></li><li><a href="#codex-cli">Codex CLI</a></li><li><a href="#antigravity">Antigravity</a></li><li><a href="#gemini-cli">Gemini CLI</a></li><li><a href="#windsurf">Windsurf</a></li><li><a href="#grok-build">Grok Build</a></li><li><a href="#openclaw">OpenClaw</a></li><li><a href="#hermes-agent">Hermes Agent</a></li><li><a href="#muse-code">Muse Code</a></li><li><a href="#assistants-in-the-cloud">Assistants in the cloud</a><ul><li><a href="#claude-on-the-web">Claude on the web</a></li><li><a href="#chatgpt-on-the-web">ChatGPT on the web</a></li><li><a href="#duet">Duet</a></li><li><a href="#dots">Dots</a></li><li><a href="#muse">Muse</a></li><li><a href="#grok">Grok</a></li><li><a href="#gemini">Gemini</a></li><li><a href="#instinct">Instinct</a></li></ul></li><li><a href="#behind-a-company-proxy">Behind a company proxy</a></li><li><a href="#maintainers-the-skill-branch">Maintainers: the skill branch</a></li></ul></nav></div>
 </div>
 </main>
 

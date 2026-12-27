@@ -13,6 +13,7 @@ export {
   CONTACT_LINK_SHOWS,
   CONTACT_LINK_TAKE_BACK,
   contactLinksOf,
+  SIGNATURE_HOW_TO,
   contactTarget,
   defaultGreeting,
   PROBE_GREETING,

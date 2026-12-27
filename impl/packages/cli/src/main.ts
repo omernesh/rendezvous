@@ -130,6 +130,13 @@ const COMMANDS: Record<string, Command> = {
     options: { qr: { type: 'string' } },
     run: cmd.contactLinkCmd,
   },
+  'contact signature': {
+    usage: 'rdv contact signature [--name "Alex Example"]',
+    summary: 'Your contact link as a ready signature for email, a website or a social profile, and where to paste it. Nothing is put anywhere for you',
+    args: 0,
+    options: { name: { type: 'string' } },
+    run: cmd.contactSignatureCmd,
+  },
   'contact pending': {
     usage: 'rdv contact pending',
     summary: 'List pending inbound requests, and answers to your topic probes awaiting confirmation',

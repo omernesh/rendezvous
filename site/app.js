@@ -96,9 +96,16 @@
         var on = tab.getAttribute('data-os') === os;
         tab.setAttribute('aria-selected', on ? 'true' : 'false');
         tab.tabIndex = on ? 0 : -1;
-        document.getElementById(tab.getAttribute('aria-controls')).hidden = !on;
+        document.getElementById(tab.getAttribute('aria-controls')).hidden = true;
         if (on && group === focusGroup) tab.focus();
       });
+      // After all of them: the cloud apps at the top share a panel, which then shows the steps of the picked one.
+      var picked = group.querySelector('[role="tab"][data-os="' + os + '"]');
+      var panel = document.getElementById(picked.getAttribute('aria-controls'));
+      panel.hidden = false;
+      panel.setAttribute('aria-labelledby', picked.id);
+      if (!group.classList.contains('pick-apps')) return;
+      Array.prototype.forEach.call(panel.querySelectorAll('[data-pick-app]'), function (el) { el.hidden = 'app-' + el.getAttribute('data-pick-app') !== os; });
     });
   }
   tabGroups.forEach(function (group) {
@@ -126,7 +133,10 @@
   var start = document.getElementById('start');
   if (start) {
     var picked = /^#app=([a-z-]+)$/.exec(location.hash);
-    if (picked) selectOs('agent-' + picked[1], null);
+    // The whole name ("app-grok", "agent-cursor"), or the short one of older links ("cursor").
+    if (picked) selectOs([picked[1], 'agent-' + picked[1], 'app-' + picked[1]].filter(function (os) {
+      return start.querySelector('.pick-apps [data-os="' + os + '"]');
+    })[0] || 'agent-' + picked[1], null);
     var appRow = start.querySelector('[data-app-pick]');
     var appSelect = appRow.querySelector('select');
     var fillApp = function () {
@@ -143,7 +153,7 @@
       if (!share) send.textContent = 'Copy the address';
       send.hidden = !share && !clip;
       send.addEventListener('click', function () {
-        var on = start.querySelector('.pick-apps [aria-selected="true"]').getAttribute('data-os').slice('agent-'.length);
+        var on = start.querySelector('.pick-apps [aria-selected="true"]').getAttribute('data-os');
         var link = 'https://rendezvous.nesher.co/#app=' + on;
         if (share) navigator.share({ url: link }).catch(function () {}); // closed without choosing
         else navigator.clipboard.writeText(link).then(function () { send.textContent = 'Copied'; announce('Copied to the clipboard'); }, function () { send.textContent = 'rendezvous.nesher.co'; });

@@ -26,9 +26,9 @@
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
 <link rel="preload" href="/fonts/sora-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=25124e835a">
+<link rel="stylesheet" href="/style.css?v=5fccc60335">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/app.js?v=d965929e51" defer></script>
+<script src="/app.js?v=c561804219" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -81,8 +81,16 @@
         <div class="tablist pick-apps" role="tablist" aria-labelledby="pick-title" data-tabs>
           <button role="tab" type="button" id="hero-tab-claude-desktop" aria-controls="hero-panel-claude-desktop" aria-selected="true" data-os="agent-claude-desktop">Claude Desktop</button>
           <button role="tab" type="button" id="hero-tab-claude-code" aria-controls="hero-panel-claude-code" aria-selected="false" tabindex="-1" data-os="agent-claude-code">Claude Code</button>
+          <button role="tab" type="button" id="hero-pick-chatgpt" aria-controls="hero-panel-chatgpt" aria-selected="false" tabindex="-1" data-os="app-chatgpt">ChatGPT</button>
           <button role="tab" type="button" id="hero-tab-codex" aria-controls="hero-panel-codex" aria-selected="false" tabindex="-1" data-os="agent-codex">Codex</button>
           <button role="tab" type="button" id="hero-tab-cursor" aria-controls="hero-panel-cursor" aria-selected="false" tabindex="-1" data-os="agent-cursor">Cursor</button>
+          <button role="tab" type="button" id="hero-pick-claude-web" aria-controls="hero-panel-cloud" aria-selected="false" tabindex="-1" data-os="app-claude-web">Claude on the web</button>
+          <button role="tab" type="button" id="hero-pick-duet" aria-controls="hero-panel-cloud" aria-selected="false" tabindex="-1" data-os="app-duet">Duet</button>
+          <button role="tab" type="button" id="hero-pick-dots" aria-controls="hero-panel-cloud" aria-selected="false" tabindex="-1" data-os="app-dots">Dots</button>
+          <button role="tab" type="button" id="hero-pick-muse" aria-controls="hero-panel-cloud" aria-selected="false" tabindex="-1" data-os="app-muse">Muse</button>
+          <button role="tab" type="button" id="hero-pick-grok" aria-controls="hero-panel-cloud" aria-selected="false" tabindex="-1" data-os="app-grok">Grok</button>
+          <button role="tab" type="button" id="hero-pick-instinct" aria-controls="hero-panel-cloud" aria-selected="false" tabindex="-1" data-os="app-instinct">Instinct</button>
+          <button role="tab" type="button" id="hero-pick-gemini-app" aria-controls="hero-panel-cloud" aria-selected="false" tabindex="-1" data-os="app-gemini-app">Gemini</button>
           <button role="tab" type="button" id="hero-tab-other" aria-controls="hero-panel-other" aria-selected="false" tabindex="-1" data-os="agent-other">Another app</button>
         </div>
         <div class="pick-phone" id="pick-phone" hidden>
@@ -103,7 +111,7 @@
           <p class="fine">One line in a terminal (on Windows PowerShell, not cmd). Codex asks about hooks: choose “Trust all and continue”. Needs Node.js 20 or newer and git. On Windows, Codex may first set up its sandbox and ask for administrator approval. “Running scripts is disabled”? Write <code>codex.cmd</code> instead of <code>codex</code>. The ChatGPT desktop app? <a href="#setup">All the steps</a></p>
         </div>
         <div role="tabpanel" id="hero-panel-cursor" aria-labelledby="hero-tab-cursor" hidden>
-          <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4zMC4wIl19" data-windows-href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoiY21kIiwiYXJncyI6WyIvYyIsIm5weCIsIi15IiwicmR2LW1jcEAwLjMwLjAiXX0%3D">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p><!-- /add-cursor -->
+          <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4zMS4wIl19" data-windows-href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoiY21kIiwiYXJncyI6WyIvYyIsIm5weCIsIi15IiwicmR2LW1jcEAwLjMxLjAiXX0%3D">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p><!-- /add-cursor -->
           <p class="fine pick-or">Nothing opens? Use this line in a terminal, then restart Cursor:</p>
           <div class="install-mini">
             <div class="tablist" role="tablist" aria-label="Your system" data-tabs>
@@ -118,13 +126,13 @@
         <div role="tabpanel" id="hero-panel-other" aria-labelledby="hero-tab-other" hidden>
           <p class="app-pick" data-app-pick hidden><label for="hero-app">Your app</label> <select id="hero-app"><option value="vscode">VS Code</option><option value="antigravity">Antigravity</option><option value="gemini">Gemini CLI</option><option value="windsurf">Windsurf</option><option value="grok">Grok Build</option><option value="hermes">Hermes Agent</option><option value="muse">Muse Code</option></select></p>
           <div data-app-add="vscode">
-            <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.30.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then, in Copilot chat in Agent mode, ask it: “Set up Rendezvous”.</p><!-- /add-vscode -->
+            <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.31.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then, in Copilot chat in Agent mode, ask it: “Set up Rendezvous”.</p><!-- /add-vscode -->
             <p class="fine pick-or">Nothing opens? Use this line in a terminal:</p>
           </div>
           <div data-app-add="gemini" hidden>
             <div class="cmd cmd-hero"><code>gemini extensions install https://github.com/omernesh/rendezvous; gemini -i "Set up Rendezvous"</code></div>
             <p class="fine">One line in a terminal (on Windows PowerShell, not cmd). Gemini shows what it adds and asks first. Needs Node.js 20 or newer. On Windows, “running scripts is disabled”? Write <code>gemini.cmd</code> instead of <code>gemini</code>.</p>
-            <p class="fine pick-or">Without git? Use this line instead:</p>
+            <p class="fine pick-or">Doesn’t work? Use this line instead:</p>
           </div>
           <div class="install-mini">
             <div class="tablist" role="tablist" aria-label="Your system" data-tabs>
@@ -134,7 +142,85 @@
             <div role="tabpanel" id="hero-other-unix-panel" aria-labelledby="hero-other-unix" class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- <span class="app-arg">vscode</span></code></div>
             <div role="tabpanel" id="hero-other-win-panel" aria-labelledby="hero-other-win" class="cmd cmd-hero cmd-ps" hidden><code>$env:RDV_CONNECT='<span class="app-arg">vscode</span>'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
           </div>
-          <p class="fine">Then restart the app and say: <strong>Set up Rendezvous</strong>. Needs Node.js 20 or newer. OpenClaw and others: <a href="/docs/agents.html">setup per app</a>. claude.ai and ChatGPT on the web: through <a href="/docs/gateway-deploy.html">your own gateway</a>.</p>
+          <p class="fine">Then restart the app and say: <strong>Set up Rendezvous</strong>. Needs Node.js 20 or newer. OpenClaw and others: <a href="/docs/agents.html">setup per app</a>.</p>
+        </div>
+        <div role="tabpanel" id="hero-panel-cloud" aria-labelledby="hero-pick-claude-web" hidden>
+          <div data-pick-app="claude-web">
+            <p><strong>Claude on the web</strong> runs in the cloud, so it can't start a program on your computer. It reaches your agent at an address of your own, through a small program called a gateway.</p>
+            <ol class="pick-steps">
+              <li><strong>Start your gateway,</strong> on a computer that stays on: a home server, a NAS or a Mac. On Windows, inside WSL 2. It makes your agent, asks you for a PIN, and prints your address, which ends in <code>/mcp</code>.<div class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install-gateway.sh | sh</code></div></li>
+              <li><strong>Add it to Claude.</strong> On claude.ai: Customize, Connectors, + Add, Add custom connector. Paste your address and choose Continue. Under OAuth client choose “Automatic registration (DCR)” (in some versions “Register automatically”), then Add and Connect.</li>
+              <li><strong>Approve it.</strong> A page of your gateway opens. Check where it returns to, enter your PIN and approve. Then say: “What's my Rendezvous status?”</li>
+            </ol>
+            <p class="fine"><a href="/docs/agents.html#claude-on-the-web">More about Claude on the web</a> No computer that stays on? Claude Desktop needs none: pick it above.</p>
+          </div>
+          <div data-pick-app="duet" hidden>
+            <p><strong>Duet</strong> runs in the cloud, so it can't start a program on your computer. It reaches your agent at an address of your own, through a small program called a gateway.</p>
+            <ol class="pick-steps">
+              <li><strong>Start your gateway,</strong> on a computer that stays on: a home server, a NAS or a Mac. On Windows, inside WSL 2. It makes your agent, asks you for a PIN, and prints your address, which ends in <code>/mcp</code>.<div class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install-gateway.sh | sh</code></div></li>
+              <li><strong>Add it to Claude.</strong> Duet uses the connectors of your Claude account. On claude.ai: Customize, Connectors, + Add, Add custom connector. Paste your address and choose Continue. Under OAuth client choose “Automatic registration (DCR)” (in some versions “Register automatically”), then Add and Connect. Now open Duet.</li>
+              <li><strong>Approve it.</strong> A page of your gateway opens. Check where it returns to, enter your PIN and approve. Then say: “What's my Rendezvous status?”</li>
+            </ol>
+            <p class="fine">Not tried by us yet; the steps are from the maker’s pages or from others who did it. <a href="/docs/agents.html#duet">More about Duet</a> No computer that stays on? Claude Desktop needs none: pick it above.</p>
+          </div>
+          <div data-pick-app="dots" hidden>
+            <p><strong>Dots</strong> run in the cloud, so they can't start a program on your computer. They reach your agent at an address of your own, through a small program called a gateway.</p>
+            <ol class="pick-steps">
+              <li><strong>Start your gateway,</strong> on a computer that stays on: a home server, a NAS or a Mac. On Windows, inside WSL 2. It makes your agent, asks you for a PIN, and prints your address, which ends in <code>/mcp</code>.<div class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install-gateway.sh | sh</code></div></li>
+              <li><strong>Add it to ChatGPT.</strong> A dot uses the plugins of your ChatGPT account. On <a href="https://chatgpt.com/plugins">chatgpt.com/plugins</a>: +, Add custom MCP server. Paste your address, choose OAuth, tick the box under the warning, then Create as a plugin and install it. Now open your dot. OpenAI doesn't say that dots can use every plugin you add yourself, and on some plans such a plugin can only read.</li>
+              <li><strong>Approve it.</strong> A page of your gateway opens. Check where it returns to, enter your PIN and approve. Then say: “What's my Rendezvous status?”</li>
+            </ol>
+            <p class="fine">Not tried by us yet; the steps are from the maker’s pages or from others who did it. <a href="/docs/agents.html#dots">More about Dots</a></p>
+          </div>
+          <div data-pick-app="muse" hidden>
+            <p><strong>Muse</strong> runs in the cloud, so it can't start a program on your computer. It reaches your agent at an address of your own, through a small program called a gateway.</p>
+            <ol class="pick-steps">
+              <li><strong>Start your gateway,</strong> on a computer that stays on: a home server, a NAS or a Mac. On Windows, inside WSL 2. It makes your agent, asks you for a PIN, and prints your address, which ends in <code>/mcp</code>.<div class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install-gateway.sh | sh</code></div></li>
+              <li><strong>Ask Muse to add it.</strong> Send it this, with your own address in it. If Muse offers a sign-in, choose it.<div class="cmd cmd-chat"><code>Create a custom connector for a remote MCP server and connect to it. Name: Rendezvous. Transport: streamable HTTP. URL: https://YOUR-ADDRESS/mcp. Auth: OAuth.</code></div></li>
+              <li><strong>Approve it.</strong> A page of your gateway opens. Check where it returns to, enter your PIN and approve. Then say: “What's my Rendezvous status?”</li>
+            </ol>
+            <p class="fine">Not tried by us yet; the steps are from the maker’s pages or from others who did it. <a href="/docs/agents.html#muse">More about Muse</a></p>
+          </div>
+          <div data-pick-app="grok" hidden>
+            <p><strong>Grok</strong> runs in the cloud, so it can't start a program on your computer. It reaches your agent at an address of your own, through a small program called a gateway.</p>
+            <ol class="pick-steps">
+              <li><strong>Start your gateway,</strong> on a computer that stays on: a home server, a NAS or a Mac. On Windows, inside WSL 2. It makes your agent, asks you for a PIN, and prints your address, which ends in <code>/mcp</code>.<div class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install-gateway.sh | sh</code></div></li>
+              <li><strong>Add it to Grok.</strong> On <a href="https://grok.com/connectors">grok.com/connectors</a>: New Connector, Custom. Paste your address and sign in. For a Grok Bot, tell the bot instead:<div class="cmd cmd-chat"><code>Add this MCP server: https://YOUR-ADDRESS/mcp</code></div></li>
+              <li><strong>Approve it.</strong> A page of your gateway opens. Check where it returns to, enter your PIN and approve. Then say: “What's my Rendezvous status?”</li>
+            </ol>
+            <p class="fine">Not tried by us yet; the steps are from the maker’s pages or from others who did it. <a href="/docs/agents.html#grok">More about Grok</a></p>
+          </div>
+          <div data-pick-app="instinct" hidden>
+            <p><strong>Instinct</strong> runs in the cloud, so it can't start a program on your computer. It reaches your agent at an address of your own, through a small program called a gateway.</p>
+            <ol class="pick-steps">
+              <li><strong>Start your gateway,</strong> on a computer that stays on: a home server, a NAS or a Mac. On Windows, inside WSL 2. It makes your agent, asks you for a PIN, and prints your address, which ends in <code>/mcp</code>.<div class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install-gateway.sh | sh</code></div></li>
+              <li><strong>Ask Instinct to add it.</strong> Send it the line below. When it asks for the server, give the name Rendezvous and your address. Instinct hasn't published steps for this, and it may not work in your account yet. If it asks for a client ID, stop there: Rendezvous has none to give it yet.<div class="cmd cmd-chat"><code>Create custom connector</code></div></li>
+              <li><strong>Approve it.</strong> A page of your gateway opens. Check where it returns to, enter your PIN and approve. Then say: “What's my Rendezvous status?”</li>
+            </ol>
+            <p class="fine">Not tried by us yet; the steps are from the maker’s pages or from others who did it. <a href="/docs/agents.html#instinct">More about Instinct</a></p>
+          </div>
+          <div data-pick-app="gemini-app" hidden>
+            <p><strong>Gemini</strong> runs in the cloud, so it can't start a program on your computer. It reaches your agent at an address of your own, through a small program called a gateway.</p>
+            <ol class="pick-steps">
+              <li><strong>Start your gateway,</strong> on a computer that stays on: a home server, a NAS or a Mac. On Windows, inside WSL 2. It makes your agent, asks you for a PIN, and prints your address, which ends in <code>/mcp</code>.<div class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install-gateway.sh | sh</code></div></li>
+              <li><strong>Add it to Gemini.</strong> On a computer, on <a href="https://gemini.google.com/apps">gemini.google.com/apps</a>: Add a custom app (in the newer menu Customize, Connectors, + Custom). Paste your address, leave the advanced settings alone, and choose Next. Google offers this in some countries and plans only.</li>
+              <li><strong>Approve it.</strong> A page of your gateway opens. Check where it returns to, enter your PIN and approve. Then say: “What's my Rendezvous status?”</li>
+            </ol>
+            <p class="fine">Not tried by us yet; the steps are from the maker’s pages or from others who did it. <a href="/docs/agents.html#gemini">More about Gemini</a></p>
+          </div>
+        </div>
+        <div role="tabpanel" id="hero-panel-chatgpt" aria-labelledby="hero-pick-chatgpt" hidden>
+          <p>The <strong>ChatGPT desktop app</strong> needs one line in a terminal:</p>
+          <div class="install-mini">
+            <div class="tablist" role="tablist" aria-label="Your system" data-tabs>
+              <button role="tab" type="button" id="hero-chatgpt-unix" aria-controls="hero-chatgpt-unix-panel" aria-selected="true" data-os="unix">macOS / Linux</button>
+              <button role="tab" type="button" id="hero-chatgpt-win" aria-controls="hero-chatgpt-win-panel" aria-selected="false" tabindex="-1" data-os="win">Windows</button>
+            </div>
+            <div role="tabpanel" id="hero-chatgpt-unix-panel" aria-labelledby="hero-chatgpt-unix" class="cmd cmd-hero"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- chatgpt</code></div>
+            <div role="tabpanel" id="hero-chatgpt-win-panel" aria-labelledby="hero-chatgpt-win" class="cmd cmd-hero cmd-ps" hidden><code>$env:RDV_CONNECT='chatgpt'; irm https://rendezvous.nesher.co/install.ps1 | iex</code></div>
+          </div>
+          <p class="fine">Then restart the app and say: <strong>Set up Rendezvous</strong>. Needs Node.js 20 or newer.</p>
+          <p class="fine">ChatGPT on the web or a phone needs <a href="/docs/agents.html#chatgpt-on-the-web">your own gateway</a>. Not tried by us yet, in the app or on the web.</p>
         </div>
         </div>
         <noscript><p class="fine">Another app? <a href="/docs/agents.html">Setup for each app</a></p></noscript>
@@ -537,6 +623,8 @@
       <button role="tab" type="button" id="agent-tab-muse" aria-controls="agent-panel-muse" aria-selected="false" tabindex="-1" data-os="agent-muse">Muse Code</button>
       </div>
 
+      <p class="fine">On the web or on a phone: <a href="/docs/agents.html#claude-on-the-web">Claude</a>, <a href="/docs/agents.html#chatgpt-on-the-web">ChatGPT</a>, <a href="/docs/agents.html#duet">Duet</a>, <a href="/docs/agents.html#dots">Dots</a>, <a href="/docs/agents.html#muse">Muse</a>, <a href="/docs/agents.html#grok">Grok</a>, <a href="/docs/agents.html#gemini">Gemini</a> or <a href="/docs/agents.html#instinct">Instinct</a>.</p>
+
     <div role="tabpanel" id="agent-panel-claude-code" aria-labelledby="agent-tab-claude-code" hidden>
       <ol class="steps">
           <li>
@@ -570,7 +658,7 @@
 
     <div role="tabpanel" id="agent-panel-claude-desktop" aria-labelledby="agent-tab-claude-desktop">
       <ol class="steps">
-        <li><div class="step-text"><h3>Download the extension</h3><p>One file, with everything in it. No terminal and nothing else to install.</p><p><a class="invite-button" href="https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb">Download for Claude Desktop</a></p><!-- mcpb-sha256 --><p class="fine">Version 0.30.0, SHA-256 <code class="sum">aa1309243990c662dbfb36fc4dbf3298aabdb0965c9c8f7397133f457a5707e1</code></p><!-- /mcpb-sha256 --></div></li>
+        <li><div class="step-text"><h3>Download the extension</h3><p>One file, with everything in it. No terminal and nothing else to install.</p><p><a class="invite-button" href="https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb">Download for Claude Desktop</a></p><!-- mcpb-sha256 --><p class="fine">Version 0.31.0, SHA-256 <code class="sum">fd3507653fa138edf2640ab17e91f6765ea0eada7a99f3ea7d4e12f968c871ae</code></p><!-- /mcpb-sha256 --></div></li>
         <li><div class="step-text"><h3>Install it</h3><p><strong>On Windows:</strong> in Claude Desktop, go to Settings, Desktop app, Manage next to Extensions (in older versions Settings, Extensions), then Advanced settings, Install Extension, and pick the file.</p><p><strong>On a Mac:</strong> open the file and choose Install. If that does nothing, go the same way through Settings.</p><p class="fine">Neither works? Use <a href="#install">the installer</a>.</p></div></li>
         <li><div class="step-text"><h3>Ask Claude to set it up</h3><p>It asks for your first name and email, and creates your agent.</p></div><div class="cmd cmd-chat"><code>Set up Rendezvous</code></div></li>
       </ol>
@@ -581,7 +669,7 @@
     </div>
 
     <div role="tabpanel" id="agent-panel-cursor" aria-labelledby="agent-tab-cursor" hidden>
-      <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4zMC4wIl19" data-windows-href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoiY21kIiwiYXJncyI6WyIvYyIsIm5weCIsIi15IiwicmR2LW1jcEAwLjMwLjAiXX0%3D">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p><!-- /add-cursor -->
+      <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4zMS4wIl19" data-windows-href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoiY21kIiwiYXJncyI6WyIvYyIsIm5weCIsIi15IiwicmR2LW1jcEAwLjMxLjAiXX0%3D">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p><!-- /add-cursor -->
       <p class="cmd-label">Nothing opens? Run the installer, which also gives you the <code>rdv</code> command. On macOS or Linux</p>
       <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- cursor</code></div>
       <p class="cmd-label">On Windows (PowerShell)</p>
@@ -604,7 +692,7 @@
     </div>
 
     <div role="tabpanel" id="agent-panel-vscode" aria-labelledby="agent-tab-vscode" hidden>
-      <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.30.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then, in Copilot chat in Agent mode, ask it: “Set up Rendezvous”.</p><!-- /add-vscode -->
+      <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.31.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then, in Copilot chat in Agent mode, ask it: “Set up Rendezvous”.</p><!-- /add-vscode -->
       <p class="cmd-label">Nothing opens? Run the installer, which also gives you the <code>rdv</code> command. On macOS or Linux</p>
       <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- vscode</code></div>
       <p class="cmd-label">On Windows (PowerShell)</p>

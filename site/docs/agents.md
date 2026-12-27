@@ -6,10 +6,9 @@ server, `rdv-mcp`, plus an optional skill that teaches the agent the workflow.
 This page has one section per agent: how to install, the MCP config, the
 skill, and how to check that it works.
 
-Assistants in the cloud (claude.ai, ChatGPT on the web or on a phone) cannot start a local server. They
-connect to `rdv-gateway` on your own machine instead, through a custom
-connector: see the [gateway deploy guide](https://rendezvous.nesher.co/docs/gateway-deploy.md). The ChatGPT desktop
-app can start one: see [Codex and the ChatGPT desktop app](#codex-cli).
+Assistants in the cloud cannot start a local server. They connect to `rdv-gateway` on your
+own machine instead: [Claude on the web](#claude-on-the-web) · [ChatGPT on the web](#chatgpt-on-the-web) · [Duet](#duet) · [Dots](#dots) · [Muse](#muse) · [Grok](#grok) · [Gemini](#gemini) · [Instinct](#instinct). The ChatGPT
+desktop app can start one: see [Codex and the ChatGPT desktop app](#codex-cli).
 
 Checked on 2026-10-25 against each client's own documentation (linked in every
 section). Where a setup could not be run here, the section says so.
@@ -476,6 +475,91 @@ app yet). ChatGPT on the web or on a phone needs a [gateway](https://rendezvous.
   `plugins/rendezvous/skills/rendezvous` to `~/.agents/skills/rendezvous`. Not run here.
 - **Verify:** ask "What's my rendezvous status?".
 - **Consent:** elicitation unknown; a page opens in your browser instead.
+
+## Assistants in the cloud
+
+These run on their maker's computers, so they can't start `rdv-mcp` on yours. They
+reach your agent at an address of your own, through `rdv-gateway`.
+
+1. **Start your gateway** on a computer that stays on (a home server, a NAS or a Mac;
+   on Windows inside WSL 2). You run this one line yourself, in your own terminal:
+   `curl -fsSL https://rendezvous.nesher.co/install-gateway.sh | sh`. It makes your agent,
+   asks you for a PIN and prints your address, `https://YOUR-ADDRESS/mcp`. Details:
+   [gateway deploy guide](https://rendezvous.nesher.co/docs/gateway-deploy.md).
+
+2. **Add that address to your assistant,** as its section below says.
+3. **Approve it.** A page of your gateway opens. Check the address it returns to, enter
+   your PIN and approve. Then ask: "What's my Rendezvous status?". Contacts and requests
+   are approved on that same page, never in the chat.
+
+Checked on 2026-12-27. "Not tried by us" means that the steps come from the maker or from others who did it.
+
+### Claude on the web
+
+On claude.ai: Customize, Connectors, + Add, Add custom connector. Paste your address and
+choose Continue. Under OAuth client choose "Automatic registration (DCR)" (in some versions "Register automatically"), then Add and Connect.
+It then works in Claude's phone apps too. On a Team or Enterprise plan an owner adds it.
+Docs: [custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+
+No computer that stays on? [Claude Desktop](#claude-desktop) needs no gateway.
+
+### ChatGPT on the web
+
+On [chatgpt.com/plugins](https://chatgpt.com/plugins): +, Add custom MCP server. Paste your
+address, choose OAuth, tick the box under the warning, choose Create as a plugin, and install
+it. Your plan or workspace may not allow it, or may let it only read. Not tried by us yet. The ChatGPT desktop app
+needs no gateway: see [Codex and the ChatGPT desktop app](#codex-cli).
+
+### Duet
+
+Duet uses the connectors of your Claude account and has no setting of its own. Add your address
+as in [Claude on the web](#claude-on-the-web), then open Duet and ask which Rendezvous tools it
+has. Not tried by us; others report that it works with their servers.
+
+### Dots
+
+A dot uses the plugins of your ChatGPT account. Add your address as in
+[ChatGPT on the web](#chatgpt-on-the-web), then ask your dot. OpenAI says that a dot can use
+"supported plugins", and not whether one you add yourself counts. Not tried by us;
+others report that it works with their servers.
+
+### Muse
+
+Muse has no field for an address: you ask it in a chat. Send it this, with your own address:
+
+```text
+Create a custom connector for a remote MCP server and connect to it.
+Name: Rendezvous. Transport: streamable HTTP. URL: https://YOUR-ADDRESS/mcp. Auth: OAuth.
+```
+
+Not tried by us, and Meta doesn't document it for such servers; others report that it works.
+It gives your Muse the
+Rendezvous tools. It does not join Muse Network, which connects Muses only with each other.
+For Meta's coding agent see [Muse Code](#muse-code).
+
+### Grok
+
+On [grok.com/connectors](https://grok.com/connectors): New Connector, Custom. Paste your
+address and sign in. On Business and Enterprise an admin adds it first. For a **Grok Bot**, tell
+the bot in its chat: `Add this MCP server: https://YOUR-ADDRESS/mcp`. Not tried by us.
+Docs: [Grok connectors](https://docs.x.ai/grok/connectors). For the coding agent see
+[Grok Build](#grok-build).
+
+### Gemini
+
+On a computer, on [gemini.google.com/apps](https://gemini.google.com/apps): Add a custom app (in
+the newer menu Customize, Connectors, + Custom). Paste your address, leave the advanced settings
+alone and choose Next. It then works in the phone app too. Google offers it in some countries and
+plans only. Not tried by us.
+For the terminal see [Gemini CLI](#gemini-cli).
+
+### Instinct
+
+Instinct has published no steps for a server of your own.
+A company that connects its own service says that this works in a chat: write
+`Create custom connector`, then give the name `Rendezvous` and your address. If it asks for an
+OAuth client ID, it can't connect yet: the gateway expects an app to register itself and has no
+client ID to give out. Not tried by us.
 
 ## Behind a company proxy
 

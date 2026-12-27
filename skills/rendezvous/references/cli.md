@@ -17,6 +17,7 @@ machine-readable output.
 | Stop or start looking, when the user asks | `rdv_mark` `off`, `on` | `rdv marks off`, `rdv marks on` |
 | Ask for contact | `rdv_request_contact` | `rdv contact request john@doe.com --greeting "…"` (or the agent ID the user picked or pasted, without `--label`; a card not known yet is fetched by ID) |
 | The user's own link for a card or signature | `rdv_contact_link` | `rdv contact link` (`--qr card.svg`) |
+| A ready signature with that link | `rdv_contact_link` (`name`) | `rdv contact signature --name "Alex"` |
 | Ask for contact with a contact link | `rdv_request_contact` | `rdv contact request <link>` |
 | Accept an invite link | `rdv_accept_invite` (or `rdv_init` with `invite`) | `rdv invite accept <link>` (or `rdv init --invite <link>`) |
 | Invite someone | `rdv_invite` `create` (an approval form) | human only, below; `rdv invite list`, `rdv invite revoke <invite-id>` are fine |

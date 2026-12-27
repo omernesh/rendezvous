@@ -257,6 +257,7 @@ import {
   ACCEPT_GREETING,
   CONTACT_LINK_SHOWS,
   CONTACT_LINK_TAKE_BACK,
+  SIGNATURE_HOW_TO,
   chatLine,
   contactLinksOf,
   contactTarget,
@@ -3094,12 +3095,12 @@ export class RdvMcpServer {
     }
   }
 
-  /** An invite link in what the assistant read (NOTES 187): told once, never accepted. True unless it is our own, or from somebody we know. */
+  /** An invite link in what the assistant read (NOTES 187): told once, never accepted. True the first time, unless it is our own or from somebody we know. */
   private async seeInvite(id: string, ref: string): Promise<boolean> {
     const state = this.home.readAgentState() as AgentState;
     const { contacts, blocked, pending, outstanding } = state.book;
     const known = id === state.card.id || Object.hasOwn(contacts, id) || blocked.includes(id) || Object.values(pending).some((p) => p.request.from === id) || Object.values(outstanding).some((o) => o.to === id);
-    if (seenInvite(this.home.dir, ref)) return !known;
+    if (seenInvite(this.home.dir, ref)) return false; // told once, also where rdv_mark passes it again (NOTES 188)
     if (!known) {
       await appendEvents(this.home, [{ event: 'invite-found', agent: id }]);
       await this.syncEvents();
@@ -3543,17 +3544,21 @@ export class RdvMcpServer {
       'rdv_contact_link',
       "Your user's own permanent contact link and its QR code, for a business card, an email signature, a website or a profile. " +
         'It does not expire, anyone may see it, and it grants nothing: whoever opens it can only ask for contact, and your user decides each time. ' +
+        'Also gives a ready signature, only when your user asks for one: never add it to their mail, website or profile by yourself. ' +
         'For one person they already trust, rdv_invite is better: that link connects at once. Needs a public card.',
-      {},
-      async () => {
-        const r = await this.withAgent(async (agent) => contactLinksOf(agent));
+      { name: z.string().max(64).optional().describe('For the signature: your user\'s name as they sign, if you know it. Without it the signature has no name') },
+      async (a) => {
+        const r = await this.withAgent(async (agent) => contactLinksOf(agent, a.name));
         return {
           ...r,
+          signature_how_to: SIGNATURE_HOW_TO,
           qr_image: CONTACT_QR_NOTE,
           note:
-            'Give your user the links exactly as returned. readable_link (when there is one) is for print and signatures: short, and it keeps working if they ever make a new agent with the same address. ' +
+            'Give your user the links exactly as returned. readable_link (when there is one) is for print: short, and it keeps working if they ever make a new agent with the same address. ' +
             'link, which the QR code holds, names this exact agent by its key, so only it can answer; if they print it, suggest a backup first (rdv_backup), since a new agent has a new key. ' +
-            `signature is a line ready for an email signature. Tell your user before they print or publish one: ${CONTACT_LINK_SHOWS} ${CONTACT_LINK_TAKE_BACK}`,
+            'For an email signature give them signature_page: it shows the signature, with a button that copies it with its formatting; add the steps for their mail program from signature_how_to. ' +
+            'signature is the same as plain text, signature_html is for a website, profile_line for a social profile. These use link, since assistants that read it recognize only that one. ' +
+            `Tell your user before they print or publish one: ${CONTACT_LINK_SHOWS} ${CONTACT_LINK_TAKE_BACK}`,
         };
       },
       { readOnlyHint: true },

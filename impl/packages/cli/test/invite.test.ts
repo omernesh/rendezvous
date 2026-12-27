@@ -49,6 +49,10 @@ describe('rdv invite', () => {
     const l = (await rdv(['contact', 'link', '--qr', file], john)).lines[0] as unknown as { link: string; readable_link: string };
     expect(l.readable_link).toBe('https://rendezvous.nesher.co/to#john.card@doe.com');
     expect(readFileSync(file, 'utf8')).toMatch(/^<svg /);
+    const sig = (await rdv(['contact', 'signature', '--name', 'John'], john)).lines[0] as unknown as Record<string, string>;
+    expect(sig.signature).toMatch(/^John\nMessage my AI agent: /);
+    for (const k of ['signature', 'signature_html', 'profile_line']) expect(sig[k]).toContain(l.link);
+    expect(sig.signature_page).toMatch(/\/qr#to\.[\w-]{46}&sign=John$/);
     const alex = join(root, 'card-alex');
     await rdv(['init', '--profile', 'alex', '--relay', relay.url], alex);
     expect((await rdv(['contact', 'request', l.link], alex)).lines[0]).toMatchObject({ event: 'request-sent', via: 'card' });
