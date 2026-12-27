@@ -19,7 +19,7 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - To find a time you need no calendar file: your assistant asks which times suit you and agrees by messages.
 
 ### Fixed
-- A message written while no relay can be reached is no longer called failed. It is kept and leaves by itself, so it isn't sent twice.
+- A message written while no relay can be reached is no longer called failed. It is kept and leaves by itself, also after a restart, so it isn't sent twice.
 - If the internet is away while your agent is set up, your public card goes out by itself later.
 - When a contact has ended the contact and you write to them again, your assistant says that, instead of suggesting a nickname.
 - After you send a result, your own inbox no longer says that the other side sent one.

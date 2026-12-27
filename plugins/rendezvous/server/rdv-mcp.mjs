@@ -40607,6 +40607,10 @@ var PlainSendRefused = class extends Error {
     this.name = "PlainSendRefused";
   }
 };
+var unsentIn = (list3) => {
+  const unsent2 = list3.filter((p) => p.unsent).length;
+  return unsent2 ? { unsent: unsent2 } : {};
+};
 function cardChange(previous, next) {
   const diff = (a, b) => ({ added: b.filter((x) => !a.includes(x)), removed: a.filter((x) => !b.includes(x)) });
   const caps = (c) => Array.isArray(c.capabilities) ? c.capabilities : [];
@@ -40769,7 +40773,7 @@ var Agent = class _Agent extends EventEmitter {
   start(opts = {}) {
     this.unsubscribers.push(this.transport.onEnvelopes(this.id, (raw) => this.enqueue(() => this.handleEnvelope(raw))));
     this.transport.setTrafficFilter?.((from) => !!this.book.contact(from));
-    const off = this.transport.onReconnect?.(() => {
+    const again = () => {
       if (this.resendQueued)
         return;
       this.resendQueued = true;
@@ -40777,9 +40781,10 @@ var Agent = class _Agent extends EventEmitter {
         this.resendQueued = false;
         await this.resendUnconfirmed();
       });
-    });
-    if (off)
-      this.unsubscribers.push(off);
+    };
+    for (const off of [this.transport.onReconnect?.(again), this.transport.onFirstConnect?.(again)])
+      if (off)
+        this.unsubscribers.push(off);
     if (opts.deliveryTimer !== false) {
       const every = Math.max(20, Math.min(1e3, this.receiptTiming.ackDelayMs));
       const timer = setInterval(() => {
@@ -41589,7 +41594,7 @@ var Agent = class _Agent extends EventEmitter {
   trackPending(peer, env, what) {
     const d = this.peerDelivery(peer);
     d.from ??= env.seq;
-    d.pending.push({ seq: env.seq, hash: envelopeHash(env), sent: env.created, tries: 0, ...what === null ? { internal: true } : what === "message" ? {} : { what } });
+    d.pending.push({ seq: env.seq, hash: envelopeHash(env), sent: env.created, tries: 0, unsent: true, ...what === null ? { internal: true } : what === "message" ? {} : { what } });
     if (d.pending.length <= OUTBOX_LIMIT)
       return;
     const gone = d.pending.splice(0, d.pending.length - OUTBOX_LIMIT).filter((p) => !p.unconfirmed);
@@ -41690,7 +41695,7 @@ var Agent = class _Agent extends EventEmitter {
     const env = this.outboxEnvelope(peer, hash2);
     if (!c || this.book.isBlocked(peer) || !env || isExpired(env, now))
       return false;
-    await this.transport.sendEnvelope(env, relaysOf(c.card));
+    await this.post(peer, env, relaysOf(c.card));
     return true;
   }
   /** Is that envelope of ours still there to be sent again? */
@@ -41703,7 +41708,7 @@ var Agent = class _Agent extends EventEmitter {
     let sent = 0;
     for (const e of envs) {
       try {
-        await this.transport.sendEnvelope(e, relays);
+        await this.post(peer, e, relays);
         sent++;
       } catch (err) {
         this.drop("resend failed", { peer, seq: e.seq, error: err instanceof Error ? err.message : String(err) });
@@ -41752,7 +41757,7 @@ var Agent = class _Agent extends EventEmitter {
         this.emit("delivery-resent", { peer, seqs: resend.map((e) => e.seq), reason: "retry" });
       }
       if (spent.length)
-        this.emit("delivery-unconfirmed", { peer, seqs: spent.map((p) => p.seq), since: spent[0].sent });
+        this.emit("delivery-unconfirmed", { peer, seqs: spent.map((p) => p.seq), since: spent[0].sent, ...unsentIn(spent) });
     }
     await this.goneTick(now);
   }
@@ -41813,7 +41818,7 @@ var Agent = class _Agent extends EventEmitter {
       if (d.flushed_at !== void 0 && now.getTime() - Date.parse(d.flushed_at) < t.retryAfterMs)
         continue;
       const due = d.pending.flatMap((p) => {
-        if (p.unconfirmed && (p.flushes ?? 0) >= t.maxRetries)
+        if (p.unconfirmed && !p.unsent && (p.flushes ?? 0) >= t.maxRetries)
           return [];
         const env = this.outboxEnvelope(peer, p.hash);
         return env ? [{ p, env }] : [];
@@ -42002,14 +42007,35 @@ var Agent = class _Agent extends EventEmitter {
       return void 0;
     return this.book.state.outstanding[requestRef].card_created;
   }
+  /** Hand an envelope of ours to the relays. From here on a relay may hold it, which `unsent` says until then. */
+  async post(peer, env, relays, send) {
+    if (send)
+      await send(env);
+    else
+      await this.transport.sendEnvelope(env, relays);
+    const p = this.delivery[peer]?.pending.find((x) => x.seq === env.seq && x.unsent);
+    if (p && p.hash === envelopeHash(env))
+      delete p.unsent;
+  }
   async deliver(peer, payload, relays, send) {
     const notice = payload.type === RESTORED_TYPE;
-    if (!notice && (this.channels.state[peer]?.restoreNotice === "due" || this.restoreNoticeStale(peer)))
-      await this.deliver(peer, this.restoredNotice(peer), relays, send);
+    if (!notice && (this.channels.state[peer]?.restoreNotice === "due" || this.restoreNoticeStale(peer))) {
+      const before = await this.seal(peer, this.restoredNotice(peer));
+      const env2 = await this.seal(peer, payload);
+      await this.post(peer, before, relays, send);
+      await this.post(peer, env2, relays, send);
+      return env2;
+    }
+    const env = await this.seal(peer, payload);
+    await this.post(peer, env, relays, send);
+    return env;
+  }
+  /** The next envelope of our chain to `peer`, in the outbox and saved, not sent yet. */
+  async seal(peer, payload) {
     const { seq, prev } = this.channels.nextOutbound(peer);
     const env = sealEnvelope(this.key, peer, payload, { seq, prev });
     this.channels.commitOutbound(peer, env);
-    if (notice)
+    if (payload.type === RESTORED_TYPE)
       this.channels.state[peer].restoreNotice = envelopeHash(env);
     const box = this.outbox[peer] ??= [];
     box.push(env);
@@ -42019,10 +42045,6 @@ var Agent = class _Agent extends EventEmitter {
       this.trackPending(peer, env, lostKind(payload.type));
     await this.beforeSend?.(this);
     this.emit("sent", peer, payload, env);
-    if (send)
-      await send(env);
-    else
-      await this.transport.sendEnvelope(env, relays);
     return env;
   }
   async issueGrant(request, binding, opts) {
@@ -42525,12 +42547,13 @@ var Agent = class _Agent extends EventEmitter {
       case "rdv/revoke": {
         const label = this.book.state.contacts[from]?.label;
         if (this.book.receiveRevoke(payload, this.id)) {
+          const unsent2 = (this.delivery[from]?.pending ?? []).filter((p) => p.unsent && !p.internal).length;
           this.groups.forgetPeer(from);
           delete this.delivery[from];
           delete this.sent[from];
           this.dropHeld(from);
           this.early = this.earlyToPersist().early ?? {};
-          this.emit("revoked", from, label);
+          this.emit("revoked", from, label, unsent2);
         }
         return;
       }
@@ -42688,7 +42711,7 @@ var Agent = class _Agent extends EventEmitter {
         const held = (this.outbox[from] ?? []).filter((e) => card || e.seq >= floor || (parseTimestamp(e.created) ?? 0) >= asked.since);
         for (const e of held) {
           if (e.seq >= lo && e.seq <= hi && !(replaced && envelopeHash(e) === replaced))
-            await this.transport.sendEnvelope(e, relays);
+            await this.post(from, e, relays);
         }
         if (!replaced)
           await this.sayGone(from, lo, hi, held, relays);
@@ -42780,7 +42803,7 @@ var Agent = class _Agent extends EventEmitter {
       const card = this.book.contact(from)?.card ?? this.groups.memberCard(from);
       if (card)
         for (const e of resend)
-          await this.transport.sendEnvelope(e, relaysOf(card));
+          await this.post(from, e, relaysOf(card));
     } catch (err) {
       this.drop("restored ack send failed", { peer: from, error: err instanceof Error ? err.message : String(err) });
     }
@@ -46011,7 +46034,7 @@ var wrapper_default = import_websocket.default;
 
 // packages/core/dist/transport/clock.js
 var seen = /* @__PURE__ */ new Map();
-var HOSTS = 16;
+var HOSTS = 256;
 var AGREE_MS = 6e4;
 function noteRelayDate(host2, date5, wall = Date.now(), steady = performance.now()) {
   const at = typeof date5 === "string" ? Date.parse(date5) : Number.NaN;
@@ -46022,8 +46045,8 @@ function noteRelayDate(host2, date5, wall = Date.now(), steady = performance.now
   if (seen.size > HOSTS)
     seen.delete(seen.keys().next().value);
 }
-function clockSkew(wall = Date.now(), steady = performance.now()) {
-  const now = [...seen.values()].filter((s2) => Math.abs(wall - s2.wall - (steady - s2.steady)) < AGREE_MS).map((s2) => s2.skew).sort((a, b) => a - b);
+function clockSkew(relays, wall = Date.now(), steady = performance.now()) {
+  const now = [...new Set(relays.map((r) => new URL(r).host))].flatMap((h) => seen.get(h) ?? []).filter((s2) => Math.abs(wall - s2.wall - (steady - s2.steady)) < AGREE_MS).map((s2) => s2.skew).sort((a, b) => a - b);
   if (now.length < 2)
     return void 0;
   const middle = now[Math.floor(now.length / 2)];
@@ -46341,6 +46364,8 @@ var NostrTransport = class {
   subscriptions = /* @__PURE__ */ new Set();
   /** Called when a listening relay is back after a drop (NOTES 98). */
   reconnectHandlers = /* @__PURE__ */ new Set();
+  firstHandlers = /* @__PURE__ */ new Set();
+  everUp = false;
   /** Echo check (NOTES 98): when each relay last delivered a real envelope (or EOSE) on our envelope subscription, the echo in flight per relay, misses in a row. */
   heard = /* @__PURE__ */ new Map();
   echoes = /* @__PURE__ */ new Map();
@@ -46482,8 +46507,12 @@ var NostrTransport = class {
               if (opts.echo && !left) {
                 this.heard.set(relay, Date.now());
                 const outage = downAt !== void 0 && Date.now() - downAt >= (this.opts.reconnectMinDownMs ?? 3e3);
+                if (!this.everUp) {
+                  this.everUp = true;
+                  this.tell(this.firstHandlers, relay);
+                }
                 if (forced || outage)
-                  this.emitReconnect(relay);
+                  this.tell(this.reconnectHandlers, relay);
                 forced = false;
                 downAt = void 0;
               }
@@ -46801,8 +46830,12 @@ var NostrTransport = class {
     this.reconnectHandlers.add(handler);
     return () => this.reconnectHandlers.delete(handler);
   }
-  emitReconnect(relay) {
-    for (const h of [...this.reconnectHandlers]) {
+  onFirstConnect(handler) {
+    this.firstHandlers.add(handler);
+    return () => this.firstHandlers.delete(handler);
+  }
+  tell(handlers, relay) {
+    for (const h of [...handlers]) {
       try {
         h(relay);
       } catch {
@@ -52305,10 +52338,10 @@ function resentText(r, label) {
   return `relay back: resent ${plural2(r.seqs.length, "message")} that ${who(r.peer, label)} had not confirmed yet`;
 }
 function unconfirmedView(u, label) {
-  return { event: "delivery-unconfirmed", peer: u.peer, label, seqs: u.seqs, since: u.since };
+  return { event: "delivery-unconfirmed", peer: u.peer, label, seqs: u.seqs, since: u.since, ...u.unsent ? { unsent: u.unsent } : {} };
 }
 function unconfirmedText(u, label) {
-  return `not confirmed delivered: ${plural2(u.seqs.length, "message")} to ${who(u.peer, label)} (first sent ${clean4(u.since)}), after every retry. Their agent may be offline: the relays keep it for 48 hours, and a later receipt is reported.`;
+  return `not confirmed delivered: ${plural2(u.seqs.length, "message")} to ${who(u.peer, label)} (first sent ${clean4(u.since)}), after every retry. ` + (u.unsent ? `${u.unsent === u.seqs.length ? "No relay could be reached, so it has" : `No relay could be reached for ${u.unsent} of them, so they have`} not left this computer yet: it leaves once one can be reached, while rdv listen runs.` : "Their agent may be offline: the relays keep it for 48 hours, and a later receipt is reported.");
 }
 function confirmedView(c, label) {
   return { event: "delivery-confirmed", peer: c.peer, label, seqs: c.seqs };
@@ -56587,7 +56620,8 @@ function noConnectionText(relays = [], opts = {}) {
   }
   return `${start}Check the internet connection first. If other sites work, ${opts.invited ? "those relays may be down for a while, or " : ""}this network ${opts.invited ? "may block" : "probably blocks"} outgoing WebSocket connections (wss, port 443): try again later or on another network, such as a phone hotspot. If this network needs a proxy, set HTTPS_PROXY for the app that starts Rendezvous.`;
 }
-function clockText(skew = clockSkew()) {
+function clockText(relays) {
+  const skew = clockSkew(relays);
   if (skew === void 0)
     return void 0;
   const min = Math.round(Math.abs(skew) / 6e4);
@@ -56893,7 +56927,7 @@ async function handleLocked(home, real, feed, opts, sweep, events, timeoutMs) {
       messageEvents.set(entry, ev);
       events.push(ev);
     });
-    agent.on("revoked", (peer, label) => events.push({ obj: { event: "revoked", peer, ...label !== void 0 ? { label } : {} }, human: `${label !== void 0 ? `${JSON.stringify(clean4(label))} (${clean4(peer)})` : clean4(peer)} removed you as a contact` }));
+    agent.on("revoked", (peer, label, unsent2) => events.push({ obj: { event: "revoked", peer, ...label !== void 0 ? { label } : {}, ...unsent2 ? { unsent: unsent2 } : {} }, human: `${label !== void 0 ? `${JSON.stringify(clean4(label))} (${clean4(peer)})` : clean4(peer)} removed you as a contact${unsent2 ? `; ${unsent2} message${unsent2 === 1 ? "" : "s"} to them never left this computer` : ""}` }));
     const labelOf2 = (peer) => agent.book.state.contacts[peer]?.label;
     agent.on("delivery-resent", (r) => events.push({ obj: resentView(r, labelOf2(r.peer)), human: resentText(r, labelOf2(r.peer)) }));
     agent.on("delivery-unconfirmed", (u) => events.push({ obj: unconfirmedView(u, labelOf2(u.peer)), human: unconfirmedText(u, labelOf2(u.peer)) }));
@@ -67714,15 +67748,17 @@ function toModelEvent(e, negotiating) {
     }
     case "delivery-unconfirmed": {
       const n = seqCount(e.seqs);
+      const left = Number.isSafeInteger(e.unsent) && Number(e.unsent) > 0 ? Math.min(Number(e.unsent), n) : 0;
       return {
         type: "delivery_unconfirmed",
+        ...left ? { never_left: left } : {},
         peer: agentId2(e.peer),
         fingerprint: fp(e.peer),
         local_label: typeof e.label === "string" ? safe4(e.label) : null,
         messages: n,
         first_sent: typeof e.since === "string" ? safe4(e.since) : null,
-        summary: `${n} message(s) to ${labelOr(e)} are not confirmed delivered after every retry; their agent may be offline.`,
-        next_step: "Tell your user in plain words that the message is not confirmed delivered yet (not that it failed): it stays on the relays for 48 hours and is sent again when a relay comes back; a later receipt arrives as delivery_confirmed. They may want to reach the person another way if it is urgent."
+        summary: left && left === n ? `${n} message(s) to ${labelOr(e)} have not left this computer yet: no relay could be reached.` : `${n} message(s) to ${labelOr(e)} are not confirmed delivered after every retry; ${left ? `${left} of them have not left this computer yet, because no relay could be reached.` : "their agent may be offline."}`,
+        next_step: left ? "Tell your user in plain words that this message is still on this computer because no relay could be reached, and leaves by itself once one can, while Rendezvous runs. Ask them to check the internet connection. Do not send it again." : "Tell your user in plain words that the message is not confirmed delivered yet (not that it failed): it stays on the relays for 48 hours and is sent again when a relay comes back; a later receipt arrives as delivery_confirmed. They may want to reach the person another way if it is urgent."
       };
     }
     case "delivery-confirmed": {
@@ -67848,7 +67884,8 @@ function toModelEvent(e, negotiating) {
         fingerprint: fp(e.peer),
         // What our user called them: the contact is gone, so nothing else can say who it was.
         local_label: typeof e.label === "string" ? safe4(e.label) : null,
-        next_step: "Tell your user once, by the local_label if there is one, that this person ended the contact: messages no longer reach them. A new contact needs a new request or invite."
+        ...Number.isSafeInteger(e.unsent) && Number(e.unsent) > 0 ? { never_left: Number(e.unsent) } : {},
+        next_step: `Tell your user once, by the local_label if there is one, that this person ended the contact: messages no longer reach them.${Number(e.unsent) > 0 ? " What your user wrote last (never_left) had not left this computer and never will: say so." : ""} A new contact needs a new request or invite.`
       };
     case "auto-approve-on":
       return {
@@ -68319,7 +68356,7 @@ function updateCheckFromEnv(env, kind) {
 var INBOX_URI = "rdv://inbox";
 var INSTALLED_CLI = fileURLToPath3(new URL("../../../cli/dist/src/bin.js", import.meta.url));
 var hasInstalledCli = () => existsSync14(INSTALLED_CLI) && npmCopy(INSTALLED_CLI) !== "npx";
-var DELIVERY_NOTE = `Delivery: a contact whose agent confirms delivery sends a receipt for what it holds. rdv_send says "delivery": "pending" until it comes, and rdv_status shows per contact what is delivered, still waiting, or not confirmed. Unconfirmed messages are sent again on their own, and again whenever a relay comes back ("delivery_resent"). A "delivery_unconfirmed" event means a message got no receipt after every retry (about half an hour): tell your user in plain words, e.g. "your message to John is not confirmed delivered yet; his agent may be offline", never that it failed or was lost: it stays on the relays for 48 hours and a later receipt comes as "delivery_confirmed". Only "delivery_expired" means it never arrived: offer to send it again. "delivery": "untracked" means that contact's agent does not send receipts, so sent is all anyone can know.`;
+var DELIVERY_NOTE = `Delivery: a contact whose agent confirms delivery sends a receipt for what it holds. rdv_send says "delivery": "pending" until it comes, and rdv_status shows per contact what is delivered, still waiting, or not confirmed. Unconfirmed messages are sent again on their own, and again whenever a relay comes back ("delivery_resent"). A "delivery_unconfirmed" event means a message got no receipt after every retry (about half an hour): tell your user in plain words, e.g. "your message to John is not confirmed delivered yet; his agent may be offline", never that it failed or was lost: it stays on the relays for 48 hours and a later receipt comes as "delivery_confirmed". With "never_left" in the event, no relay could be reached: the message is still on this computer and leaves once one can. Only "delivery_expired" means it never arrived: offer to send it again. "delivery": "untracked" means that contact's agent does not send receipts, so sent is all anyone can know.`;
 var INVITE_LINK_NOTE = 'Invite links: give your user the url and share_text of rdv_invite exactly as returned, in full, the link on its own line or in a code block. Never shorten, abbreviate, summarize or re-type a link, and never put "\u2026" in it: a cut link does not work. When your user gives you an invite link that looks cut (it contains "\u2026" or "...", or is much shorter than a full link of about 106 characters), or rdv_accept_invite says it looks cut off, ask them for the full link, exactly as it was sent; never guess the missing part.';
 var PHRASE_TIERS = ["friend", "colleague", "business", "stranger"];
 var INVITE_WAIT_MS = 1e4;
@@ -68667,7 +68704,7 @@ function resolveLabel(agent, to, home) {
   if (hits.length === 1)
     return hits[0].peer;
   if (hits.length === 0) {
-    const ended = endedContact(home, to);
+    const ended = endedContact(home, agent, to);
     if (ended !== void 0) {
       throw new ToolError(`"${safe4(to)}" is no contact any more: they ended the contact on ${ended.slice(0, 10)}, so nothing was sent and messages no longer reach them. Tell your user. If they want to be in contact again, they can ask (rdv_request_contact) or send an invite link (rdv_invite); the other side decides.`);
     }
@@ -68676,9 +68713,10 @@ function resolveLabel(agent, to, home) {
   }
   throw new ToolError(`${hits.length} contacts are labeled or nicknamed "${safe4(to)}" (fingerprints ${hits.map((c) => safe4(fingerprint(c.peer))).join(", ")}). Nothing was sent. Ask your user which fingerprint they mean and send with agent_id.`);
 }
-function endedContact(home, to) {
+function endedContact(home, agent, to) {
   const wanted = new Set(nameKeys(to));
-  return readEvents(home).filter(({ obj }) => obj.event === "revoked" && typeof obj.label === "string" && nameKeys(obj.label).some((k) => wanted.has(k))).pop()?.ts;
+  const last = readEvents(home).filter(({ obj }) => obj.event === "revoked" && typeof obj.label === "string" && nameKeys(obj.label).some((k) => wanted.has(k))).pop();
+  return last && !agent.channels.state[String(last.obj.peer)]?.outRevoke ? last.ts : void 0;
 }
 var NOT_NEEDED_NOTE = "This changed while the approval page was open and no longer needed your user's decision: it ran as you asked, and their answer decided nothing. Tell them that, and do not say they approved it.";
 var GENERIC_ERROR = "Something failed while handling an inbound item; the details are in the rdv-mcp server log (stderr).";
@@ -69392,6 +69430,15 @@ var RdvMcpServer = class {
     const clock = this.deliveryClock = new DeliveryClock(this.home, () => this.enqueue(() => {
     }));
     let reconnectQueued = false;
+    const relayBack = () => {
+      if (reconnectQueued)
+        return;
+      reconnectQueued = true;
+      this.enqueue((t) => {
+        reconnectQueued = false;
+        t.feedReconnect();
+      });
+    };
     real.setTrafficFilter?.(contactFilter(this.home));
     this.unsubs = [
       // Junk (unopenable envelopes, invalid topic docs) never takes the lock or reaches the log (M1).
@@ -69399,15 +69446,10 @@ var RdvMcpServer = class {
         if (!isJunk(boot.key, { envelope: raw }))
           this.enqueue((t) => t.feedEnvelope(raw));
       }),
-      real.onReconnect?.(() => {
-        if (reconnectQueued)
-          return;
-        reconnectQueued = true;
-        this.enqueue((t) => {
-          reconnectQueued = false;
-          t.feedReconnect();
-        });
-      }) ?? (() => {
+      real.onReconnect?.(relayBack) ?? (() => {
+      }),
+      // After a start too: what ran out of retries while no relay was there waits for exactly this (NOTES 190).
+      real.onFirstConnect?.(relayBack) ?? (() => {
       }),
       () => clock.stop(),
       () => {
@@ -71259,7 +71301,7 @@ ${approveNote(mcp.server.getClientVersion()?.name, form.properties)}`, requested
   withClock(tool, v) {
     if (typeof v !== "object" || v === null || Array.isArray(v))
       return v;
-    const text2 = clockText();
+    const text2 = this.home.initialized() ? clockText(this.home.readConfig().relays) : void 0;
     if (text2 === void 0 || tool !== "rdv_status" && Date.now() - this.clockSaid < 36e5)
       return v;
     this.clockSaid = Date.now();

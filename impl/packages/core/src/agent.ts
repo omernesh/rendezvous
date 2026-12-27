@@ -44,6 +44,7 @@ import {
   deliveryOf,
   deliverySummary,
   type PeerDelivery,
+  type PendingEnvelope,
   REACK_DAILY_CAP,
   REACK_DAY_MS,
   RECEIPT_TIMING,
@@ -242,7 +243,13 @@ export interface DeliveryResent extends DeliveryNews {
 /** Still no receipt after every retry; `since`: when the oldest of them was sent. The owner is told. */
 export interface DeliveryUnconfirmed extends DeliveryNews {
   since: string;
+  /** How many of them no relay ever took. Absent: none. */
+  unsent?: number;
 }
+const unsentIn = (list: readonly PendingEnvelope[]): { unsent?: number } => {
+  const unsent = list.filter((p) => p.unsent).length;
+  return unsent ? { unsent } : {};
+};
 
 /** A peer restored its agent from a backup and re-based its chain to us (NOTES 91). */
 export interface ContactRestored {
@@ -438,8 +445,8 @@ export interface AgentEvents {
   /** A contact sent its newer card (`rdv/card-update`): we now reach it on its relays and see its capabilities. Nothing the human approved changed. */
   'card-update': [CardUpdate];
   message:[peer: string, payload: Payload, envelope: Envelope];
-  /** `label`: what our human called them; the contact itself is gone by now. */
-  revoked: [peer: string, label?: string];
+  /** `label`: what our human called them; the contact itself is gone by now. `unsent`: messages to them that no relay ever took. */
+  revoked: [peer: string, label?: string, unsent?: number];
   /**
    * We revoked a contact's grant for gross abuse of per-capability limits
    * (§5.3 (b)); an `rdv/revoke` went to the peer. Distinct from `revoked`
@@ -622,7 +629,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     this.unsubscribers.push(this.transport.onEnvelopes(this.id, (raw) => this.enqueue(() => this.handleEnvelope(raw))));
     // Only a contact's envelope proves the relay delivers (the echo check, NOTES 98).
     this.transport.setTrafficFilter?.((from) => !!this.book.contact(from));
-    const off = this.transport.onReconnect?.(() => {
+    const again = () => {
       // Several relays coming back at once make one pass.
       if (this.resendQueued) return;
       this.resendQueued = true;
@@ -630,8 +637,8 @@ export class Agent extends EventEmitter<AgentEvents> {
         this.resendQueued = false;
         await this.resendUnconfirmed();
       });
-    });
-    if (off) this.unsubscribers.push(off);
+    };
+    for (const off of [this.transport.onReconnect?.(again), this.transport.onFirstConnect?.(again)]) if (off) this.unsubscribers.push(off);
     if (opts.deliveryTimer !== false) {
       const every = Math.max(20, Math.min(1000, this.receiptTiming.ackDelayMs));
       const timer = setInterval(() => {
@@ -1469,7 +1476,7 @@ export class Agent extends EventEmitter<AgentEvents> {
   private trackPending(peer: string, env: Envelope, what: LostKind | null): void {
     const d = this.peerDelivery(peer);
     d.from ??= env.seq;
-    d.pending.push({ seq: env.seq, hash: envelopeHash(env), sent: env.created, tries: 0, ...(what === null ? { internal: true as const } : what === 'message' ? {} : { what }) });
+    d.pending.push({ seq: env.seq, hash: envelopeHash(env), sent: env.created, tries: 0, unsent: true, ...(what === null ? { internal: true as const } : what === 'message' ? {} : { what }) });
     if (d.pending.length <= OUTBOX_LIMIT) return;
     // Out of the outbox too, so it can no longer be resent: say so rather than forget it.
     const gone = d.pending.splice(0, d.pending.length - OUTBOX_LIMIT).filter((p) => !p.unconfirmed);
@@ -1561,7 +1568,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     const c = this.book.contact(peer, now);
     const env = this.outboxEnvelope(peer, hash);
     if (!c || this.book.isBlocked(peer) || !env || isExpired(env, now)) return false;
-    await this.transport.sendEnvelope(env, relaysOf(c.card));
+    await this.post(peer, env, relaysOf(c.card));
     return true;
   }
 
@@ -1576,7 +1583,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     let sent = 0;
     for (const e of envs) {
       try {
-        await this.transport.sendEnvelope(e, relays);
+        await this.post(peer, e, relays);
         sent++;
       } catch (err) {
         this.drop('resend failed', { peer, seq: e.seq, error: err instanceof Error ? err.message : String(err) });
@@ -1623,7 +1630,7 @@ export class Agent extends EventEmitter<AgentEvents> {
       if (resend.length && (await this.republish(peer, resend, relays))) {
         this.emit('delivery-resent', { peer, seqs: resend.map((e) => e.seq), reason: 'retry' });
       }
-      if (spent.length) this.emit('delivery-unconfirmed', { peer, seqs: spent.map((p) => p.seq), since: spent[0].sent });
+      if (spent.length) this.emit('delivery-unconfirmed', { peer, seqs: spent.map((p) => p.seq), since: spent[0].sent, ...unsentIn(spent) });
     }
     await this.goneTick(now);
   }
@@ -1682,7 +1689,8 @@ export class Agent extends EventEmitter<AgentEvents> {
       if (!c || this.book.isBlocked(peer) || d.pending.length === 0) continue;
       if (d.flushed_at !== undefined && now.getTime() - Date.parse(d.flushed_at) < t.retryAfterMs) continue;
       const due = d.pending.flatMap((p) => {
-        if (p.unconfirmed && (p.flushes ?? 0) >= t.maxRetries) return [];
+        // What no relay ever took is tried however often it takes.
+        if (p.unconfirmed && !p.unsent && (p.flushes ?? 0) >= t.maxRetries) return [];
         const env = this.outboxEnvelope(peer, p.hash);
         // An expired one goes too: it closes the gap there, and we hear that it is lost (NOTES 147).
         return env ? [{ p, env }] : [];
@@ -1865,24 +1873,44 @@ export class Agent extends EventEmitter<AgentEvents> {
     return this.book.state.outstanding[requestRef].card_created;
   }
 
+  /** Hand an envelope of ours to the relays. From here on a relay may hold it, which `unsent` says until then. */
+  private async post(peer: string, env: Envelope, relays: string[], send?: (env: Envelope) => Promise<unknown>): Promise<void> {
+    if (send) await send(env);
+    else await this.transport.sendEnvelope(env, relays);
+    const p = this.delivery[peer]?.pending.find((x) => x.seq === env.seq && x.unsent);
+    if (p && p.hash === envelopeHash(env)) delete p.unsent;
+  }
+
   private async deliver(peer: string, payload: { type: string }, relays: string[], send?: (env: Envelope) => Promise<unknown>): Promise<Envelope> {
     // After a restore, the first envelope to each peer is our notice (NOTES 91), whatever we send.
     const notice = payload.type === RESTORED_TYPE;
     // The notice goes the same way as what it precedes: through `send` when given (an invite's guarded, per-call
     // connections; never the transport to relays someone else named, review of PR #120).
-    if (!notice && (this.channels.state[peer]?.restoreNotice === 'due' || this.restoreNoticeStale(peer))) await this.deliver(peer, this.restoredNotice(peer), relays, send);
+    if (!notice && (this.channels.state[peer]?.restoreNotice === 'due' || this.restoreNoticeStale(peer))) {
+      // Both are sealed and saved before either leaves: with no relay the notice fails, and what follows it is kept all the same (NOTES 190).
+      const before = await this.seal(peer, this.restoredNotice(peer));
+      const env = await this.seal(peer, payload);
+      await this.post(peer, before, relays, send);
+      await this.post(peer, env, relays, send);
+      return env;
+    }
+    const env = await this.seal(peer, payload);
+    await this.post(peer, env, relays, send);
+    return env;
+  }
+
+  /** The next envelope of our chain to `peer`, in the outbox and saved, not sent yet. */
+  private async seal(peer: string, payload: { type: string }): Promise<Envelope> {
     const { seq, prev } = this.channels.nextOutbound(peer);
     const env = sealEnvelope(this.key, peer, payload, { seq, prev });
     this.channels.commitOutbound(peer, env);
-    if (notice) this.channels.state[peer].restoreNotice = envelopeHash(env); // saved by beforeSend, with the envelope
+    if (payload.type === RESTORED_TYPE) this.channels.state[peer].restoreNotice = envelopeHash(env); // saved by beforeSend, with the envelope
     const box = (this.outbox[peer] ??= []);
     box.push(env);
     if (box.length > OUTBOX_LIMIT) box.splice(0, box.length - OUTBOX_LIMIT);
     if (this.tracksDelivery(peer)) this.trackPending(peer, env, lostKind(payload.type));
     await this.beforeSend?.(this);
     this.emit('sent', peer, payload as Payload, env);
-    if (send) await send(env);
-    else await this.transport.sendEnvelope(env, relays);
     return env;
   }
 
@@ -2366,12 +2394,14 @@ export class Agent extends EventEmitter<AgentEvents> {
       case 'rdv/revoke': {
         const label = this.book.state.contacts[from]?.label;
         if (this.book.receiveRevoke(payload, this.id)) {
+          // What the owner wrote and no relay ever took: it never left, and never will.
+          const unsent = (this.delivery[from]?.pending ?? []).filter((p) => p.unsent && !p.internal).length;
           this.groups.forgetPeer(from);
           delete this.delivery[from];
           delete this.sent[from];
           this.dropHeld(from);
           this.early = this.earlyToPersist().early ?? {};
-          this.emit('revoked', from, label);
+          this.emit('revoked', from, label, unsent);
         }
         return;
       }
@@ -2509,7 +2539,7 @@ export class Agent extends EventEmitter<AgentEvents> {
         // Not a contact: our revoke, and what we sealed since we asked again. Never what we wrote before.
         const held = (this.outbox[from] ?? []).filter((e) => card || e.seq >= floor || (parseTimestamp(e.created) ?? 0) >= asked!.since);
         for (const e of held) {
-          if (e.seq >= lo && e.seq <= hi && !(replaced && envelopeHash(e) === replaced)) await this.transport.sendEnvelope(e, relays);
+          if (e.seq >= lo && e.seq <= hi && !(replaced && envelopeHash(e) === replaced)) await this.post(from, e, relays);
         }
         if (!replaced) await this.sayGone(from, lo, hi, held, relays);
         return;
@@ -2603,7 +2633,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     try {
       await this.deliverTo(from, ack);
       const card = this.book.contact(from)?.card ?? this.groups.memberCard(from);
-      if (card) for (const e of resend) await this.transport.sendEnvelope(e, relaysOf(card));
+      if (card) for (const e of resend) await this.post(from, e, relaysOf(card));
     } catch (err) {
       this.drop('restored ack send failed', { peer: from, error: err instanceof Error ? err.message : String(err) });
     }

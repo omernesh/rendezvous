@@ -6580,17 +6580,29 @@ strangers from zero, and what a person is told when something fails.
   leaves on the retry clock or when a relay is back. `rdv_send` said "failed", so
   an assistant would send it twice. It now says `sent: false, kept: true`. Only
   for contacts whose agent sends receipts: without them nothing is sent again.
+  After a restore the `rdv/restored` notice goes first; both are now sealed and
+  saved before either is sent, so a notice that fails no longer takes the
+  message with it.
+- **What never left leaves at the first connection after a start.** After the
+  last retry only a relay that came *back* sent it again, and the first
+  connection of a new start is none (`onFirstConnect`). `unsent` on a pending
+  envelope says that no relay ever took it: it is tried on every reconnect,
+  `delivery_unconfirmed` says it is still on this computer (`never_left`)
+  instead of "on the relays for 48 hours", and so does the event when the
+  contact ends meanwhile.
 - **A public card that setup could not publish goes out later by itself.** The
   file `card-due` in the home remembers it. The owner said yes to the public card
   at setup; if they take the yes back before it is out, nothing is published.
 - **A wrong clock is noticed.** An envelope or a request from more than five
   minutes in the future is dropped, and nobody was told. The `Date` header of a
   relay's answer when a connection opens shows it, with no request of ours. It
-  counts when more than half of the relays, at least two, agree, and only as long
+  counts when more than half of our own relays, at least two, agree (those a
+  contact's card names are asked too, but have no say), and only as long
   as the computer neither slept nor had its clock set since. `clock_wrong` stands
   in `rdv_status`, and once an hour in other results. No rule about times changes.
 - **A contact who ended the contact** is named as such when the user writes to
-  that name again; before, the error suggested adding a nickname.
+  that name again; before, the error suggested adding a nickname. Not when they
+  became contacts again and the user ended it.
 - **`label` with an agent ID or a contact link** no longer refuses the request.
   It is still not set (NOTES 62): `name_later` says to offer `rdv_label` once
   they are connected.

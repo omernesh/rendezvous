@@ -402,8 +402,8 @@ async function handleLocked(
         messageEvents.set(entry, ev);
         events.push(ev);
       });
-      agent.on('revoked', (peer, label) =>
-        events.push({ obj: { event: 'revoked', peer, ...(label !== undefined ? { label } : {}) }, human: `${label !== undefined ? `${JSON.stringify(clean(label))} (${clean(peer)})` : clean(peer)} removed you as a contact` }),
+      agent.on('revoked', (peer, label, unsent) =>
+        events.push({ obj: { event: 'revoked', peer, ...(label !== undefined ? { label } : {}), ...(unsent ? { unsent } : {}) }, human: `${label !== undefined ? `${JSON.stringify(clean(label))} (${clean(peer)})` : clean(peer)} removed you as a contact${unsent ? `; ${unsent} message${unsent === 1 ? '' : 's'} to them never left this computer` : ''}` }),
       );
       // Delivery receipts (issue #104, NOTES 98): what contacts did not confirm, resent or reported.
       const labelOf = (peer: string) => agent.book.state.contacts[peer]?.label;
@@ -723,20 +723,23 @@ export async function listen(home: Home, out: Output, opts: ListenOptions): Prom
   let topicUnsub = onTopics(topics);
   // A listening relay is back: one reconnect item, however many relays return together.
   let reconnectQueued = false;
+  const relayBack = () => {
+    if (reconnectQueued) return;
+    reconnectQueued = true;
+    enqueue((t) => {
+      reconnectQueued = false;
+      t.feedReconnect();
+    });
+  };
   // The echo check counts only our contacts' envelopes as traffic (NOTES 98).
   real.setTrafficFilter?.(contactFilter(home));
   const unsubs = [
     real.onEnvelopes(boot.id, (raw) => {
       if (!isJunk(boot.key, { envelope: raw })) enqueue((t) => t.feedEnvelope(raw));
     }),
-    real.onReconnect?.(() => {
-      if (reconnectQueued) return;
-      reconnectQueued = true;
-      enqueue((t) => {
-        reconnectQueued = false;
-        t.feedReconnect();
-      });
-    }) ?? (() => {}),
+    real.onReconnect?.(relayBack) ?? (() => {}),
+    // After a start too: what ran out of retries while no relay was there waits for exactly this (NOTES 190).
+    real.onFirstConnect?.(relayBack) ?? (() => {}),
     () => clock.stop(),
     () => topicUnsub(),
     // Relays changed while we run (rdv relays): move the transport there, subscriptions included.

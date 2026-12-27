@@ -59,6 +59,39 @@ describe('no relay', () => {
     await waitEvent(john.s, (e) => JSON.stringify(e).includes('while the relay is away'), 'the message', 30_000);
   }, 60_000);
 
+  it('after a night without a relay, the message leaves at the first connection of the next start', async () => {
+    const r = await relayOn();
+    const port = Number(new URL(r.url).port);
+    const alex = await side('alex', r.url);
+    const john = await side('john', r.url);
+    await ok(alex.s, 'rdv_request_contact', { target: john.id });
+    const req = await waitEvent(john.s, (e) => e.type === 'contact_request', 'the request', 10_000);
+    await ok(john.s, 'rdv_grant', { request_id: req.request_id, confirm_phrase: phraseFromHumanLog(john.s, req.request_id) });
+    await waitEvent(alex.s, (e) => e.type === 'contact', 'the contact', 10_000);
+    await r.close();
+    expect(await ok(alex.s, 'rdv_send', { agent_id: john.id, payload: note('from last evening') })).toMatchObject({ kept: true });
+    await alex.s.close();
+    // Its retries are spent.
+    const { home } = alex.s;
+    const state = home.readAgentState();
+    for (const p of state.delivery![john.id].pending) p.unconfirmed = true;
+    home.writeAgentState(state);
+    await relayOn(port);
+    sides.push(await makeSide('alex', join(root, 'alex')));
+    await waitEvent(john.s, (e) => JSON.stringify(e).includes('from last evening'), 'the message', 30_000);
+  }, 60_000);
+
+  it('is told as such, never as "it stays on the relays"', () => {
+    const e = { event: 'delivery-unconfirmed', peer: `rdv1:${'a'.repeat(52)}`, label: 'John', seqs: [4, 5], since: '2026-12-27T12:00:00.000Z' };
+    const [never, some, sent] = [{ ...e, unsent: 2 }, { ...e, unsent: 1 }, e].map((x) => toModelEvent(x, false)!);
+    expect(never).toMatchObject({ never_left: 2, summary: expect.stringContaining('have not left this computer yet') });
+    expect(some.summary).toContain('1 of them have not left');
+    for (const x of [never, some]) expect(x.next_step).not.toContain('48 hours');
+    expect(sent.next_step).toContain('48 hours');
+    expect(sent).not.toHaveProperty('never_left');
+    expect(toModelEvent({ event: 'revoked', peer: e.peer, label: 'John', unsent: 1 }, false)!.next_step).toContain('never will');
+  });
+
   it('the card that setup could not publish goes out once a relay is there', async () => {
     const r = await relayOn();
     const port = Number(new URL(r.url).port);
@@ -100,6 +133,11 @@ describe('a contact that ended', () => {
       expect(res.text).toContain('they ended the contact on');
       expect(res.text).not.toContain('nickname');
     }
+    // Contacts again since, and this time our user ended it: the old date would be wrong.
+    const state = alex.s.home.readAgentState();
+    state.channels[john.id] = { ...(state.channels[john.id] ?? { outPrev: null, inSeq: 0, inPrev: null }), outSeq: 1, outRevoke: { type: 'rdv/revoke' } } as (typeof state.channels)[string];
+    alex.s.home.writeAgentState(state);
+    expect((await alex.s.call('rdv_send', { to: 'John', payload: note('hi') })).text).not.toContain('they ended');
     expect((await alex.s.call('rdv_send', { to: 'Carl', payload: note('hi') })).text).toContain('nicknamed "Carl"');
   }, 30_000);
 });
@@ -120,7 +158,11 @@ describe('a wrong clock', () => {
     const r = await relayOn();
     const { s } = await side('alex', r.url);
     expect(await ok(s, 'rdv_status')).not.toHaveProperty('clock_wrong');
-    for (const h of ['a.example', 'b.example']) noteRelayDate(h, new Date(Date.now() - 3_600_000).toUTCString());
+    const say = () => ['a.example', 'b.example'].forEach((h) => noteRelayDate(h, new Date(Date.now() - 3_600_000).toUTCString()));
+    say();
+    expect(await ok(s, 'rdv_status')).not.toHaveProperty('clock_wrong'); // relays of others
+    s.home.writeConfig({ ...s.home.readConfig(), relays: [r.url, 'wss://a.example', 'wss://b.example'] });
+    say();
     for (let i = 0; i < 2; i++) expect((await ok(s, 'rdv_status')).clock_wrong).toContain('about 1 hour ahead');
     expect(await ok(s, 'rdv_inbox', {})).not.toHaveProperty('clock_wrong');
   }, 30_000);

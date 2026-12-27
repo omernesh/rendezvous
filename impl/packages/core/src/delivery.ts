@@ -78,6 +78,8 @@ export interface PendingEnvelope {
   unconfirmed?: true;
   /** Reconnects that republished it after it was reported (at most `maxRetries`). */
   flushes?: number;
+  /** No relay ever took it, so it waits here and nowhere else. */
+  unsent?: true;
   /** Our agent's own (a card, a resend request): its loss is not news for the human. */
   internal?: true;
   /** What it was, when not a plain message. */

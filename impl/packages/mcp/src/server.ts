@@ -424,7 +424,7 @@ export const hasInstalledCli = (): boolean => existsSync(INSTALLED_CLI) && npmCo
 export const DELIVERY_NOTE =
   'Delivery: a contact whose agent confirms delivery sends a receipt for what it holds. rdv_send says "delivery": "pending" until it comes, and rdv_status shows per contact what is delivered, still waiting, or not confirmed. ' +
   'Unconfirmed messages are sent again on their own, and again whenever a relay comes back ("delivery_resent"). A "delivery_unconfirmed" event means a message got no receipt after every retry (about half an hour): tell your user in plain words, e.g. "your message to John is not confirmed delivered yet; his agent may be offline", ' +
-  'never that it failed or was lost: it stays on the relays for 48 hours and a later receipt comes as "delivery_confirmed". Only "delivery_expired" means it never arrived: offer to send it again. "delivery": "untracked" means that contact\'s agent does not send receipts, so sent is all anyone can know.';
+  'never that it failed or was lost: it stays on the relays for 48 hours and a later receipt comes as "delivery_confirmed". With "never_left" in the event, no relay could be reached: the message is still on this computer and leaves once one can. Only "delivery_expired" means it never arrived: offer to send it again. "delivery": "untracked" means that contact\'s agent does not send receipts, so sent is all anyone can know.';
 
 /** How a model hands over and takes invite links (NOTES 105): an assistant once showed one shortened with "…" and it did not work. */
 export const INVITE_LINK_NOTE =
@@ -1157,7 +1157,7 @@ function resolveLabel(agent: Agent, to: string, home: Home): string {
   const hits = agent.book.byLabel(to);
   if (hits.length === 1) return hits[0].peer;
   if (hits.length === 0) {
-    const ended = endedContact(home, to);
+    const ended = endedContact(home, agent, to);
     if (ended !== undefined) {
       throw new ToolError(
         `"${safe(to)}" is no contact any more: they ended the contact on ${ended.slice(0, 10)}, so nothing was sent and messages no longer reach them. Tell your user. ` +
@@ -1177,10 +1177,11 @@ function resolveLabel(agent: Agent, to: string, home: Home): string {
   );
 }
 
-/** When the contact our user called `to` ended the contact, as far back as the event log goes. */
-function endedContact(home: Home, to: string): string | undefined {
+/** When the contact our user called `to` ended the contact, as far back as the event log goes. Not when our user ended a later one. */
+function endedContact(home: Home, agent: Agent, to: string): string | undefined {
   const wanted = new Set(nameKeys(to));
-  return readEvents(home).filter(({ obj }) => obj.event === 'revoked' && typeof obj.label === 'string' && nameKeys(obj.label).some((k) => wanted.has(k))).pop()?.ts;
+  const last = readEvents(home).filter(({ obj }) => obj.event === 'revoked' && typeof obj.label === 'string' && nameKeys(obj.label).some((k) => wanted.has(k))).pop();
+  return last && !agent.channels.state[String(last.obj.peer)]?.outRevoke ? last.ts : undefined;
 }
 
 /** The page was answered after the step stopped needing an approval (the state moved): it ran as asked. */
@@ -2057,6 +2058,14 @@ export class RdvMcpServer {
     const clock = (this.deliveryClock = new DeliveryClock(this.home, () => this.enqueue(() => {})));
     // A listening relay is back: one reconnect item (republish what contacts have not confirmed), however many return together.
     let reconnectQueued = false;
+    const relayBack = () => {
+      if (reconnectQueued) return;
+      reconnectQueued = true;
+      this.enqueue((t) => {
+        reconnectQueued = false;
+        t.feedReconnect();
+      });
+    };
     // The echo check counts only our contacts' envelopes as traffic (NOTES 98).
     real.setTrafficFilter?.(contactFilter(this.home));
     this.unsubs = [
@@ -2064,14 +2073,9 @@ export class RdvMcpServer {
       real.onEnvelopes(boot.id, (raw) => {
         if (!isJunk(boot.key, { envelope: raw })) this.enqueue((t) => t.feedEnvelope(raw));
       }),
-      real.onReconnect?.(() => {
-        if (reconnectQueued) return;
-        reconnectQueued = true;
-        this.enqueue((t) => {
-          reconnectQueued = false;
-          t.feedReconnect();
-        });
-      }) ?? (() => {}),
+      real.onReconnect?.(relayBack) ?? (() => {}),
+      // After a start too: what ran out of retries while no relay was there waits for exactly this (NOTES 190).
+      real.onFirstConnect?.(relayBack) ?? (() => {}),
       () => clock.stop(),
       () => {
         this.topicUnsub?.();
@@ -4428,7 +4432,7 @@ export class RdvMcpServer {
   /** A wrong clock (NOTES 190): always in rdv_status, elsewhere once an hour. */
   private withClock(tool: string, v: unknown): unknown {
     if (typeof v !== 'object' || v === null || Array.isArray(v)) return v;
-    const text = clockText();
+    const text = this.home.initialized() ? clockText(this.home.readConfig().relays) : undefined;
     if (text === undefined || (tool !== 'rdv_status' && Date.now() - this.clockSaid < 3_600_000)) return v;
     this.clockSaid = Date.now();
     return { ...v, clock_wrong: `${this.remote ? text.replace('this computer', 'the computer your gateway runs on') : text} Tell your user this now, in plain words.` };

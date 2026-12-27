@@ -224,6 +224,51 @@ describe('delivery receipts between two agents', () => {
     expect(confirmed.at(-1)?.[0]).toMatchObject({ peer: alex.id, seqs: [env.seq] });
   });
 
+  it('what no relay ever took leaves at the first connection after a start, also when its retries are spent', async () => {
+    const r = await relay();
+    const { agent: alex } = make([r.url], { transport: { reconnectBaseMs: 200 } });
+    const { agent: john } = make([r.url]);
+    await contacts(alex, john);
+    await until(() => john.deliveryStatus(alex.id).waiting === 0);
+    const port = Number(new URL(r.url).port);
+    const unconfirmed = events(john, 'delivery-unconfirmed');
+    await r.close();
+    await expect(john.send(alex.id, { type: 'note', text: 'written in the evening' })).rejects.toThrow();
+    await until(() => unconfirmed.length > 0, 20_000);
+    expect(unconfirmed[0][0]).toMatchObject({ peer: alex.id, unsent: 1 });
+    const state = JSON.parse(JSON.stringify(john.toJSON()));
+    expect(state.delivery[alex.id].pending).toMatchObject([{ unsent: true, unconfirmed: true }]);
+    john.close();
+
+    const got = events(alex, 'message');
+    open.push(await startTestRelay(port));
+    const next = Agent.fromJSON(state, (key) => new NostrTransport({ key, relays: [r.url], reconnectBaseMs: 30, retryBaseMs: 20 }));
+    next.receiptTiming = { ...FAST, retryAfterMs: 1 }; // the clock does not retry it any more: it is reported
+    open.push(next);
+    next.start();
+    await until(() => got.some(([, p]) => p.text === 'written in the evening'), 10_000);
+    await until(() => next.deliveryStatus(alex.id).not_confirmed === 0, 10_000);
+  }, 40_000);
+
+  it('a contact who ends the contact while a message waits here: the event says that it never left', async () => {
+    const r = await relay();
+    const { agent: alex } = make([r.url]);
+    const { agent: john, pipe } = make([r.url]);
+    await contacts(alex, john);
+    await until(() => john.deliveryStatus(alex.id).waiting === 0);
+    await john.send(alex.id, { type: 'note', text: 'arrives' });
+    const real = pipe.sendEnvelope.bind(pipe);
+    pipe.sendEnvelope = async (e, rs) => {
+      if (e.seq > 0) throw new Error('no relay');
+      return real(e, rs);
+    };
+    await expect(john.send(alex.id, { type: 'note', text: 'never leaves' })).rejects.toThrow('no relay');
+    const revoked = events(john, 'revoked');
+    await alex.revoke(john.id);
+    await until(() => revoked.length === 1);
+    expect(revoked[0]).toEqual([alex.id, 'Alex', 1]);
+  });
+
   it('a lost ack: the sender retries, the receiver acks the duplicate again, and the sender is satisfied', async () => {
     // No timers: each side's tick runs by hand at a clock we move, so nothing races the wall clock (review of #112).
     const r = await relay();

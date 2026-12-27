@@ -50,7 +50,8 @@ export function noConnectionText(
 }
 
 /** What to tell a person whose computer's clock is wrong (NOTES 190): messages and requests then go missing without a word. */
-export function clockText(skew = clockSkew()): string | undefined {
+export function clockText(relays: readonly string[]): string | undefined {
+  const skew = clockSkew(relays);
   if (skew === undefined) return undefined;
   const min = Math.round(Math.abs(skew) / 60_000);
   const h = Math.round(min / 60);

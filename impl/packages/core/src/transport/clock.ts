@@ -11,7 +11,7 @@ interface Seen {
   steady: number;
 }
 const seen = new Map<string, Seen>();
-const HOSTS = 16;
+const HOSTS = 256;
 /** Two relays "agree" within this. */
 const AGREE_MS = 60_000;
 
@@ -25,11 +25,12 @@ export function noteRelayDate(host: string, date: unknown, wall = Date.now(), st
 }
 
 /**
- * How far this computer's clock is off (ms, positive: ahead), when it is off by more than envelopes may be and more than
- * half of the relays, at least two, say the same. One relay with a wrong clock says nothing.
+ * How far this computer's clock is off by the owner's own `relays`: those a contact's card names are asked too, and have no
+ * say here. In ms, positive: ahead; only when it is off by more than envelopes may be and more than
+ * half of them, at least two, say the same. One relay with a wrong clock says nothing.
  */
-export function clockSkew(wall = Date.now(), steady = performance.now()): number | undefined {
-  const now = [...seen.values()].filter((s) => Math.abs(wall - s.wall - (steady - s.steady)) < AGREE_MS).map((s) => s.skew).sort((a, b) => a - b);
+export function clockSkew(relays: readonly string[], wall = Date.now(), steady = performance.now()): number | undefined {
+  const now = [...new Set(relays.map((r) => new URL(r).host))].flatMap((h) => seen.get(h) ?? []).filter((s) => Math.abs(wall - s.wall - (steady - s.steady)) < AGREE_MS).map((s) => s.skew).sort((a, b) => a - b);
   if (now.length < 2) return undefined;
   const middle = now[Math.floor(now.length / 2)];
   const agree = now.filter((s) => Math.abs(s - middle) < AGREE_MS).length;
