@@ -1,5 +1,6 @@
 // Marks (SPEC §5.2.5, NOTES 180): the bytes, the decoder with every kind of
 // character set, and the chat code on a contact request.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -154,6 +155,37 @@ describe('marks inside marks', () => {
 
 describe('the length limit', () => {
   const set = SETS.four;
+
+  it('a text full of bad marks is checked once, however many rounds it takes', () => {
+    // The right version and checksum, but no key on the curve: the most expensive ones to refuse. All different.
+    const bad: string[] = [];
+    for (let n = 0; bad.length < 380; n++) {
+      const body = Uint8Array.from([1, ...createHash('sha256').update(`bad ${n}`).digest(), 0, 0, 0, 0]);
+      const bytes = Uint8Array.from([...body, ...createHash('sha256').update('rdv1/mark\0').update(body).digest().subarray(0, 3)]);
+      if (parseMarkBytes(bytes)) continue;
+      const hex = Buffer.from(bytes).toString('hex');
+      bad.push(MARK_SET.start + [...hex].map((c) => MARK_SET.chars[parseInt(c, 16)]).join(''));
+    }
+    const run = writeMark('', { agentId: id });
+    const [a, b] = [...MARK_SET.start];
+    let nested = run;
+    for (let i = 1; i < 7; i++) nested = a + nested + b + [...run].slice(2).join('');
+    const once = bad.join('.');
+    const often = `${nested}.${once}`;
+    expect(often.length).toBeLessThanOrEqual(MARK_TEXT_MAX);
+    const fastest = (text: string) => Math.min(...Array.from({ length: 5 }, () => {
+      const t = performance.now();
+      stripMark(text);
+      return performance.now() - t;
+    }));
+    expect(stripMark(once)).toBe(once);
+    expect(stripMark(often)).toBe(`.${once}`);
+    expect(readMark(often)).toEqual({ agentId: id, verified: false });
+    fastest(once); // warm up
+    const [one, eight] = [fastest(once), fastest(often)];
+    // Eight rounds that each check again take about eight times as long.
+    expect(eight).toBeLessThan(3 * one);
+  });
 
   it('a longer text has no mark, gets none, and still loses the ones in it', () => {
     const run = writeMark('', { agentId: id }, set);

@@ -6387,6 +6387,9 @@ the phone apps, and old phones. Results and the sets that were not taken:
 
 - **Shorter was possible:** 128 of the same characters make 48 instead of 82.
   Sixteen keep the start sign and the set in the first 18 of the block.
+- **Each run of characters is checked once.** The result is kept for the later
+  rounds. Before, a full text of bad marks with a good checksum was checked
+  again in all eight rounds (about 325 ms, now 61 ms).
 - **`readMark` and `readMailMark` return `verified: false`,** always. A program
   that passes the result on can't leave it out by accident.
 - **A space after a Han character**, not after kana. Unicode registers

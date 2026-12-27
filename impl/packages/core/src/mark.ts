@@ -124,8 +124,19 @@ function encode(bytes: Uint8Array, set: MarkSet): string {
   return out;
 }
 
-/** Every valid mark in the text, with where it stands (in code points). */
-function marksIn(points: readonly string[], set: MarkSet): Array<{ from: number; to: number; mark: Mark }> {
+/** The mark in the values of exactly one run of characters, or null. */
+function parseRun(run: readonly number[], bits: number): Mark | null {
+  const all = run.map((v) => v.toString(2).padStart(bits, '0')).join('');
+  if (/1/.test(all.slice(LENGTH * 8))) return null; // stray low bits
+  return parseMarkBytes(Uint8Array.from({ length: LENGTH }, (_, n) => parseInt(all.slice(n * 8, n * 8 + 8), 2)));
+}
+
+/**
+ * Every valid mark in the text, with where it stands (in code points).
+ * `checked` keeps what each run of characters turned out to be, from round to
+ * round: DO NOT drop it, or a text full of bad marks is checked again each time.
+ */
+function marksIn(points: readonly string[], set: MarkSet, checked: Map<string, Mark | null>): Array<{ from: number; to: number; mark: Mark }> {
   const bits = bitsOf(set);
   const count = Math.ceil((LENGTH * 8) / bits);
   const value = new Map(set.chars.map((c, i) => [c, i]));
@@ -138,9 +149,12 @@ function marksIn(points: readonly string[], set: MarkSet): Array<{ from: number;
     if (to < points.length && value.has(points[to])) continue;
     const run = points.slice(i + 2, to).map((c) => value.get(c));
     if (run.includes(undefined)) continue;
-    const all = run.map((v) => v!.toString(2).padStart(bits, '0')).join('');
-    if (/1/.test(all.slice(LENGTH * 8))) continue; // stray low bits
-    const mark = parseMarkBytes(Uint8Array.from({ length: LENGTH }, (_, n) => parseInt(all.slice(n * 8, n * 8 + 8), 2)));
+    const key = run.join();
+    let mark = checked.get(key);
+    if (mark === undefined) {
+      mark = parseRun(run as number[], bits);
+      checked.set(key, mark);
+    }
     if (!mark) continue;
     found.push({ from: i, to, mark });
     i = to - 1;
@@ -156,9 +170,10 @@ function marksIn(points: readonly string[], set: MarkSet): Array<{ from: number;
 function takeMarks(text: string, set: MarkSet): { marks: Mark[]; rest: string } {
   if (!text.includes(set.start)) return { marks: [], rest: text };
   const marks: Mark[] = [];
+  const checked = new Map<string, Mark | null>();
   let points = [...text];
   for (let round = 0; text.length <= MARK_TEXT_MAX && round < ROUNDS; round++) {
-    const found = marksIn(points, set);
+    const found = marksIn(points, set, checked);
     if (found.length === 0) return { marks, rest: points.join('') };
     marks.push(...found.map((m) => m.mark));
     const rest: string[] = [];
