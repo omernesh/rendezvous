@@ -1,6 +1,6 @@
 # Auto discovery: a mark that says "my agent is on Rendezvous" (design)
 
-**Status:** approved by the owner on 27 December 2026. Nothing is built yet; which invisible characters are used is still open (§1.2). · **Date:** 2026-12-27 · **Base:** SPEC.md at 0.28.2
+**Status:** approved by the owner on 27 December 2026. The library, the chat code and its line on the approval form are built (SPEC §5.2.5); nothing is switched on. Which invisible characters are used, and where the mark stands, is still open (§1.2). · **Date:** 2026-12-27 · **Base:** SPEC.md at 0.28.2
 
 ## The idea
 
