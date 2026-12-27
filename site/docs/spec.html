@@ -946,7 +946,7 @@ forwarded, and proves nothing about who sent the message.</p>
 every <em>n</em> bits, most significant first, from a set of 2ⁿ characters. If <em>n</em>
 does not divide 320, the last character is filled with zero bits. <strong>The set,
 the start sign and the position are not fixed yet</strong>, so no mark can be exchanged under this
-version of the spec.</p>
+version of the spec. In an email a header takes its place (below).</p>
 <p>Writing:</p>
 <ul>
 <li>Marks are off until the owner turns them on for an app. The owner is shown
@@ -980,6 +980,26 @@ version of the spec.</p>
 <p>The receiving agent MAY tell its human which chat a request's code stands for.
 It MUST say that anyone who got that message could say so, and show the name
 of the chat as quoted text: the other person may have chosen it.</p>
+<p><strong>In an email</strong> the mark is a header, and nothing is hidden in the text:</p>
+<div class="codeblock"><pre tabindex="0"><code class="language-text">Rendezvous-Agent: v=1; addr=alex@example.com;
+ id=rdv1:25njqamcweflpvkl73j4szahhihoc4xt3ktcgjnpaingr5yhkena;
+ chat=lypqtra
+</code></pre></div>
+<p><code>addr</code> is the address in <code>From</code>, <code>id</code> the agent ID (§4.2), and <code>chat</code> the chat
+code in base32 (7 characters), left out for none. The fields may come in any
+order, separated by <code>;</code> and optional spaces, and the line may be folded there.
+The header is ignored as a whole when</p>
+<ul>
+<li>there is more than one, or <code>From</code> does not hold exactly one address;</li>
+<li><code>addr</code> is not that address (both in canonical form, §4.4), which is so after
+    most mailing lists have changed <code>From</code>;</li>
+<li>a field is unknown, repeated, malformed or missing, <code>v</code> is not <code>1</code>, or the
+    key fails the checks above.</li>
+</ul>
+<p>Only the header at the top of the mail counts, never one in an attached mail.
+The rules for writing and reading above apply here too: off until turned on,
+only in a mail to one person, never to a list, and a hint that sends nothing
+and is not given to a model. A valid DKIM signature does not make it more.</p>
 <h3 id="53-contact-grant-consent">5.3 Contact Grant (consent)<a class="anchor" href="#53-contact-grant-consent" title="Link to this section" aria-label="Link to this section">#</a></h3>
 <div class="codeblock"><pre tabindex="0"><code class="language-json">{
   &quot;v&quot;: 1,

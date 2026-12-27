@@ -171,6 +171,13 @@ export function stripMark(text: string, set: MarkSet | null = MARK_SET): string 
   return set ? takeMarks(text, set).rest : text;
 }
 
+/** The last word of the text, empty when it ends with a space. Walks back: a pattern would try every start in a long text. */
+function lastWord(text: string): string {
+  let at = text.length;
+  while (at > 0 && !/\s/.test(text[at - 1])) at--;
+  return text.slice(at);
+}
+
 /** A word an app may turn into a link: characters put right after it would become part of it. */
 const linkLike = (word: string): boolean => /[^\s][.:/@][^\s]/.test(word);
 
@@ -186,7 +193,7 @@ export function writeMark(text: string, mark: Mark, set: MarkSet | null = MARK_S
   if (plain.length + run.length + 1 > MARK_TEXT_MAX) throw new Error('the text is too long for a mark');
   const first = position === 'first-word' ? /^\s*\S+(?=\s)/.exec(plain)?.[0] : undefined;
   if (first !== undefined && !linkLike(first)) return first + run + plain.slice(first.length);
-  return plain + (linkLike(/\S*$/.exec(plain)![0]) ? ' ' : '') + run;
+  return plain + (linkLike(lastWord(plain)) ? ' ' : '') + run;
 }
 
 /** The one agent the text is marked with. Null for no mark, a damaged one, two that differ, or a text longer than MARK_TEXT_MAX. */

@@ -166,6 +166,20 @@ describe('the length limit', () => {
   });
 });
 
+describe('long words', () => {
+  it('cost no time, whatever stands after them', () => {
+    const set = SETS.sixteen;
+    const word = 'a'.repeat(64_000);
+    for (const text of [`${word} `, word, `${word} a`, ' '.repeat(64_000), `${' '.repeat(32_000)}${'a'.repeat(32_000)}`, 'a.'.repeat(32_000)]) {
+      for (const position of ['end', 'first-word'] as const) {
+        const t = Date.now();
+        expect(readMark(writeMark(text, { agentId: id }, set, position), set)).toEqual({ agentId: id });
+        expect(Date.now() - t).toBeLessThan(700);
+      }
+    }
+  });
+});
+
 describe('where the mark goes', () => {
   const set = SETS.sixteen;
   const run = writeMark('', { agentId: id }, set);

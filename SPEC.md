@@ -837,7 +837,7 @@ It is written as a start sign of two characters and then one character for
 every *n* bits, most significant first, from a set of 2ⁿ characters. If *n*
 does not divide 320, the last character is filled with zero bits. **The set,
 the start sign and the position are not fixed yet**, so no mark can be exchanged under this
-version of the spec.
+version of the spec. In an email a header takes its place (below).
 
 Writing:
 
@@ -872,6 +872,30 @@ Reading:
 The receiving agent MAY tell its human which chat a request's code stands for.
 It MUST say that anyone who got that message could say so, and show the name
 of the chat as quoted text: the other person may have chosen it.
+
+**In an email** the mark is a header, and nothing is hidden in the text:
+
+```text
+Rendezvous-Agent: v=1; addr=alex@example.com;
+ id=rdv1:25njqamcweflpvkl73j4szahhihoc4xt3ktcgjnpaingr5yhkena;
+ chat=lypqtra
+```
+
+`addr` is the address in `From`, `id` the agent ID (§4.2), and `chat` the chat
+code in base32 (7 characters), left out for none. The fields may come in any
+order, separated by `;` and optional spaces, and the line may be folded there.
+The header is ignored as a whole when
+
+- there is more than one, or `From` does not hold exactly one address;
+- `addr` is not that address (both in canonical form, §4.4), which is so after
+  most mailing lists have changed `From`;
+- a field is unknown, repeated, malformed or missing, `v` is not `1`, or the
+  key fails the checks above.
+
+Only the header at the top of the mail counts, never one in an attached mail.
+The rules for writing and reading above apply here too: off until turned on,
+only in a mail to one person, never to a list, and a hint that sends nothing
+and is not given to a model. A valid DKIM signature does not make it more.
 
 ### 5.3 Contact Grant (consent)
 

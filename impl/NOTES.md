@@ -6341,6 +6341,28 @@ or setting offers it.
 - **Vectors:** `vectors/mark-v1.json`, computed with a separate program. The
   existing vectors didn't change.
 
+## 181. Marks in an email: a header (**spec change**)
+
+SPEC §5.2.5, `core/src/mailmark.ts`. **Nothing calls it yet**, and no tool or
+setting offers it: whether mail providers keep the header is still being
+tested.
+
+- **The program passes the `From` address** as its own mail parser read it.
+  Parsing `From` again here would be a second opinion on who wrote the mail.
+  Anything but a bare address reads as no mark.
+- **Strict, and all or nothing:** each field once, no unknown ones. Room for
+  more is a new `v`. Unlike in a chat there is no check value: mail doesn't lose
+  single characters.
+- **Addresses with quotes, spaces or characters outside ASCII** can't have the
+  header. Writing refuses them.
+- **The value is one line.** It stays far below the 998 characters a line may
+  have, and mail programs fold it themselves.
+- **Vectors:** `mail` in `vectors/mark-v1.json`. The other vectors didn't
+  change.
+
+`writeMark` also finds the last word by walking back from the end. The pattern
+it used took seconds for one very long word with a space after it.
+
 ## Not implemented yet
 
 
