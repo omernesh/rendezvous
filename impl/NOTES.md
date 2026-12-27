@@ -6438,7 +6438,7 @@ to the assistant (`rdv_mark` `off`), turns it off. **Nothing writes marks.**
   `rdv marks off` at once, they go. An agent seen again later is news again.
 - **Without a hook** (Claude Desktop, claude.ai, VS Code, Codex and others) only
   the assistant can look: the server's instructions tell it to pass messages to
-  `rdv_mark` `look`. That can fail in two ways: it may not do it, and it may
+  `rdv_mark` `look`. (Since NOTES 192 only what has a sign of one.) That can fail in two ways: it may not do it, and it may
   lose the invisible characters. An MCP server can't see other servers' results.
 - **What it costs in privacy:** a relay sees that somebody at this address asks
   for this ID, once per ID. The first design fetched nothing before the owner's
@@ -6622,6 +6622,40 @@ strangers from zero, and what a person is told when something fails.
   what the form gave before.
 - **Unchanged.** Each request still waits for the owner before it starts, and each
   answer before it leaves.
+
+## 192. The question about an agent, in every app (**spec change**)
+
+Measured with 0.32.0 (issue #273): with the hook the owner got the question,
+without it mostly not. Real models, stand-in tools for mail, WhatsApp and web.
+
+- **The server's instructions are short now,** under 2,000 characters instead
+  of 10,000. Claude Code cuts them at about 2,000, and the part about marks was
+  the last. It comes first now. A rule about one tool stands in that tool's
+  description, one about an event in its `next_step`. A test keeps the length.
+  **Write new rules there, not in the instructions.**
+- **Only what has a sign goes to `rdv_mark`:** a contact link, a run of
+  invisible characters, the header or the field. "Every message" made one model
+  look up ordinary ones too, which can cost a permission question each time.
+- **The news about a found agent carries its ID** (`agent` in `news.json`), so
+  a yes takes one call. Before, the assistant read the inbox for it first, with
+  a permission question of its own. `rdv_mark` gives the ID too.
+- **The assistant is told what the invisible characters are.** One model had
+  warned the user about them.
+- **Links in mails without `Message-ID`.** Gmail's and Outlook's connectors
+  leave it out, so the signature of NOTES 188 was not found there. `mailquote.ts`
+  looks for signs of an answer or a forward: a short word and a colon at the
+  start of the subject, quote signs, the lines mail programs write above an
+  earlier mail, their HTML. Any of them, or no subject, and nothing in the mail
+  counts. So "Offer: kitchen" isn't looked at either. The same check now also
+  runs when there is a `Message-ID`, since a tool may leave out only
+  `In-Reply-To`. Marks still need the headers. An invite link counts like a
+  contact link.
+- **Not caught:** a forward whose subject was rewritten, by a program that marks
+  the earlier mail in none of these ways, or by a tool that returns only the
+  text of a mail that starts with its own `From:` line. What follows from it is
+  one question that names a fingerprint, never a contact.
+- **"A relay came back" is not said at an ordinary start.** What was not
+  confirmed goes out again there too, with the reason `start`.
 
 ## Not implemented yet
 

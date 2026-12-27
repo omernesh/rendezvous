@@ -178,6 +178,7 @@ export class FeedTransport implements Transport {
   private envHandler?: (e: unknown) => void;
   private topicHandler?: (doc: unknown, topic: string) => void;
   private reconnectHandler?: (relay: string) => void;
+  private firstConnectHandler?: (relay: string) => void;
 
   constructor(private readonly real: Transport) {}
 
@@ -213,6 +214,10 @@ export class FeedTransport implements Transport {
     this.reconnectHandler = handler;
     return () => (this.reconnectHandler = undefined);
   }
+  onFirstConnect(handler: (relay: string) => void) {
+    this.firstConnectHandler = handler;
+    return () => (this.firstConnectHandler = undefined);
+  }
   onTopics(_topics: string[], handler: (doc: unknown, topic: string) => void) {
     this.topicHandler = handler;
     return () => (this.topicHandler = undefined);
@@ -223,6 +228,10 @@ export class FeedTransport implements Transport {
   /** A listening relay came back (NOTES 98): the agent republishes what contacts have not confirmed. */
   feedReconnect(relay = '') {
     this.reconnectHandler?.(relay);
+  }
+  /** A relay's first connection after a start: the same, but nothing was missing, so nobody is told. */
+  feedFirstConnect(relay = '') {
+    this.firstConnectHandler?.(relay);
   }
   feedTopic(doc: unknown, topic: string) {
     this.topicHandler?.(doc, topic);
@@ -723,12 +732,13 @@ export async function listen(home: Home, out: Output, opts: ListenOptions): Prom
   let topicUnsub = onTopics(topics);
   // A listening relay is back: one reconnect item, however many relays return together.
   let reconnectQueued = false;
-  const relayBack = () => {
+  const relayBack = (first: boolean) => () => {
     if (reconnectQueued) return;
     reconnectQueued = true;
     enqueue((t) => {
       reconnectQueued = false;
-      t.feedReconnect();
+      if (first) t.feedFirstConnect();
+      else t.feedReconnect();
     });
   };
   // The echo check counts only our contacts' envelopes as traffic (NOTES 98).
@@ -737,9 +747,9 @@ export async function listen(home: Home, out: Output, opts: ListenOptions): Prom
     real.onEnvelopes(boot.id, (raw) => {
       if (!isJunk(boot.key, { envelope: raw })) enqueue((t) => t.feedEnvelope(raw));
     }),
-    real.onReconnect?.(relayBack) ?? (() => {}),
+    real.onReconnect?.(relayBack(false)) ?? (() => {}),
     // After a start too: what ran out of retries while no relay was there waits for exactly this (NOTES 190).
-    real.onFirstConnect?.(relayBack) ?? (() => {}),
+    real.onFirstConnect?.(relayBack(true)) ?? (() => {}),
     () => clock.stop(),
     () => topicUnsub(),
     // Relays changed while we run (rdv relays): move the transport there, subscriptions included.

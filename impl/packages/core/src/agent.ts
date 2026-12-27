@@ -235,9 +235,9 @@ export interface DeliveryNews {
   seqs: number[];
 }
 
-/** Republished from the outbox: on the backoff (`retry`), or because a relay came back (`reconnect`). */
+/** Republished from the outbox: on the backoff (`retry`), because a relay came back (`reconnect`), or at a relay's first connection after a start (`start`), when nothing was missing. */
 export interface DeliveryResent extends DeliveryNews {
-  reason: 'retry' | 'reconnect';
+  reason: 'retry' | 'reconnect' | 'start';
 }
 
 /** Still no receipt after every retry; `since`: when the oldest of them was sent. The owner is told. */
@@ -629,16 +629,16 @@ export class Agent extends EventEmitter<AgentEvents> {
     this.unsubscribers.push(this.transport.onEnvelopes(this.id, (raw) => this.enqueue(() => this.handleEnvelope(raw))));
     // Only a contact's envelope proves the relay delivers (the echo check, NOTES 98).
     this.transport.setTrafficFilter?.((from) => !!this.book.contact(from));
-    const again = () => {
+    const again = (reason: 'reconnect' | 'start') => () => {
       // Several relays coming back at once make one pass.
       if (this.resendQueued) return;
       this.resendQueued = true;
       this.enqueue(async () => {
         this.resendQueued = false;
-        await this.resendUnconfirmed();
+        await this.resendUnconfirmed(new Date(), reason);
       });
     };
-    for (const off of [this.transport.onReconnect?.(again), this.transport.onFirstConnect?.(again)]) if (off) this.unsubscribers.push(off);
+    for (const off of [this.transport.onReconnect?.(again('reconnect')), this.transport.onFirstConnect?.(again('start'))]) if (off) this.unsubscribers.push(off);
     if (opts.deliveryTimer !== false) {
       const every = Math.max(20, Math.min(1000, this.receiptTiming.ackDelayMs));
       const timer = setInterval(() => {
@@ -1682,7 +1682,7 @@ export class Agent extends EventEmitter<AgentEvents> {
    * often relays come and go, and an envelope already reported as not
    * confirmed goes again on at most `maxRetries` reconnects (review of #112).
    */
-  async resendUnconfirmed(now = new Date()): Promise<void> {
+  async resendUnconfirmed(now = new Date(), reason: 'reconnect' | 'start' = 'reconnect'): Promise<void> {
     const t = this.receiptTiming;
     for (const [peer, d] of Object.entries(this.delivery)) {
       const c = this.book.contact(peer, now);
@@ -1703,7 +1703,7 @@ export class Agent extends EventEmitter<AgentEvents> {
       }
       if (await this.republish(peer, due.map((x) => x.env), relaysOf(c.card))) {
         const seqs = due.filter((x) => !isExpired(x.env, now)).map((x) => x.env.seq);
-        if (seqs.length) this.emit('delivery-resent', { peer, seqs, reason: 'reconnect' });
+        if (seqs.length) this.emit('delivery-resent', { peer, seqs, reason });
       }
     }
   }

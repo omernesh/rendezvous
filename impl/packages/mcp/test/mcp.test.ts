@@ -978,7 +978,7 @@ describe('rdv-mcp over stdio', () => {
       );
       const caps = client.getServerCapabilities();
       expect(caps?.resources?.subscribe).toBe(true);
-      expect(client.getInstructions()).toContain('Consent belongs to the humans');
+      expect(client.getInstructions()).toContain("Every yes is your user's");
       const r = await client.callTool({ name: 'rdv_init', arguments: { public_pointer: true, profile: 'solo', email: 'alex@example.com', relays: [relay.url] } });
       const text = (r.content as Array<{ text: string }>)[0].text;
       const state = JSON.parse(readFileSync(join(root, 'h', 'agent.json'), 'utf8'));

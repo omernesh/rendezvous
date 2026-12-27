@@ -220,11 +220,13 @@ describe('invite links from the chat', () => {
     expect(Object.keys(h.asked[1].requestedSchema.properties)).toEqual(['approve', 'label', 'change_terms']);
     expect(parseInvite(made.url, { unsafeAllowRelays: [relay.url] }).name).toBeUndefined();
     expect(made.share_text).toContain('alex invites you');
-    // Handed over verbatim: the result and both instruction sets say so.
+    // Handed over verbatim: the result, the tools and both instruction sets say so.
     expect(made.next_step).toContain('exactly as returned and in full');
     expect(made.next_step).toContain('never shorten');
-    expect(REMOTE_INSTRUCTIONS).toContain('exactly as returned, in full');
-    expect(REMOTE_INSTRUCTIONS).toContain('ask them for the full link');
+    for (const text of [REMOTE_INSTRUCTIONS(true), alex.client.getInstructions()]) expect(text).toContain('whole and unchanged');
+    const { tools } = await alex.client.listTools();
+    expect(tools.find((t) => t.name === 'rdv_invite')!.description).toContain('exactly as returned, in full');
+    expect(tools.find((t) => t.name === 'rdv_accept_invite')!.description).toContain('ask your user for the full link');
     expect(await ok(alex, 'rdv_invite', { action: 'revoke', invite_id: made.invite_id })).toMatchObject({ status: 'revoked' });
     expect((await alex.call('rdv_invite', { action: 'revoke', invite_id: 'nope' })).text).toContain('no invite');
     const own = await alex.call('rdv_accept_invite', { invite: made.url });

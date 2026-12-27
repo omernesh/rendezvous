@@ -943,6 +943,10 @@ instead, in the plain text and in the HTML part. It does so only in a new mail,
 never in a reply or a forward, since those quote the mark of someone else. A
 reader ignores marks in the text when the mail has a `Rendezvous-Agent` header,
 valid or not, or has `In-Reply-To` or `References`, or when it can't tell.
+Many mail tools leave those headers out. There a contact link (§5.2.4) in the
+text MAY still count, but no mark, and only if the mail has a subject, the
+subject is not that of an answer or a forward, and nothing in the text looks
+like an earlier mail. In doubt it doesn't count.
 Nothing ties such a mark to `From`. When the agent tells its owner about an
 agent named in a mail, it MUST say so if the public card does not hold the
 address in `From`.

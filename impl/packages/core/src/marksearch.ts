@@ -10,6 +10,7 @@ import { agentsInContactLinks } from './contactlink.js';
 import { agentIdFromPublicKey, publicKeyFromAgentId } from './identity.js';
 import { readMailMark } from './mailmark.js';
 import { INVITE_PAYLOAD_MAX, inviteExpired, inviteRef, parseInvite } from './invite.js';
+import { holdsEarlierMail, isAnswerSubject } from './mailquote.js';
 import { MARK_SET, MARK_TEXT_MAX, markBytes, type ReadMark, readMark, stripMark } from './mark.js';
 
 export interface FoundMark extends ReadMark {
@@ -82,6 +83,10 @@ interface Where {
   inMail: boolean;
   /** Marks in text don't count here: an answer, a forward, a quote, a group, or a mail that names its agent in the header. */
   ignoreText: boolean;
+  /** A mail without its headers: only links count in its text, no marks. */
+  linksOnly?: boolean;
+  /** What a mail tool returned, outside of any mail: no text of a mail is known to stand here. */
+  outside?: boolean;
 }
 
 /**
@@ -136,6 +141,43 @@ function topHeaders(text: string): Fields {
   return h;
 }
 
+const afterLines = (text: string): string => {
+  const end = /\r?\n\r?\n/.exec(text);
+  return end ? text.slice(end.index) : '';
+};
+
+/** The lines some mail tools write above a mail's text ("Thread ID: 1", "Subject: Offer"). Only the subject is taken: nothing here may say who sent it. */
+function toolLines(text: string): Fields {
+  const h: Fields = new Map();
+  const top = text.slice(0, /\r?\n\r?\n/.exec(text)?.index ?? 0);
+  if (top.length > 16 * 1024) return h;
+  for (const line of top.split(/\r?\n/)) {
+    const m = /^[*\s]{0,4}([A-Za-z][A-Za-z -]{0,30}):[*\s]{0,4}(.*)$/.exec(line);
+    if (!m) return new Map();
+    if (norm(m[1]) === 'subject') put(h, 'subject', m[2].trim());
+  }
+  return h;
+}
+
+/** The mails of a thread or a list stand next to each other, not in one another. */
+const LIST = /^(?:messages|emails|mails|threads?|items|results|value)$/;
+const QUOTED = /^(?:quoted|replyto|reply$|contextinfo)/;
+/** Fields of a mail that hold no text of it. */
+const NO_TEXT = /^(?:headers|from|to|cc|bcc|sender|subject|.*(?:recipients?|date|time|url|link|id))$/;
+
+/** Whether a text of this mail holds an earlier one. */
+function earlierIn(mail: unknown, depth = 0, left = { n: 2000 }, key = ''): boolean {
+  if (depth > DEPTH_MAX || --left.n < 0) return true;
+  // The whole source of the mail starts with its own headers. No other field may: a forward without a word starts so too.
+  if (typeof mail === 'string') return holdsEarlierMail(/^(?:raw|source|rfc822|eml)$/.test(key) ? afterLines(mail) : mail);
+  if (Array.isArray(mail)) return mail.some((e) => earlierIn(e, depth + 1, left, key));
+  if (!isObject(mail)) return false;
+  return Object.entries(mail).some(([k, e]) => {
+    const name = norm(k);
+    return !(NO_TEXT.test(name) || LIST.test(name) || QUOTED.test(name)) && earlierIn(e, depth + 1, left, name);
+  });
+}
+
 const there = (v: unknown): boolean => v !== undefined && v !== null && v !== '' && v !== false && !(Array.isArray(v) && v.length === 0);
 /** Chat addresses with an "@" that are no email. */
 const CHAT_ID = /@(?:c\.us|g\.us|lid|s\.whatsapp\.net|newsletter|broadcast)$/i;
@@ -154,15 +196,17 @@ export function findMarks(result: unknown, { mailTool = false, invites }: { mail
     if (m && !found.has(m.agentId) && found.size < FOUND_MAX) found.set(m.agentId, m);
   };
   /** A longer text names nobody (SPEC), so it isn't taken apart. */
-  const text = (s: string) => {
+  const text = (s: string, at?: Where) => {
     if (s.length > MARK_TEXT_MAX || !mayHoldMark(s)) return;
+    // With a mark in it too, only the headers could tell whose they are.
+    if (at?.linksOnly && s.includes(MARK_SET.start)) return;
     add(readNamed(s));
     const inv = invites && invites.size < FOUND_MAX ? readInviteIn(s) : null;
     if (inv) invites!.set(inv.ref, inv);
   };
 
   /** What the fields of a mail or a message say, and the agent they name. */
-  const fieldsOf = (h: Fields, at: Where): Where => {
+  const fieldsOf = (h: Fields, at: Where, earlier: () => boolean): Where => {
     const has = (...names: string[]) => names.some((n) => (h.get(n) ?? []).some(there));
     const from = h.get('from')?.length === 1 ? bareAddress(h.get('from')![0]) : undefined;
     const email = from !== undefined && /@/.test(from) && !CHAT_ID.test(from);
@@ -175,23 +219,26 @@ export function findMarks(result: unknown, { mailTool = false, invites }: { mail
         if (m) add({ ...m, from: from!.toLowerCase() });
       } else if (values.length === 1 && isObject(values[0])) add(fromField(values[0].id));
     }
-    return {
-      inMail: at.inMail || isMail,
-      ignoreText:
-        at.ignoreText ||
-        attached ||
-        values.length > 0 ||
-        has('inreplyto', 'references', 'isforwarded', 'forwarded', 'isgroup', 'isgroupmsg') ||
-        // A mail that comes without its headers may be an answer, which quotes the marks of others.
-        ((isMail || mailTool) && !has('messageid')) ||
-        ['from', 'to', 'chatid', 'chat'].some((n) => (h.get(n) ?? []).some((v) => typeof v === 'string' && GROUP_ID.test(v))),
-    };
+    const ignoreText =
+      at.ignoreText ||
+      attached ||
+      values.length > 0 ||
+      has('inreplyto', 'references', 'isforwarded', 'forwarded', 'isgroup', 'isgroupmsg') ||
+      ['from', 'to', 'chatid', 'chat'].some((n) => (h.get(n) ?? []).some((v) => typeof v === 'string' && GROUP_ID.test(v)));
+    if (!isMail) return { ...at, ignoreText, outside: !at.inMail && mailTool && !has('messageid') };
+    // An answer or a forward quotes the marks and links of others. Without the headers that say so, the subject
+    // and the text must show no sign of one (NOTES 192), and there must be a subject.
+    const headers = has('messageid');
+    const subjects = h.get('subject') ?? [];
+    const named = subjects.length > 0 && subjects.every((s) => typeof s === 'string' && s.trim() !== '');
+    const answer = !ignoreText && ((!headers && !named) || subjects.some((s) => typeof s === 'string' && isAnswerSubject(s)) || earlier());
+    return { inMail: true, ignoreText: ignoreText || answer, linksOnly: !headers };
   };
 
   /** The tool's data: objects are mails, messages or lists of them, and every string is text. */
   const data = (v: unknown, at: Where, depth: number, key = ''): void => {
     if (depth > DEPTH_MAX || over()) return;
-    if (typeof v === 'string') return at.ignoreText ? undefined : text(v);
+    if (typeof v === 'string') return at.ignoreText || at.outside ? undefined : text(v, at);
     if (Array.isArray(v)) {
       for (const e of v) data(e, at, depth + 1, key);
       return;
@@ -204,13 +251,12 @@ export function findMarks(result: unknown, { mailTool = false, invites }: { mail
       addFields(h, v);
       addFields(h, v.headers);
       if (isObject(v.payload)) addFields(h, v.payload.headers);
-      own = fieldsOf(h, at);
+      own = fieldsOf(h, at, () => earlierIn(v));
     }
     for (const [k, e] of Object.entries(v)) {
       const name = norm(k);
-      if (/^(?:quoted|replyto|reply$|contextinfo)/.test(name)) continue;
-      // The mails of a thread or a list stand next to each other, not in one another.
-      data(e, /^(?:messages|emails|mails|threads?|items|results)$/.test(name) ? at : own, depth + 1, name);
+      if (QUOTED.test(name)) continue;
+      data(e, LIST.test(name) ? at : own, depth + 1, name);
     }
   };
 
@@ -230,7 +276,9 @@ export function findMarks(result: unknown, { mailTool = false, invites }: { mail
         if (parsed !== undefined) return unwrap(parsed, depth + 1);
       }
       if (!mailTool) return text(v);
-      return fieldsOf(topHeaders(v), top).ignoreText ? undefined : text(v);
+      const h = topHeaders(v);
+      const at = fieldsOf(h.size ? h : toolLines(v), top, () => holdsEarlierMail(afterLines(v)));
+      return at.ignoreText || at.outside ? undefined : text(v, at);
     }
     if (isBlocks(v)) {
       for (const b of v) {
