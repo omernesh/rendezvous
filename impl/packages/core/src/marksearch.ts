@@ -10,7 +10,7 @@ import { agentsInContactLinks } from './contactlink.js';
 import { agentIdFromPublicKey, publicKeyFromAgentId } from './identity.js';
 import { readMailMark } from './mailmark.js';
 import { INVITE_PAYLOAD_MAX, inviteExpired, inviteRef, parseInvite } from './invite.js';
-import { MARK_SET, MARK_TEXT_MAX, markBytes, type ReadMark, readMark } from './mark.js';
+import { MARK_SET, MARK_TEXT_MAX, markBytes, type ReadMark, readMark, stripMark } from './mark.js';
 
 export interface FoundMark extends ReadMark {
   /** The sender's address, for a mark from a mail's header. */
@@ -39,7 +39,9 @@ export function readNamed(text: string): ReadMark | null {
   const byLink = linked.length ? fromField(linked[0]) : null;
   if (!text.includes(MARK_SET.start)) return byLink;
   const mark = readMark(text);
-  if (!mark) return byLink;
+  // Null is a damaged mark, which stays in the stripped text and leaves the link its agent, or marks that
+  // disagree (or too many), which are all taken out: then nobody is named.
+  if (!mark) return stripMark(text).includes(MARK_SET.start) ? byLink : null;
   return byLink && byLink.agentId !== mark.agentId ? null : mark;
 }
 

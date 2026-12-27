@@ -37022,6 +37022,9 @@ function takeMarks(text2, set2) {
   }
   return { mark: null, rest: withoutSet(points, set2) };
 }
+function stripMark(text2, set2 = MARK_SET) {
+  return takeMarks(text2, set2).rest;
+}
 function readMark(text2, set2 = MARK_SET) {
   bitsOf(set2);
   const { mark } = takeMarks(text2, set2);
@@ -47091,7 +47094,7 @@ function readNamed(text2) {
     return byLink;
   const mark = readMark(text2);
   if (!mark)
-    return byLink;
+    return stripMark(text2).includes(MARK_SET.start) ? byLink : null;
   return byLink && byLink.agentId !== mark.agentId ? null : mark;
 }
 function readInviteIn(text2, now = /* @__PURE__ */ new Date()) {

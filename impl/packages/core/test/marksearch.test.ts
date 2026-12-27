@@ -145,6 +145,20 @@ describe('contact links and invite links (NOTES 187)', () => {
     expect(readNamed(writeMark(link, { agentId: other }))).toBeNull();
   });
 
+  it('marks of two agents name nobody, also next to a contact link; a damaged mark leaves the link', () => {
+    const run = (agentId: string) => writeMark('', { agentId });
+    const [a, b, c] = [other, generateKey().id, generateKey().id].map(run);
+    expect(readNamed(`${a} and ${b} ${link}`)).toBeNull();
+    expect(readNamed(`${link} ${a}${b}`)).toBeNull();
+    expect(readNamed(`${run(id)} ${a} ${link}`)).toBeNull(); // the link's own agent is one of the two
+    const broken = (m: string) => m.slice(0, -2) + (m.endsWith(MARK_SET.chars[0]) ? MARK_SET.chars[1] : MARK_SET.chars[0]);
+    expect(readNamed(`${broken(a)} ${link}`)?.agentId).toBe(id);
+    expect(readNamed(`${broken(a)} ${broken(b)} ${link}`)?.agentId).toBe(id);
+    expect(readNamed(`${a.slice(0, -20)} ${link}`)?.agentId).toBe(id);
+    expect(readNamed(`${broken(a)} ${b} ${link}`)).toBeNull(); // one whole mark, of another agent
+    expect(readNamed([a, b, c, run(id), run(generateKey().id)].map(broken).join(' ') + ` ${link}`)).toBeNull(); // more than are checked
+  });
+
   it('counts where a mark counts: not in an answer or a group', () => {
     expect(names({ 'in-reply-to': '<1@example.com>', from: 'alex@example.com', body: link })).toEqual([]);
     expect(names({ isGroup: true, body: link })).toEqual([]);
