@@ -5,7 +5,7 @@
 // see @rendezvous/cli events.ts), so a restart doesn't reset the cursor and
 // every rdv-mcp on the home sees the same events.
 import { describeSlot, isA2APayload, REASON_CODES, type Slot, TASK_LIFECYCLE_STATES, TASK_STATES } from '@rendezvous/a2a';
-import { fingerprint, LOST_KINDS } from '@rendezvous/core';
+import { cardAgentName, fingerprint, LOST_KINDS } from '@rendezvous/core';
 import { appendEvents, eventsStamp, heldDroppedWhy, type Home, type LoggedEvent, lostNext, lostWords, readEvents, sendLimitWords, STRANGER_DROPS } from '@rendezvous/cli/lib';
 import { address, agentId, capability, fileView, isPlain, oneOf, relayUrl, safe, sha256, token, untrusted, uuid } from './untrusted.js';
 
@@ -257,6 +257,11 @@ function boardNextStep(e: Raw): string | undefined {
       return undefined;
   }
 }
+/** The name the asking agent gives itself, checked again since the log is a file: its own claim, quarantined, as rdv_pending_requests shows it. */
+function callsItself(v: unknown): { calls_itself?: unknown } {
+  const n = cardAgentName({ agent_name: (v as { untrusted_peer_text?: unknown } | null | undefined)?.untrusted_peer_text });
+  return n === null ? {} : { calls_itself: untrusted(`calls itself ${n}`) };
+}
 /** The invite marking on a contact event: a 16-hex ref and a timestamp, else nothing (older events have none). */
 function viaInvite(v: unknown): { ref: string; accepted: string } | null {
   if (!v || typeof v !== 'object') return null;
@@ -283,7 +288,8 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         binding: oneOf(BINDINGS)(e.binding),
         to_hint: isPlain(agentId(e.to_hint)) ? e.to_hint : address(e.to_hint),
         greeting: untrusted(e.greeting),
-        next_step: 'Tell your user who is asking (fingerprint, binding) and ask whether to approve. On a yes call rdv_grant with this request_id, no other call first; it only succeeds with their confirmation.',
+        ...callsItself(e.calls_itself),
+        next_step: 'Tell your user who is asking (fingerprint, binding, and calls_itself as the name it gives itself, not proof) and ask whether to approve. On a yes call rdv_grant with this request_id, no other call first; it only succeeds with their confirmation.',
       };
     case 'candidate':
       // An answer to our discovery probe: anyone who saw the probe could have sent it.

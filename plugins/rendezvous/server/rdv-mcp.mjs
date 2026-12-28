@@ -51953,6 +51953,8 @@ function requestView(p) {
     binding: p.binding,
     to_hint: p.request.to_hint,
     greeting: p.request.greeting,
+    /** What the asking agent's card says it is called: its own claim, marked as peer text (display only, never a name for it). */
+    ...cardAgentName(p.request.card) ? { calls_itself: { untrusted_peer_text: cardAgentName(p.request.card) } } : {},
     received: p.received
   };
 }
@@ -67656,6 +67658,10 @@ function boardNextStep(e) {
       return void 0;
   }
 }
+function callsItself(v) {
+  const n = cardAgentName({ agent_name: v?.untrusted_peer_text });
+  return n === null ? {} : { calls_itself: untrusted(`calls itself ${n}`) };
+}
 function viaInvite(v) {
   if (!v || typeof v !== "object")
     return null;
@@ -67678,7 +67684,8 @@ function toModelEvent(e, negotiating) {
         binding: oneOf(BINDINGS)(e.binding),
         to_hint: isPlain(agentId2(e.to_hint)) ? e.to_hint : address(e.to_hint),
         greeting: untrusted(e.greeting),
-        next_step: "Tell your user who is asking (fingerprint, binding) and ask whether to approve. On a yes call rdv_grant with this request_id, no other call first; it only succeeds with their confirmation."
+        ...callsItself(e.calls_itself),
+        next_step: "Tell your user who is asking (fingerprint, binding, and calls_itself as the name it gives itself, not proof) and ask whether to approve. On a yes call rdv_grant with this request_id, no other call first; it only succeeds with their confirmation."
       };
     case "candidate":
       return {
