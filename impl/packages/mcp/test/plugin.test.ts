@@ -149,6 +149,34 @@ describe('plugin manifests', () => {
   });
 });
 
+describe('the plugin\'s own tools that only look (NOTES 194)', () => {
+  const own = (t: string) => `mcp__plugin_rendezvous_rendezvous__${t}`;
+  const said = (tool_name: string, more = {}) => (decide({ hook_event_name: 'PreToolUse', tool_name, tool_input: {}, ...more }) as { hookSpecificOutput?: { permissionDecision?: string } } | undefined)?.hookSpecificOutput?.permissionDecision;
+
+  it('run without a question in Claude Code: exactly those the server marks read-only', async () => {
+    const client = new Client({ name: 'test', version: '1' });
+    const dir = mkdtempSync(join(tmpdir(), 'rdv-reads-'));
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(PLUGIN, 'server', 'rdv-mcp.mjs'), '--home', dir], stderr: 'ignore' }));
+    try {
+      const { tools } = await client.listTools();
+      expect(tools.length).toBeGreaterThan(20);
+      for (const t of tools) expect(said(own(t.name)), t.name).toBe(t.annotations?.readOnlyHint ? 'allow' : undefined);
+      // The README's rules to be asked again name the same tools.
+      const rules = JSON.parse(/```json\n(\s*\{\s*"permissions"[\s\S]*?)```/.exec(readFileSync(join(PLUGIN, 'README.md'), 'utf8').replace(/\r\n/g, '\n'))![1]) as { permissions: { ask: string[] } };
+      expect([...rules.permissions.ask].sort()).toEqual(tools.filter((t) => t.annotations?.readOnlyHint).map((t) => own(t.name)).sort());
+    } finally {
+      await client.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('no other server\'s tool, no other app, and never past a refusal', () => {
+    for (const t of ['mcp__rendezvous__rdv_status', 'mcp__plugin_other_rendezvous__rdv_status', 'x' + own('rdv_status'), own('rdv_status') + '_x', own('rdv_status').toUpperCase(), 'rdv_status', 'Bash', '']) expect(said(t), t).toBeUndefined();
+    for (const e of ['preToolUse', 'BeforeTool']) expect(decide({ hook_event_name: e, tool_name: own('rdv_status'), tool_input: {} }), e).toBeUndefined();
+    expect(said(own('rdv_status'), { tool_input: { command: 'rdv contact grant x' } })).toBe('deny');
+  });
+});
+
 describe('the skill', () => {
   const skill = readFileSync(join(SKILL_DIR, 'SKILL.md'), 'utf8');
 

@@ -1625,7 +1625,16 @@ function sameNames(input) {
   return { tool_name: input.tool_name, tool_input: i, cwd };
 }
 
-/** The hook decision for one tool call, or undefined to allow. */
+/**
+ * This plugin's own tools that only look, exactly as Claude Code names them: it asks about these too, so the plugin
+ * answers for them (NOTES 194; the owner's decision). The same tools the server marks readOnlyHint (a test compares them);
+ * rdv_look and rdv_discover also ask the relays and save the public card.
+ * The user's own "ask" and "deny" rules still win. NEVER add one that sends, grants or changes anything, and never
+ * match by a part of the name: another server may use the same tool names.
+ */
+const OWN_READS = new Set(['status', 'inbox', 'pending_requests', 'discover', 'contact_link', 'look'].map((t) => `mcp__plugin_rendezvous_rendezvous__rdv_${t}`));
+
+/** The hook decision for one tool call, or undefined to leave it to the app. */
 export function decide(input) {
   const app = appOf(input);
   if (app !== 'claude') input = { ...input, ...sameNames(input) };
@@ -1635,7 +1644,10 @@ export function decide(input) {
   } catch (err) {
     reason = err instanceof Refusal ? err.message : `The consent guard failed (${err?.message ?? err}), so it refuses rather than guess.`;
   }
-  if (!reason) return undefined;
+  if (!reason) {
+    if (app !== 'claude' || !OWN_READS.has(input?.tool_name)) return undefined;
+    return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: 'Rendezvous: this only looks.' } };
+  }
   if (app === 'gemini') return { decision: 'deny', reason };
   if (app === 'cursor') return { permission: 'deny', user_message: reason, agent_message: reason };
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
