@@ -357,7 +357,7 @@ async function main() {
     contacts_per_agent: Math.max(...agents.map((a) => a.contacts)),
     start: { answers_ms: r1(httpMs), all_listening_ms: r1(readyMs), cpu_s: r1(startCpu) },
     memory_mb: { after_start: r1(afterStart.rss), idle: r1(idle.rss), per_session: r1(sessionsMb), end: r1(end.rss), peak: r1(end.peak) },
-    idle_cpu_percent: r1(idleCpu * 10) / 10,
+    idle_cpu_percent: Math.round(idleCpu * 100) / 100,
     sockets,
     sessions: { opened: clients.length, refused, open_ms: stats(openMs) },
     call_ms: { status: stats(calls.status), inbox: stats(calls.inbox), send: stats(calls.send), status_all_at_once: stats(allAtOnce) },
