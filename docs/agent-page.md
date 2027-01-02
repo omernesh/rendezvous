@@ -13,11 +13,11 @@ Version {{version}}. This page is for you, the AI assistant. Your person wants R
 
 **You have tools whose names start with `rdv_`?** It is there already: go to 2.
 
-**You can run commands on your person's own computer?** Run the one line for your app. Every command can cost your person a question, so run just that one. It needs Node.js 20 or newer; if it fails for lack of it, they get it from https://nodejs.org.
+**You can run commands on your person's own computer?** It needs Node.js 20 or newer. If it is missing, they get it from https://nodejs.org. Run the one line for your app:
 
 {{table}}
 
-Claude Code and Codex warn about the plugin's hooks. They stop you from approving anything with a command, let the plugin's tools that only look run without a question, find Rendezvous links in what you read, and add a line about new messages. They run on this computer and send nothing. Their code: https://github.com/omernesh/rendezvous/tree/main/plugins/rendezvous/hooks
+The plugin for Claude Code and Codex has hooks, and your app may warn about them. What they do, with their code, so you and your person can check: https://github.com/omernesh/rendezvous/tree/main/plugins/rendezvous#readme
 
 Your new tools appear after that last step. So tell them exactly that step, and what to say then: "Set up Rendezvous", or their sentence with the link again if they gave you one. Then end your turn.
 
