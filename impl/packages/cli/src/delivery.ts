@@ -112,15 +112,16 @@ export function resentText(r: DeliveryResent, label?: string): string | undefine
 }
 
 export function unconfirmedView(u: DeliveryUnconfirmed, label?: string) {
-  return { event: 'delivery-unconfirmed', peer: u.peer, label, seqs: u.seqs, since: u.since, ...(u.unsent ? { unsent: u.unsent } : {}) };
+  return { event: 'delivery-unconfirmed', peer: u.peer, label, seqs: u.seqs, since: u.since, ...(u.unsent ? { unsent: u.unsent } : {}), ...(u.stopped ? { stopped: true } : {}) };
 }
 
 export function unconfirmedText(u: DeliveryUnconfirmed, label?: string): string {
+  if (u.stopped) return `still not confirmed: ${plural(u.seqs.length, 'message')} to ${who(u.peer, label)} (first sent ${clean(u.since)}). Your agent does not send ${u.seqs.length === 1 ? 'it' : 'them'} again by itself any more. ${lostNext('message', true)}`;
   return (
     `not confirmed delivered: ${plural(u.seqs.length, 'message')} to ${who(u.peer, label)} (first sent ${clean(u.since)}), after every retry. ` +
     (u.unsent
       ? `${u.unsent === u.seqs.length ? 'No relay could be reached, so it has' : `No relay could be reached for ${u.unsent} of them, so they have`} not left this computer yet: it leaves once one can be reached, while rdv listen runs.`
-      : 'Their agent may be offline: the relays keep it for 48 hours, and a later receipt is reported.')
+      : 'Their agent may be offline: your agent sends it again every day for 30 days, and tells you when it arrives. Stop that: rdv kept drop <agent-id>')
   );
 }
 

@@ -537,10 +537,12 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
         local_label: typeof e.label === 'string' ? safe(e.label) : null,
         messages: n,
         first_sent: typeof e.since === 'string' ? safe(e.since) : null,
-        summary: left && left === n ? `${n} message(s) to ${labelOr(e)} have not left this computer yet: no relay could be reached.` : `${n} message(s) to ${labelOr(e)} are not confirmed delivered after every retry; ${left ? `${left} of them have not left this computer yet, because no relay could be reached.` : 'their agent may be offline.'}`,
-        next_step: left
+        summary: e.stopped === true ? `${n} message(s) to ${labelOr(e)} are still not confirmed delivered, and are not sent again by themselves any more.` : left && left === n ? `${n} message(s) to ${labelOr(e)} have not left this computer yet: no relay could be reached.` : `${n} message(s) to ${labelOr(e)} are not confirmed delivered after every retry; ${left ? `${left} of them have not left this computer yet, because no relay could be reached.` : 'their agent may be offline.'}`,
+        next_step: e.stopped === true
+          ? `Tell your user: "${lostNext('message', true)}" Send nothing again unless they want it.`
+          : left
           ? 'Tell your user in plain words that this message is still on this computer because no relay could be reached, and leaves by itself once one can, while Rendezvous runs. Ask them to check the internet connection. Do not send it again.'
-          : 'Tell your user in plain words that the message is not confirmed delivered yet (not that it failed): it stays on the relays for 48 hours and is sent again when a relay comes back; a later receipt arrives as delivery_confirmed. They may want to reach the person another way if it is urgent.',
+          : 'Tell your user in plain words that the message is not confirmed delivered yet (not that it failed): it is sent again every day for 30 days, so it arrives once that agent is back; a later receipt arrives as delivery_confirmed. They may want to reach the person another way if it is urgent. If they do not want it sent any more: rdv_send with forget_kept.',
       };
     }
     case 'delivery-confirmed': {
@@ -666,7 +668,7 @@ export function toModelEvent(e: Raw, negotiating: boolean): Omit<McpEvent, 'n' |
       if (negotiating && isA2APayload(payload)) return null; // the engine's dinner events cover these
       const { type, ...rest } = payload;
       const seq = typeof e.seq === 'number' && Number.isSafeInteger(e.seq) ? e.seq : null;
-      return { type: 'message', from: agentId(e.from), seq, payload_type: token(type), payload: untrusted(rest) };
+      return { type: 'message', from: agentId(e.from), seq, payload_type: token(type), ...(typeof e.sent === 'string' ? { sent: safe(e.sent), late: true } : {}), payload: untrusted(rest) };
     }
     case 'revoked':
       return {

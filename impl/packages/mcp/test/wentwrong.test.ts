@@ -86,8 +86,10 @@ describe('no relay', () => {
     const [never, some, sent] = [{ ...e, unsent: 2 }, { ...e, unsent: 1 }, e].map((x) => toModelEvent(x, false)!);
     expect(never).toMatchObject({ never_left: 2, summary: expect.stringContaining('have not left this computer yet') });
     expect(some.summary).toContain('1 of them have not left');
-    for (const x of [never, some]) expect(x.next_step).not.toContain('48 hours');
-    expect(sent.next_step).toContain('48 hours');
+    for (const x of [never, some]) expect(x.next_step).not.toContain('30 days');
+    expect(sent.next_step).toContain('30 days');
+    expect(toModelEvent({ ...e, stopped: true }, false)).toMatchObject({ summary: expect.stringContaining('not sent again by themselves any more'), next_step: expect.stringContaining('Send it again if it still matters.') });
+    expect(toModelEvent({ event: 'message', from: e.peer, seq: 4, payload: { type: 'note', text: 'hi' }, sent: e.since }, false)).toMatchObject({ sent: e.since, late: true });
     expect(sent).not.toHaveProperty('never_left');
     expect(toModelEvent({ event: 'revoked', peer: e.peer, label: 'John', unsent: 1 }, false)!.next_step).toContain('never will');
   });

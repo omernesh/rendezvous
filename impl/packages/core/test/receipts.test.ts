@@ -144,13 +144,14 @@ describe('rdv/ack payload and timing (pure)', () => {
     expect(ackSeq({ type: ACK_TYPE, v: 1, seq: '3' })).toBeNull();
   });
 
-  it('backs off per retry, stops once reported, and reports the earliest due time', () => {
+  it('backs off per retry, then once a day, and reports the earliest due time', () => {
     const t: ReceiptTiming = { ackDelayMs: 1000, ackMinIntervalMs: 5000, ackJitterMs: 0, retryAfterMs: 60_000, maxRetries: 4 };
     const sent = '2026-10-27T10:00:00.000Z';
     const at = Date.parse(sent);
     expect(retryDue({ seq: 1, hash: 'h', sent, tries: 0 }, t)).toBe(at + 60_000);
     expect(retryDue({ seq: 1, hash: 'h', sent, tries: 2, last: '2026-10-27T10:03:00.000Z' }, t)).toBe(at + 180_000 + 240_000);
-    expect(retryDue({ seq: 1, hash: 'h', sent, tries: 4, unconfirmed: true }, t)).toBeNull();
+    expect(retryDue({ seq: 1, hash: 'h', sent, tries: 4, unconfirmed: true, last: sent }, t)).toBe(at + 86_400_000); // then once a day (NOTES 197)
+    expect(retryDue({ seq: 1, hash: 'h', sent, tries: 4, unconfirmed: true, stopped: true }, t)).toBeNull();
     const d: Record<string, PeerDelivery> = {
       a: { acked: 0, pending: [{ seq: 1, hash: 'h', sent, tries: 0 }] },
       b: { acked: 0, pending: [], ack_owed: sent, ack_sent: { at: '2026-10-27T09:59:59.000Z', seq: 1 } },

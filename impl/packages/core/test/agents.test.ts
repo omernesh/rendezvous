@@ -1261,7 +1261,7 @@ describe('channel state for strangers (issue #3, NOTES 64)', () => {
     feed(e5); // a gap: buffered, and a resend goes out
     await john.idle();
     expect(texts).toEqual([1, 2, 3]);
-    expect(sent.map((e) => openEnvelope(alex, e)).map((o) => (o.ok ? o.payload : o))).toEqual([{ type: 'rdv/resend', from_seq: 4, to_seq: 4 }]);
+    expect(sent.map((e) => openEnvelope(alex, e)).map((o) => (o.ok ? o.payload : o))).toEqual([{ type: 'rdv/resend', from_seq: 4, to_seq: 4, late: true }]);
     feed(e4);
     await john.idle();
     expect(texts).toEqual([1, 2, 3, 4, 5]);
@@ -1335,7 +1335,7 @@ describe('channel state for strangers (issue #3, NOTES 64)', () => {
     await john.idle();
     expect(texts).toEqual([3]);
     const resends = sent.filter((e) => e.to === asker.id).map((e) => openEnvelope(asker, e)).flatMap((o) => (o.ok && o.payload.type === 'rdv/resend' ? [o.payload] : []));
-    expect(resends).toEqual([{ type: 'rdv/resend', from_seq: 4, to_seq: 4 }]);
+    expect(resends).toEqual([{ type: 'rdv/resend', from_seq: 4, to_seq: 4, late: true }]);
     feed(m4);
     await john.idle();
     expect(texts).toEqual([3, 4, 5]);

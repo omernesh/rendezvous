@@ -80,7 +80,7 @@ export function sealEnvelope(
     seq: opts.seq,
     prev: opts.prev,
     created: (opts.now ?? new Date()).toISOString(),
-    ttl: opts.ttl ?? '48h',
+    ttl: opts.ttl ?? DEFAULT_TTL,
   };
   if (parseTtl(header.ttl) > MAX_TTL_MS) throw new Error(`ttl ${header.ttl} exceeds 7 days`);
   const recipientPub = x25519PublicFromAgentId(to);
@@ -151,6 +151,21 @@ export function envelopeHash(e: Envelope): string {
 
 /** Longest envelope lifetime we accept, and how far ahead of our clock `created` may be. */
 export const MAX_TTL_MS = 7 * 86_400_000;
+/** As long as every version accepts: an agent may be off for a long weekend (issue #293, NOTES 197). */
+export const DEFAULT_TTL = '7d';
+/**
+ * How long a sender keeps sending an envelope its contact has not confirmed,
+ * and how old one may be that still fills its contact's next place in the
+ * chain with its content (NOTES 197). Longer than the `ttl`, which bounds
+ * what no chain protects against replays.
+ */
+export const LATE_MAX_MS = 30 * 86_400_000;
+
+/** Too old to be delivered even late. An unreadable date or `ttl` is too late at once. */
+export function tooLate(e: EnvelopeHeader, now: Date): boolean {
+  const created = parseTimestamp(e.created);
+  return created === null || !validTtl(e.ttl) || created + LATE_MAX_MS <= now.getTime();
+}
 export const MAX_CLOCK_SKEW_MS = 5 * 60_000;
 
 export function parseTtl(ttl: string): number {
@@ -244,8 +259,10 @@ export interface ChannelState {
    * `rdv/restored-ack` for it arrives.
    */
   restoreNotice?: 'due' | string;
-  /** Seqs in the gap buffer that had expired when they came: they keep the chain whole, their content is not shown (NOTES 147). */
+  /** Seqs in the gap buffer that had expired when they came: they keep the chain whole, their content may be too old to show (NOTES 147, 197). */
   inLate?: number[];
+  /** Since when (ISO) envelopes wait behind a gap: how long the sender had to fill it (NOTES 197). */
+  inWaits?: string;
   /** The peer said it holds nothing of its chain up to `to` any more, and that `prev` is the envelope there (NOTES 149). */
   inGone?: GoneNotice;
   /** The newest envelope a full gap buffer had no place for, by seq: asked for once there is place again (NOTES 149). */

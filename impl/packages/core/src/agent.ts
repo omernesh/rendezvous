@@ -43,6 +43,7 @@ import {
   type DeliverySummary,
   deliveryOf,
   deliverySummary,
+  AGAIN_MS,
   type PeerDelivery,
   type PendingEnvelope,
   REACK_DAILY_CAP,
@@ -69,6 +70,7 @@ import {
   GONE_SETTLE_MS,
   GONE_WAIT_MS,
   isExpired,
+  tooLate,
   MAX_CLOCK_SKEW_MS,
   MAX_PLAINTEXT_BYTES,
   MAX_TTL_MS,
@@ -165,7 +167,9 @@ export const DEFAULT_GRANT_SCOPE: Readonly<GrantScope> = Object.freeze({
 export const RESEND_LIMIT = { count: 10, windowMs: 3_600_000 };
 /** A resend request is not repeated sooner, or a burst behind one gap uses up what the peer answers in an hour (NOTES 149). */
 const ASK_AGAIN_MS = 5 * 60_000;
-/** Our notices keep the default ttl of 48 h: an older one may have expired unread, so it is said again (NOTES 149). */
+/** A receipt is outside every chain, so only its `ttl` bounds its replays; a contact that missed one gets another. */
+const ACK_TTL = '48h';
+/** A relay may have dropped our notice by then, unread: it is said again (NOTES 149). */
 const GONE_AGAIN_MS = 48 * 3_600_000;
 /** Requests of ours that answer a peer's request behind a gap: enough to free both directions, never a loop (NOTES 147). */
 export const RESEND_BACK_LIMIT = { count: 3, windowMs: 3_600_000 };
@@ -180,6 +184,8 @@ export const RESTORED_TYPE = 'rdv/restored';
 export const RESTORED_ACK_TYPE = 'rdv/restored-ack';
 /** `rdv/restored` notices we act on per peer: each one re-bases its chain, so a few a day at most. */
 export const RESTORED_LIMIT = { count: 3, windowMs: 86_400_000 };
+/** Free-standing asks: one that expired on its way is not put before the human any more; the sender asks again. */
+const NOT_LATE = new Set<LostKind | null>([null, 'contact-request', 'group-invite']);
 /**
  * Acted on even when the envelope expired on its way (NOTES 147): each is
  * signed and dated by itself and checked against what we hold, so a late one
@@ -245,6 +251,8 @@ export interface DeliveryUnconfirmed extends DeliveryNews {
   since: string;
   /** How many of them no relay ever took. Absent: none. */
   unsent?: number;
+  /** They are not sent again on their own any more: too old, or no longer held here (NOTES 197). */
+  stopped?: true;
 }
 const unsentIn = (list: readonly PendingEnvelope[]): { unsent?: number } => {
   const unsent = list.filter((p) => p.unsent).length;
@@ -1454,15 +1462,16 @@ export class Agent extends EventEmitter<AgentEvents> {
   /**
    * The peer asks for `lo`..`hi`, so it does not have them. Those that have
    * expired since can't be delivered any more, only their place in the chain
-   * can (NOTES 147): tell the human, and take no later receipt for them.
+   * can (NOTES 147): tell the human, and take no later receipt for them. A
+   * peer that says `late` still takes them until they are too late (NOTES 197).
    */
-  private noteLost(peer: string, lo: number, hi: number, now = new Date()): void {
+  private noteLost(peer: string, lo: number, hi: number, late: boolean, now = new Date()): void {
     const d = this.delivery[peer];
     if (!d) return;
     const lost = d.pending.filter((p) => {
       if (!(p.seq >= lo && p.seq <= hi)) return false;
       const env = this.outboxEnvelope(peer, p.hash);
-      return !env || isExpired(env, now);
+      return !env || (late ? tooLate(env, now) : isExpired(env, now));
     });
     if (!lost.length) return;
     d.pending = d.pending.filter((p) => !lost.includes(p));
@@ -1480,7 +1489,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     if (d.pending.length <= OUTBOX_LIMIT) return;
     // Out of the outbox too, so it can no longer be resent: say so rather than forget it.
     const gone = d.pending.splice(0, d.pending.length - OUTBOX_LIMIT).filter((p) => !p.unconfirmed);
-    if (gone.length) this.emit('delivery-unconfirmed', { peer, seqs: gone.map((p) => p.seq), since: gone[0].sent });
+    if (gone.length) this.emit('delivery-unconfirmed', { peer, seqs: gone.map((p) => p.seq), since: gone[0].sent, stopped: true });
   }
 
   /**
@@ -1562,12 +1571,12 @@ export class Agent extends EventEmitter<AgentEvents> {
 
   /**
    * Publish one envelope of ours again, exactly as it is, so a contact that already has it drops it. False when it
-   * is not in the outbox or has expired: nothing was sent then. Throws like `send` when no relay takes it.
+   * is not in the outbox or is too old (LATE_MAX_MS): nothing was sent then. Throws like `send` when no relay takes it.
    */
   async sendAgain(peer: string, hash: string, now = new Date()): Promise<boolean> {
     const c = this.book.contact(peer, now);
     const env = this.outboxEnvelope(peer, hash);
-    if (!c || this.book.isBlocked(peer) || !env || isExpired(env, now)) return false;
+    if (!c || this.book.isBlocked(peer) || !env || tooLate(env, now)) return false;
     await this.post(peer, env, relaysOf(c.card));
     return true;
   }
@@ -1575,7 +1584,21 @@ export class Agent extends EventEmitter<AgentEvents> {
   /** Is that envelope of ours still there to be sent again? */
   private sendable(peer: string, hash: string, now: Date): boolean {
     const env = this.outboxEnvelope(peer, hash);
-    return env !== undefined && !isExpired(env, now);
+    return env !== undefined && !tooLate(env, now);
+  }
+
+  /**
+   * The owner does not want what `peer` has not confirmed any more: what was
+   * reported as not confirmed is not sent again (NOTES 197). A relay may still
+   * hold it. Out of the outbox too, so a request for it is answered with "gone".
+   * Our agent's own envelopes (a card, a revoke) stay. Returns how many.
+   */
+  stopSending(peer: string): number {
+    const stop = (this.delivery[peer]?.pending ?? []).filter((p) => p.unconfirmed && !p.internal && this.outboxEnvelope(peer, p.hash));
+    const hashes = new Set(stop.map((p) => p.hash));
+    for (const p of stop) p.stopped = true;
+    if (stop.length) this.outbox[peer] = this.outbox[peer].filter((e) => !hashes.has(envelopeHash(e)));
+    return stop.length;
   }
 
   /** Publish envelopes again, as they are (the receiver drops what it holds). False if none went out. */
@@ -1596,7 +1619,8 @@ export class Agent extends EventEmitter<AgentEvents> {
   /**
    * Send the receipts that are due and republish what contacts have not
    * confirmed, on the backoff; report what is still not confirmed after the
-   * last retry (`delivery-unconfirmed`). Every call moves each due time past
+   * last retry (`delivery-unconfirmed`), and send that again once a day until
+   * it is too late, which is reported too (NOTES 197). Every call moves each due time past
    * now, so a host that loops on `nextDeliveryDue` cannot spin.
    */
   async deliveryTick(now = new Date()): Promise<void> {
@@ -1614,16 +1638,24 @@ export class Agent extends EventEmitter<AgentEvents> {
       if (due !== null && due <= now.getTime()) await this.sendAck(peer, d, relays, now);
       const resend: Envelope[] = [];
       const spent: typeof d.pending = [];
+      const ended: typeof d.pending = [];
       for (const p of d.pending) {
         const at = retryDue(p, t);
         if (at === null || at > now.getTime()) continue;
-        const env = p.tries < t.maxRetries ? this.outboxEnvelope(peer, p.hash) : undefined;
-        if (!env || isExpired(env, now)) {
+        const env = this.outboxEnvelope(peer, p.hash);
+        if (!env || tooLate(env, now)) {
+          // Gone from the outbox and told before: nothing new to say.
+          if (env || !p.unconfirmed) ended.push(p);
+          p.unconfirmed = p.stopped = true;
+          continue;
+        }
+        if (!p.unconfirmed && p.tries >= t.maxRetries) {
           p.unconfirmed = true;
+          p.last = now.toISOString();
           spent.push(p);
           continue;
         }
-        p.tries++;
+        if (!p.unconfirmed) p.tries++;
         p.last = now.toISOString();
         resend.push(env);
       }
@@ -1631,6 +1663,7 @@ export class Agent extends EventEmitter<AgentEvents> {
         this.emit('delivery-resent', { peer, seqs: resend.map((e) => e.seq), reason: 'retry' });
       }
       if (spent.length) this.emit('delivery-unconfirmed', { peer, seqs: spent.map((p) => p.seq), since: spent[0].sent, ...unsentIn(spent) });
+      if (ended.length) this.emit('delivery-unconfirmed', { peer, seqs: ended.map((p) => p.seq), since: ended[0].sent, stopped: true, ...unsentIn(ended) });
     }
     await this.goneTick(now);
   }
@@ -1668,7 +1701,7 @@ export class Agent extends EventEmitter<AgentEvents> {
       // First what came too late, or the receipt would pass for its delivery (NOTES 147).
       for (const [from, to] of seqRanges(d.lost_owed ?? [])) await this.deliver(peer, { type: 'rdv/resend', from_seq: from, to_seq: to } as Payload, relays);
       delete d.lost_owed;
-      await this.transport.sendEnvelope(sealEnvelope(this.key, peer, { type: ACK_TYPE, v: 1, seq } as Payload, { seq: 0, prev: null }), relays);
+      await this.transport.sendEnvelope(sealEnvelope(this.key, peer, { type: ACK_TYPE, v: 1, seq } as Payload, { seq: 0, prev: null, ttl: ACK_TTL }), relays);
     } catch (err) {
       d.ack_owed = owed; // again after ackMinIntervalMs
       this.drop('ack send failed', { peer, error: err instanceof Error ? err.message : String(err) });
@@ -1680,7 +1713,8 @@ export class Agent extends EventEmitter<AgentEvents> {
    * confirmed, after the catch-up has been read. Not a retry: the backoff
    * restarts from now. At most once per contact per `retryAfterMs`, however
    * often relays come and go, and an envelope already reported as not
-   * confirmed goes again on at most `maxRetries` reconnects (review of #112).
+   * confirmed goes again on at most `maxRetries` reconnects (review of #112),
+   * then at most once a day (NOTES 197).
    */
   async resendUnconfirmed(now = new Date(), reason: 'reconnect' | 'start' = 'reconnect'): Promise<void> {
     const t = this.receiptTiming;
@@ -1690,9 +1724,9 @@ export class Agent extends EventEmitter<AgentEvents> {
       if (d.flushed_at !== undefined && now.getTime() - Date.parse(d.flushed_at) < t.retryAfterMs) continue;
       const due = d.pending.flatMap((p) => {
         // What no relay ever took is tried however often it takes.
-        if (p.unconfirmed && !p.unsent && (p.flushes ?? 0) >= t.maxRetries) return [];
+        if (p.unconfirmed && !p.unsent && (p.flushes ?? 0) >= t.maxRetries && (p.stopped || now.getTime() - Date.parse(p.last ?? p.sent) < AGAIN_MS)) return [];
         const env = this.outboxEnvelope(peer, p.hash);
-        // An expired one goes too: it closes the gap there, and we hear that it is lost (NOTES 147).
+        // One that is too late goes too: it closes the gap there, and we hear that it is lost (NOTES 147).
         return env ? [{ p, env }] : [];
       });
       if (due.length === 0) continue;
@@ -1702,7 +1736,7 @@ export class Agent extends EventEmitter<AgentEvents> {
         if (x.p.unconfirmed) x.p.flushes = (x.p.flushes ?? 0) + 1;
       }
       if (await this.republish(peer, due.map((x) => x.env), relaysOf(c.card))) {
-        const seqs = due.filter((x) => !isExpired(x.env, now)).map((x) => x.env.seq);
+        const seqs = due.filter((x) => !tooLate(x.env, now)).map((x) => x.env.seq);
         if (seqs.length) this.emit('delivery-resent', { peer, seqs, reason });
       }
     }
@@ -1987,22 +2021,41 @@ export class Agent extends EventEmitter<AgentEvents> {
   }
 
   /**
-   * An envelope that expired on its way (SPEC §7, NOTES 147). Its content is
-   * lost, but its place in the chain is not: dropping it whole would leave a
-   * gap no resend can fill, and hold back everything after it for good.
+   * An envelope that expired on its way (SPEC §7, NOTES 147, 197). Its place
+   * in the chain is not lost: dropping it whole would leave a gap no resend
+   * can fill, and hold back everything after it for good. Whether its content
+   * still counts is for passExpired.
    */
   private async handleExpired(env: Envelope, payload: Payload): Promise<void> {
     const order = env.seq === 0 || !this.mayBuffer(env.from) ? 'ignored' : this.channels.acceptExpired(env);
     if (order === 'ignored') return this.drop('expired');
-    if (order === 'gap') return this.bufferEnvelope(env, true);
+    if (order === 'gap') {
+      this.bufferEnvelope(env, true);
+      await this.drainBuffer(env.from);
+      // What is missing before it may be old as well, and its sender may still have it (NOTES 197).
+      if (payload.type !== 'rdv/resend') await this.askForHoles(env.from);
+      return;
+    }
     await this.passExpired(env, payload);
     await this.drainBuffer(env.from);
+  }
+
+  /**
+   * Still delivered, only late (NOTES 197): something for the human, in the
+   * next place of its sender's chain, where no replay can be, at most
+   * LATE_MAX_MS old and not from before the contact began or its agent
+   * restored a backup (the floor its receipts have).
+   */
+  private stillCounts(env: Envelope, payload: Payload): boolean {
+    if (NOT_LATE.has(lostKind(payload.type)) || tooLate(env, new Date())) return false;
+    const floor = parseTimestamp(this.delivery[env.from]?.ack_floor ?? '');
+    return floor === null || parseTimestamp(env.created)! > floor;
   }
 
   /** The chain moved past an expired envelope: act on what is still true, tell the human about the rest. */
   private async passExpired(env: Envelope, payload: Payload): Promise<void> {
     const peer = env.from;
-    if (LATE_TYPES.has(payload.type)) {
+    if (LATE_TYPES.has(payload.type) || this.stillCounts(env, payload)) {
       await this.dispatch(env, payload);
       this.oweAck(env, payload);
       return;
@@ -2071,7 +2124,7 @@ export class Agent extends EventEmitter<AgentEvents> {
       // Every message behind the gap asks again. More than the peer answers only pushes what it still needs out of our outbox.
       if (!this.book.admitControl('resend-ask', peer, RESEND_LIMIT)) return;
       if (c) c.inAsked = { from: Math.min(from, asked?.from ?? from), to: Math.max(to, asked?.to ?? to), at: asked?.at ?? new Date().toISOString() };
-      await this.deliver(peer, { type: 'rdv/resend', from_seq: from, to_seq: to } as Payload, card ? relaysOf(card) : []);
+      await this.deliver(peer, { type: 'rdv/resend', from_seq: from, to_seq: to, late: true } as Payload, card ? relaysOf(card) : []);
     }
   }
 
@@ -2232,6 +2285,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     buf.push(env);
     const c = this.channels.state[env.from];
     if (!c) return;
+    c.inWaits ??= new Date().toISOString();
     const inLate = (c.inLate ?? []).filter((s) => s !== env.seq && s > c.inSeq);
     if (late) inLate.push(env.seq);
     if (inLate.length) c.inLate = inLate;
@@ -2279,6 +2333,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     }
     if (buf && buf.length === 0) delete this.buffer[peer];
     const c = this.channels.state[peer];
+    if (c && !this.buffer[peer]) delete c.inWaits;
     if (c?.inGone && c.inSeq >= c.inGone.to) delete c.inGone;
   }
 
@@ -2303,16 +2358,20 @@ export class Agent extends EventEmitter<AgentEvents> {
   /**
    * The peer's outbox no longer holds what is missing, so no resend can fill
    * the gap. What is missing is older than the first envelope behind it, and
-   * none may live longer than MAX_TTL_MS: once that has passed since, it is
-   * lost for certain, and the chain goes on at that envelope.
+   * the sender had MAX_TTL_MS since, and since we began to wait for it, to
+   * send it: it counts as lost then, and the chain goes on at that envelope.
    */
   private giveUpGap(peer: string, buf: Envelope[]): boolean {
     if (this.goneFits(peer, buf)) return this.skipGap(peer, buf, 0);
-    const late = new Set(this.channels.state[peer]?.inLate);
+    const c = this.channels.state[peer];
+    const waits = parseTimestamp(c?.inWaits ?? '');
+    const late = new Set(waits === null ? c?.inLate : []);
     const at = buf.findIndex((e) => !late.has(e.seq));
     if (at < 0) return false;
     const created = parseTimestamp(buf[at].created);
     if (created === null || created + MAX_TTL_MS > Date.now()) return false;
+    // After a long time off, the sender gets its time to bring what is missing (NOTES 197).
+    if (waits !== null && waits <= Date.now() && waits + MAX_TTL_MS > Date.now()) return false;
     return this.skipGap(peer, buf, at);
   }
 
@@ -2509,7 +2568,7 @@ export class Agent extends EventEmitter<AgentEvents> {
         const asked = c || member || payload.group !== undefined ? null : this.book.openRequest(from);
         if (!c && !member && !asked) return;
         if ('gone_to' in payload) return this.receiveGone(env, payload);
-        if (payload.group === undefined) this.noteLost(from, Number(payload.from_seq), Number(payload.to_seq));
+        if (payload.group === undefined) this.noteLost(from, Number(payload.from_seq), Number(payload.to_seq), payload.late === true);
         if (!this.book.admitControl('resend', from, RESEND_LIMIT)) return this.drop('resend rate-limited', from);
         if (payload.group !== undefined) {
           // A group resend (§7.8.6 layer 2): our board messages in the range, re-sealed to this member only.
@@ -2610,7 +2669,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     const box = [...(this.outbox[from] ?? [])].sort((a, b) => a.seq - b.seq);
     // Stop at the first expired envelope: it would only be dropped there, and the gap it left would never close.
     const now = new Date();
-    for (let i = box.length - 1, next = out.outSeq; i >= 0 && next > inSeq && box[i].seq === next && !isExpired(box[i], now); i--, next--) resend.unshift(box[i]);
+    for (let i = box.length - 1, next = out.outSeq; i >= 0 && next > inSeq && box[i].seq === next && !tooLate(box[i], now); i--, next--) resend.unshift(box[i]);
     const fromSeq = resend.length ? resend[0].seq : out.outSeq + 1;
     const prev = resend.length ? resend[0].prev : out.outPrev;
     // What it can't get again is older than the first envelope it does get again: a replay of it is a duplicate there.

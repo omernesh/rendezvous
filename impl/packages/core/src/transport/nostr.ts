@@ -15,7 +15,7 @@ import type { LookupFunction } from 'node:net';
 import WebSocket, { type ClientOptions } from 'ws';
 import { bytesToHex, canonicalize } from '../encoding.js';
 import type { Envelope } from '../envelope.js';
-import { envelopeHash, openEnvelope, sealEnvelope } from '../envelope.js';
+import { envelopeHash, LATE_MAX_MS, openEnvelope, sealEnvelope } from '../envelope.js';
 import { type AgentKey, publicKeyFromAgentId } from '../identity.js';
 import { noteRelayDate } from './clock.js';
 import { proxyOptions } from './proxy.js';
@@ -123,7 +123,11 @@ function lookupWebSocket(lookup: LookupFunction): typeof WebSocket {
 export interface NostrTransportOptions {
   key: AgentKey;
   relays: string[];
-  /** How far back to fetch stored events on subscribe (seconds). Default 2 days. */
+  /**
+   * How far back to fetch stored events on subscribe (seconds). Default: two
+   * days before this relay was last heard (`RelayStatus.listened`), at most
+   * 30 days; all 30 when that is not known (NOTES 197).
+   */
   lookbackSeconds?: number;
   /** First re-subscribe delay after a relay drops us; doubles up to 30 s. Default 1000. */
   reconnectBaseMs?: number;
@@ -214,7 +218,12 @@ export interface RelayStatus {
    * relay (a one-shot `rdv send`): a merge then keeps the listener's value.
    */
   down_since?: string | null;
+  /** When a listening subscription to this relay was last known to deliver (ISO): a later start asks for what came since. Absent: never. */
+  listened?: string;
 }
+
+const LOOKBACK_S = 2 * 86_400;
+const LOOKBACK_MAX_S = LATE_MAX_MS / 1000;
 
 /** Peer cards name relays too; state is kept for at most this many URLs. */
 const MAX_RELAY_STATE = 256;
@@ -442,6 +451,8 @@ export class NostrTransport implements Transport {
   private everUp = false;
   /** Echo check (NOTES 98): when each relay last delivered a real envelope (or EOSE) on our envelope subscription, the echo in flight per relay, misses in a row. */
   private readonly heard = new Map<string, number>();
+  /** Relays whose stored envelopes this subscription has read to the end (EOSE). */
+  private readonly caughtUp = new Set<string>();
   private readonly echoes = new Map<string, { id: string; timer?: ReturnType<typeof setTimeout> }>();
   private readonly echoMisses = new Map<string, number>();
   /** When `hear` last opened an event per relay, and who counts as traffic. */
@@ -466,6 +477,7 @@ export class NostrTransport implements Transport {
           last_ok: typeof st.last_ok === 'string' ? st.last_ok : null,
           last_error: st.last_error && typeof st.last_error === 'object' ? st.last_error : null,
           cooldown_until: typeof st.cooldown_until === 'string' ? st.cooldown_until : null,
+          ...(typeof st.listened === 'string' ? { listened: st.listened } : {}),
           // down_since is per process: the listening link is unknown until this one joins it.
         });
       }
@@ -531,6 +543,7 @@ export class NostrTransport implements Transport {
       let left = false; // this relay was dropped by setRelays
       let current: { close(): void } | undefined;
       let attempt = 0;
+      const first = this.since(relay); // a fixed moment: a computer that slept for days missed what came after it
       let newest: number | undefined; // newest created_at seen on this relay, capped at now
       let confirmed = false; // the link was confirmed up since it was last down (or since start)
       let downAt: number | undefined; // when the link last dropped: its EOSE after a real outage is a reconnect
@@ -540,7 +553,7 @@ export class NostrTransport implements Transport {
       this.status(relay).down_since = null;
       const open = () => {
         let dropped = false;
-        const since = newest === undefined ? this.since() : Math.max(this.since(), newest - margin);
+        const since = Math.max(first, newest === undefined ? 0 : newest - margin, Math.floor(Date.now() / 1000) - LOOKBACK_MAX_S);
         const sub = this.pool.subscribeMany([relay], filter(since), {
           onevent: (ev) => {
             if (expired(ev)) return; // NIP-40: a relay that kept it past its expiration should not have sent it
@@ -580,6 +593,8 @@ export class NostrTransport implements Transport {
               }
               if (opts.echo && !left) {
                 this.heard.set(relay, Date.now());
+                this.caughtUp.add(relay);
+                this.reportStatus();
                 // Back after a real outage (or our own tear-down of a deaf link), with what the relay stored
                 // meanwhile delivered: the agent resends what is unconfirmed. A blip of a second is not one.
                 const outage = downAt !== undefined && Date.now() - downAt >= (this.opts.reconnectMinDownMs ?? 3_000);
@@ -595,6 +610,7 @@ export class NostrTransport implements Transport {
           },
           onclose: (reasons) => {
             dropped = true;
+            if (opts.echo && this.caughtUp.delete(relay)) this.status(relay).listened = new Date(this.heard.get(relay) ?? 0).toISOString();
             subs.delete(sub);
             if (stable) {
               clearTimeout(stable);
@@ -676,8 +692,11 @@ export class NostrTransport implements Transport {
     }
   }
 
-  private since(): number {
-    return Math.floor(Date.now() / 1000) - (this.opts.lookbackSeconds ?? 2 * 86_400);
+  private since(relay: string): number {
+    const now = Math.floor(Date.now() / 1000);
+    if (this.opts.lookbackSeconds !== undefined) return now - this.opts.lookbackSeconds;
+    const heard = Math.floor(Date.parse(this.state.get(relay)?.listened ?? '') / 1000);
+    return Number.isFinite(heard) ? Math.max(now - LOOKBACK_MAX_S, Math.min(heard, now) - LOOKBACK_S) : now - LOOKBACK_MAX_S;
   }
 
   /** Our relays' diagnostics, in configured order. Relays from peer cards are not listed (their URLs are peer text). */
@@ -699,6 +718,9 @@ export class NostrTransport implements Transport {
       const st = this.state.get(url);
       const out: RelayStatus = st ? { ...st } : { url, last_ok: null, last_error: null, cooldown_until: null };
       if (!this.linked.has(url)) delete out.down_since;
+      // Only once what it stored has been read: a crash before that must not skip it.
+      const heard = this.caughtUp.has(url) ? this.heard.get(url) : undefined;
+      if (heard !== undefined) out.listened = new Date(heard).toISOString();
       return out;
     });
   }
@@ -1056,6 +1078,7 @@ export class NostrTransport implements Transport {
     }
     this.echoes.delete(relay);
     this.echoMisses.delete(relay);
+    this.reportStatus(); // `listened`
   }
 
   /** The relay took our echo and never delivered it: tear its socket down, so every subscription on it re-joins. */

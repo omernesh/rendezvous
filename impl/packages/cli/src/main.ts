@@ -454,7 +454,7 @@ const COMMANDS: Record<string, Command> = {
   },
   'kept drop': {
     usage: 'rdv kept drop <agent-id>',
-    summary: 'Drop the messages that wait for that agent, so they are never sent',
+    summary: 'Drop the messages that wait for that agent, and stop sending again what it has not confirmed',
     args: 1,
     run: cmd.keptDrop,
   },

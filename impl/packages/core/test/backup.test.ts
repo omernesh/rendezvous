@@ -304,16 +304,15 @@ describe('restore without a fork (rdv/restored)', () => {
       vi.useRealTimers();
     }
   }
-  const DAYS3 = 3 * 86_400_000;
 
   it('never resends an expired envelope in the ack: the restored side skips to the oldest live one (review of #92)', { timeout: 30_000 }, async () => {
     const { alex, john, jo } = await pair();
     const saved = JSON.parse(JSON.stringify(alex.toJSON())) as AgentState;
     alex.close();
     agents = agents.filter((a) => a !== alex);
-    // While Alex is down: j2 was sealed three days ago (its 48h ttl is gone), j3 now.
+    // While Alex is down: j2 was sealed 31 days ago (too late even for a contact, NOTES 197), j3 now.
     const { seq, prev } = john.channels.nextOutbound(alex.id);
-    const j2 = sealEnvelope(john.key, alex.id, { type: 'a2a/message', text: 'j2' }, { seq, prev, now: new Date(Date.now() - DAYS3) });
+    const j2 = sealEnvelope(john.key, alex.id, { type: 'a2a/message', text: 'j2' }, { seq, prev, now: new Date(Date.now() - 31 * 86_400_000) });
     john.channels.commitOutbound(alex.id, j2);
     (john as unknown as { outbox: Record<string, unknown[]> }).outbox[alex.id].push(j2);
     await john.transport.sendEnvelope(j2, [relay.url]);
@@ -333,10 +332,13 @@ describe('restore without a fork (rdv/restored)', () => {
     const saved = JSON.parse(JSON.stringify(alex.toJSON())) as AgentState;
     alex.close();
     agents = agents.filter((a) => a !== alex);
-    // The notice goes out while John is away long enough for it to expire (here: sealed three days ago).
+    // The notice goes out while John is away long enough for it to expire (here: sealed eight days ago).
     const alex2 = start(await restoreFrom(saved, new Date().toISOString()));
     watch(alex2);
-    await inThePast(DAYS3, () => alex2.sendRestoredNotices());
+    // A version from before NOTES 197: it did not ask for what is missing before an expired envelope.
+    const j = john as unknown as { askForHoles?: () => Promise<void> };
+    j.askForHoles = async () => {};
+    await inThePast(8 * 86_400_000, () => alex2.sendRestoredNotices());
     await new Promise((r) => setTimeout(r, 300));
     expect(jo.restored).toEqual([]);
     expect(alex2.restoreStatus()?.notice_due).toEqual([john.id]);
@@ -345,12 +347,14 @@ describe('restore without a fork (rdv/restored)', () => {
     expect(jo.restored).toHaveLength(1);
     expect(jo.drops).toEqual([]);
 
+    delete j.askForHoles;
+
     // The resend path: another restore whose notice expired; John asks for the range again (a gap), and gets a fresh one.
     const again = start(Agent.fromJSON(restoredAgentState(backupAgentState(saved), { backupCreated: new Date().toISOString() }), transport));
     watch(again);
     alex2.close();
     agents = agents.filter((a) => a !== alex2);
-    await inThePast(DAYS3, () => again.sendRestoredNotices());
+    await inThePast(8 * 86_400_000, () => again.sendRestoredNotices());
     const notice = again.channels.state[john.id];
     const { seq, prev } = john.channels.nextOutbound(again.id);
     const resend = sealEnvelope(john.key, again.id, { type: 'rdv/resend', from_seq: 1, to_seq: notice.outSeq }, { seq, prev });

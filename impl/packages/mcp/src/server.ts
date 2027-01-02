@@ -2918,13 +2918,17 @@ export class RdvMcpServer {
     ctx: { requestId?: string | number; signal?: AbortSignal },
   ): Promise<CallToolResult> {
     const client = this.mcp.server.getClientVersion()?.name;
+    // Listening before the page is there: an answer may come before `ask` returns.
+    const id = randomBytes(8).toString('hex');
+    const answer = new Promise<ApprovalOutcome>((done) => this.pageWaits.set(id, done));
     const r = await this.page!.ask({
-      id: randomBytes(8).toString('hex'),
+      id,
       tool: d.name,
       args,
       form: err.form,
       ...(client ? { askedBy: clean(client, true).slice(0, 64) } : {}),
     });
+    if (!('id' in r) || r.id !== id || r.again) this.pageWaits.delete(id);
     if (!('id' in r)) return this.runCall(mcp, d, args, { ...ctx, noForm: true, nobodyToAsk: r.state === 'failed' });
     // Asked before and not answered: maybe nobody can see the page, so the way without one comes too (a confirm phrase,
     // or the command for their own terminal).
@@ -2937,7 +2941,7 @@ export class RdvMcpServer {
     if (r.state === 'opened') this.humanLog(`an approval page opened in your browser: ${firstFormLine(err.form.message)} (nothing happens until you answer it)`);
     // The first time, wait for the answer: it becomes this call's own result. Asked again, the other way must be told at once.
     if (!r.again) {
-      const out = await within(new Promise<ApprovalOutcome>((done) => this.pageWaits.set(r.id, done)), this.pageWaitMs, ctx.signal);
+      const out = await within(answer, this.pageWaitMs, ctx.signal);
       this.pageWaits.delete(r.id);
       if (out?.kind === 'error') return failure(out.error);
       if (out?.kind === 'done') {
@@ -3883,10 +3887,10 @@ export class RdvMcpServer {
       'Send an end-to-end encrypted free message ({"type": "note", "text": "...", ...}) to a contact, by agent_id or by "to": the local_label or a nickname your user gave the contact (rdv_status), also as "Ran\'s agent" or "agent of Ran". ' +
         "A contact's card addresses (unverified_claims) and the name its agent calls itself never pick a recipient. " +
         'Only "note" payloads: tasks go through rdv_task, dinner through rdv_negotiate, files through rdv_file, groups through rdv_group, contacts through rdv_grant/rdv_revoke. ' +
-        'Someone who has not answered your user\'s contact request yet (rdv_status "unanswered_requests") can be written to already, by agent_id: the message is kept on this computer ("kept": true) and leaves by itself once they are connected. forget_kept: true with agent_id drops what is kept. ' +
+        'Someone who has not answered your user\'s contact request yet (rdv_status "unanswered_requests") can be written to already, by agent_id: the message is kept on this computer ("kept": true) and leaves by itself once they are connected. forget_kept: true with agent_id drops what is kept, and stops sending again what is not confirmed. ' +
         'A message that would end the contact, because it goes over the most that contact allows, is not sent but waits ("waits": true) and your user is asked: they may send it now anyway, or it leaves by itself at frees_at. ' +
         'send_held: true with agent_id asks them again about everything that waits for that contact. ' +
-        '"delivery" in the result: "pending" (its receipt is awaited; rdv_status and rdv_inbox say when it is confirmed, resent or not confirmed) or "untracked" (that contact\'s agent sends no receipts, so sent is all anyone can know). Not confirmed is not lost: it stays on the relays for 48 hours and is sent again by itself.',
+        '"delivery" in the result: "pending" (its receipt is awaited; rdv_status and rdv_inbox say when it is confirmed, resent or not confirmed) or "untracked" (that contact\'s agent sends no receipts, so sent is all anyone can know). Not confirmed is not lost: it is sent again by itself for 30 days.',
       {
         agent_id: z.string().max(128).optional(),
         to: z
@@ -3895,7 +3899,7 @@ export class RdvMcpServer {
           .optional()
           .describe('A local_label or nickname from rdv_status (e.g. the address your user knows them by, "Ran", "Ran\'s agent"); refused if no contact, or more than one, has it'),
         payload: z.record(z.string(), z.unknown()).optional().describe('JSON object with a string "type", e.g. {"type":"note","text":"hi"}'),
-        forget_kept: z.literal(true).optional().describe('With agent_id and no payload: drop the messages that wait for that agent'),
+        forget_kept: z.literal(true).optional().describe('With agent_id and no payload: drop the messages that wait for that agent, and stop sending again what it has not confirmed'),
         send_held: z.literal(true).optional().describe('With agent_id and no payload: ask your user to send what waits for the message limit now, even if that ends the contact'),
         ask_over_limit: z.literal(true).optional().describe('Alone, only when your user wants it: undo "Never ask me again", so they are asked again before a message ends a contact'),
       },
@@ -3912,11 +3916,11 @@ export class RdvMcpServer {
         }
         if (forget_kept) {
           if (!agent_id || payload) throw new ToolError('forget_kept goes with agent_id alone');
-          const { n, tried } = await this.withAgent(async (agent) => {
+          const { n, tried, stopped } = await this.withAgent(async (agent) => {
             const w = home.readWaiting();
-            return { tried: (Object.hasOwn(w, agent_id) ? w[agent_id] : []).some((m) => m.sent_as) || agent.heldTried(agent_id), n: dropWaiting(home, agent_id) + agent.forgetHeld(agent_id) };
+            return { tried: (Object.hasOwn(w, agent_id) ? w[agent_id] : []).some((m) => m.sent_as) || agent.heldTried(agent_id), n: dropWaiting(home, agent_id) + agent.forgetHeld(agent_id), stopped: agent.stopSending(agent_id) };
           });
-          return { dropped: n, note: !n ? 'Nothing was kept for that agent (or it left already).' : tried ? 'Dropped. One was already being sent when no relay answered, so that one may still arrive.' : 'Dropped: they were never sent.' };
+          return { dropped: n, stopped, note: stopped ? `${n ? 'Dropped what was kept. ' : ''}${stopped} message(s) that were not confirmed are not sent again any more; a relay may still hand them over.` : !n ? 'Nothing was kept for that agent (or it left already).' : tried ? 'Dropped. One was already being sent when no relay answered, so that one may still arrive.' : 'Dropped: they were never sent.' };
         }
         if (!payload) throw new ToolError('payload is required, e.g. {"type":"note","text":"hi"}');
         if (typeof payload.type !== 'string') throw new ToolError('payload needs a string "type"');

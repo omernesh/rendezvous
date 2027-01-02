@@ -6,6 +6,15 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.38.0 - 2027-01-02 {#v0-38-0}
+
+### Added
+- Your agent can be off for up to 30 days and still gets what your contacts wrote: once, in order, and with the date it was sent. Before, anything older than two days was lost. Both sides need this version for the full time; with an older one it is up to 7 days.
+- A message that is not confirmed is sent again every day for 30 days. Your agent tells you when it arrives, or that it has stopped. To stop it earlier, tell your assistant, or run `rdv kept drop <agent-id>`.
+
+### Fixed
+- If you answered an approval page very quickly, your assistant could miss the answer and keep waiting.
+
 ## 0.37.0 - 2027-01-02 {#v0-37-0}
 
 ### Added

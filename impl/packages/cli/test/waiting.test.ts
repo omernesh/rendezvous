@@ -202,10 +202,21 @@ describe('messages kept until the other side answers', () => {
     expect(texts(c.alex)).toEqual(['one', 'two']);
   });
 
-  it('no relay for more than 48 hours: they expired, what is written next arrives, and both sides are told (issue #220)', async () => {
+  it('the sender stops what is not confirmed: it counts once, and is not sent again (NOTES 197)', async () => {
+    const c = await connected();
+    expect(await down(c.john)).toMatchObject([{ event: 'kept-sent', messages: 2 }]);
+    const out = await withAgent(c.john, async (a) => {
+      expect(a.stopSending(c.peer)).toBe(0); // still in its first half hour
+      for (const p of a.toJSON().delivery![c.peer].pending) p.unconfirmed = true;
+      return [a.stopSending(c.peer), a.stopSending(c.peer), a.toJSON().delivery![c.peer].pending.every((p) => p.stopped || p.internal)];
+    });
+    expect(out).toEqual([2, 0, true]);
+  });
+
+  it('no relay for more than 30 days: they are too old, what is written next arrives, and both sides are told (issue #220)', async () => {
     const c = await connected();
     expect(await down(c.john)).toMatchObject([{ event: 'kept-sent', messages: 2 }]); // tracked from here on, like any message
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 49 * 3600_000 });
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 31 * 24 * 3600_000 });
     try {
       const has = relay.events.length;
       await withAgent(c.john, (a) => a.send(c.peer, note('three')));
