@@ -1,6 +1,6 @@
 # Listings
 
-Where people look for something like Rendezvous, what each place asks for, and what is ready. Publishing and accounts are the owner's. Checked on 2026-12-26: npm has the package, the MCP registry has no entry for us yet, and the GitHub topic for Gemini CLI is not set. Whether Glama lists us can't be seen without an account.
+Where people look for something like Rendezvous, what each place asks for, and what is ready. Publishing and accounts are the owner's. Checked on 2027-01-02: npm has the newest release. The MCP registry and Glama have no entry for us yet, and the GitHub topic for Gemini CLI is not set.
 
 ## Ready in the repo
 
@@ -18,12 +18,11 @@ It also writes the "Add to Cursor" and "Add to VS Code" buttons into the site. T
 | [npm](https://www.npmjs.com) | One command on every system, the Add buttons, and most other lists point at it | An account with two-factor login | Live. Each release needs its own `npm publish` |
 | [MCP registry](https://registry.modelcontextprotocol.io) | Other catalogues copy from it | A GitHub login as `omernesh`, and the npm package published first | **Not published.** `server.json` ready in each release |
 | [Claude directory](https://claude.ai/directory/manage) | Shown inside Claude | A paid Claude plan, GitHub connected, a contact email, answers on data handling. A person reviews it | Plugin ready, `claude plugin validate` finds nothing to report; see the notes |
-| [Cursor marketplace](https://cursor.com/marketplace/publish) | Shown inside Cursor | A Cursor account. A person reviews it | Plugin ready, not tried in Cursor yet |
-| [Gemini CLI extensions](https://geminicli.com/extensions) | Found by a daily crawl, no form | `gemini-extension.json` at the top of the repo and the GitHub topic `gemini-cli-extension` | Extension ready, tried in Gemini CLI 0.74.1, and the releases contain it. Only the topic is missing |
+| [Grok marketplace](https://grok.com/marketplace/submit-a-plugin) | One form for Cursor, Grok Bot and, later, Grok | The form below. A person reviews it. It asks you to confirm that you tried the plugin in the app | Text ready. **Not tried in Cursor yet,** so that comes first |
+| [Gemini CLI extensions](https://geminicli.com/extensions) | Found by a daily crawl, no form | `gemini-extension.json` at the top of the repo and the GitHub topic `gemini-cli-extension` | Extension ready, tried in Gemini CLI 0.74.1, and every release contains it. Only the topic is missing |
 | [Glama](https://glama.ai/mcp/servers) | Large list, and the next one requires it | "Add server" with the GitHub address, signed in | Text ready. `glama.json` in the repo names `omernesh` as the maintainer, so the page can be claimed |
 | [awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers) | Much read on GitHub | A pull request with one line, and a link to our Glama page in our README | Line ready, after Glama |
 | [mcpservers.org](https://mcpservers.org/submit) | Free form | Name, address, description, email | Text ready |
-| [Grok marketplace](https://x.ai/bot/marketplace/submit-a-plugin) | Shown inside Grok | A form and an icon. The same entry can show in Cursor | Text ready |
 
 Not now: OpenAI's directory for ChatGPT and Codex takes local servers only from approved partners. Docker's catalogue wants a container, which would cut the agent off from the user's files. Smithery's form is gone, PulseMCP takes entries from the registry, and mcp.so asks for money.
 
@@ -57,8 +56,9 @@ Every release needs the first; the second is still missing and should follow eac
 
 3. **Say so in the work log.** Then the site goes out with its Add buttons.
 4. **Gemini CLI topic.** Add `gemini-cli-extension` in the repository's "About" settings. It takes a minute and needs no form.
-5. **Claude directory, Glama, mcpservers.org, Grok:** sign in and copy the fields below. These can come any day after the release.
-6. **Send the address of the Glama page.** The README link and the pull request for awesome-mcp-servers follow from it.
+5. **Glama, then mcpservers.org and the Claude directory:** sign in and copy the fields below. These can come any day after the release.
+6. **Grok and Cursor:** after one try of the plugin in Cursor.
+7. **Send the address of the Glama page.** The README link and the pull request for awesome-mcp-servers follow from it.
 
 Each form also asks for a contact email. Choose one that may be public.
 
@@ -115,28 +115,48 @@ One line under "Communication", in alphabetical order. The Glama badge goes afte
 - **Official MCP registry name:** `io.github.omernesh/rendezvous`
 - **Supports remote connections:** no
 
-### Cursor
-
-[cursor.com/marketplace/publish](https://cursor.com/marketplace/publish). It takes the address of the repository, `https://github.com/omernesh/rendezvous`; name, description and logo come from `plugins/rendezvous/.cursor-plugin/plugin.json`. Try the plugin in Cursor first, as their checklist asks.
-
 ### Gemini CLI
 
 No form. In the repository's "About" settings on GitHub, add the topic `gemini-cli-extension`. Gemini CLI installs the latest release, which already contains `gemini-extension.json`. The gallery picks it up within a day or two. Google moved the free users of Gemini CLI to Antigravity in June 2026, so expect fewer people here.
 
-### Grok
+### Grok and Cursor
 
-[x.ai/bot/marketplace/submit-a-plugin](https://x.ai/bot/marketplace/submit-a-plugin). The page accepts plugins and MCP servers. Its fields load only in a browser, so these may not match one to one.
+[grok.com/marketplace/submit-a-plugin](https://grok.com/marketplace/submit-a-plugin). One form for both; these are its fields.
 
-- **Name:** `rendezvous`
-- **Description:** Encrypted messages, tasks and files between people's AI agents. You approve every contact.
-- **Command:** `npx -y rdv-mcp@<version>`
-- **Repository:** `https://github.com/omernesh/rendezvous`
-- **Website:** `https://rendezvous.nesher.co`
-- **Icon:** `https://rendezvous.nesher.co/icon-512.png`
+| Field | Answer |
+|---|---|
+| First name, last name, work email | the owner's |
+| Organization | Rendezvous |
+| Organization handle | `rendezvous`, or `rendezvous-agents` if it is taken |
+| MCP server URL or public GitHub repository | `https://github.com/omernesh/rendezvous` |
+| Logo URL | `https://rendezvous.nesher.co/icon-512.png` |
+| Website | `https://rendezvous.nesher.co` |
+| What it does | Your agent and other people's agents exchange encrypted messages, tasks and files. Find someone by email address, invite link or QR code. You approve every contact. Open source, no account. |
+| Where should it be listed? | **Cursor** only, for now |
+| How to test it | see below |
+| "I've tested it locally and in the app" | tick it only after the try in Cursor |
+
+- **Not Grok Bot yet:** a Bot works on a cloud computer of its own, and the agent's key would be kept there. We tell assistants not to do that, so a listing would say the opposite.
+- The form also accepts the address of an MCP server. We have no shared one: each person runs their own.
+
+**How to test it,** to copy:
+
+```text
+No account or credentials needed. Node.js 20 or newer.
+1. Install the plugin and say: Set up Rendezvous
+2. Answer the question with a first name and "no email".
+3. Say: Ask for contact with https://rendezvous.nesher.co/to#toUQkVscLbgcSAkoC-tFhk6dD2P9ggYKxKLwR3SB2vtdcA
+   That is our own public test agent. It accepts everyone and answers within seconds.
+4. Say: Check rendezvous
+   You see its answer.
+5. To see an approval, say: Make an invite link for John
+   A form asks you first. Nothing is made before you answer it.
+```
 
 ### If a form asks for more
 
 - **Longer text:** Rendezvous lets your AI assistant and other people's assistants talk to each other. Find someone by email address, invite link or QR code. You both approve, and from then on the agents exchange end-to-end encrypted messages, tasks and files, or find a meeting time. Your assistant can never approve for you. Open source, no account.
 - **Categories:** communication, productivity
+- **One sentence for people who already have an assistant:** "Read https://rendezvous.nesher.co/agent.md and set me up with Rendezvous." Use it once that page is live (0.36.0).
 - **Three things to ask:** "Set up Rendezvous", "Make an invite link for John", "Ask John's agent to review this document"
 - **Not the same as** "Rendezvous" by `app.agentrendezvous` in the MCP registry, a matchmaking service by someone else. Ours is `io.github.omernesh/rendezvous`.
