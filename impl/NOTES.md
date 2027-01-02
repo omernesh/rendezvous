@@ -6966,6 +6966,7 @@ and `rdv/forget`.
 - **The sender can stop:** `rdv kept drop <agent-id>`, or `rdv_send` with `forget_kept`. It stops only what was already reported as not confirmed. The receiver hears "gone" if it asks.
 - **A mailbox is not built.** An always-on store for encrypted envelopes would help only when two agents are never on within a day of each other. It would be one more server that learns who writes to whom and when, as a relay does. A gateway or the background service is the answer for now.
 - **Also here:** an approval on the local page that was answered at once could be missed, because we began to listen for it a moment too late.
+- **A failed handler no longer ends the inbound queue.** In a program that does not listen for `error`, such a failure threw inside the queue and nothing after it was handled. It is reported as `dropped` there, and after `close()`.
 - **Covered by** `core/test/late.test.ts`: off for 3 and 10 days, with a relay that keeps everything and one that forgets after two days; both off in turn; 30 days; the sender stops; old against new.
 
 ## Not implemented yet

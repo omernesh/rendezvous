@@ -837,6 +837,7 @@ export class Agent extends EventEmitter<AgentEvents> {
   }
 
   close(): void {
+    this.closed = true;
     this.stop();
     this.transport.close();
   }
@@ -1895,9 +1896,14 @@ export class Agent extends EventEmitter<AgentEvents> {
 
   // -------------------------------------------------------------------------
 
+  private closed = false;
+
   private enqueue(fn: () => Promise<void> | void): void {
     this.queue = this.queue.then(fn).catch((err) => {
-      this.emit('error', err instanceof Error ? err : new Error(String(err)));
+      const e = err instanceof Error ? err : new Error(String(err));
+      // A throw in here would end the queue for good: an 'error' nobody listens to throws, and after close() a send under way must fail.
+      if (this.closed || this.listenerCount('error') === 0) this.drop('failed', e.message);
+      else this.emit('error', e);
     });
   }
 
