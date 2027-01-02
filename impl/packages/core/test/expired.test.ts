@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Agent, type AgentEvents, type Envelope, generateKey, openEnvelope, RECEIPTS_EXTENSION, sealEnvelope, type Transport } from '../src/index.js';
 
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+/** Nothing is delivered any more after 30 days (issue #293, NOTES 197). */
+const TOO_LATE = 31 * DAY;
 const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
 
 /** Who is on, and what reaches whom; an agent that is off never gets what was sent meanwhile. */
@@ -103,7 +106,7 @@ describe('a message that expired on its way (issue #220)', () => {
     const { alex, john } = await connected(pipe);
     pipe.off.add(john.agent.id);
     const gone = await note(alex, john, 'friday');
-    later(49 * HOUR);
+    later(TOO_LATE);
     pipe.off.clear();
     for (const text of ['one', 'two', 'three']) await note(alex, john, text);
     await settle();
@@ -128,7 +131,7 @@ describe('a message that expired on its way (issue #220)', () => {
     pipe.off.add(john.agent.id);
     const a = await note(alex, john, 'a');
     const b = await note(alex, john, 'b');
-    later(49 * HOUR);
+    later(TOO_LATE);
     pipe.off.clear();
     const resent: unknown[] = [];
     alex.agent.on('delivery-resent', (e) => resent.push(e));
@@ -147,7 +150,7 @@ describe('a message that expired on its way (issue #220)', () => {
     let { alex, john } = await connected(pipe);
     pipe.off.add(john.agent.id);
     await note(alex, john, 'friday');
-    later(49 * HOUR);
+    later(TOO_LATE);
     // What the older version left behind: a message that waits for the gap, saved without a mark, expired itself by now.
     const waiting = await note(alex, john, 'monday');
     later(50 * HOUR);
@@ -169,7 +172,7 @@ describe('a message that expired on its way (issue #220)', () => {
     const waited = await note(alex, john, 'waits');
     await settle();
     expect(john.notes).toEqual([]);
-    later(49 * HOUR);
+    later(TOO_LATE);
     john = restart(pipe, john);
     pipe.off.clear();
     await note(alex, john, 'now');
@@ -186,7 +189,7 @@ describe('a message that expired on its way (issue #220)', () => {
     pipe.off.add(john.agent.id).add(alex.agent.id);
     await note(alex, john, 'lost a');
     await note(john, alex, 'lost j');
-    later(49 * HOUR);
+    later(TOO_LATE);
     pipe.off.clear();
     await note(alex, john, 'from alex');
     await settle();
@@ -278,7 +281,7 @@ describe('a message that expired on its way (issue #220)', () => {
     const deliver = (type: string) => (alex.agent as unknown as { deliverTo(p: string, x: object): Promise<unknown> }).deliverTo(john.agent.id, { type });
     expect(c.outSeq).toBeGreaterThan(0);
     for (const t of ['a2a/message', 'a2a/task-update', 'rdv/transfer', 'rdv/group-msg', 'rdv/group-members', 'rdv/resend']) await deliver(t);
-    later(49 * HOUR);
+    later(TOO_LATE);
     pipe.off.clear();
     await note(alex, john, 'now');
     await settle();
@@ -296,7 +299,7 @@ describe('a message that expired on its way (issue #220)', () => {
     const at = new Date();
     const stranger = sealEnvelope(generateKey(), john.agent.id, { type: 'note', text: 'x' }, { seq: 1, prev: null });
     const forked = sealEnvelope(alex.agent.key, john.agent.id, { type: 'note', text: 'x' }, { seq: seq + 1, prev: 'f'.repeat(64), now: at });
-    later(49 * HOUR);
+    later(8 * DAY);
     for (const e of [old, stranger, forked]) pipe.on.get(john.agent.id)?.(e);
     await settle();
     const c = john.agent.toJSON().channels;

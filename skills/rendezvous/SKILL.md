@@ -354,7 +354,8 @@ Only when the user asks ("use my own relay", "drop nostr.example.com",
    phrase approves only the limits it was shown with. Never set one the user
    did not ask for.
 10. **Listening.** This MCP server receives while the client runs; check
-   `rdv_inbox` when the user asks. Relays keep events about two days. To
+   `rdv_inbox` when the user asks. After up to 30 days off,
+   it still gets what contacts wrote, a little late. To
    stay reachable while the client is closed, call `rdv_service` "install"
    when the user asks for it: an approval form shows them exactly what is
    installed (a background `rdv listen` that starts at login: a scheduled

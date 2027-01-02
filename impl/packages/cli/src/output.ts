@@ -174,7 +174,12 @@ export function candidateText(c: GrantCandidate): string {
 /** `label`: what our human calls the sender, if they gave a name. */
 export function inboxText(e: InboxEntry, label?: string): string {
   const { type, ...rest } = e.payload;
-  return `${safe(e.ts)}  ${label !== undefined ? `${safe(JSON.stringify(label))} (${safe(e.from)})` : safe(e.from)}  #${safe(e.seq)}  ${safe(type)}  ${safe(JSON.stringify(rest))}`;
+  return `${safe(e.ts)}  ${label !== undefined ? `${safe(JSON.stringify(label))} (${safe(e.from)})` : safe(e.from)}  #${safe(e.seq)}  ${safe(type)}  ${safe(JSON.stringify(rest))}${e.sent === undefined ? '' : `  (sent ${safe(e.sent)})`}`;
+}
+
+/** For a message that took a day or more to get here: when its sender wrote it (its own clock). */
+export function lateSince(created: string, now = Date.now()): { sent?: string } {
+  return now - Date.parse(created) >= 86_400_000 ? { sent: created } : {};
 }
 
 export function cardText(card: AddressCard): string {

@@ -114,6 +114,8 @@ export interface InboxEntry {
   from: string;
   seq: number;
   payload: Payload;
+  /** When it was sent (the sender's clock), only when it took a day or more to get here (NOTES 197). */
+  sent?: string;
 }
 
 /**
@@ -827,6 +829,9 @@ export class Home {
         const down = r.down_since !== undefined ? r.down_since : old?.down_since;
         if (down === undefined) delete next.down_since;
         else next.down_since = down;
+        // Only a listener moves it, and only forward; a one-shot command carries what it read at its start.
+        const heard = [r.listened, old?.listened].filter((x): x is string => typeof x === 'string').sort().at(-1);
+        if (heard !== undefined) next.listened = heard;
         merged.set(r.url, next);
       }
       writeAtomic(this.relaysPath, JSON.stringify([...merged.values()].slice(-64), null, 2) + '\n', 0o644);

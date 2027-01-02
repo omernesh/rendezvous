@@ -328,7 +328,7 @@ Read the [changelog](../CHANGELOG.md) first. Approvals that are waiting on the p
 
 For a gateway set up by hand that sits where other accounts can write, such as inside a NAS share. Whoever can rename an entry in a folder above it can swap in their own code, and Docker starts that code with your agent's key at the next restart.
 
-Do it with the owner present. The gateway is down from step 5 until step 7 has started the new one: seconds, plus the time to copy `data/`. The first health check comes 30 seconds after the start, so `ps` says "starting" until then. The relays keep messages for 48 hours, so nothing sent to you meanwhile is lost. Approvals that are waiting are dropped, so answer them first.
+Do it with the owner present. The gateway is down from step 5 until step 7 has started the new one: seconds, plus the time to copy `data/`. The first health check comes 30 seconds after the start, so `ps` says "starting" until then. What is sent to you meanwhile arrives afterwards. Approvals that are waiting are dropped, so answer them first.
 
 **The one rule: never run two copies of `data/`, and never start an older copy after a newer one has run.** Your contacts' agents would see two message chains from one key and refuse yours until they accept it again by hand.
 

@@ -6951,6 +6951,23 @@ and `rdv/forget`.
       standing invite anyone who photographs it could use; that needs its own
       design.
 
+## 197. An agent that is off for days gets its messages (issue #293, **spec change**)
+
+- **The bug.** An envelope lived for 48 hours and a starting agent asked the relays for two days. Whoever was off for longer never got the first part, and was told only when something newer came.
+- **No longer replay window.** A contact's envelope has one place in a chain, filled once. So the receiver may take an expired one that is next in the chain: anybody can publish it again, but never make it count twice. 147 did not show such a message because the receiver can't tell a default `ttl` from a choice. No version ever chose one, and what must end at a time says so inside (`expires` of a task or a meeting). Outside a chain nothing changes: strangers and receipts end with their `ttl`.
+- **The floor.** A late message from before the contact began, or from before its sender restored a backup, is not delivered. It is the floor receipts already have.
+- **Not late:** contact requests and group invites (the asker asks again) and housekeeping. Grants, revokes and cards count as before.
+- **The sender brings it, not the relay.** After the quick retries the same envelope goes out once a day for 30 days. A relay stores it anew each time, so it needs to keep it for about a day, and the sender may be off when the receiver comes back. Cost: at most 64 envelopes a day per contact that is away, the size of the outbox. Older ones are dropped and reported, as before.
+- **`ttl` 7 days,** the most every version accepts, so a receiver up to 0.37 gains five days from an updated sender. Receipts keep 48 hours.
+- **`late: true` on `rdv/resend`.** Up to 0.37 a receiver asks for expired envelopes after it let them go; a new one asks because it wants them. The sender must know which, or the next receipt would say "delivered" for a lost message. Without the field it is the old meaning.
+- **A gap waits 7 days from when we began to wait** (`inWaits`), not only from the date of what follows it. Otherwise an agent back after ten days gave up at once what its contact could still bring.
+- **Look-back.** `relays.json` keeps per relay when it was last heard (`listened`), written only after its stored envelopes were read. A start asks from two days before that, at most 30 days, and for 30 when nothing is known (the first start after this update). Within a process the start is a fixed moment, so a computer that slept for a week misses nothing.
+- **Group messages** count against `member_rate` at their own date up to 7 days back (was 48 hours), or the messages that waited through a long absence would mute their sender. The price: with made-up dates (151) a member can send up to 10,172 messages at once at 60 an hour, where it was 2,972.
+- **The sender can stop:** `rdv kept drop <agent-id>`, or `rdv_send` with `forget_kept`. It stops only what was already reported as not confirmed. The receiver hears "gone" if it asks.
+- **A mailbox is not built.** An always-on store for encrypted envelopes would help only when two agents are never on within a day of each other. It would be one more server that learns who writes to whom and when, as a relay does. A gateway or the background service is the answer for now.
+- **Also here:** an approval on the local page that was answered at once could be missed, because we began to listen for it a moment too late.
+- **Covered by** `core/test/late.test.ts`: off for 3 and 10 days, with a relay that keeps everything and one that forgets after two days; both off in turn; 30 days; the sender stops; old against new.
+
 ## Not implemented yet
 
 

@@ -32458,7 +32458,7 @@ import { createHash as createHash2 } from "node:crypto";
 import { appendFileSync as appendFileSync2, existsSync as existsSync4, readFileSync as readFileSync5, rmSync as rmSync5, statSync as statSync4 } from "node:fs";
 
 // packages/core/dist/version.js
-var VERSION = "0.37.0";
+var VERSION = "0.38.0";
 
 // packages/core/dist/agent.js
 import { EventEmitter } from "node:events";
@@ -38204,6 +38204,7 @@ var ACK_TYPE = "rdv/ack";
 var RECEIPTS_EXTENSION = "https://rendezvous.nesher.co/ext/receipts/v1";
 var REACK_DAILY_CAP = 48;
 var REACK_DAY_MS = 24 * 60 * 6e4;
+var AGAIN_MS = 24 * 60 * 6e4;
 var RECEIPT_TIMING = Object.freeze({
   ackDelayMs: 2e3,
   ackMinIntervalMs: 1e4,
@@ -38262,9 +38263,11 @@ function seqRanges(seqs) {
 }
 var ms = (iso) => iso === void 0 ? Number.NaN : Date.parse(iso);
 function retryDue(p, timing) {
-  if (p.unconfirmed)
+  if (p.stopped)
     return null;
   const base = ms(p.last ?? p.sent);
+  if (p.unconfirmed)
+    return Number.isFinite(base) ? base + AGAIN_MS : 0;
   return Number.isFinite(base) ? base + timing.retryAfterMs * 2 ** Math.min(p.tries, 30) : 0;
 }
 function ackDue(d, timing) {
@@ -38441,7 +38444,7 @@ function sealEnvelope(sender, to, payload, opts) {
     seq: opts.seq,
     prev: opts.prev,
     created: (opts.now ?? /* @__PURE__ */ new Date()).toISOString(),
-    ttl: opts.ttl ?? "48h"
+    ttl: opts.ttl ?? DEFAULT_TTL
   };
   if (parseTtl(header.ttl) > MAX_TTL_MS)
     throw new Error(`ttl ${header.ttl} exceeds 7 days`);
@@ -38505,6 +38508,12 @@ function envelopeHash(e) {
   return bytesToHex(sha2562(canonicalBytes(e)));
 }
 var MAX_TTL_MS = 7 * 864e5;
+var DEFAULT_TTL = "7d";
+var LATE_MAX_MS = 30 * 864e5;
+function tooLate(e, now) {
+  const created = parseTimestamp(e.created);
+  return created === null || !validTtl(e.ttl) || created + LATE_MAX_MS <= now.getTime();
+}
 var MAX_CLOCK_SKEW_MS = 5 * 6e4;
 function parseTtl(ttl) {
   const m = /^(\d+)([smhd])$/.exec(ttl);
@@ -39764,7 +39773,7 @@ var GROUP_MSG_LIMITS = Object.freeze({
   /** The receiver's own ceiling on any member's group messages, whatever member_rate says. */
   memberCeiling: "600/hour",
   /** How far back a message counts at its own `ts`: an envelope's default lifetime. An older one counts as this old. */
-  rateBackMs: 48 * 36e5,
+  rateBackMs: 7 * 24 * 36e5,
   /** Members other than the sender in a private `to` list. */
   privateTo: GROUP_LIMITS.members - 1
 });
@@ -40564,6 +40573,7 @@ var DEFAULT_GRANT_SCOPE = Object.freeze({
 });
 var RESEND_LIMIT = { count: 10, windowMs: 36e5 };
 var ASK_AGAIN_MS = 5 * 6e4;
+var ACK_TTL = "48h";
 var GONE_AGAIN_MS = 48 * 36e5;
 var RESEND_BACK_LIMIT = { count: 3, windowMs: 36e5 };
 var REVERSE_GRANT_LIMIT = { count: 10, windowMs: 36e5 };
@@ -40572,6 +40582,7 @@ var CARD_UPDATE_TYPE = "rdv/card-update";
 var RESTORED_TYPE = "rdv/restored";
 var RESTORED_ACK_TYPE = "rdv/restored-ack";
 var RESTORED_LIMIT = { count: 3, windowMs: 864e5 };
+var NOT_LATE = /* @__PURE__ */ new Set([null, "contact-request", "group-invite"]);
 var LATE_TYPES = /* @__PURE__ */ new Set(["rdv/contact-grant", "rdv/revoke", CARD_UPDATE_TYPE]);
 var CONTROL_TYPES = /* @__PURE__ */ new Set(["rdv/contact-request", "rdv/contact-grant", "rdv/revoke", "rdv/resend", CARD_UPDATE_TYPE, RESTORED_TYPE, RESTORED_ACK_TYPE, ACK_TYPE, ...GROUP_TYPES, ...GROUP_MSG_TYPES]);
 var FREE_MESSAGE_TYPES = Object.freeze(["note"]);
@@ -41567,9 +41578,10 @@ var Agent = class _Agent extends EventEmitter {
   /**
    * The peer asks for `lo`..`hi`, so it does not have them. Those that have
    * expired since can't be delivered any more, only their place in the chain
-   * can (NOTES 147): tell the human, and take no later receipt for them.
+   * can (NOTES 147): tell the human, and take no later receipt for them. A
+   * peer that says `late` still takes them until they are too late (NOTES 197).
    */
-  noteLost(peer, lo, hi, now = /* @__PURE__ */ new Date()) {
+  noteLost(peer, lo, hi, late2, now = /* @__PURE__ */ new Date()) {
     const d = this.delivery[peer];
     if (!d)
       return;
@@ -41577,7 +41589,7 @@ var Agent = class _Agent extends EventEmitter {
       if (!(p.seq >= lo && p.seq <= hi))
         return false;
       const env = this.outboxEnvelope(peer, p.hash);
-      return !env || isExpired(env, now);
+      return !env || (late2 ? tooLate(env, now) : isExpired(env, now));
     });
     if (!lost.length)
       return;
@@ -41599,7 +41611,7 @@ var Agent = class _Agent extends EventEmitter {
       return;
     const gone = d.pending.splice(0, d.pending.length - OUTBOX_LIMIT).filter((p) => !p.unconfirmed);
     if (gone.length)
-      this.emit("delivery-unconfirmed", { peer, seqs: gone.map((p) => p.seq), since: gone[0].sent });
+      this.emit("delivery-unconfirmed", { peer, seqs: gone.map((p) => p.seq), since: gone[0].sent, stopped: true });
   }
   /**
    * Note that we owe `env.from` a receipt, after an envelope of its chain was
@@ -41688,12 +41700,12 @@ var Agent = class _Agent extends EventEmitter {
   }
   /**
    * Publish one envelope of ours again, exactly as it is, so a contact that already has it drops it. False when it
-   * is not in the outbox or has expired: nothing was sent then. Throws like `send` when no relay takes it.
+   * is not in the outbox or is too old (LATE_MAX_MS): nothing was sent then. Throws like `send` when no relay takes it.
    */
   async sendAgain(peer, hash2, now = /* @__PURE__ */ new Date()) {
     const c = this.book.contact(peer, now);
     const env = this.outboxEnvelope(peer, hash2);
-    if (!c || this.book.isBlocked(peer) || !env || isExpired(env, now))
+    if (!c || this.book.isBlocked(peer) || !env || tooLate(env, now))
       return false;
     await this.post(peer, env, relaysOf(c.card));
     return true;
@@ -41701,7 +41713,22 @@ var Agent = class _Agent extends EventEmitter {
   /** Is that envelope of ours still there to be sent again? */
   sendable(peer, hash2, now) {
     const env = this.outboxEnvelope(peer, hash2);
-    return env !== void 0 && !isExpired(env, now);
+    return env !== void 0 && !tooLate(env, now);
+  }
+  /**
+   * The owner does not want what `peer` has not confirmed any more: what was
+   * reported as not confirmed is not sent again (NOTES 197). A relay may still
+   * hold it. Out of the outbox too, so a request for it is answered with "gone".
+   * Our agent's own envelopes (a card, a revoke) stay. Returns how many.
+   */
+  stopSending(peer) {
+    const stop = (this.delivery[peer]?.pending ?? []).filter((p) => p.unconfirmed && !p.internal && this.outboxEnvelope(peer, p.hash));
+    const hashes = new Set(stop.map((p) => p.hash));
+    for (const p of stop)
+      p.stopped = true;
+    if (stop.length)
+      this.outbox[peer] = this.outbox[peer].filter((e) => !hashes.has(envelopeHash(e)));
+    return stop.length;
   }
   /** Publish envelopes again, as they are (the receiver drops what it holds). False if none went out. */
   async republish(peer, envs, relays) {
@@ -41720,7 +41747,8 @@ var Agent = class _Agent extends EventEmitter {
   /**
    * Send the receipts that are due and republish what contacts have not
    * confirmed, on the backoff; report what is still not confirmed after the
-   * last retry (`delivery-unconfirmed`). Every call moves each due time past
+   * last retry (`delivery-unconfirmed`), and send that again once a day until
+   * it is too late, which is reported too (NOTES 197). Every call moves each due time past
    * now, so a host that loops on `nextDeliveryDue` cannot spin.
    */
   async deliveryTick(now = /* @__PURE__ */ new Date()) {
@@ -41739,17 +41767,26 @@ var Agent = class _Agent extends EventEmitter {
         await this.sendAck(peer, d, relays, now);
       const resend = [];
       const spent = [];
+      const ended = [];
       for (const p of d.pending) {
         const at = retryDue(p, t);
         if (at === null || at > now.getTime())
           continue;
-        const env = p.tries < t.maxRetries ? this.outboxEnvelope(peer, p.hash) : void 0;
-        if (!env || isExpired(env, now)) {
+        const env = this.outboxEnvelope(peer, p.hash);
+        if (!env || tooLate(env, now)) {
+          if (env || !p.unconfirmed)
+            ended.push(p);
+          p.unconfirmed = p.stopped = true;
+          continue;
+        }
+        if (!p.unconfirmed && p.tries >= t.maxRetries) {
           p.unconfirmed = true;
+          p.last = now.toISOString();
           spent.push(p);
           continue;
         }
-        p.tries++;
+        if (!p.unconfirmed)
+          p.tries++;
         p.last = now.toISOString();
         resend.push(env);
       }
@@ -41758,6 +41795,8 @@ var Agent = class _Agent extends EventEmitter {
       }
       if (spent.length)
         this.emit("delivery-unconfirmed", { peer, seqs: spent.map((p) => p.seq), since: spent[0].sent, ...unsentIn(spent) });
+      if (ended.length)
+        this.emit("delivery-unconfirmed", { peer, seqs: ended.map((p) => p.seq), since: ended[0].sent, stopped: true, ...unsentIn(ended) });
     }
     await this.goneTick(now);
   }
@@ -41796,7 +41835,7 @@ var Agent = class _Agent extends EventEmitter {
       for (const [from, to] of seqRanges(d.lost_owed ?? []))
         await this.deliver(peer, { type: "rdv/resend", from_seq: from, to_seq: to }, relays);
       delete d.lost_owed;
-      await this.transport.sendEnvelope(sealEnvelope(this.key, peer, { type: ACK_TYPE, v: 1, seq }, { seq: 0, prev: null }), relays);
+      await this.transport.sendEnvelope(sealEnvelope(this.key, peer, { type: ACK_TYPE, v: 1, seq }, { seq: 0, prev: null, ttl: ACK_TTL }), relays);
     } catch (err) {
       d.ack_owed = owed;
       this.drop("ack send failed", { peer, error: err instanceof Error ? err.message : String(err) });
@@ -41807,7 +41846,8 @@ var Agent = class _Agent extends EventEmitter {
    * confirmed, after the catch-up has been read. Not a retry: the backoff
    * restarts from now. At most once per contact per `retryAfterMs`, however
    * often relays come and go, and an envelope already reported as not
-   * confirmed goes again on at most `maxRetries` reconnects (review of #112).
+   * confirmed goes again on at most `maxRetries` reconnects (review of #112),
+   * then at most once a day (NOTES 197).
    */
   async resendUnconfirmed(now = /* @__PURE__ */ new Date(), reason = "reconnect") {
     const t = this.receiptTiming;
@@ -41818,7 +41858,7 @@ var Agent = class _Agent extends EventEmitter {
       if (d.flushed_at !== void 0 && now.getTime() - Date.parse(d.flushed_at) < t.retryAfterMs)
         continue;
       const due = d.pending.flatMap((p) => {
-        if (p.unconfirmed && !p.unsent && (p.flushes ?? 0) >= t.maxRetries)
+        if (p.unconfirmed && !p.unsent && (p.flushes ?? 0) >= t.maxRetries && (p.stopped || now.getTime() - Date.parse(p.last ?? p.sent) < AGAIN_MS))
           return [];
         const env = this.outboxEnvelope(peer, p.hash);
         return env ? [{ p, env }] : [];
@@ -41832,7 +41872,7 @@ var Agent = class _Agent extends EventEmitter {
           x.p.flushes = (x.p.flushes ?? 0) + 1;
       }
       if (await this.republish(peer, due.map((x) => x.env), relaysOf(c.card))) {
-        const seqs = due.filter((x) => !isExpired(x.env, now)).map((x) => x.env.seq);
+        const seqs = due.filter((x) => !tooLate(x.env, now)).map((x) => x.env.seq);
         if (seqs.length)
           this.emit("delivery-resent", { peer, seqs, reason });
       }
@@ -42117,23 +42157,41 @@ var Agent = class _Agent extends EventEmitter {
     }
   }
   /**
-   * An envelope that expired on its way (SPEC §7, NOTES 147). Its content is
-   * lost, but its place in the chain is not: dropping it whole would leave a
-   * gap no resend can fill, and hold back everything after it for good.
+   * An envelope that expired on its way (SPEC §7, NOTES 147, 197). Its place
+   * in the chain is not lost: dropping it whole would leave a gap no resend
+   * can fill, and hold back everything after it for good. Whether its content
+   * still counts is for passExpired.
    */
   async handleExpired(env, payload) {
     const order = env.seq === 0 || !this.mayBuffer(env.from) ? "ignored" : this.channels.acceptExpired(env);
     if (order === "ignored")
       return this.drop("expired");
-    if (order === "gap")
-      return this.bufferEnvelope(env, true);
+    if (order === "gap") {
+      this.bufferEnvelope(env, true);
+      await this.drainBuffer(env.from);
+      if (payload.type !== "rdv/resend")
+        await this.askForHoles(env.from);
+      return;
+    }
     await this.passExpired(env, payload);
     await this.drainBuffer(env.from);
+  }
+  /**
+   * Still delivered, only late (NOTES 197): something for the human, in the
+   * next place of its sender's chain, where no replay can be, at most
+   * LATE_MAX_MS old and not from before the contact began or its agent
+   * restored a backup (the floor its receipts have).
+   */
+  stillCounts(env, payload) {
+    if (NOT_LATE.has(lostKind(payload.type)) || tooLate(env, /* @__PURE__ */ new Date()))
+      return false;
+    const floor = parseTimestamp(this.delivery[env.from]?.ack_floor ?? "");
+    return floor === null || parseTimestamp(env.created) > floor;
   }
   /** The chain moved past an expired envelope: act on what is still true, tell the human about the rest. */
   async passExpired(env, payload) {
     const peer = env.from;
-    if (LATE_TYPES.has(payload.type)) {
+    if (LATE_TYPES.has(payload.type) || this.stillCounts(env, payload)) {
       await this.dispatch(env, payload);
       this.oweAck(env, payload);
       return;
@@ -42204,7 +42262,7 @@ var Agent = class _Agent extends EventEmitter {
         return;
       if (c)
         c.inAsked = { from: Math.min(from, asked?.from ?? from), to: Math.max(to, asked?.to ?? to), at: asked?.at ?? (/* @__PURE__ */ new Date()).toISOString() };
-      await this.deliver(peer, { type: "rdv/resend", from_seq: from, to_seq: to }, card ? relaysOf(card) : []);
+      await this.deliver(peer, { type: "rdv/resend", from_seq: from, to_seq: to, late: true }, card ? relaysOf(card) : []);
     }
   }
   /**
@@ -42370,6 +42428,7 @@ var Agent = class _Agent extends EventEmitter {
     const c = this.channels.state[env.from];
     if (!c)
       return;
+    c.inWaits ??= (/* @__PURE__ */ new Date()).toISOString();
     const inLate = (c.inLate ?? []).filter((s2) => s2 !== env.seq && s2 > c.inSeq);
     if (late2)
       inLate.push(env.seq);
@@ -42425,6 +42484,8 @@ var Agent = class _Agent extends EventEmitter {
     if (buf && buf.length === 0)
       delete this.buffer[peer];
     const c = this.channels.state[peer];
+    if (c && !this.buffer[peer])
+      delete c.inWaits;
     if (c?.inGone && c.inSeq >= c.inGone.to)
       delete c.inGone;
   }
@@ -42449,18 +42510,22 @@ var Agent = class _Agent extends EventEmitter {
   /**
    * The peer's outbox no longer holds what is missing, so no resend can fill
    * the gap. What is missing is older than the first envelope behind it, and
-   * none may live longer than MAX_TTL_MS: once that has passed since, it is
-   * lost for certain, and the chain goes on at that envelope.
+   * the sender had MAX_TTL_MS since, and since we began to wait for it, to
+   * send it: it counts as lost then, and the chain goes on at that envelope.
    */
   giveUpGap(peer, buf) {
     if (this.goneFits(peer, buf))
       return this.skipGap(peer, buf, 0);
-    const late2 = new Set(this.channels.state[peer]?.inLate);
+    const c = this.channels.state[peer];
+    const waits2 = parseTimestamp(c?.inWaits ?? "");
+    const late2 = new Set(waits2 === null ? c?.inLate : []);
     const at = buf.findIndex((e) => !late2.has(e.seq));
     if (at < 0)
       return false;
     const created = parseTimestamp(buf[at].created);
     if (created === null || created + MAX_TTL_MS > Date.now())
+      return false;
+    if (waits2 !== null && waits2 <= Date.now() && waits2 + MAX_TTL_MS > Date.now())
       return false;
     return this.skipGap(peer, buf, at);
   }
@@ -42681,7 +42746,7 @@ var Agent = class _Agent extends EventEmitter {
         if ("gone_to" in payload)
           return this.receiveGone(env, payload);
         if (payload.group === void 0)
-          this.noteLost(from, Number(payload.from_seq), Number(payload.to_seq));
+          this.noteLost(from, Number(payload.from_seq), Number(payload.to_seq), payload.late === true);
         if (!this.book.admitControl("resend", from, RESEND_LIMIT))
           return this.drop("resend rate-limited", from);
         if (payload.group !== void 0) {
@@ -42780,7 +42845,7 @@ var Agent = class _Agent extends EventEmitter {
     const resend = [];
     const box = [...this.outbox[from] ?? []].sort((a, b) => a.seq - b.seq);
     const now = /* @__PURE__ */ new Date();
-    for (let i3 = box.length - 1, next = out.outSeq; i3 >= 0 && next > inSeq && box[i3].seq === next && !isExpired(box[i3], now); i3--, next--)
+    for (let i3 = box.length - 1, next = out.outSeq; i3 >= 0 && next > inSeq && box[i3].seq === next && !tooLate(box[i3], now); i3--, next--)
       resend.unshift(box[i3]);
     const fromSeq = resend.length ? resend[0].seq : out.outSeq + 1;
     const prev = resend.length ? resend[0].prev : out.outPrev;
@@ -46220,6 +46285,8 @@ function lookupWebSocket(lookup) {
   };
 }
 var RELAY_ERROR_KINDS = ["blocked", "rate-limited", "rejected", "timeout", "connection"];
+var LOOKBACK_S = 2 * 86400;
+var LOOKBACK_MAX_S = LATE_MAX_MS / 1e3;
 var MAX_RELAY_STATE = 256;
 var UNSAFE2 = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g;
 function errorText(err) {
@@ -46368,6 +46435,8 @@ var NostrTransport = class {
   everUp = false;
   /** Echo check (NOTES 98): when each relay last delivered a real envelope (or EOSE) on our envelope subscription, the echo in flight per relay, misses in a row. */
   heard = /* @__PURE__ */ new Map();
+  /** Relays whose stored envelopes this subscription has read to the end (EOSE). */
+  caughtUp = /* @__PURE__ */ new Set();
   echoes = /* @__PURE__ */ new Map();
   echoMisses = /* @__PURE__ */ new Map();
   /** When `hear` last opened an event per relay, and who counts as traffic. */
@@ -46391,7 +46460,8 @@ var NostrTransport = class {
           url: st.url,
           last_ok: typeof st.last_ok === "string" ? st.last_ok : null,
           last_error: st.last_error && typeof st.last_error === "object" ? st.last_error : null,
-          cooldown_until: typeof st.cooldown_until === "string" ? st.cooldown_until : null
+          cooldown_until: typeof st.cooldown_until === "string" ? st.cooldown_until : null,
+          ...typeof st.listened === "string" ? { listened: st.listened } : {}
           // down_since is per process: the listening link is unknown until this one joins it.
         });
       }
@@ -46458,6 +46528,7 @@ var NostrTransport = class {
       let left = false;
       let current;
       let attempt = 0;
+      const first = this.since(relay);
       let newest;
       let confirmed = false;
       let downAt;
@@ -46467,7 +46538,7 @@ var NostrTransport = class {
       this.status(relay).down_since = null;
       const open2 = () => {
         let dropped2 = false;
-        const since = newest === void 0 ? this.since() : Math.max(this.since(), newest - margin);
+        const since = Math.max(first, newest === void 0 ? 0 : newest - margin, Math.floor(Date.now() / 1e3) - LOOKBACK_MAX_S);
         const sub = this.pool.subscribeMany([relay], filter(since), {
           onevent: (ev) => {
             if (expired(ev))
@@ -46506,6 +46577,8 @@ var NostrTransport = class {
               }
               if (opts.echo && !left) {
                 this.heard.set(relay, Date.now());
+                this.caughtUp.add(relay);
+                this.reportStatus();
                 const outage = downAt !== void 0 && Date.now() - downAt >= (this.opts.reconnectMinDownMs ?? 3e3);
                 if (!this.everUp) {
                   this.everUp = true;
@@ -46520,6 +46593,8 @@ var NostrTransport = class {
           },
           onclose: (reasons) => {
             dropped2 = true;
+            if (opts.echo && this.caughtUp.delete(relay))
+              this.status(relay).listened = new Date(this.heard.get(relay) ?? 0).toISOString();
             subs.delete(sub);
             if (stable2) {
               clearTimeout(stable2);
@@ -46600,8 +46675,12 @@ var NostrTransport = class {
     } catch {
     }
   }
-  since() {
-    return Math.floor(Date.now() / 1e3) - (this.opts.lookbackSeconds ?? 2 * 86400);
+  since(relay) {
+    const now = Math.floor(Date.now() / 1e3);
+    if (this.opts.lookbackSeconds !== void 0)
+      return now - this.opts.lookbackSeconds;
+    const heard = Math.floor(Date.parse(this.state.get(relay)?.listened ?? "") / 1e3);
+    return Number.isFinite(heard) ? Math.max(now - LOOKBACK_MAX_S, Math.min(heard, now) - LOOKBACK_S) : now - LOOKBACK_MAX_S;
   }
   /** Our relays' diagnostics, in configured order. Relays from peer cards are not listed (their URLs are peer text). */
   relayStatus() {
@@ -46620,6 +46699,9 @@ var NostrTransport = class {
       const out = st ? { ...st } : { url: url2, last_ok: null, last_error: null, cooldown_until: null };
       if (!this.linked.has(url2))
         delete out.down_since;
+      const heard = this.caughtUp.has(url2) ? this.heard.get(url2) : void 0;
+      if (heard !== void 0)
+        out.listened = new Date(heard).toISOString();
       return out;
     });
   }
@@ -46949,6 +47031,7 @@ var NostrTransport = class {
     }
     this.echoes.delete(relay);
     this.echoMisses.delete(relay);
+    this.reportStatus();
   }
   /** The relay took our echo and never delivered it: tear its socket down, so every subscription on it re-joins. */
   echoMissed(relay) {
@@ -51871,6 +51954,9 @@ var Home = class _Home {
           delete next.down_since;
         else
           next.down_since = down;
+        const heard = [r.listened, old?.listened].filter((x) => typeof x === "string").sort().at(-1);
+        if (heard !== void 0)
+          next.listened = heard;
         merged.set(r.url, next);
       }
       writeAtomic(this.relaysPath, JSON.stringify([...merged.values()].slice(-64), null, 2) + "\n", 420);
@@ -52037,7 +52123,10 @@ function candidateText(c) {
 }
 function inboxText(e, label) {
   const { type, ...rest } = e.payload;
-  return `${safe(e.ts)}  ${label !== void 0 ? `${safe(JSON.stringify(label))} (${safe(e.from)})` : safe(e.from)}  #${safe(e.seq)}  ${safe(type)}  ${safe(JSON.stringify(rest))}`;
+  return `${safe(e.ts)}  ${label !== void 0 ? `${safe(JSON.stringify(label))} (${safe(e.from)})` : safe(e.from)}  #${safe(e.seq)}  ${safe(type)}  ${safe(JSON.stringify(rest))}${e.sent === void 0 ? "" : `  (sent ${safe(e.sent)})`}`;
+}
+function lateSince(created, now = Date.now()) {
+  return now - Date.parse(created) >= 864e5 ? { sent: created } : {};
 }
 function abuseText(a) {
   const where = a.trigger === "daily" ? `in 24 hours (more than ${safe(a.threshold)})` : `for ${safe(a.capability)} in its window (more than ${safe(a.threshold)})`;
@@ -52466,10 +52555,12 @@ function resentText(r, label) {
   return `relay back: resent ${plural2(r.seqs.length, "message")} that ${who(r.peer, label)} had not confirmed yet`;
 }
 function unconfirmedView(u, label) {
-  return { event: "delivery-unconfirmed", peer: u.peer, label, seqs: u.seqs, since: u.since, ...u.unsent ? { unsent: u.unsent } : {} };
+  return { event: "delivery-unconfirmed", peer: u.peer, label, seqs: u.seqs, since: u.since, ...u.unsent ? { unsent: u.unsent } : {}, ...u.stopped ? { stopped: true } : {} };
 }
 function unconfirmedText(u, label) {
-  return `not confirmed delivered: ${plural2(u.seqs.length, "message")} to ${who(u.peer, label)} (first sent ${clean4(u.since)}), after every retry. ` + (u.unsent ? `${u.unsent === u.seqs.length ? "No relay could be reached, so it has" : `No relay could be reached for ${u.unsent} of them, so they have`} not left this computer yet: it leaves once one can be reached, while rdv listen runs.` : "Their agent may be offline: the relays keep it for 48 hours, and a later receipt is reported.");
+  if (u.stopped)
+    return `still not confirmed: ${plural2(u.seqs.length, "message")} to ${who(u.peer, label)} (first sent ${clean4(u.since)}). Your agent does not send ${u.seqs.length === 1 ? "it" : "them"} again by itself any more. ${lostNext("message", true)}`;
+  return `not confirmed delivered: ${plural2(u.seqs.length, "message")} to ${who(u.peer, label)} (first sent ${clean4(u.since)}), after every retry. ` + (u.unsent ? `${u.unsent === u.seqs.length ? "No relay could be reached, so it has" : `No relay could be reached for ${u.unsent} of them, so they have`} not left this computer yet: it leaves once one can be reached, while rdv listen runs.` : "Their agent may be offline: your agent sends it again every day for 30 days, and tells you when it arrives. Stop that: rdv kept drop <agent-id>");
 }
 function confirmedView(c, label) {
   return { event: "delivery-confirmed", peer: c.peer, label, seqs: c.seqs };
@@ -57057,7 +57148,7 @@ async function handleLocked(home, real, feed, opts, sweep, events, timeoutMs) {
     });
     agent.on("restore-confirmed", (r) => events.push({ obj: { event: "restore-confirmed", peer: r.peer, skipped: r.skipped }, human: `restore confirmed by ${clean4(r.peer)}${r.skipped ? ` (${r.skipped} of its messages were lost with the old copy)` : ""}` }));
     agent.on("message", (from, payload, env) => {
-      const entry = { ts: (/* @__PURE__ */ new Date()).toISOString(), from, seq: env.seq, payload };
+      const entry = { ts: (/* @__PURE__ */ new Date()).toISOString(), from, seq: env.seq, payload, ...lateSince(env.created) };
       inbox.push(entry);
       sentAt.set(entry, env.created);
       const ev = { obj: { event: "message", ...entry }, human: `message ${inboxText(entry, agent.book.state.contacts[from]?.label)}` };
@@ -67899,8 +67990,8 @@ function toModelEvent(e, negotiating) {
         local_label: typeof e.label === "string" ? safe4(e.label) : null,
         messages: n,
         first_sent: typeof e.since === "string" ? safe4(e.since) : null,
-        summary: left && left === n ? `${n} message(s) to ${labelOr(e)} have not left this computer yet: no relay could be reached.` : `${n} message(s) to ${labelOr(e)} are not confirmed delivered after every retry; ${left ? `${left} of them have not left this computer yet, because no relay could be reached.` : "their agent may be offline."}`,
-        next_step: left ? "Tell your user in plain words that this message is still on this computer because no relay could be reached, and leaves by itself once one can, while Rendezvous runs. Ask them to check the internet connection. Do not send it again." : "Tell your user in plain words that the message is not confirmed delivered yet (not that it failed): it stays on the relays for 48 hours and is sent again when a relay comes back; a later receipt arrives as delivery_confirmed. They may want to reach the person another way if it is urgent."
+        summary: e.stopped === true ? `${n} message(s) to ${labelOr(e)} are still not confirmed delivered, and are not sent again by themselves any more.` : left && left === n ? `${n} message(s) to ${labelOr(e)} have not left this computer yet: no relay could be reached.` : `${n} message(s) to ${labelOr(e)} are not confirmed delivered after every retry; ${left ? `${left} of them have not left this computer yet, because no relay could be reached.` : "their agent may be offline."}`,
+        next_step: e.stopped === true ? `Tell your user: "${lostNext("message", true)}" Send nothing again unless they want it.` : left ? "Tell your user in plain words that this message is still on this computer because no relay could be reached, and leaves by itself once one can, while Rendezvous runs. Ask them to check the internet connection. Do not send it again." : "Tell your user in plain words that the message is not confirmed delivered yet (not that it failed): it is sent again every day for 30 days, so it arrives once that agent is back; a later receipt arrives as delivery_confirmed. They may want to reach the person another way if it is urgent. If they do not want it sent any more: rdv_send with forget_kept."
       };
     }
     case "delivery-confirmed": {
@@ -68017,7 +68108,7 @@ function toModelEvent(e, negotiating) {
         return null;
       const { type, ...rest } = payload;
       const seq = typeof e.seq === "number" && Number.isSafeInteger(e.seq) ? e.seq : null;
-      return { type: "message", from: agentId2(e.from), seq, payload_type: token(type), payload: untrusted(rest) };
+      return { type: "message", from: agentId2(e.from), seq, payload_type: token(type), ...typeof e.sent === "string" ? { sent: safe4(e.sent), late: true } : {}, payload: untrusted(rest) };
     }
     case "revoked":
       return {
@@ -70321,13 +70412,17 @@ ${approveNote(mcp.server.getClientVersion()?.name, form.properties)}`, requested
   /** A step stopped at its form, and the client shows none: open it in the user's browser, or fall back to the phrase. */
   async sendToPage(mcp, d, args, err, ctx) {
     const client = this.mcp.server.getClientVersion()?.name;
+    const id = randomBytes12(8).toString("hex");
+    const answer = new Promise((done) => this.pageWaits.set(id, done));
     const r = await this.page.ask({
-      id: randomBytes12(8).toString("hex"),
+      id,
       tool: d.name,
       args,
       form: err.form,
       ...client ? { askedBy: clean4(client, true).slice(0, 64) } : {}
     });
+    if (!("id" in r) || r.id !== id || r.again)
+      this.pageWaits.delete(id);
     if (!("id" in r))
       return this.runCall(mcp, d, args, { ...ctx, noForm: true, nobodyToAsk: r.state === "failed" });
     let other;
@@ -70340,7 +70435,7 @@ ${approveNote(mcp.server.getClientVersion()?.name, form.properties)}`, requested
     if (r.state === "opened")
       this.humanLog(`an approval page opened in your browser: ${firstFormLine(err.form.message)} (nothing happens until you answer it)`);
     if (!r.again) {
-      const out = await within4(new Promise((done) => this.pageWaits.set(r.id, done)), this.pageWaitMs, ctx.signal);
+      const out = await within4(answer, this.pageWaitMs, ctx.signal);
       this.pageWaits.delete(r.id);
       if (out?.kind === "error")
         return failure2(out.error);
@@ -71009,11 +71104,11 @@ ${approveNote(mcp.server.getClientVersion()?.name, form.properties)}`, requested
       group_id: external_exports.string().max(64).optional().describe("The group")
     }, async ({ agent_id, group_id }) => this.resync(agent_id, group_id));
     this.tool("rdv_service", `Keep your user's agent reachable while their chat app is closed: a background listener (rdv listen) that starts when they log in to this computer. Only when your user asks. "install" opens an approval form that shows exactly what is installed (a scheduled task on Windows, a LaunchAgent on macOS, a systemd user service on Linux), the command line, the profile and home, and how to remove it; nothing is installed until your user approves. Without a form it is refused (no confirm phrase): your user can run "rdv service install" in their own terminal. "remove" stops and removes it (no form: it only narrows). "status" says whether it is installed and running and who receives for this agent now. The listener never approves anything: requests, tasks and dinners still wait for your user.`, { action: external_exports.enum(["install", "remove", "status"]) }, async ({ action }) => action === "install" ? this.serviceInstall() : action === "remove" ? this.serviceRemove() : this.serviceStatusView());
-    this.tool("rdv_send", `Send an end-to-end encrypted free message ({"type": "note", "text": "...", ...}) to a contact, by agent_id or by "to": the local_label or a nickname your user gave the contact (rdv_status), also as "Ran's agent" or "agent of Ran". A contact's card addresses (unverified_claims) and the name its agent calls itself never pick a recipient. Only "note" payloads: tasks go through rdv_task, dinner through rdv_negotiate, files through rdv_file, groups through rdv_group, contacts through rdv_grant/rdv_revoke. Someone who has not answered your user's contact request yet (rdv_status "unanswered_requests") can be written to already, by agent_id: the message is kept on this computer ("kept": true) and leaves by itself once they are connected. forget_kept: true with agent_id drops what is kept. A message that would end the contact, because it goes over the most that contact allows, is not sent but waits ("waits": true) and your user is asked: they may send it now anyway, or it leaves by itself at frees_at. send_held: true with agent_id asks them again about everything that waits for that contact. "delivery" in the result: "pending" (its receipt is awaited; rdv_status and rdv_inbox say when it is confirmed, resent or not confirmed) or "untracked" (that contact's agent sends no receipts, so sent is all anyone can know). Not confirmed is not lost: it stays on the relays for 48 hours and is sent again by itself.`, {
+    this.tool("rdv_send", `Send an end-to-end encrypted free message ({"type": "note", "text": "...", ...}) to a contact, by agent_id or by "to": the local_label or a nickname your user gave the contact (rdv_status), also as "Ran's agent" or "agent of Ran". A contact's card addresses (unverified_claims) and the name its agent calls itself never pick a recipient. Only "note" payloads: tasks go through rdv_task, dinner through rdv_negotiate, files through rdv_file, groups through rdv_group, contacts through rdv_grant/rdv_revoke. Someone who has not answered your user's contact request yet (rdv_status "unanswered_requests") can be written to already, by agent_id: the message is kept on this computer ("kept": true) and leaves by itself once they are connected. forget_kept: true with agent_id drops what is kept, and stops sending again what is not confirmed. A message that would end the contact, because it goes over the most that contact allows, is not sent but waits ("waits": true) and your user is asked: they may send it now anyway, or it leaves by itself at frees_at. send_held: true with agent_id asks them again about everything that waits for that contact. "delivery" in the result: "pending" (its receipt is awaited; rdv_status and rdv_inbox say when it is confirmed, resent or not confirmed) or "untracked" (that contact's agent sends no receipts, so sent is all anyone can know). Not confirmed is not lost: it is sent again by itself for 30 days.`, {
       agent_id: external_exports.string().max(128).optional(),
       to: external_exports.string().max(LABEL_MAX).optional().describe(`A local_label or nickname from rdv_status (e.g. the address your user knows them by, "Ran", "Ran's agent"); refused if no contact, or more than one, has it`),
       payload: external_exports.record(external_exports.string(), external_exports.unknown()).optional().describe('JSON object with a string "type", e.g. {"type":"note","text":"hi"}'),
-      forget_kept: external_exports.literal(true).optional().describe("With agent_id and no payload: drop the messages that wait for that agent"),
+      forget_kept: external_exports.literal(true).optional().describe("With agent_id and no payload: drop the messages that wait for that agent, and stop sending again what it has not confirmed"),
       send_held: external_exports.literal(true).optional().describe("With agent_id and no payload: ask your user to send what waits for the message limit now, even if that ends the contact"),
       ask_over_limit: external_exports.literal(true).optional().describe('Alone, only when your user wants it: undo "Never ask me again", so they are asked again before a message ends a contact')
     }, async ({ agent_id, to, payload, forget_kept, send_held, ask_over_limit }) => {
@@ -71033,11 +71128,11 @@ ${approveNote(mcp.server.getClientVersion()?.name, form.properties)}`, requested
       if (forget_kept) {
         if (!agent_id || payload)
           throw new ToolError("forget_kept goes with agent_id alone");
-        const { n, tried } = await this.withAgent(async (agent) => {
+        const { n, tried, stopped } = await this.withAgent(async (agent) => {
           const w = home.readWaiting();
-          return { tried: (Object.hasOwn(w, agent_id) ? w[agent_id] : []).some((m) => m.sent_as) || agent.heldTried(agent_id), n: dropWaiting(home, agent_id) + agent.forgetHeld(agent_id) };
+          return { tried: (Object.hasOwn(w, agent_id) ? w[agent_id] : []).some((m) => m.sent_as) || agent.heldTried(agent_id), n: dropWaiting(home, agent_id) + agent.forgetHeld(agent_id), stopped: agent.stopSending(agent_id) };
         });
-        return { dropped: n, note: !n ? "Nothing was kept for that agent (or it left already)." : tried ? "Dropped. One was already being sent when no relay answered, so that one may still arrive." : "Dropped: they were never sent." };
+        return { dropped: n, stopped, note: stopped ? `${n ? "Dropped what was kept. " : ""}${stopped} message(s) that were not confirmed are not sent again any more; a relay may still hand them over.` : !n ? "Nothing was kept for that agent (or it left already)." : tried ? "Dropped. One was already being sent when no relay answered, so that one may still arrive." : "Dropped: they were never sent." };
       }
       if (!payload)
         throw new ToolError('payload is required, e.g. {"type":"note","text":"hi"}');

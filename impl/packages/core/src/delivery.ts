@@ -38,7 +38,10 @@ export interface ReceiptTiming {
 export const REACK_DAILY_CAP = 48;
 export const REACK_DAY_MS = 24 * 60 * 60_000;
 
-/** 60 s, 2, 4, 8 min, then 16 min more: reported after about 31 minutes, far inside the 48 h ttl. */
+/** After the quick retries, an envelope still not confirmed goes out again this often, until it is too late (issue #293, NOTES 197): relays need not keep it for longer. */
+export const AGAIN_MS = 24 * 60 * 60_000;
+
+/** 60 s, 2, 4, 8 min, then 16 min more: reported after about 31 minutes, far inside the ttl. */
 export const RECEIPT_TIMING: Readonly<ReceiptTiming> = Object.freeze({
   ackDelayMs: 2_000,
   ackMinIntervalMs: 10_000,
@@ -76,7 +79,9 @@ export interface PendingEnvelope {
   last?: string;
   /** Retries spent and still no receipt: the owner was told. A late receipt still clears it. */
   unconfirmed?: true;
-  /** Reconnects that republished it after it was reported (at most `maxRetries`). */
+  /** Not sent again on its own any more: too old (the owner was told), gone from the outbox, or the owner stopped it. */
+  stopped?: true;
+  /** Reconnects that republished it after it was reported (at most `maxRetries`; then once per `AGAIN_MS`). */
   flushes?: number;
   /** No relay ever took it, so it waits here and nowhere else. */
   unsent?: true;
@@ -162,10 +167,11 @@ export function seqRanges(seqs: readonly number[]): Array<[from: number, to: num
 
 const ms = (iso: string | undefined): number => (iso === undefined ? Number.NaN : Date.parse(iso));
 
-/** When a pending envelope is due again: republished, or reported once its retries are spent. Null once reported. */
+/** When a pending envelope is due again: republished, or reported once its retries are spent; after that once a day. Null once stopped. */
 export function retryDue(p: PendingEnvelope, timing: ReceiptTiming): number | null {
-  if (p.unconfirmed) return null;
+  if (p.stopped) return null;
   const base = ms(p.last ?? p.sent);
+  if (p.unconfirmed) return Number.isFinite(base) ? base + AGAIN_MS : 0;
   return Number.isFinite(base) ? base + timing.retryAfterMs * 2 ** Math.min(p.tries, 30) : 0;
 }
 

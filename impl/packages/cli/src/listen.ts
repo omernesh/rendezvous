@@ -50,6 +50,7 @@ import {
   abuseText,
   requestText,
   requestView,
+  lateSince,
 } from './output.js';
 import { noNameText } from './invites.js';
 import { applyInviteStanding, meetingAutoApproved, subjectOf, sweepAutoApprove } from './autoapprove.js';
@@ -404,7 +405,7 @@ async function handleLocked(
         events.push({ obj: { event: 'restore-confirmed', peer: r.peer, skipped: r.skipped }, human: `restore confirmed by ${clean(r.peer)}${r.skipped ? ` (${r.skipped} of its messages were lost with the old copy)` : ''}` }),
       );
       agent.on('message', (from, payload, env) => {
-        const entry: InboxEntry = { ts: new Date().toISOString(), from, seq: env.seq, payload };
+        const entry: InboxEntry = { ts: new Date().toISOString(), from, seq: env.seq, payload, ...lateSince(env.created) };
         inbox.push(entry);
         sentAt.set(entry, env.created);
         const ev: Emitted = { obj: { event: 'message', ...entry }, human: `message ${inboxText(entry, agent.book.state.contacts[from]?.label)}` };

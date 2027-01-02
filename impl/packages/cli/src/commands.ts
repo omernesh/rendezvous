@@ -1954,9 +1954,16 @@ export async function keptAsk({ home, out, positionals }: Ctx): Promise<void> {
 export async function keptDrop({ home, out, positionals }: Ctx): Promise<void> {
   home.requireInit();
   const peer = positionals[0];
-  const n = await withAgent(home, async (agent) => dropWaiting(home, peer) + agent.forgetHeld(peer));
-  if (!n) throw new CliError(`nothing is kept for ${clean(peer)}`);
-  out.emit({ event: 'kept-forgotten', peer, messages: n }, `dropped ${n} message${n === 1 ? '' : 's'} kept for ${clean(peer)}`);
+  const { n, stopped } = await withAgent(home, async (agent) => ({ n: dropWaiting(home, peer) + agent.forgetHeld(peer), stopped: agent.stopSending(peer) }));
+  if (!n && !stopped) throw new CliError(`nothing is kept for ${clean(peer)}`);
+  const count = (k: number) => `${k} message${k === 1 ? '' : 's'}`;
+  out.emit(
+    { event: 'kept-forgotten', peer, messages: n, stopped },
+    [
+      ...(n ? [`dropped ${count(n)} kept for ${clean(peer)}`] : []),
+      ...(stopped ? [`${count(stopped)} to ${clean(peer)} not confirmed yet: not sent again any more. A relay may still hand ${stopped === 1 ? 'it' : 'them'} over.`] : []),
+    ].join('\n'),
+  );
 }
 
 export async function listenCmd({ home, out, values }: Ctx): Promise<void> {

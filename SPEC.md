@@ -60,7 +60,7 @@
   proposals, and one over them is declined with reason `rate` (§5.3).
 - **A2A, §7:** which A2A objects are sent, the meeting verbs, task states,
   slots, deduplication by `messageId`, cancellation, resend bounds, and
-  persisting state before send. Amended: expired envelopes keep their place. Amended: agreement is an accept → confirm
+  persisting state before send. Amended: expired envelopes keep their place, and a late one is delivered for 30 days. Amended: agreement is an accept → confirm
   handshake (`meeting/confirm`) with tentative, exclusive holds, and each
   human confirms the specific meeting (§5.5, §7.3; was §11.8). Amended: new
   verbs are A2A extensions, advertised on the card; a receiver answers what
@@ -1519,7 +1519,7 @@ where hole-punching fails (TURN relays carry the ciphertext).
   "seq": 42,
   "prev": "<hash of previous envelope, null for the first>",
   "created": "…",
-  "ttl": "48h",
+  "ttl": "7d",
   "content": {
     "alg": "x25519+aes256gcm",
     "epk": "…",                  // ephemeral X25519 public key, base64
@@ -1572,9 +1572,10 @@ where hole-punching fails (TURN relays carry the ciphertext).
   receiver sees from it, whatever its `seq`, because it may have written
   before and been refused. Minting keys is free, so state per unknown sender
   would let anyone fill the receiver's memory (was §11.10).
-- `ttl` is `<n><s|m|h|d>` (default `48h`); an envelope is expired when
-  `created + ttl` has passed. It lets relays garbage-collect and bounds replay
-  windows, so receivers MUST reject a `ttl` over 7 days and a `created` more
+- `ttl` is `<n><s|m|h|d>` (default `7d`, `48h` for a receipt); an envelope is expired when
+  `created + ttl` has passed. It lets relays garbage-collect and bounds the replay
+  window of what no chain protects: an expired envelope is refused, unless it
+  is its sender's next one in a chain (§7, late). Receivers MUST reject a `ttl` over 7 days and a `created` more
   than 5 minutes ahead of their clock; otherwise a sender could make an
   envelope replayable for years.
 - **Size.** The plaintext (the payload's canonical JSON, UTF-8) MUST NOT
@@ -1696,15 +1697,23 @@ change**, issue #104).
   2, 4 and 8 minutes in the reference implementation). After the last
   retry's wait (about 31 minutes) without a receipt the sender MUST tell its
   human the message is **not confirmed** delivered; that is not a failure,
-  since the receiver may simply be offline and the relays keep it for the
-  `ttl`, and a later receipt is shown as "delivered after all".
+  since the receiver may simply be offline, and a later receipt is shown as
+  "delivered after all".
+- **Away for long** (**spec change**, issue #293). After that the sender
+  republishes the same envelope once a day, so a relay need not keep it for
+  longer than that, until it is 30 days old. Then it stops and tells its
+  human. The human can stop it earlier: the envelope leaves the outbox, and a
+  request for it is answered with "gone" (§7). On connecting, a receiver asks
+  each relay for what came since two days before it last heard that relay, at
+  most 30 days.
 - **Reconnects.** When one of its listening relays comes back after a real
   outage (a few seconds or more; a blip is none) or after the agent tore
   down a deaf subscription (below), the sender first reads what the relay
   stored meanwhile (its catch-up), then republishes what is still
   unconfirmed and restarts the backoff: at most once per contact per retry
   interval however often relays come and go, and an envelope already
-  reported as not confirmed on at most as many reconnects as it had retries.
+  reported as not confirmed on at most as many reconnects as it had retries,
+  then at most once a day.
   The re-join backoff starts over only once a link has stayed up a while, so
   a relay that accepts a subscription and closes it at once is not re-joined
   every second.
@@ -1796,19 +1805,29 @@ change**, issue #104).
   - From a sender it buffers for, a receiver verifies an expired envelope. If
     it is next (`seq`, `prev`), the chain moves on; behind a gap it waits;
     else it is dropped (no new chain, fork or re-sync).
-  - Its payload is not delivered, and the receiver tells its human that a
-    message was lost. Only `rdv/contact-grant`, `rdv/revoke` and
-    `rdv/card-update`, signed and dated on their own, still count.
+  - **Late** (**spec change**, issue #293). Its payload is delivered when its
+    `created` is at most 30 days back and later than the start of this contact
+    period and the sender's last restore (the floor of §6.4.2). A place in the chain is filled
+    once, whatever the date, so this is no replay. The receiver shows its
+    human when a late message was sent. Limits inside a payload (`expires`)
+    hold as ever. `rdv/contact-grant`, `rdv/revoke` and `rdv/card-update`,
+    signed and dated on their own, count however old they are.
+  - Anything else is not delivered: contact requests, group invites, the
+    agents' own housekeeping, and what is older. The receiver tells its human
+    that a message was lost.
   - What came in time and waited for a gap is delivered, however long it took.
   - `rdv/resend` means "I do not have these": it never names what waits in
     the buffer. A receiver that moved past expired envelopes sends one for
     them right before the receipt that covers them. The sender resends them,
     expired or not, tells its human that the expired ones never arrived, and
-    takes no receipt for them. A `rdv/resend` is acted on when it arrives,
+    takes no receipt for them. A receiver that still wants them adds
+    `"late": true`; then only those over 30 days old count as lost. An agent
+    that does not know the field ignores it. A `rdv/resend` is acted on when it arrives,
     even behind a gap, or two sides could wait for each other.
   - The receiver gives a gap up, and tells its human, once 7 days (the
     longest `ttl`) have passed since the `created` of the first envelope
-    behind it that came in time.
+    behind it and since it began to wait, so that after a long absence the
+    sender has its time to bring what is missing.
 - **Gone.** A sender asked for envelopes its outbox no longer holds says so,
   after resending what it has:
   `{"type": "rdv/resend", "gone_to": 41, "prev": "<hash>"}`, meaning "of my
@@ -2734,7 +2753,7 @@ replays of the old one stay duplicates.
   per member to its group messages. A message counts in the hour (minute,
   day) of its signed `ts`, not when it arrives (**spec change**, issue
   #223); a `ts` ahead of the receiver's clock is read as now, one more than
-  48 hours back as 48 hours, where there is room for one group resend (32)
+  7 days back as 7 days, where there is room for one group resend (32)
   on top. Over them, the receiver mutes that
   member in the group (stops taking its group messages), tells its human,
   and sends each admin an `rdv/group-report` naming the member and the

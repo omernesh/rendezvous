@@ -56,7 +56,7 @@ export const GROUP_MSG_LIMITS = Object.freeze({
   /** The receiver's own ceiling on any member's group messages, whatever member_rate says. */
   memberCeiling: '600/hour',
   /** How far back a message counts at its own `ts`: an envelope's default lifetime. An older one counts as this old. */
-  rateBackMs: 48 * 3_600_000,
+  rateBackMs: 7 * 24 * 3_600_000,
   /** Members other than the sender in a private `to` list. */
   privateTo: GROUP_LIMITS.members - 1,
 });
