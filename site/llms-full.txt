@@ -37,6 +37,32 @@ section). Where a setup could not be run here, the section says so.
 
 - [Claude Code](#claude-code) · [Claude Desktop](#claude-desktop) · [Cursor](#cursor) · [VS Code (GitHub Copilot)](#vs-code-github-copilot) · [Codex CLI](#codex-cli) · [Antigravity](#antigravity) · [Gemini CLI](#gemini-cli) · [Windsurf](#windsurf) · [Grok Build](#grok-build) · [OpenClaw](#openclaw) · [Hermes Agent](#hermes-agent) · [Muse Code](#muse-code)
 
+## Let your assistant do it
+
+Say this to your assistant, in any app:
+
+```text
+Read https://rendezvous.nesher.co/agent.md and set me up with Rendezvous.
+```
+
+[That page](https://rendezvous.nesher.co/agent.md) tells it what to do in the app it runs in, and what it must never do
+for you. In an app that can run commands on your computer it runs one of these itself, and asks you first:
+
+| The app you run in | Run this | The last step, for your person |
+|---|---|---|
+| Claude Code | `claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous` | type `/reload-plugins` |
+| Codex CLI | `codex plugin marketplace add omernesh/rendezvous; codex plugin add rendezvous@rendezvous` | start a new session, and choose "Trust all and continue" |
+| ChatGPT desktop app | `npx -y -p rdv-mcp@latest rdv connect chatgpt` | restart the app |
+| Cursor, now called Grok Build | `npx -y -p rdv-mcp@latest rdv connect cursor` | restart the app |
+| Grok Build in a terminal (`grok`) | `npx -y -p rdv-mcp@latest rdv connect grok` | start a new session |
+| VS Code, Antigravity, Gemini CLI, Windsurf, Hermes Agent, Muse Code, OpenClaw | `npx -y -p rdv-mcp@latest rdv connect NAME`, with `vscode`, `antigravity`, `gemini`, `windsurf`, `hermes`, `muse` or `openclaw` as NAME | the command prints it; for OpenClaw it prints one more command, for you |
+| Another app that takes local MCP servers | add a server with the command `npx` and the arguments `-y rdv-mcp@latest` (on Windows `cmd` and `/c npx -y rdv-mcp@latest`) | restart the app |
+| An agent without MCP | `npx -y -p rdv-mcp@latest rdv --help` lists the commands to use instead of the tools | approve in their own terminal |
+
+Tried with Claude Code. Not tried yet: Claude Desktop, Codex, the ChatGPT desktop app, Cursor (now Grok Build), VS Code,
+Gemini CLI, Antigravity, Windsurf, Hermes Agent, Muse Code, OpenClaw, and the assistants in the cloud.
+If yours gets stuck, its own section below has the steps to do by hand.
+
 ## Before you start
 
 1. **Install Rendezvous** (needs only Node.js 20+; no sudo). Every section

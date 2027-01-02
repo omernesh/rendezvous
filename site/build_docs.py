@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the docs area of the site from the repo's markdown files.
 
-    python site/build_docs.py            # write site/docs/*.html, site/docs/*.md, site/llms.txt, site/llms-full.txt
+    python site/build_docs.py            # write site/docs/*.html, site/docs/*.md, site/agent.md, site/llms.txt, site/llms-full.txt
     python site/build_docs.py --check    # write nothing; exit 1 if any generated file is stale
 
 The output is committed, so nginx serves it with no build on the server.
@@ -314,8 +314,22 @@ def tidy(body: str) -> str:
 # rendering
 
 
+AGENT_TABLE_RE = re.compile(r"<!-- agent-table -->\n(.*?)<!-- /agent-table -->\n", re.S)
+
+
 def read(path: str) -> str:
-    return (ROOT / path).read_text(encoding="utf-8").replace("\r\n", "\n")
+    text = (ROOT / path).read_text(encoding="utf-8").replace("\r\n", "\n")
+    return AGENT_TABLE_RE.sub(r"\1", text)
+
+
+def agent_md() -> str:
+    """/agent.md, the page an assistant reads to set itself up (NOTES 195). Its table of commands is the one in docs/agents.md."""
+    table = AGENT_TABLE_RE.search((ROOT / "docs/agents.md").read_text(encoding="utf-8").replace("\r\n", "\n"))
+    robot = re.search(r"DEMO_ROBOT_LINK = `\$\{CONTACT_LINK_BASE_URL\}(#[\w-]+)`", read("impl/packages/core/src/contactlink.ts"))
+    if not table or not robot:
+        raise SystemExit("agent.md: no table in docs/agents.md, or no robot link in contactlink.ts")
+    values = {"version": PLUGIN_VERSION, "table": table[1].strip(), "robot": f"{BASE}/to{robot[1]}"}
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: values[m[1]], read("docs/agent-page.md"))
 
 
 def split_title(text: str, doc: Doc) -> tuple[str, str]:
@@ -603,6 +617,7 @@ def build() -> dict[Path, str]:
         out[d.out_dir / f"{d.slug}.md"] = md_text
         mds[d.slug] = md_text
     out[DOCS_OUT / "index.html"] = render_index(docs, missing_roadmap)
+    out[SITE / "agent.md"] = agent_md()
     out[SITE / "llms.txt"] = llms_txt(docs, missing_roadmap)
     out[SITE / "llms-full.txt"] = llms_full(docs, mds)
     # What a running rdv-mcp or rdv-gateway asks for to know a newer release is out (NOTES 121): the version, nothing else.
