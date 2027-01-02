@@ -1393,6 +1393,9 @@ and check that the return address is your assistant's own, such as claude.ai or 
                 $DIR/gw token create --name hermes --scope read,send
                 (OpenAPI for GPT Actions: $PUBLIC_URL/openapi.json)
 
+To see it work, tell your assistant: "Ask for contact with the welcome agent", and give it this link:
+  https://rendezvous.nesher.co/to#toUQkVscLbgcSAkoC-tFhk6dD2P9ggYKxKLwR3SB2vtdcA
+
 Manage it from $DIR:
   ./gw status            is it up?
   ./gw logs              follow the gateway's log (./gw logs tunnel for the tunnel)

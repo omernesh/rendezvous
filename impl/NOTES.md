@@ -5710,7 +5710,7 @@ Independent review of the implementation; H1/H2 are under items 15 and 18.
       manifest says. A bug report says one Windows build of Claude Desktop
       installs no local extension at all, so the installer stays beside it.
 
-134. **A demo robot** (issue #172). `packages/demo` (`rdv-demo`) is a public
+134. **A demo robot** (issue #172; since 0.37.0 the welcome agent, NOTES 196). `packages/demo` (`rdv-demo`) is a public
     agent for a first contact: it accepts every request, greets, answers a few
     notes, gives a fact for a `request/v1` task, and asks one question once the
     visitor's human grants it `request/v1`. That last step is what shows a new
@@ -6718,6 +6718,18 @@ returns `allow` for `rdv_status`, `rdv_inbox`, `rdv_pending_requests`,
 - **It copies as well when it opens an app,** because a page can't see whether a link opened anything.
 - **An inviter's name** goes into the sentence only as one or two plain words. It is the sender's text, and it ends up in what the person tells their own agent.
 - **Tried:** the whole way in Claude Code 2.1.358 with Sonnet, from the sentence to the demo robot's answer. Not tried: the other apps; the site and `docs/agents.md` say so.
+
+## 196. The welcome agent (issue #292)
+
+The demo robot (NOTES 134) with a new name, and less of everything: same key, same link, so nothing that is published breaks.
+
+- **One answer says it all:** what just happened, that with people each side decides, and how to invite a friend. Two more short replies, then it is quiet. The same words for everybody.
+- **Smallest permission.** A visitor may write, nothing else. It no longer takes tasks and no longer asks its one question: "never asks for anything" leaves no room for it. An older assistant that offers to "ask it for a fact" gets the normal refusal for a contact without that permission.
+- **Consent is unchanged.** The person's yes is to "Say hello to the welcome agent?", and the app's own question for `rdv_request_contact` stays. An agent that we ask ourselves needs no second form when it accepts, and a special one here would teach something that isn't so with a friend. So the answer tells them that they decide when somebody asks for them.
+- **Limits:** 120 new visitors an hour, 1000 at a time, the same agent 5 times a day, 30 messages a day each. Who came is kept in memory only.
+- **It doesn't wait for relays.** The yes and the greeting are sealed and saved in order and leave together. Before, the greeting waited for the slowest relay to take the yes, and so did the next visitor.
+- **"Resting"** is what set-up says after 30 seconds without an answer, whatever the reason.
+- **`deploy/demo/check.mjs`** does what a new person does, with the newest version from npm and the public relays, and ends with 0 or 1. So it also shows when a release or the relays don't work. Its agent is thrown away.
 
 ## Not implemented yet
 

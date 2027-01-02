@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// rdv-demo --home <dir> [--relay wss://…]…: runs the demo robot until it is stopped.
+// rdv-demo --home <dir> [--relay wss://…]…: runs the welcome agent until it is stopped.
 import { mkdirSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { DemoRobot } from './robot.js';
 
-const usage = 'usage: rdv-demo --home <dir> [--relay wss://host]...\nRuns the public demo robot. Only one may run on a home.';
+const usage = 'usage: rdv-demo --home <dir> [--relay wss://host]...\nRuns the public welcome agent. Only one may run on a home.';
 try {
   const { values } = parseArgs({ options: { home: { type: 'string' }, relay: { type: 'string', multiple: true }, help: { type: 'boolean' } } });
   if (values.help) {

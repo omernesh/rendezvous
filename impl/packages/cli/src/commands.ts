@@ -21,6 +21,7 @@ import {
   type Contact,
   DEFAULT_GRANT_SCOPE,
   DEFAULT_RELAYS,
+  DEMO_ROBOT_LINK,
   type DiscoveryAddress,
   dtopic,
   fingerprint,
@@ -353,8 +354,9 @@ function initNextSteps(profile: string, publishable: boolean): { cmd: string; wh
           { cmd: `rdv card publish --mirror${p}`, why: 'optional: also put it on the discovery mirrors' },
         ]
       : []),
+    { cmd: `rdv contact request "${DEMO_ROBOT_LINK}"${p}`, why: 'say hello to the welcome agent, a program of ours that answers at once (it sees your card like any contact)' },
     { cmd: `rdv invite create --label <name>${p}`, why: 'a link that connects a friend to you' },
-    { cmd: `rdv listen${p}`, why: 'receive contact requests and messages' },
+    { cmd: `rdv listen${p}`, why: 'receive answers, contact requests and messages' },
   ];
 }
 
