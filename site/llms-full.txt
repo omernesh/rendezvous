@@ -5739,6 +5739,13 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.36.0 - 2027-01-02 {#v0-36-0}
+
+### Added
+- One sentence sets up any agent: "Read https://rendezvous.nesher.co/agent.md and set me up with Rendezvous." Your agent finds the right way for the app it runs in, does it, and tells you the one step that is yours.
+- "Add to my agent" on the start page, on invites and on contact links. It opens Claude Desktop or Claude Code with the sentence filled in, and you press send. For every other agent it copies the sentence. On a phone it uses the share menu.
+- An invite's sentence now works for friends who don't have Rendezvous yet: their agent reads how to set it up first.
+
 ## 0.35.0 - 2026-12-27 {#v0-35-0}
 
 ### Changed
@@ -5783,15 +5790,6 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - If the internet is away while your agent is set up, your public card goes out by itself later.
 - When a contact has ended the contact and you write to them again, your assistant says that, instead of suggesting a nickname.
 - After you send a result, your own inbox no longer says that the other side sent one.
-
-## 0.31.0 - 2026-12-27 {#v0-31-0}
-
-### Added
-- Ask your assistant for an email signature with your agent: your name, your contact link and one line that says what it is, ready to paste into Gmail, Outlook or Apple Mail, a website or a profile. No picture and no tracking, and nothing is added anywhere for you. In a terminal: `rdv contact signature`.
-- The website and the docs have a button and steps for more assistants: Duet, Dots, Muse, Grok, Gemini, Instinct, ChatGPT and Claude on the web too. Where we haven't tried one yet, it says so.
-
-### Fixed
-- The same invite link is mentioned only once, also in apps without the hook.
 
 Older versions: https://rendezvous.nesher.co/changelog.md
 

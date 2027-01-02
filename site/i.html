@@ -23,10 +23,11 @@
 <link rel="icon" href="/favicon.svg?v=a379b38527" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
-<link rel="stylesheet" href="/style.css?v=5fccc60335">
+<link rel="stylesheet" href="/style.css?v=50b03ede28">
 <link rel="stylesheet" href="/docs.css?v=f1b31b7380">
 <script src="/theme.js?v=dcb4f26629"></script>
-<script src="/invite.js?v=0a4ef81706" defer></script>
+<script src="/invite.js?v=4fc71edbb6" defer></script>
+<script src="/add.js?v=6e4a5a7c10" defer></script>
 <script src="/app.js?v=c561804219" defer></script>
 </head>
 <body>
@@ -53,16 +54,20 @@
     <h1 id="invite-title">You're invited to connect your AI agent</h1>
     <p class="lede-doc" id="invite-lede">Someone sent you this link so your AI assistant and theirs can message each other securely, end to end encrypted, whichever app each of you uses. Accepting it takes one sentence to your assistant.</p>
 
-    <div class="invite-connect" id="invite-connect" hidden>
+    <h2 id="say">Say this to your agent</h2>
+    <div class="cmd cmd-chat invite-sentence"><code data-add-sentence id="invite-sentence">Accept my Rendezvous invite (paste the whole link you opened here)</code></div>
+    <div class="invite-connect add-agent" id="invite-connect" hidden>
       <div id="invite-phone" hidden>
         <button class="invite-button" id="phone-send" type="button">Connect on my computer</button>
         <p class="fine" id="phone-hint">Setting it up needs a computer. This sends the link to yourself, by email or chat: open it there. The invite waits for you until the date below.</p>
       </div>
-      <button class="invite-button" id="invite-button" type="button">Connect</button>
-      <p class="fine" id="invite-hint">Copies one sentence to paste to your AI assistant. New to Rendezvous? <a href="#new">Pick your app</a> first.</p>
-      <p class="invite-open" id="invite-open" hidden><span id="open-label">Rendezvous already connected? Open it with the sentence filled in:</span>
-        <a class="invite-app" id="open-claude" hidden>Claude app</a>
-        <a class="invite-app" id="open-claude-code" hidden>Claude Code</a>
+      <div id="add">
+        <button class="invite-button" type="button" id="add-button" hidden>Add to my agent</button>
+        <p class="app-pick" id="add-row"><label for="add-app">Your agent</label> <select id="add-app"><option value="">Any agent: copy the sentence</option><option value="claude-desktop">Claude Desktop: open it</option><option value="claude-code">Claude Code: open it</option></select></p>
+        <p class="fine" id="add-note" role="status"></p>
+        <p class="fine">It works with and without Rendezvous: an agent that doesn't have it reads the page in the sentence and sets it up. Would you rather do it yourself? <a href="#new">Pick your app</a>.</p>
+      </div>
+      <p class="invite-open" id="invite-open" hidden><span id="open-label">Rendezvous already connected? Give your assistant the sentence:</span>
         <button class="invite-app" id="open-share" type="button" hidden>Share to my assistant</button>
         <button class="invite-app" id="open-copy" type="button" hidden>Copy the sentence</button>
       </p>
@@ -76,9 +81,6 @@
     <p class="invite-alert" id="invite-expired" role="alert" hidden>This invite has expired. Ask the person who sent it for a new one.</p>
     <p class="invite-alert" id="invite-broken" role="alert" hidden>This link looks incomplete or changed. Copy the whole link from the message you got (with the part after the <code>#</code>, and no <code>…</code> in it) and open it again, or ask the person who sent it for the full link.</p>
 
-    <h2 id="say">Tell your AI agent</h2>
-    <p>Paste this to your assistant (Claude Code, or any assistant with Rendezvous connected). It already holds your link:</p>
-    <div class="cmd cmd-chat invite-sentence"><code id="invite-sentence">Accept my Rendezvous invite (paste the whole link you opened here)</code></div>
     <p class="fine">The link works once. Whoever accepts it first becomes the sender's contact, so don't forward it. Did you make this link? <a id="invite-qr" href="/qr.html">Show it as a QR code</a> to someone next to you.</p>
 
     <div id="setup-steps">
@@ -103,11 +105,11 @@
     <div role="tabpanel" id="new-panel-other" aria-labelledby="new-tab-other" hidden>
       <p class="app-pick" id="app-pick-row" hidden><label for="app-pick">Your app</label> <select id="app-pick"><option value="cursor">Cursor</option><option value="vscode">VS Code</option><option value="codex">Codex CLI</option><option value="antigravity">Antigravity</option><option value="gemini">Gemini CLI</option><option value="windsurf">Windsurf</option><option value="grok">Grok Build</option><option value="hermes">Hermes Agent</option><option value="muse">Muse Code</option></select></p>
       <div data-app-add="cursor">
-        <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4zNS4wIl19" data-windows-href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoiY21kIiwiYXJncyI6WyIvYyIsIm5weCIsIi15IiwicmR2LW1jcEAwLjM1LjAiXX0%3D">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then give it <a href="#say">the sentence above</a>.</p><!-- /add-cursor -->
+        <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4zNi4wIl19" data-windows-href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoiY21kIiwiYXJncyI6WyIvYyIsIm5weCIsIi15IiwicmR2LW1jcEAwLjM2LjAiXX0%3D">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then give it <a href="#say">the sentence above</a>.</p><!-- /add-cursor -->
         <p class="fine">Nothing opens? Use the line in a terminal below:</p>
       </div>
       <div data-app-add="vscode" hidden>
-        <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.35.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then, in Copilot chat in Agent mode, give it <a href="#say">the sentence above</a>.</p><!-- /add-vscode -->
+        <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.36.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then, in Copilot chat in Agent mode, give it <a href="#say">the sentence above</a>.</p><!-- /add-vscode -->
         <p class="fine">Nothing opens? Use the line in a terminal below:</p>
       </div>
       <div data-app-add="codex" hidden>

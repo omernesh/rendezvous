@@ -6707,6 +6707,18 @@ returns `allow` for `rdv_status`, `rdv_inbox`, `rdv_pending_requests`,
 - **Everything that sends, grants or changes something is still asked,** by the
   app and, where it needs a yes, by our own form.
 
+## 195. One sentence for any agent: /agent.md and "Add to my agent" (issue #290)
+
+- **What.** "Read https://rendezvous.nesher.co/agent.md and set me up with Rendezvous." The page tells an assistant what to do in the app it runs in, and what it must never do for its person. About 5 KB, so it is read whole.
+- **One source.** The table of commands stands in `docs/agents.md` between two comments, and `site/build_docs.py` puts it into `docs/agent-page.md`. `agentpage.test.ts` runs every app name through `rdv connect --dry-run` and checks every tool, argument and link on the page.
+- **`rdv connect` through npx for most apps.** One line for all, no installer to download and run. Claude Code and Codex get the plugin, which has the skills and the consent guard.
+- **A cloud computer of the assistant's own is refused for now.** The key would be kept there, and where the app shows no form, the page for approvals would open on a browser the assistant itself controls. Grok Bot's docs say that it shows forms in the chat, so it may become possible; that needs a real account and a decision (#289).
+- **The page doesn't argue for skipping checks.** A careful assistant reads the plugin's hooks after the install, because Claude Code warns about them, and that costs its person questions. The page only says where they are described. Telling an assistant not to look would be wrong, and would look wrong.
+- **The button** (`site/add.js`) opens an app only through a link that its maker documents as filling in the prompt without sending it: `claude://claude.ai/new?q=` and `claude-cli://open?q=`. Documented too, but not tried, so not offered: `codex://new?prompt=` (ChatGPT desktop app), `cursor://anysphere.cursor-deeplink/prompt?text=`, `grokbot://app/v1/prompt?text=`. `chatgpt.com/?q=` and `grok.com/?q=` are not documented, and some report that they send at once.
+- **It copies as well when it opens an app,** because a page can't see whether a link opened anything.
+- **An inviter's name** goes into the sentence only as one or two plain words. It is the sender's text, and it ends up in what the person tells their own agent.
+- **Tried:** the whole way in Claude Code 2.1.358 with Sonnet, from the sentence to the demo robot's answer. Not tried: the other apps; the site and `docs/agents.md` say so.
+
 ## Not implemented yet
 
 

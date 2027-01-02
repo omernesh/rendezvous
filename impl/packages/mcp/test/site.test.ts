@@ -195,7 +195,7 @@ describe('site CSP', () => {
     const known = [...text(join(SITE, '..', 'impl', 'packages', 'cli', 'src', 'connect.ts')).matchAll(/name: '([a-z-]+)', title: '([^']+)'/g)].map((m) => [m[1], m[2]].join('|'));
     for (const page of ['i.html', 'to.html']) {
       const html = text(join(SITE, page));
-      const offered = [...html.matchAll(/<option value="([a-z-]+)">([^<]+)<\/option>/g)].map((m) => [m[1], m[2]].join('|'));
+      const offered = [...html.replace(/<select id="add-app">.*?<\/select>/, '').matchAll(/<option value="([a-z-]+)">([^<]+)<\/option>/g)].map((m) => [m[1], m[2]].join('|'));
       expect(offered.length, page).toBeGreaterThan(5);
       for (const app of offered) expect(known, `${page}: ${app}`).toContain(app);
       // The first choice stands in the page itself.

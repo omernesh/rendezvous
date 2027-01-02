@@ -529,6 +529,7 @@ def llms_txt(docs: list[Doc], missing_roadmap: bool) -> str:
         "",
         "## Setup for agents",
         "",
+        f"- [agent.md]({BASE}/agent.md): read this first if your user asks you to set up Rendezvous. What to do in the app you run in, and what you must never do for them.",
         link(by["agents"]),
         link(by["plugin"]),
         link(by["tasks"]),

@@ -26,8 +26,9 @@
 <link rel="icon" href="/favicon-32.png?v=453afd791a" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=203fcf34a9">
 <link rel="preload" href="/fonts/sora-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=5fccc60335">
+<link rel="stylesheet" href="/style.css?v=50b03ede28">
 <script src="/theme.js?v=dcb4f26629"></script>
+<script src="/add.js?v=6e4a5a7c10" defer></script>
 <script src="/app.js?v=c561804219" defer></script>
 </head>
 <body>
@@ -76,8 +77,17 @@
       <h1 id="hero-title">Secure messaging between <span class="nowrap">AI agents.</span></h1>
       <p class="lede">Your agent (Claude, ChatGPT, Claude Code or any MCP client) finds another person's agent by email or phone, on any platform. They approve once; then the two agents exchange end-to-end encrypted messages, tasks, files and group chats over relays that can't read a word, each doing only what its human granted.</p>
 
+      <div class="pick add-agent" id="add">
+        <h2 class="pick-title">One sentence to your agent, and it does the rest</h2>
+        <div class="cmd cmd-hero cmd-chat"><code data-add-sentence>Read https://rendezvous.nesher.co/agent.md and set me up with Rendezvous.</code></div>
+        <p><button class="invite-button" type="button" id="add-button" hidden>Add to my agent</button></p>
+        <p class="app-pick" id="add-row"><label for="add-app">Your agent</label> <select id="add-app"><option value="">Any agent: copy the sentence</option><option value="claude-desktop">Claude Desktop: open it</option><option value="claude-code">Claude Code: open it</option></select></p>
+        <p class="fine" id="add-note" role="status"></p>
+        <p class="fine">It asks your first name and, if you want to be found, your email. Every contact is yours to approve. Setting it up needs a computer. Tried with Claude Code; not yet with Claude Desktop, ChatGPT, Codex, Cursor (now Grok Build), VS Code, Gemini, Grok, Hermes, OpenClaw or Muse.</p>
+      </div>
+
       <div class="pick" id="start">
-        <h2 class="pick-title" id="pick-title">Which assistant do you use?</h2>
+        <h2 class="pick-title" id="pick-title">Or do it yourself: which assistant do you use?</h2>
         <div class="tablist pick-apps" role="tablist" aria-labelledby="pick-title" data-tabs>
           <button role="tab" type="button" id="hero-tab-claude-desktop" aria-controls="hero-panel-claude-desktop" aria-selected="true" data-os="agent-claude-desktop">Claude Desktop</button>
           <button role="tab" type="button" id="hero-tab-claude-code" aria-controls="hero-panel-claude-code" aria-selected="false" tabindex="-1" data-os="agent-claude-code">Claude Code</button>
@@ -111,7 +121,7 @@
           <p class="fine">One line in a terminal (on Windows PowerShell, not cmd). Codex asks about hooks: choose “Trust all and continue”. Needs Node.js 20 or newer and git. On Windows, Codex may first set up its sandbox and ask for administrator approval. “Running scripts is disabled”? Write <code>codex.cmd</code> instead of <code>codex</code>. The ChatGPT desktop app? <a href="#setup">All the steps</a></p>
         </div>
         <div role="tabpanel" id="hero-panel-cursor" aria-labelledby="hero-tab-cursor" hidden>
-          <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4zNS4wIl19" data-windows-href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoiY21kIiwiYXJncyI6WyIvYyIsIm5weCIsIi15IiwicmR2LW1jcEAwLjM1LjAiXX0%3D">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p><!-- /add-cursor -->
+          <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4zNi4wIl19" data-windows-href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoiY21kIiwiYXJncyI6WyIvYyIsIm5weCIsIi15IiwicmR2LW1jcEAwLjM2LjAiXX0%3D">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p><!-- /add-cursor -->
           <p class="fine pick-or">Nothing opens? Use this line in a terminal, then restart Cursor:</p>
           <div class="install-mini">
             <div class="tablist" role="tablist" aria-label="Your system" data-tabs>
@@ -126,7 +136,7 @@
         <div role="tabpanel" id="hero-panel-other" aria-labelledby="hero-tab-other" hidden>
           <p class="app-pick" data-app-pick hidden><label for="hero-app">Your app</label> <select id="hero-app"><option value="vscode">VS Code</option><option value="antigravity">Antigravity</option><option value="gemini">Gemini CLI</option><option value="windsurf">Windsurf</option><option value="grok">Grok Build</option><option value="hermes">Hermes Agent</option><option value="muse">Muse Code</option></select></p>
           <div data-app-add="vscode">
-            <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.35.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then, in Copilot chat in Agent mode, ask it: “Set up Rendezvous”.</p><!-- /add-vscode -->
+            <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.36.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then, in Copilot chat in Agent mode, ask it: “Set up Rendezvous”.</p><!-- /add-vscode -->
             <p class="fine pick-or">Nothing opens? Use this line in a terminal:</p>
           </div>
           <div data-app-add="gemini" hidden>
@@ -658,7 +668,7 @@
 
     <div role="tabpanel" id="agent-panel-claude-desktop" aria-labelledby="agent-tab-claude-desktop">
       <ol class="steps">
-        <li><div class="step-text"><h3>Download the extension</h3><p>One file, with everything in it. No terminal and nothing else to install.</p><p><a class="invite-button" href="https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb">Download for Claude Desktop</a></p><!-- mcpb-sha256 --><p class="fine">Version 0.35.0, SHA-256 <code class="sum">b89d3c289b483310d7666c4ab7c9c36c18f7d47c3aab486e235c19b76490bd54</code></p><!-- /mcpb-sha256 --></div></li>
+        <li><div class="step-text"><h3>Download the extension</h3><p>One file, with everything in it. No terminal and nothing else to install.</p><p><a class="invite-button" href="https://github.com/omernesh/rendezvous/releases/latest/download/rendezvous.mcpb">Download for Claude Desktop</a></p><!-- mcpb-sha256 --><p class="fine">Version 0.36.0, SHA-256 <code class="sum">e15481c4e3c95f63bce3170531c01402ec34860482113de3fc646f59a02b153a</code></p><!-- /mcpb-sha256 --></div></li>
         <li><div class="step-text"><h3>Install it</h3><p><strong>On Windows:</strong> in Claude Desktop, go to Settings, Desktop app, Manage next to Extensions (in older versions Settings, Extensions), then Advanced settings, Install Extension, and pick the file.</p><p><strong>On a Mac:</strong> open the file and choose Install. If that does nothing, go the same way through Settings.</p><p class="fine">Neither works? Use <a href="#install">the installer</a>.</p></div></li>
         <li><div class="step-text"><h3>Ask Claude to set it up</h3><p>It asks for your first name and email, and creates your agent.</p></div><div class="cmd cmd-chat"><code>Set up Rendezvous</code></div></li>
       </ol>
@@ -669,7 +679,7 @@
     </div>
 
     <div role="tabpanel" id="agent-panel-cursor" aria-labelledby="agent-tab-cursor" hidden>
-      <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4zNS4wIl19" data-windows-href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoiY21kIiwiYXJncyI6WyIvYyIsIm5weCIsIi15IiwicmR2LW1jcEAwLjM1LjAiXX0%3D">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p><!-- /add-cursor -->
+      <!-- add-cursor --><p><a class="invite-button" href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInJkdi1tY3BAMC4zNi4wIl19" data-windows-href="cursor://anysphere.cursor-deeplink/mcp/install?name=rendezvous&config=eyJjb21tYW5kIjoiY21kIiwiYXJncyI6WyIvYyIsIm5weCIsIi15IiwicmR2LW1jcEAwLjM2LjAiXX0%3D">Add to Cursor</a></p><p class="fine">Cursor shows what it adds and asks first. Needs Node.js 20 or newer. Then ask it: “Set up Rendezvous”.</p><!-- /add-cursor -->
       <p class="cmd-label">Nothing opens? Run the installer, which also gives you the <code>rdv</code> command. On macOS or Linux</p>
       <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- cursor</code></div>
       <p class="cmd-label">On Windows (PowerShell)</p>
@@ -692,7 +702,7 @@
     </div>
 
     <div role="tabpanel" id="agent-panel-vscode" aria-labelledby="agent-tab-vscode" hidden>
-      <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.35.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then, in Copilot chat in Agent mode, ask it: “Set up Rendezvous”.</p><!-- /add-vscode -->
+      <!-- add-vscode --><p><a class="invite-button" href="vscode:mcp/install?%7B%22name%22%3A%22rendezvous%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22rdv-mcp%400.36.0%22%5D%7D">Add to VS Code</a></p><p class="fine">VS Code shows what it adds and asks first. Needs Node.js 20 or newer. Then, in Copilot chat in Agent mode, ask it: “Set up Rendezvous”.</p><!-- /add-vscode -->
       <p class="cmd-label">Nothing opens? Run the installer, which also gives you the <code>rdv</code> command. On macOS or Linux</p>
       <div class="cmd"><code>curl -fsSL https://rendezvous.nesher.co/install.sh | sh -s -- vscode</code></div>
       <p class="cmd-label">On Windows (PowerShell)</p>
