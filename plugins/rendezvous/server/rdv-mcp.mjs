@@ -40977,6 +40977,7 @@ var Agent = class _Agent extends EventEmitter {
     return { ...this.restored, notice_due: due, awaiting_ack: awaiting };
   }
   close() {
+    this.closed = true;
     this.stop();
     this.transport.close();
   }
@@ -42036,9 +42037,14 @@ var Agent = class _Agent extends EventEmitter {
     return total;
   }
   // -------------------------------------------------------------------------
+  closed = false;
   enqueue(fn) {
     this.queue = this.queue.then(fn).catch((err) => {
-      this.emit("error", err instanceof Error ? err : new Error(String(err)));
+      const e = err instanceof Error ? err : new Error(String(err));
+      if (this.closed || this.listenerCount("error") === 0)
+        this.drop("failed", e.message);
+      else
+        this.emit("error", e);
     });
   }
   /** `created` of the card our outstanding request carried (what its grantor holds of ours). */

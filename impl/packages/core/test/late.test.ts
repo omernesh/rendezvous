@@ -85,6 +85,15 @@ async function ticks(...sides: Side[]): Promise<void> {
   }
 }
 
+/** Until neither waits for a receipt: a slow relay or computer may need more than a few ticks. */
+async function settled(a: Side, b: Side): Promise<void> {
+  const open = (x: Side, y: Side) => {
+    const s = x.agent.deliveryStatus(y.agent.id);
+    return s.waiting + s.not_confirmed;
+  };
+  for (let i = 0; i < 40 && open(a, b) + open(b, a) > 0; i++) await ticks(a, b);
+}
+
 const note = (from: Side, to: Side, text: string) => from.agent.send(to.agent.id, { type: 'note', text });
 
 /** `n` days in which Alex' agent runs, writes once a day, and does what its clock tells it to. */
@@ -106,14 +115,15 @@ async function days(alex: Side, john: Side, n: number, keeps = Infinity, write =
 
 describe('an agent that is off for days (issue #293)', () => {
   for (const n of [3, 10]) {
-    for (const [name, keeps] of [['a relay that keeps everything', Infinity], ['a relay that forgets after two days', 2 * DAY]] as const) {
+    for (const [name, keeps, slow] of [['a relay that keeps everything', Infinity, 0], ['a relay that forgets after two days', 2 * DAY, 0], ['a slow relay', Infinity, 50]] as const) {
       it(`off for ${n} days, ${name}: every message once, in order, and both sides know`, { timeout: 30_000 }, async () => {
         let { alex, john } = await connected();
         off(john);
         const said = await days(alex, john, n, keeps);
+        if (slow) relay.faults.ackDelayMs = slow;
         john = up(john);
         await until(() => john.notes.length >= n);
-        await ticks(john, alex);
+        await settled(john, alex);
         expect(john.notes).toEqual(said);
         expect([john.lost, alex.never]).toEqual([[], []]);
         expect(alex.agent.deliveryStatus(john.agent.id)).toMatchObject({ waiting: 0, not_confirmed: 0, expired: 0 });
@@ -124,7 +134,7 @@ describe('an agent that is off for days (issue #293)', () => {
         await alex.agent.resendUnconfirmed();
         await note(alex, john, 'after');
         await until(() => john.notes.length > n);
-        await settle(200);
+        await settled(john, alex);
         expect(john.notes).toEqual([...said, 'after']);
       });
     }
@@ -141,7 +151,7 @@ describe('an agent that is off for days (issue #293)', () => {
     expect(john.notes).toEqual(said);
     expect(john.lost).toEqual([]);
     alex = up(alex);
-    await ticks(john, alex);
+    await settled(john, alex);
     expect(alex.agent.deliveryStatus(john.agent.id).not_confirmed).toBe(0);
   });
 
@@ -179,7 +189,7 @@ describe('an agent that is off for days (issue #293)', () => {
     await settle();
     await note(alex, john, 'new');
     await until(() => john.notes.length > 0);
-    await ticks(john, alex);
+    for (let i = 0; i < 40 && alex.never.length === 0; i++) await ticks(john, alex);
     expect(john.notes).toEqual(['new']);
     expect(john.lost).toMatchObject([{ peer: alex.agent.id, messages: 1, what: 'message' }]);
     expect(alex.never).toEqual([e.seq]);
@@ -209,6 +219,17 @@ describe('an agent that is off for days (issue #293)', () => {
     expect(john.notes).toEqual(['but this']);
     expect(john.lost).toHaveLength(1);
   });
+});
+
+it('a send that fails for an agent nobody listens to for errors does not stop what comes after it', async () => {
+  const { alex, john } = await connected();
+  const queue = alex.agent as unknown as { enqueue(f: () => Promise<void>): void };
+  const dropped: unknown[] = [];
+  alex.agent.on('dropped', (why) => dropped.push(why));
+  queue.enqueue(() => Promise.reject(new Error('transport closed')));
+  await note(john, alex, 'still here');
+  await until(() => alex.notes.length > 0);
+  expect([alex.notes, dropped]).toEqual([['still here'], ['failed']]);
 });
 
 describe('how far back a start asks (NOTES 197)', () => {
