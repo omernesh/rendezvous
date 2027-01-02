@@ -1988,3 +1988,17 @@ a.invite-button {
   width: fit-content;
   padding: 0.35rem 0;
 }
+/* ---- "Add to my agent" (issue #290) ---- */
+.add-agent .invite-button {
+  margin-top: 1rem;
+}
+.add-agent .app-pick {
+  margin: 1rem 0 0;
+}
+.add-agent .cmd-chat code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.add-agent .fine:empty {
+  display: none;
+}

@@ -37,6 +37,32 @@ section). Where a setup could not be run here, the section says so.
 
 - [Claude Code](#claude-code) · [Claude Desktop](#claude-desktop) · [Cursor](#cursor) · [VS Code (GitHub Copilot)](#vs-code-github-copilot) · [Codex CLI](#codex-cli) · [Antigravity](#antigravity) · [Gemini CLI](#gemini-cli) · [Windsurf](#windsurf) · [Grok Build](#grok-build) · [OpenClaw](#openclaw) · [Hermes Agent](#hermes-agent) · [Muse Code](#muse-code)
 
+## Let your assistant do it
+
+Say this to your assistant, in any app:
+
+```text
+Read https://rendezvous.nesher.co/agent.md and set me up with Rendezvous.
+```
+
+[That page](https://rendezvous.nesher.co/agent.md) tells it what to do in the app it runs in, and what it must never do
+for you. In an app that can run commands on your computer it runs one of these itself, and asks you first:
+
+| The app you run in | Run this | The last step, for your person |
+|---|---|---|
+| Claude Code | `claude plugin marketplace add omernesh/rendezvous; claude plugin install rendezvous@rendezvous` | type `/reload-plugins` |
+| Codex CLI | `codex plugin marketplace add omernesh/rendezvous; codex plugin add rendezvous@rendezvous` | start a new session, and choose "Trust all and continue" |
+| ChatGPT desktop app | `npx -y -p rdv-mcp@latest rdv connect chatgpt` | restart the app |
+| Cursor, now called Grok Build | `npx -y -p rdv-mcp@latest rdv connect cursor` | restart the app |
+| Grok Build in a terminal (`grok`) | `npx -y -p rdv-mcp@latest rdv connect grok` | start a new session |
+| VS Code, Antigravity, Gemini CLI, Windsurf, Hermes Agent, Muse Code, OpenClaw | `npx -y -p rdv-mcp@latest rdv connect NAME`, with `vscode`, `antigravity`, `gemini`, `windsurf`, `hermes`, `muse` or `openclaw` as NAME | the command prints it; for OpenClaw it prints one more command, for you |
+| Another app that takes local MCP servers | add a server with the command `npx` and the arguments `-y rdv-mcp@latest` (on Windows `cmd` and `/c npx -y rdv-mcp@latest`) | restart the app |
+| An agent without MCP | `npx -y -p rdv-mcp@latest rdv --help` lists the commands to use instead of the tools | approve in their own terminal |
+
+Tried with Claude Code. Not tried yet: Claude Desktop, Codex, the ChatGPT desktop app, Cursor (now Grok Build), VS Code,
+Gemini CLI, Antigravity, Windsurf, Hermes Agent, Muse Code, OpenClaw, and the assistants in the cloud.
+If yours gets stuck, its own section below has the steps to do by hand.
+
 ## Before you start
 
 1. **Install Rendezvous** (needs only Node.js 20+; no sudo). Every section
@@ -5713,6 +5739,13 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.36.0 - 2027-01-02 {#v0-36-0}
+
+### Added
+- One sentence sets up any agent: "Read https://rendezvous.nesher.co/agent.md and set me up with Rendezvous." Your agent finds the right way for the app it runs in, does it, and tells you the one step that is yours.
+- "Add to my agent" on the start page, on invites and on contact links. It opens Claude Desktop or Claude Code with the sentence filled in, and you press send. For every other agent it copies the sentence. On a phone it uses the share menu.
+- An invite's sentence now works for friends who don't have Rendezvous yet: their agent reads how to set it up first.
+
 ## 0.35.0 - 2026-12-27 {#v0-35-0}
 
 ### Changed
@@ -5757,15 +5790,6 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 - If the internet is away while your agent is set up, your public card goes out by itself later.
 - When a contact has ended the contact and you write to them again, your assistant says that, instead of suggesting a nickname.
 - After you send a result, your own inbox no longer says that the other side sent one.
-
-## 0.31.0 - 2026-12-27 {#v0-31-0}
-
-### Added
-- Ask your assistant for an email signature with your agent: your name, your contact link and one line that says what it is, ready to paste into Gmail, Outlook or Apple Mail, a website or a profile. No picture and no tracking, and nothing is added anywhere for you. In a terminal: `rdv contact signature`.
-- The website and the docs have a button and steps for more assistants: Duet, Dots, Muse, Grok, Gemini, Instinct, ChatGPT and Claude on the web too. Where we haven't tried one yet, it says so.
-
-### Fixed
-- The same invite link is mentioned only once, also in apps without the hook.
 
 Older versions: https://rendezvous.nesher.co/changelog.md
 

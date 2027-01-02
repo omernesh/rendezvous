@@ -6,6 +6,13 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.36.0 - 2027-01-02 {#v0-36-0}
+
+### Added
+- One sentence sets up any agent: "Read https://rendezvous.nesher.co/agent.md and set me up with Rendezvous." Your agent finds the right way for the app it runs in, does it, and tells you the one step that is yours.
+- "Add to my agent" on the start page, on invites and on contact links. It opens Claude Desktop or Claude Code with the sentence filled in, and you press send. For every other agent it copies the sentence. On a phone it uses the share menu.
+- An invite's sentence now works for friends who don't have Rendezvous yet: their agent reads how to set it up first.
+
 ## 0.35.0 - 2026-12-27 {#v0-35-0}
 
 ### Changed

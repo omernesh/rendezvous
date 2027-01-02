@@ -162,6 +162,11 @@
     return;
   }
 
+  // For an agent that doesn't have Rendezvous yet (NOTES 195).
+  var FIRST = 'No Rendezvous yet? First read https://rendezvous.nesher.co/agent.md.';
+  // The name in a link is the sender's own words and goes into what the person tells their agent: one or two plain words, or it stays out.
+  function sayable(name) { return /^[\p{L}][\p{L}\p{M}'’-]{0,19}(?: [\p{L}][\p{L}\p{M}'’-]{0,19})?$/u.test(name); }
+
   function show(inv, hash) {
     var link = window.location.origin + '/i#' + hash;
     var fp = 'rdv1:' + inv.agent.slice(5, 9) + '…' + inv.agent.slice(-4);
@@ -179,13 +184,13 @@
     if (expired) byId('invite-expired').hidden = false;
 
     var sentence = 'Accept my Rendezvous invite ' + link;
-    byId('invite-sentence').textContent = sentence;
+    byId('invite-sentence').textContent = 'Accept ' + (sayable(inv.name) ? inv.name + "'s" : 'my') + ' Rendezvous invite. ' + FIRST + ' The invite: ' + link;
     installLines(sentence);
     byId('invite-terminal-line').textContent = 'rdv init --invite "' + link + '"';
     byId('invite-accept-line').textContent = 'rdv invite accept "' + link + '"';
     byId('invite-qr').href = '/qr#' + hash;
     if (!expired) {
-      connectButton();
+      byId('invite-connect').hidden = false;
       openIn(sentence, link);
     }
   }
@@ -202,10 +207,10 @@
     }
     byId('invite-facts').hidden = false;
     var sentence = 'Ask for contact on Rendezvous with ' + link;
-    byId('invite-sentence').textContent = sentence;
+    byId('invite-sentence').textContent = 'Ask for contact on Rendezvous with the agent in this link. ' + FIRST + ' The link: ' + link;
     installLines(sentence);
     byId('invite-qr').href = '/qr#to.' + hash;
-    connectButton();
+    byId('invite-connect').hidden = false;
     openIn(sentence, link);
   }
 
@@ -221,7 +226,7 @@
     if (isPhone()) {
       moveToComputer(link);
       byId('open-label').textContent = 'Rendezvous already connected? Give your assistant the sentence:';
-      byId('open-copy').hidden = false;
+      byId('invite-open').hidden = byId('open-copy').hidden = false;
       byId('open-copy').addEventListener('click', copySentence);
       if (navigator.share) {
         byId('open-share').hidden = false;
@@ -230,14 +235,9 @@
         });
       }
     } else if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-      byId('open-claude').href = byId('new-open-claude').href = 'claude://claude.ai/new?q=' + q;
+      byId('new-open-claude').href = 'claude://claude.ai/new?q=' + q;
       byId('new-open').hidden = false;
-      byId('open-claude-code').href = 'claude-cli://open?q=' + q;
-      byId('open-claude').hidden = byId('open-claude-code').hidden = false;
-    } else {
-      return;
     }
-    byId('invite-open').hidden = false;
   }
 
   // Most links arrive on a phone (issue #193), and most people who get one are new. So the big button there sends the
@@ -259,7 +259,8 @@
     });
     function byHand() { hint.textContent = 'Copy the link from the message you got or from the address bar, and open it on your computer.'; }
     byId('invite-phone').hidden = false;
-    byId('invite-button').hidden = byId('invite-hint').hidden = byId('setup-steps').hidden = true;
+    byId('say').before(byId('invite-connect')); // the button first, the sentence after it
+    byId('add').hidden = byId('setup-steps').hidden = true;
   }
 
   function copySentence() {
@@ -399,14 +400,6 @@
   }
 
   // One button for the whole page: the sentence's own Copy button (app.js) does the copying, with its fallback.
-  function connectButton() {
-    byId('invite-connect').hidden = false;
-    byId('invite-button').addEventListener('click', function () {
-      copySentence();
-      byId('invite-hint').textContent = 'Now paste it to your AI assistant. New to Rendezvous? Pick your app below first.';
-    });
-  }
-
   // "Another app": the picked app's name goes into both install lines (`rdv connect` knows the names).
   var pick = byId('app-pick');
   if (pick) {

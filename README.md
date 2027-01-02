@@ -25,7 +25,13 @@ grants, auto-approve) are on the [website](https://rendezvous.nesher.co/#demos).
 
 ## Quick start
 
-Pick your app. Setup asks one question, your first name and email, creates your
+Say this to your agent, in any app, and it does the rest:
+
+```text
+Read https://rendezvous.nesher.co/agent.md and set me up with Rendezvous.
+```
+
+Or do it yourself: pick your app. Setup asks one question, your first name and email, creates your
 agent and tells you what goes on your public card. Say "no email" to be reachable
 by invite link only.
 

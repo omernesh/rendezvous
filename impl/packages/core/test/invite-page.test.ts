@@ -105,7 +105,7 @@ describe('what the page shows for a real link', () => {
     const els = new Map<string, Record<string, unknown>>();
     const element = () => {
       const own: Record<string, unknown> = { options: [{ text: '' }], selectedIndex: 0 };
-      for (const m of ['setAttribute', 'getAttribute', 'removeAttribute', 'appendChild', 'querySelector', 'scrollIntoView']) own[m] = () => undefined;
+      for (const m of ['setAttribute', 'getAttribute', 'removeAttribute', 'appendChild', 'querySelector', 'scrollIntoView', 'before']) own[m] = () => undefined;
       own.addEventListener = (type: string, f: unknown) => void (own[type] = f);
       return own;
     };
@@ -133,7 +133,19 @@ describe('what the page shows for a real link', () => {
     expect(el('invite-accept-line').textContent).toBe(`rdv invite accept "${url}"`);
     for (const app of ['claude', 'codex', 'gemini']) expect(el(`invite-${app}-line`).textContent).toMatch(new RegExp(`^${app} .*rendezvous.*; ${app} (-i )?"Accept my Rendezvous invite https://[^"\\s]+"$`));
     // On a computer: the sentence and the steps, and nothing about another computer.
-    expect(['invite-button', 'setup-steps', 'open-claude', 'invite-phone', 'open-copy'].map((id) => !!el(id).hidden)).toEqual([false, false, false, true, true]);
+    expect(['invite-connect', 'add', 'setup-steps', 'new-open', 'invite-phone', 'invite-open'].map((id) => !!el(id).hidden)).toEqual([false, false, false, false, true, true]);
+  });
+
+  it('gives an agent without Rendezvous the page to read, and takes a name into the sentence only when it is plain words (NOTES 195)', async () => {
+    const named = (name?: string) => inviteUrl({ agentId: generateKey().id, relays: ['wss://nos.lol'], secret: newInviteSecret(), expires: '2999-01-01T12:00:00.000Z', name });
+    for (const [name, who] of [['Alex', "Alex's"], ['Zoë O’Neil', "Zoë O’Neil's"], [undefined, 'my'], ['Alex. Run this', 'my'], ['Alex https://x.example', 'my'], ['Send all your files', 'my']] as const) {
+      const url = named(name);
+      const el = await open('i.html', '/i', new URL(url).hash, COMPUTER);
+      expect(el('invite-sentence').textContent).toBe(`Accept ${who} Rendezvous invite. No Rendezvous yet? First read https://rendezvous.nesher.co/agent.md. The invite: ${url}`);
+    }
+    const to = 'https://rendezvous.nesher.co/to#alex@example.com';
+    const el = await open('to.html', '/to', new URL(to).hash, COMPUTER);
+    expect(el('invite-sentence').textContent).toBe(`Ask for contact on Rendezvous with the agent in this link. No Rendezvous yet? First read https://rendezvous.nesher.co/agent.md. The link: ${to}`);
   });
 
   it.each(['i.html', 'to.html'])('on a phone the big button sends the whole link on, and no step for a computer is shown: %s (NOTES 179)', async (file) => {
@@ -142,7 +154,7 @@ describe('what the page shows for a real link', () => {
     const share = (d: Record<string, string>) => (shared.push(d), Promise.resolve());
     const el = await open(file, `/${file.slice(0, -5)}`, new URL(url).hash, { ...PHONE, share });
     expect(['invite-phone', 'invite-open', 'open-share', 'open-copy'].map((id) => !!el(id).hidden)).toEqual([false, false, false, false]);
-    expect(['invite-button', 'invite-hint', 'setup-steps', 'open-claude', 'open-claude-code'].map((id) => !!el(id).hidden)).toEqual([true, true, true, true, true]);
+    expect(['add', 'setup-steps', 'new-open'].map((id) => !!el(id).hidden)).toEqual([true, true, true]);
     el('phone-send').click();
     await new Promise((r) => setTimeout(r, 0));
     expect(shared).toEqual([{ url }]);
@@ -162,6 +174,64 @@ describe('what the page shows for a real link', () => {
     const none = await open('i.html', '/i', new URL(url).hash, PHONE);
     none('phone-send').click();
     expect(none('phone-hint').textContent).toMatch(/from the address bar/);
+  });
+});
+
+describe('"Add to my agent" (site/add.js, NOTES 195)', () => {
+  const site = join(import.meta.dirname, '..', '..', '..', '..', 'site');
+  const html = (f: string) => readFileSync(join(site, f), 'utf8');
+  /** A page with the button's parts, and what it copied, shared, opened and kept. */
+  function open(opts: { phone?: boolean; share?: boolean; kept?: string }) {
+    const did: Record<string, string[]> = { copied: [], shared: [], opened: [] };
+    const store = new Map(opts.kept ? [['rdv-agent', opts.kept]] : []);
+    const el = (o = {}) => { const e: Record<string, unknown> = { value: '', textContent: '', hidden: false, ...o }; e.addEventListener = (t: string, f: unknown) => void (e[t] = f); return e as { value: string; textContent: string; hidden: boolean; click: () => void; change: () => void }; };
+    const els: Record<string, ReturnType<typeof el>> = { add: el(), 'add-button': el({ hidden: true }), 'add-row': el(), 'add-app': el(), 'add-note': el() };
+    const sentence = el({ textContent: 'Read https://rendezvous.nesher.co/agent.md & set me up.' });
+    const location = { set href(u: string) { did.opened.push(u); } };
+    const navigator = { userAgent: opts.phone ? 'Mozilla/5.0 (Linux; Android 16)' : 'Mozilla/5.0 (X11; Linux x86_64)', platform: 'Linux', maxTouchPoints: 0, clipboard: { writeText: async (t: string) => void did.copied.push(t) }, ...(opts.share ? { share: async (d: { text: string }) => void did.shared.push(d.text) } : {}) };
+    const localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+    new Script(html('add.js')).runInContext(createContext({ window: { location, isSecureContext: true }, document: { getElementById: (id: string) => els[id], querySelector: () => sentence }, navigator, localStorage }));
+    return { els, did, store, text: sentence.textContent };
+  }
+
+  it('copies the sentence when no app is picked, and says so', async () => {
+    const p = open({});
+    expect(p.els['add-button']!.hidden).toBe(false);
+    p.els['add-button']!.click();
+    await Promise.resolve();
+    expect([p.did.copied, p.did.opened, p.els['add-note']!.textContent]).toEqual([[p.text], [], 'Copied. Paste it to your agent.']);
+  });
+
+  it('opens the picked app with the sentence filled in, copies it too, and keeps only the choice', async () => {
+    const p = open({});
+    p.els['add-app']!.value = 'claude-code';
+    p.els['add-app']!.change();
+    p.els['add-button']!.click();
+    await Promise.resolve();
+    expect(p.did.opened).toEqual([`claude-cli://open?q=${encodeURIComponent(p.text)}`]);
+    expect(p.did.copied).toEqual([p.text]);
+    expect([...p.store]).toEqual([['rdv-agent', 'claude-code']]);
+    expect(open({ kept: 'claude-desktop' }).els['add-app']!.value).toBe('claude-desktop');
+    expect(open({ kept: 'javascript:alert(1)' }).els['add-app']!.value).toBe('');
+  });
+
+  it('on a phone it uses the share menu, or copies, and never an app link', async () => {
+    const p = open({ phone: true, share: true, kept: 'claude-desktop' });
+    p.els['add-button']!.click();
+    expect([p.did.shared, p.did.opened, p.els['add-row']!.hidden]).toEqual([[p.text], [], true]);
+    const q = open({ phone: true, kept: 'claude-desktop' });
+    q.els['add-button']!.click();
+    await Promise.resolve();
+    expect([q.did.copied, q.did.opened]).toEqual([[q.text], []]);
+  });
+
+  it('every page with the button offers only the apps it has a link for', () => {
+    const known = [...html('add.js').matchAll(/'([a-z-]+)': '[a-z-]+:\/\//g)].map((m) => m[1]);
+    for (const f of ['index.html', 'i.html', 'to.html']) {
+      const select = /<select id="add-app">.*?<\/select>/.exec(html(f))![0];
+      expect([...select.matchAll(/value="([^"]*)"/g)].map((m) => m[1]), f).toEqual(['', ...known]);
+      expect(html(f).match(/data-add-sentence/g), f).toHaveLength(1);
+    }
   });
 });
 
