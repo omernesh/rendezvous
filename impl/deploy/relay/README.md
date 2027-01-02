@@ -1,5 +1,7 @@
 # Rendezvous dev relay (strfry)
 
+For a relay that is open to everyone, on a server of its own, use [public/](public/README.md).
+
 Image: `ghcr.io/hoytech/strfry` pinned by digest (only `:latest` is published; digest is strfry 1.1.2-148-g4cd3cf6).
 No auth, all kinds accepted (incl. 30417), max event 64 KB, websocket ping every 55 s.
 No per-IP rate limit: strfry has none built in (needs a writePolicy plugin; Cloudflare rules can cover the public hostname).
