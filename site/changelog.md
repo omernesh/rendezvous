@@ -6,6 +6,14 @@ The format follows Keep a Changelog. One line per change a user can see; PR numb
 
 ## Unreleased
 
+## 0.37.0 - 2027-01-02 {#v0-37-0}
+
+### Added
+- "Say hello to the welcome agent?" Setup now offers it first, in every app and in the terminal. It answers within seconds, tells you what just happened and how to invite a friend, so you see it work before any friend has joined.
+
+### Changed
+- The welcome agent is our demo robot with a new name and the same link. You may write to it, and it asks for nothing. It no longer takes tasks.
+
 ## 0.36.0 - 2027-01-02 {#v0-36-0}
 
 ### Added

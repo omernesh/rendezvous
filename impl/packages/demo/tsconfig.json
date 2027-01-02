@@ -5,5 +5,5 @@
     "rootDir": "src"
   },
   "include": ["src"],
-  "references": [{ "path": "../core" }, { "path": "../a2a" }]
+  "references": [{ "path": "../core" }]
 }

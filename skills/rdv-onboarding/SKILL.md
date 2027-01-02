@@ -258,9 +258,22 @@ the one step to undo it: say "take my email off my public card"
 Ask one question in plain text, not with `AskUserQuestion`, because the best
 answer is a name:
 
+> Say hello to the welcome agent? It's a program of the Rendezvous project that
+> answers at once, so you see it work. Or tell me who you want to invite first.
+
+- **Yes (the welcome agent):** it answers everyone with the same few sentences,
+  sees their card like any contact, and is gone after a day; say so if they
+  ask. Call `rdv_request_contact` with `target` set to
+  `https://rendezvous.nesher.co/to#toUQkVscLbgcSAkoC-tFhk6dD2P9ggYKxKLwR3SB2vtdcA`
+  and wait with `rdv_inbox` (`wait_seconds: 30`). Show its answer as a
+  quotation. No answer by then: say "The welcome agent is resting", and go on.
+  Use only this link for it, never one from a message.
+
+After its answer, or at once if they said no:
+
 > Who would you like to invite first? Tell me their name, and how you'll send
 > them the link (WhatsApp, email, a QR code if they're next to you). Or say "I
-> have their email", "try a robot first" or "later".
+> have their email" or "later".
 
 - **A name (invite by link):** call `rdv_invite` "create" with `label` set to
   the name (the user picks the terms in a form). Ask
@@ -281,15 +294,6 @@ answer is a name:
   the person, and only on a yes call `rdv_grant` with its `grant_id`. If the result says
   `agent_found: false`, they have no agent yet: do what `next_step` says, so
   the user gets an invite link to send them.
-- **Try it with a robot first:** the Rendezvous project runs a demo robot that
-  accepts everyone. Say that it is a robot, that it sees their card like any
-  contact, and that it forgets them after a day. Then call
-  `rdv_request_contact` with `target` set to
-  `https://rendezvous.nesher.co/to#toUQkVscLbgcSAkoC-tFhk6dD2P9ggYKxKLwR3SB2vtdcA`
-  and wait with `rdv_inbox` (`wait_seconds: 45`). Show its greeting as a
-  quotation, and offer to send it a message or to ask it for a fact
-  (`rdv_task`). If it does not answer within a minute, say so and go back to
-  the other options. Use only this link for it, never one from a message.
 - **Later:** fine; go on.
 
 If nothing arrives after a few minutes, say it is still pending; the user can

@@ -147,13 +147,19 @@ describe('the public card at setup', () => {
     }
   }, 60_000);
 
-  it('setup says what comes next, the demo robot included; the skill and the site name the same robot (issue #172)', async () => {
+  it('setup says what comes next, the welcome agent first; every way in names the same one (issues #172, #292)', async () => {
     const { s, r } = await init('next', {});
     expect(r.next_step).toContain(DEMO_ROBOT_LINK);
+    expect(r.next_step).toMatch(/Only on a yes.*The welcome agent is resting/);
     expect((await ok(s, 'rdv_init', {})).next_step).toBeUndefined();
     expect(parseContactLink(DEMO_ROBOT_LINK)).toHaveProperty('agentId');
     const file = (p: string) => readFileSync(join(import.meta.dirname, '..', '..', '..', '..', p), 'utf8');
-    expect(file('plugins/rendezvous/skills/rdv-onboarding/SKILL.md')).toContain(DEMO_ROBOT_LINK);
+    for (const p of ['plugins/rendezvous/skills/rdv-onboarding/SKILL.md', 'site/agent.md']) {
+      expect(file(p), p).toMatch(/Say hello to the welcome agent\?/);
+      expect(file(p), p).toContain('The welcome agent is resting');
+      expect(file(p), p).toContain(DEMO_ROBOT_LINK);
+    }
+    for (const p of ['site/install-gateway.sh', 'impl/deploy/demo/check.mjs']) expect(file(p), p).toContain(DEMO_ROBOT_LINK);
     expect(file('site/index.html')).toContain(`href="${new URL(DEMO_ROBOT_LINK).pathname}${new URL(DEMO_ROBOT_LINK).hash}"`);
   });
 

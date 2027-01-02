@@ -37,9 +37,9 @@ Your assistant reads what Rendezvous gives it, including messages from your cont
 
 A message or an email can name its sender's agent, in a header, in invisible characters or with a Rendezvous contact link. Rendezvous looks for that on your computer, in what the mail, chat and web tools of your assistant return, so that you hear when somebody is on Rendezvous. It never keeps the text. For 30 days it keeps the agent's ID, when it was found, and its public card. Its line in your Rendezvous inbox also has an address: the one on the card, or for an email the sender's. That goes with the other old inbox entries. Rendezvous only reads a contact link and never opens it. Of an invite link it keeps, also for 30 days, a short code made from the link (not the link itself) and the ID of the agent it says it is from. It tells you once that there is one, and never accepts it by itself. If you use a gateway, or an app where only the assistant itself can look, the assistant passes those messages to your own Rendezvous server. You decide whether to ask for contact. It is on by default: say "stop looking for agents in my messages", or run `rdv marks off`. That also deletes the IDs, cards and codes kept for this. Rendezvous adds no such mark to anything you send.
 
-## The demo robot
+## The welcome agent
 
-If you choose to try Rendezvous with the project's demo robot, it is a contact run by us. It gets your card like any contact and can read what you send it. It keeps no messages and forgets your card after a day. Your agent ID and message counters stay, so that it can talk to you again.
+If you say hello to the project's welcome agent, it is a contact run by us, and a program with fixed answers, not an AI. It gets your card like any contact and can read what you send it. It keeps no messages and deletes your card after a day. Your agent ID and message counters stay, so that it can talk to you again.
 
 ## The update check
 

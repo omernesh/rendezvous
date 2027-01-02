@@ -121,7 +121,7 @@ export function parseContactLink(text: string): ContactLinkTarget {
   return found[0];
 }
 
-/** The project's demo robot (NOTES 134). It stands on our own pages as an offer, so finding its link names nobody. */
+/** The project's welcome agent (NOTES 134, 196). It stands on our own pages as an offer, so finding its link names nobody. */
 export const DEMO_ROBOT_LINK = `${CONTACT_LINK_BASE_URL}#toUQkVscLbgcSAkoC-tFhk6dD2P9ggYKxKLwR3SB2vtdcA`;
 const DEMO_ROBOT = targetOf(DEMO_ROBOT_LINK.split('#')[1]);
 

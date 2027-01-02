@@ -1,32 +1,16 @@
-// The public demo robot (issue #172, NOTES 134): someone to talk to in the
-// first minute. It is a host of its own on core and the task engine, never a
+// The public welcome agent (issues #172 and #292, NOTES 134 and 196): someone who
+// always answers, so a new person sees it work before a friend has joined. It is a host of its own on core and the task engine, never a
 // mode of `rdv`: it accepts every request for contact, because no person or
 // private data is behind it, and a normal agent must never do that.
 //
 // What keeps that safe:
 // - every word it sends is in texts.ts; what visitors send is not kept, quoted or interpreted
 // - it connects only to relays on a fixed list, whatever a visitor's card names
-// - contacts end after a day; how many it takes, and how much each may ask, is capped
+// - a visitor may write to it and nothing else, and it asks for nothing
+// - contacts end after a day; how many it takes, how often one may come back and how much each may write is capped
 // - it logs counts, never who or what
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  CapabilityRegistry,
-  emptyTaskState,
-  expireTasks,
-  finishTask,
-  receiveTask,
-  REQUEST_CAPABILITY,
-  REQUEST_URI,
-  requestTask,
-  routeA2A,
-  sendArtifact,
-  startTask,
-  type TaskCtx,
-  type TaskEngineState,
-  TASKS_URI,
-  type TaskStep,
-} from '@rendezvous/a2a';
 import {
   type AddressCard,
   Agent,
@@ -34,7 +18,6 @@ import {
   type AgentState,
   contactLink,
   DEFAULT_RELAYS,
-  effectiveInvoke,
   type Envelope,
   type GrantScope,
   NoRelayAcceptedError,
@@ -43,9 +26,8 @@ import {
   type Payload,
   type PendingRequest,
   RECEIPTS_EXTENSION,
-  scopeAllows,
 } from '@rendezvous/core';
-import { DECLINED, FACTS, GREETING, QUESTION, REPLIES, ROBOT_NAME, THANKS } from './texts.js';
+import { GREETING, REPLIES, ROBOT_NAME } from './texts.js';
 
 export interface RobotLimits {
   /** How long a visitor stays a contact. */
@@ -53,19 +35,23 @@ export interface RobotLimits {
   /** Contacts at one time, and new ones per hour, over all visitors. */
   contacts: number;
   newPerHour: number;
+  /** How often the same agent may ask for contact in a day. */
+  perVisitor: number;
   /** Former visitors whose message counters are kept, so a returning one is understood. */
   counters: number;
 }
-export const LIMITS: RobotLimits = { contactMs: 24 * 3_600_000, contacts: 200, newPerHour: 60, counters: 5000 };
+export const LIMITS: RobotLimits = { contactMs: 24 * 3_600_000, contacts: 1000, newPerHour: 120, perVisitor: 5, counters: 5000 };
 
-/** What a visitor may do: write to it, and ask for a fact. */
+/** What a visitor may do: write to it. */
 export const VISITOR_SCOPE: Readonly<GrantScope> = Object.freeze({
   may_initiate: true,
   may_propose_meetings: false,
   may_access_calendar: 'none',
-  max_frequency: '60/day',
-  invoke: { [REQUEST_URI]: { max_open: 1, max_frequency: '10/day' } },
+  max_frequency: '30/day',
+  invoke: {},
 });
+
+const CAPABILITIES: readonly string[] = ['rdv/v1', RECEIPTS_EXTENSION];
 
 export interface RobotOptions {
   /** Holds robot.json (its key too: mode 600). */
@@ -77,18 +63,14 @@ export interface RobotOptions {
   log?: (line: string) => void;
   /** Tests. */
   transport?: Partial<NostrTransportOptions>;
-  random?: () => number;
 }
 
 interface Visit {
   replies: number;
-  /** The task that holds our one question. */
-  question?: string;
 }
 interface RobotState {
   v: 1;
   agent: AgentState;
-  tasks: TaskEngineState;
   visits: Record<string, Visit>;
 }
 
@@ -128,13 +110,12 @@ export class DemoRobot {
   readonly agent: Agent;
   readonly limits: RobotLimits;
   private transport!: ListedRelays;
-  private tasks: TaskEngineState;
   private visits: Record<string, Visit>;
-  private readonly registry = new CapabilityRegistry([REQUEST_CAPABILITY]);
   private readonly file: string;
   private readonly log: (line: string) => void;
-  private readonly random: () => number;
-  private recent: number[] = [];
+  /** Who came when, for the last day, in memory only. */
+  private came: Array<{ at: number; peer: string }> = [];
+  private readonly sending = new Set<Promise<void>>();
   private published = 0;
   private work: Promise<void> = Promise.resolve();
   private timers: NodeJS.Timeout[] = [];
@@ -143,7 +124,6 @@ export class DemoRobot {
     this.file = join(opts.dir, 'robot.json');
     this.limits = { ...LIMITS, ...opts.limits };
     this.log = opts.log ?? (() => {});
-    this.random = opts.random ?? Math.random;
     const relays = [...new Set(opts.relays?.length ? opts.relays : DEFAULT_RELAYS)];
     const listed = new Set([...relays, ...DEFAULT_RELAYS].map(relayKey));
     // More time to connect than an agent takes: a name lookup alone can take seconds on a small host, and nobody waits here.
@@ -152,24 +132,24 @@ export class DemoRobot {
       const s = JSON.parse(readFileSync(this.file, 'utf8')) as RobotState;
       if (s.v !== 1) throw new Error(`${this.file} was written by another version`);
       this.agent = Agent.fromJSON(s.agent, transport);
-      this.tasks = s.tasks;
       this.visits = s.visits;
       if (JSON.stringify(relaysIn(this.agent.card).sort()) !== JSON.stringify([...relays].sort())) this.agent.setRelays(relays);
+      // A card from before it was the welcome agent, when it still took tasks.
+      this.agent.setAgentName(ROBOT_NAME);
+      this.agent.refreshCapabilities(CAPABILITIES, { drop: this.agent.card.capabilities.filter((c) => !CAPABILITIES.includes(c)) });
     } else {
       this.agent = Agent.create(transport, {
         rendezvous: relays.map((relay, i) => ({ type: 'nostr', relay, pref: i + 1 })),
-        capabilities: ['rdv/v1', 'a2a/0.3', RECEIPTS_EXTENSION, TASKS_URI, REQUEST_URI],
+        capabilities: [...CAPABILITIES],
         agentName: ROBOT_NAME,
         discovery: { public_pointer: true, addresses: [] },
         policy: { inbound: 'prompt', public: true },
       });
-      this.tasks = emptyTaskState();
       this.visits = {};
     }
     this.agent.beforeSend = () => this.save();
     this.agent.on('request', (p) => this.do('a request', () => this.accept(p)));
     this.agent.on('message', (peer, payload) => this.do('a message', () => this.answer(peer, payload)));
-    this.agent.on('reverse-grant', (c) => this.do('a grant', () => this.ask(c.peer)));
     this.agent.on('revoked', (peer) => this.do('a goodbye', async () => this.forget(peer)));
     this.agent.on('error', () => this.log('error: a visitor\'s message could not be handled'));
   }
@@ -187,7 +167,7 @@ export class DemoRobot {
     const every = (ms: number, fn: () => Promise<unknown> | void) => this.timers.push(setInterval(() => this.do('a timer', async () => void (await fn())), ms));
     every(60_000, () => this.sweep());
     every(60_000, () => (Date.now() - this.published > 6 * 3_600_000 ? this.publish() : undefined));
-    every(3_600_000, () => this.log(`${this.contacts()} contacts, ${this.recent.length} new in the last hour`));
+    every(3_600_000, () => this.log(`${this.contacts()} contacts, ${this.newSince(3_600_000)} new in the last hour`));
   }
 
   /** Relays drop what is old, so the card goes there again every six hours; when none answers, again in a minute. */
@@ -214,6 +194,7 @@ export class DemoRobot {
   async idle(): Promise<void> {
     await this.agent.idle();
     await this.work;
+    await Promise.all(this.sending);
     await this.agent.idle();
   }
 
@@ -229,87 +210,62 @@ export class DemoRobot {
     );
   }
 
+  private newSince(ms: number, peer?: string): number {
+    const from = Date.now() - ms;
+    return this.came.filter((c) => c.at > from && (peer === undefined || c.peer === peer)).length;
+  }
+
+  /**
+   * What goes out is sealed and saved at once; the relays' answers are not waited for. A slow relay would otherwise
+   * hold up the greeting after the yes, and every visitor behind this one.
+   */
+  private post(send: Promise<unknown>): void {
+    const done = send.then(
+      () => undefined,
+      () => this.log('error: no relay took an answer'),
+    );
+    this.sending.add(done);
+    void done.then(() => this.sending.delete(done));
+  }
+
   private async accept(p: PendingRequest): Promise<void> {
     const now = Date.now();
-    this.recent = this.recent.filter((t) => now - t < 3_600_000);
-    const full = this.contacts() >= this.limits.contacts || this.recent.length >= this.limits.newPerHour;
-    if (full || this.transport.usable(relaysIn(p.request.card)).length === 0) {
+    const peer = p.request.from;
+    this.came = this.came.filter((c) => now - c.at < 24 * 3_600_000);
+    const no =
+      this.contacts() >= this.limits.contacts || this.newSince(3_600_000) >= this.limits.newPerHour
+        ? 'full'
+        : this.newSince(24 * 3_600_000, peer) >= this.limits.perVisitor
+          ? 'asked too often'
+          : this.transport.usable(relaysIn(p.request.card)).length === 0
+            ? 'none of their relays is on the list'
+            : null;
+    if (no) {
       this.agent.decline(p.request.id);
-      this.log(full ? 'turned a visitor away: full' : 'turned a visitor away: none of their relays is on the list');
+      this.log(`turned a visitor away: ${no}`);
       return;
     }
-    this.recent.push(now);
-    const peer = p.request.from;
-    await this.agent.grant(p.request.id, { tier: 'stranger', scope: { ...VISITOR_SCOPE }, expires: new Date(now + this.limits.contactMs).toISOString() });
+    this.came.push({ at: now, peer });
     this.visits[peer] = { replies: 0 };
-    await this.say(peer, GREETING);
+    this.post(this.agent.grant(p.request.id, { tier: 'stranger', scope: { ...VISITOR_SCOPE }, expires: new Date(now + this.limits.contactMs).toISOString() }));
+    this.say(peer, GREETING);
     this.log(`a new contact, ${this.contacts()} now`);
   }
 
-  private async say(peer: string, text: string): Promise<void> {
-    await this.agent.send(peer, { type: 'note', text });
+  private say(peer: string, text: string): void {
+    this.post(this.agent.send(peer, { type: 'note', text }));
   }
 
+  /** Notes only: whatever else it is, there is nothing to say to it. */
   private async answer(peer: string, payload: Payload): Promise<void> {
     const visit = this.visits[peer];
-    if (!visit || !this.agent.book.contact(peer)) return;
-    if (routeA2A(payload, this.tasks) === 'tasks') return this.task(peer, visit, payload);
-    // Notes only: whatever else it is, there is nothing to say to it.
-    if (payload.type !== 'note' || visit.replies >= REPLIES.length) return;
-    await this.say(peer, REPLIES[visit.replies++]);
-  }
-
-  private ctx(peer: string, outbound = false): TaskCtx {
-    const now = new Date();
-    const c = this.agent.book.contact(peer, now);
-    return {
-      now,
-      registry: this.registry,
-      invoke: effectiveInvoke(outbound ? c?.outboundScope : c?.inboundScope),
-      tier: 'stranger',
-      limit: (capability, open) => this.agent.admitTask(peer, capability, open, now),
-    };
-  }
-
-  private async send(step: TaskStep): Promise<void> {
-    this.tasks = step.state;
-    for (const o of step.outgoing) await this.agent.sendGated(o.to, o.payload as unknown as Payload);
-  }
-
-  private async task(peer: string, visit: Visit, payload: Payload): Promise<void> {
-    const got = receiveTask(this.tasks, peer, payload, this.ctx(peer));
-    await this.send(got);
-    for (const e of got.effects) {
-      // The owner's gates, passed here in code: what leaves is a fact from texts.ts, whatever was asked.
-      if (e.kind !== 'start-gate') continue;
-      await this.send(startTask(this.tasks, e.taskId, this.ctx(peer)));
-      const text = FACTS[Math.floor(this.random() * FACTS.length) % FACTS.length];
-      await this.send(sendArtifact(this.tasks, e.taskId, this.ctx(peer), { name: 'A fact', parts: [{ kind: 'text', text }], lastChunk: true }, { released: true }));
-      await this.send(finishTask(this.tasks, e.taskId, this.ctx(peer), 'completed'));
-      this.log('answered a task');
-    }
-    for (const e of got.events) {
-      if (e.taskId === null || e.taskId !== visit.question) continue;
-      if (e.kind === 'completed') await this.say(peer, THANKS);
-      if (e.kind === 'rejected' || e.kind === 'failed') await this.say(peer, DECLINED);
-    }
-  }
-
-  /** The visitor's owner lets us ask for things: one question, once, so they see what approving looks like. */
-  private async ask(peer: string): Promise<void> {
-    const visit = this.visits[peer];
-    const c = this.agent.book.contact(peer);
-    if (!visit || visit.question || !c || !scopeAllows(c.outboundScope, REQUEST_URI)) return;
-    const step = requestTask(this.tasks, peer, REQUEST_URI, this.ctx(peer, true), { text: [QUESTION], peerCapabilities: c.card.capabilities });
-    visit.question = step.taskId;
-    await this.send(step);
-    this.log('asked a visitor the question');
+    if (!visit || !this.agent.book.contact(peer) || payload.type !== 'note' || visit.replies >= REPLIES.length) return;
+    this.say(peer, REPLIES[visit.replies++]!);
   }
 
   /** Contacts whose day is over go, and with them all we hold but their message counters. */
   sweep(now = new Date()): void {
     for (const peer of Object.keys(this.agent.book.state.contacts)) if (!this.agent.book.contact(peer, now)) this.forget(peer);
-    this.tasks = expireTasks(this.tasks, { now }).state;
     const kept = this.agent.book.state.contacts;
     const old = Object.entries(this.agent.channels.state).filter(([peer]) => !Object.hasOwn(kept, peer));
     old.sort((a, b) => (b[1].inNewest ?? 0) - (a[1].inNewest ?? 0));
@@ -320,14 +276,12 @@ export class DemoRobot {
     this.agent.book.revoke(peer);
     for (const k of Object.keys(this.agent.book.state.rate)) if (k === peer || k.endsWith(`:${peer}`)) delete this.agent.book.state.rate[k];
     delete this.visits[peer];
-    for (const [id, t] of Object.entries(this.tasks.tasks)) if (t.peer === peer) delete this.tasks.tasks[id];
-    if (this.tasks.sent) delete this.tasks.sent[peer];
     delete this.agent.toJSON().outbox[peer]; // the live object: our own texts, sealed for them
   }
 
   private save(): void {
     // `buffer` is a visitor's messages that came out of order: never written down.
-    const state: RobotState = { v: 1, agent: { ...this.agent.toJSON(), buffer: {} }, tasks: this.tasks, visits: this.visits };
+    const state: RobotState = { v: 1, agent: { ...this.agent.toJSON(), buffer: {} }, visits: this.visits };
     const tmp = `${this.file}.tmp`;
     writeFileSync(tmp, JSON.stringify(state), { mode: 0o600 });
     chmodSync(tmp, 0o600);

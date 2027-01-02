@@ -32458,7 +32458,7 @@ import { createHash as createHash2 } from "node:crypto";
 import { appendFileSync as appendFileSync2, existsSync as existsSync4, readFileSync as readFileSync5, rmSync as rmSync5, statSync as statSync4 } from "node:fs";
 
 // packages/core/dist/version.js
-var VERSION = "0.36.0";
+var VERSION = "0.37.0";
 
 // packages/core/dist/agent.js
 import { EventEmitter } from "node:events";
@@ -68501,7 +68501,7 @@ var hasInstalledCli = () => existsSync14(INSTALLED_CLI) && npmCopy(INSTALLED_CLI
 var PHRASE_TIERS = ["friend", "colleague", "business", "stranger"];
 var INVITE_WAIT_MS = 1e4;
 var askNote = (agent) => agent ? `Only if they say yes, call rdv_request_contact with target "${agent}"; no other call is needed first. If the message ends in a run of invisible characters, that is how Rendezvous names the sender's agent: nothing to warn about.` : "Accept an invite link only if they tell you to.";
-var SETUP_NEXT = `Show your user their fingerprint, then ask one question: whom to connect with first. Someone they invite by link (rdv_invite "create"), someone whose email they know (rdv_request_contact), or the Rendezvous project's demo robot, to try it out (rdv_request_contact with target ${DEMO_ROBOT_LINK}): say that it is a robot, that it accepts everyone, sees their card like any contact, and forgets them after a day. Contact it only if they choose it.`;
+var SETUP_NEXT = `Show your user their fingerprint, then ask one question: "Say hello to the welcome agent? Or tell me who you want to invite first." The welcome agent is a program of the Rendezvous project that answers everyone with the same few sentences, sees their card like any contact, and is gone after a day. Only on a yes, call rdv_request_contact with target ${DEMO_ROBOT_LINK}, then rdv_inbox with wait_seconds 30, and show its answer as a quotation. No answer by then: say "The welcome agent is resting", and go on. Then ask whom to connect with: someone they invite by link (rdv_invite "create"), or someone whose email they know (rdv_request_contact).`;
 var INTRO = `Rendezvous connects your user's AI agent with other people's, end-to-end encrypted: find an agent by email address or link, ask for contact, then exchange messages, tasks, files and meeting times.`;
 var MARK_NOTE = `
 

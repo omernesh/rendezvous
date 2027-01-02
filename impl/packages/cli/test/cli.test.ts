@@ -10,7 +10,7 @@ import { spawn as spawnChild } from 'node:child_process';
 import { Listener, RDV_BIN, rdv, until } from '../scenarios/harness.js';
 import { acquireLock, LockTimeoutError, writeAtomic } from '../src/fsutil.js';
 import { clean, contactText, inboxText, Output, requestText } from '../src/output.js';
-import { DEFAULT_INBOUND_SCOPE, DEFAULT_RELAYS, type Contact, MEETINGS_CAPABILITY, type PendingRequest, scopeAllows } from '@rendezvous/core';
+import { DEFAULT_INBOUND_SCOPE, DEFAULT_RELAYS, DEMO_ROBOT_LINK, type Contact, MEETINGS_CAPABILITY, type PendingRequest, scopeAllows } from '@rendezvous/core';
 import { type Ctx, emptyState, type MeetingScope, meetingsAllowed, parseWindow, propose, receive } from '@rendezvous/a2a';
 import { inboundMeetingScope, meetingScope } from '../src/negotiate.js';
 
@@ -198,7 +198,7 @@ describe('rdv commands', () => {
     expect(b).toMatch(/\n {4}rdv invite create --label <name>\n/); // alone on its line: zsh takes no # note behind it
     expect(b).toContain('rdv listen');
     const json = await rdv(['init', '--email', 'alex@example.com', '--relay', relay.url], join(root, 'ux-json'));
-    expect(json.lines[0].next_steps).toEqual(['rdv invite create --label <name>', 'rdv listen']);
+    expect(json.lines[0].next_steps).toEqual([`rdv contact request "${DEMO_ROBOT_LINK}"`, 'rdv invite create --label <name>', 'rdv listen']);
     // whoami on a fresh home: no alarming first line, a calm optional line, relays "not published yet".
     const w = await text(priv, ['whoami']);
     expect(w.startsWith('OWNER PASSPHRASE')).toBe(false);
